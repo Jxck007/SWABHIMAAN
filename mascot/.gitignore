@@ -1,0 +1,6 @@
+.preview-frames/
+preview.mp4
+verified/still.png
+verified/build/
+latest/build/
+runtime/node_modules/
