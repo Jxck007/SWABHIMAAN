@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "SWABHIMAAN",
+    "slug": "swabhimaan",
+    "version": "0.1.0",
+    "scheme": "swabhimaan",
+    "userInterfaceStyle": "light",
+    "android": {
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F8FAF5"
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,77 @@
+import type { BusinessAddress } from '../setup/address';
+import type { Camera } from '../setup/BusinessMap-provider';
+export type SavedBusiness = { name: string; market: string; gst: string; location: { address: BusinessAddress; pin: Camera | null } };
+export type LotId = 'tomato' | 'banana' | 'onion';
+type Bid = { lot: LotId; amount: number };
+export type Journey = {
+  lot: LotId | null;
+  businessProfile?: SavedBusiness;
+  accountName?: string;
+  step: 'browse' | 'business';
+  businessVerified: boolean;
+  registrationRewardGranted?: boolean;
+  verificationFromProfile?: boolean;
+  reward: 'none' | 'available' | 'used';
+  showReward: boolean;
+  rewardUnread: boolean;
+  bids: Partial<Record<LotId, Bid>>;
+  unlockedLot: LotId | null;
+  subscriptionContacts?: Partial<Record<LotId, true>>;
+};
+export type JourneyAction =
+  | { type: 'saveBusiness'; profile: SavedBusiness }
+  | { type: 'editAccount'; name: string }
+  | { type: 'reset' }
+  | { type: 'pick'; lot: LotId | null }
+  | { type: 'begin' }
+  | { type: 'beginProfileVerification' }
+  | { type: 'cancel' }
+  | { type: 'businessVerified'; profile: SavedBusiness }
+  | { type: 'registrationReward' }
+  | { type: 'dismissReward' }
+  | { type: 'readReward' }
+  | { type: 'bid'; amount: number }
+  | { type: 'redeem' }
+  | { type: 'subscriptionContact' };
+
+export const initialJourney: Journey = {
+  step: 'browse', businessVerified: false, reward: 'none', showReward: false, rewardUnread: false,
+  bids: {}, lot: null, unlockedLot: null,
+};
+const isValidBid = (amount: number) => Number.isSafeInteger(amount) && amount >= 1 && amount <= 999999;
+export function updateJourney(state: Journey, action: JourneyAction): Journey {
+  switch (action.type) {
+    case 'saveBusiness': {
+      // A material edit must not carry forward approval for the old business.
+      const old=state.businessProfile;
+      const next=action.profile;
+      const before=old?.location.address, after=next.location.address;
+      const unchanged=!!old&&old.name===next.name&&old.market===next.market&&old.gst===next.gst&&!!before&&
+        (Array.from(new Set([...Object.keys(before),...Object.keys(after)])) as (keyof BusinessAddress)[]).every(key=>(before[key]??'')===(after[key]??''))&&
+        old.location.pin?.x===next.location.pin?.x&&old.location.pin?.y===next.location.pin?.y;
+      return { ...state, businessProfile: next, businessVerified:state.businessVerified&&unchanged };
+    }
+    case 'editAccount': return { ...state, accountName: action.name.trim() };
+    case 'reset': return initialJourney;
+    case 'pick': return state.step === 'browse' && !state.showReward ? { ...state, lot: action.lot } : state;
+    case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false } : state;
+    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true } : state;
+    case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false };
+    case 'businessVerified': {
+      if (state.step !== 'business' || !action.profile || state.businessVerified) return state;
+      return {...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true};
+    }
+    case 'registrationReward': return state.registrationRewardGranted ? state :
+      { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true };
+    case 'dismissReward': return { ...state, showReward: false };
+    case 'readReward': return state.rewardUnread ? { ...state, rewardUnread: false } : state;
+    case 'bid': return state.businessVerified && state.step === 'browse' && !state.showReward && state.lot && !state.bids[state.lot]
+        && isValidBid(action.amount) ? { ...state, bids: { ...state.bids, [state.lot]: { lot: state.lot, amount: action.amount } } } : state;
+    case 'subscriptionContact': return state.businessVerified && !state.showReward && state.lot && state.bids[state.lot]
+      ? { ...state, subscriptionContacts: { ...state.subscriptionContacts, [state.lot]: true } } : state;
+    case 'redeem': return state.reward === 'available' && state.businessVerified &&
+      state.lot && state.bids[state.lot]
+      ? { ...state, reward: 'used', rewardUnread: false, unlockedLot: state.lot } : state;
+    default: return state;
+  }
+}

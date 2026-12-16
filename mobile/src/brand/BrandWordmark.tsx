@@ -1,0 +1,21 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { welcomeCopy } from './copy';
+import { colors } from '../ui/tokens';
+
+export function BrandWordmark({ testID }: { testID: string }) {
+  return <View style={styles.mark}>
+    <View pointerEvents="none" aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={styles.sprout}>
+      <View style={[styles.leaf, styles.left]} />
+      <View style={[styles.leaf, styles.right]} />
+    </View>
+    <Text testID={testID} maxFontSizeMultiplier={1.22} style={styles.word}>{welcomeCopy.brand}</Text>
+  </View>;
+}
+const styles = StyleSheet.create({
+  mark: { position: 'relative', alignSelf: 'center', alignItems: 'center' },
+  word: { fontFamily: 'Manrope700', color: colors.primary, fontSize: 19, lineHeight: 25, letterSpacing: 0.35, textAlign: 'center' },
+  sprout: { position: 'absolute', width: 18, height: 12, left: '50%', marginLeft: 6, top: -8 },
+  leaf: { position: 'absolute', width: 7, height: 10, backgroundColor: '#2F815C', borderTopLeftRadius: 6, borderBottomRightRadius: 6 },
+  left: { left: 2, top: 3, transform: [{ rotate: '-44deg' }] },
+  right: { left: 9, top: 0, height: 13, transform: [{ rotate: '30deg' }] },
+});

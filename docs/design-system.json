@@ -1,0 +1,589 @@
+{
+  "schemaVersion": "1.0.0",
+  "design": {
+    "version": "alpha",
+    "name": "SWABHIMAAN · Harvest Ledger",
+    "description": "Mobile agricultural trading. Forest green marks actions, warm ivory and dark ink are readable outdoors, and foil is reserved for registration and entitlement cards.",
+    "colors": {
+      "canvas": "#F8F8F3",
+      "surface": "#FFFFFF",
+      "text": "#17251E",
+      "secondary": "#526158",
+      "primary": "#18543C",
+      "onPrimary": "#FFFFFF",
+      "primarySoft": "#E5F0E8",
+      "danger": "#9D2F26",
+      "dangerSoft": "#F8E9E6",
+      "accent": "#EBC36B",
+      "border": "#DCE3DB",
+      "controlBorder": "#77867B",
+      "focus": "#24558A",
+      "pendingText": "#684B0B",
+      "pendingSurface": "#F8EDD3",
+      "membershipBase": "#0D3124",
+      "membershipRim": "#8B7545",
+      "expiredBase": "#333333",
+      "expiredRim": "#777777",
+      "walletBase": "#0E2930",
+      "walletRim": "#5B8C86"
+    },
+    "typography": {
+      "display": {
+        "fontFamily": "Manrope",
+        "fontWeight": 700,
+        "fontSize": 36,
+        "lineHeight": 44,
+        "letterSpacing": -0.72
+      },
+      "headline": {
+        "fontFamily": "Manrope",
+        "fontWeight": 700,
+        "fontSize": 28,
+        "lineHeight": 36,
+        "letterSpacing": 0
+      },
+      "body": {
+        "fontFamily": "Noto Sans",
+        "fontWeight": 400,
+        "fontSize": 16,
+        "lineHeight": 24,
+        "letterSpacing": 0
+      },
+      "action": {
+        "fontFamily": "Noto Sans",
+        "fontWeight": 600,
+        "fontSize": 16,
+        "lineHeight": 24,
+        "letterSpacing": 0
+      },
+      "caption": {
+        "fontFamily": "Noto Sans",
+        "fontWeight": 400,
+        "fontSize": 13,
+        "lineHeight": 20,
+        "letterSpacing": 0
+      },
+      "settings-title": {
+        "fontFamily": "Noto Sans",
+        "fontWeight": 600,
+        "fontSize": 22,
+        "lineHeight": 30,
+        "letterSpacing": 0
+      },
+      "settings-group": {
+        "fontFamily": "Noto Sans",
+        "fontWeight": 600,
+        "fontSize": 18,
+        "lineHeight": 26,
+        "letterSpacing": 0
+      },
+      "row-subtitle": {
+        "fontFamily": "Noto Sans",
+        "fontWeight": 400,
+        "fontSize": 14,
+        "lineHeight": 21,
+        "letterSpacing": 0
+      },
+      "sheet-title": {
+        "fontFamily": "Manrope",
+        "fontWeight": 700,
+        "fontSize": 21,
+        "lineHeight": 29,
+        "letterSpacing": 0
+      },
+      "wallet-balance": {
+        "fontFamily": "Manrope",
+        "fontWeight": 700,
+        "fontSize": 34,
+        "lineHeight": 43,
+        "letterSpacing": 0
+      }
+    },
+    "rounded": {
+      "control": 12,
+      "panel": 16,
+      "pill": 999
+    },
+    "spacing": {
+      "xs": 4,
+      "sm": 8,
+      "md": 12,
+      "base": 16,
+      "lg": 20,
+      "xl": 24,
+      "xxl": 32,
+      "section": 40
+    },
+    "components": {
+      "button-primary": {
+        "backgroundColor": "{colors.primary}",
+        "textColor": "{colors.onPrimary}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.control}",
+        "padding": "{spacing.base}"
+      },
+      "button-secondary": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.primary}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.control}",
+        "borderColor": "{colors.controlBorder}"
+      },
+      "field": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.body}",
+        "rounded": "{rounded.control}",
+        "borderColor": "{colors.controlBorder}",
+        "padding": "{spacing.md}"
+      },
+      "otp-slots": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.control}",
+        "borderColor": "{colors.controlBorder}"
+      },
+      "panel": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.body}",
+        "rounded": "{rounded.panel}",
+        "borderColor": "{colors.border}",
+        "padding": "{spacing.base}"
+      },
+      "settings-row": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.control}",
+        "padding": "{spacing.md}"
+      },
+      "manage-sheet": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.sheet-title}",
+        "rounded": "{rounded.panel}",
+        "padding": "{spacing.base}"
+      },
+      "badge-pending": {
+        "backgroundColor": "{colors.pendingSurface}",
+        "textColor": "{colors.pendingText}",
+        "typography": "{typography.caption}",
+        "rounded": "{rounded.pill}"
+      },
+      "monthly-active": {
+        "backgroundColor": "{colors.membershipBase}",
+        "textColor": "{colors.onPrimary}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.panel}",
+        "borderColor": "{colors.membershipRim}"
+      },
+      "monthly-expired": {
+        "backgroundColor": "{colors.expiredBase}",
+        "textColor": "{colors.onPrimary}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.panel}",
+        "borderColor": "{colors.expiredRim}"
+      },
+      "wallet-face": {
+        "backgroundColor": "{colors.walletBase}",
+        "textColor": "{colors.onPrimary}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.panel}",
+        "borderColor": "{colors.walletRim}"
+      },
+      "voucher-card": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.body}",
+        "rounded": "{rounded.panel}",
+        "padding": "{spacing.base}"
+      },
+      "lot-card": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.body}",
+        "rounded": "{rounded.panel}",
+        "borderColor": "{colors.border}",
+        "padding": "{spacing.base}"
+      },
+      "verification-prompt": {
+        "backgroundColor": "{colors.surface}",
+        "textColor": "{colors.text}",
+        "typography": "{typography.sheet-title}",
+        "rounded": "{rounded.panel}",
+        "padding": "{spacing.base}"
+      },
+      "sign-out-confirm": {
+        "backgroundColor": "{colors.danger}",
+        "textColor": "{colors.onPrimary}",
+        "typography": "{typography.action}",
+        "rounded": "{rounded.control}"
+      }
+    }
+  },
+  "basis": "Reviewed SWABHIMAAN Expo frontend and settings release notes",
+  "units": {
+    "layout": "dp",
+    "typography": "sp",
+    "tracking": "native layout units",
+    "motion": "ms"
+  },
+  "implementationSourcePaths": [
+    "src/ui/tokens.ts",
+    "src/ui/OnboardingLayout.tsx",
+    "mobile/src/profile/manage-sheet-styles.ts"
+  ],
+  "quality": {
+    "textContrastMinimum": 4.5,
+    "essentialBoundaryContrastMinimum": 3,
+    "touchTargetDp": 48,
+    "actionMinHeightDp": 56,
+    "settingsRowMinHeightDp": 52,
+    "onboardingMaxWidthDp": 480,
+    "reviewViewportsDp": [
+      320,
+      360,
+      390,
+      430
+    ]
+  },
+  "localization": {
+    "locales": [
+      "en-IN",
+      "ta-IN",
+      "hi-IN"
+    ],
+    "fonts": {
+      "latinHeading": "Manrope",
+      "latinBody": "Noto Sans",
+      "ta-IN": "Noto Sans Tamil",
+      "hi-IN": "Noto Sans Devanagari"
+    },
+    "allowWrapping": true,
+    "keepNativeFontScaling": true,
+    "currency": "INR",
+    "useTabularNumeralsWhenSupported": true
+  },
+  "motion": {
+    "cardFlipMs": 360,
+    "sheetTargetMs": [
+      200,
+      280
+    ],
+    "pressTargetMs": [
+      100,
+      150
+    ],
+    "preserveCardGeometry": true,
+    "reducedMotion": [
+      "static mascot",
+      "instant voucher reveal",
+      "swap card faces without rotation",
+      "preserve focus and announce state"
+    ]
+  },
+  "componentGuidance": {
+    "button-primary": {
+      "rule": "One filled action for one decision. Keep visible progress and avoid double submission.",
+      "states": [
+        "default",
+        "pressed",
+        "focused",
+        "disabled",
+        "loading"
+      ]
+    },
+    "button-secondary": {
+      "rule": "Use for a real alternative such as Cancel rather than adding a second primary action.",
+      "states": [
+        "default",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    "field": {
+      "rule": "Persistent label, visible focus and inline validation. Keep safe user-entered values after an error.",
+      "states": [
+        "empty",
+        "filled",
+        "focused",
+        "invalid",
+        "read-only",
+        "disabled"
+      ]
+    },
+    "otp-slots": {
+      "rule": "Six visual slots. A single accessible entry should support paste and OS autofill without submitting. Do not shift digits on local deletion.",
+      "states": [
+        "empty",
+        "partial",
+        "ready",
+        "verifying",
+        "invalid",
+        "expired"
+      ]
+    },
+    "panel": {
+      "rule": "Group related information. A decorative divider is not a control outline.",
+      "states": []
+    },
+    "settings-row": {
+      "rule": "52 dp minimum. Explain the destination in the subtitle. Search exposes the action, not a private value.",
+      "states": [
+        "default",
+        "pressed",
+        "focused"
+      ]
+    },
+    "manage-sheet": {
+      "rule": "One task per sheet. Give it a title and labelled Close; hardware Back closes it and focus returns to its trigger.",
+      "states": [
+        "expanded",
+        "loading",
+        "empty",
+        "unavailable"
+      ]
+    },
+    "badge-pending": {
+      "rule": "Use only with a known pending state. Do not imply successful payment or verification.",
+      "states": [
+        "pending"
+      ]
+    },
+    "monthly-active": {
+      "rule": "Use the forest/gold ring and one confirmed Expires on date. Show associated wallet benefit copy only if it applies.",
+      "states": [
+        "active"
+      ]
+    },
+    "monthly-expired": {
+      "rule": "Preserve the ring and geometry in gray. One confirmed Expired on date; no active benefits. Hide the entire card for never subscribed.",
+      "states": [
+        "expired"
+      ]
+    },
+    "wallet-face": {
+      "rule": "Match the subscription face geometry and flip hint. Never use ₹0 as a substitute for unavailable data.",
+      "states": [
+        "loading",
+        "available",
+        "unavailable",
+        "empty activity"
+      ]
+    },
+    "voucher-card": {
+      "rule": "One registration reward shown directly in profile, not a Rewards section. Color unused, grayscale used; label status independently of the color.",
+      "states": [
+        "not issued",
+        "unused",
+        "used"
+      ]
+    },
+    "lot-card": {
+      "rule": "Put product, quantity, unit, price basis and relevant location first. Extra specs belong on the lot.",
+      "states": [
+        "loading",
+        "available",
+        "stale",
+        "unavailable"
+      ]
+    },
+    "verification-prompt": {
+      "rule": "Triggers on the first gated bid action, not browsing. Not now returns to the same lot. Completing business verification does not submit a bid.",
+      "states": [
+        "required",
+        "dismissed",
+        "pending",
+        "approved",
+        "rejected"
+      ]
+    },
+    "sign-out-confirm": {
+      "rule": "Standalone Sign out entry. Put red Sign out above neutral Cancel; Delete account is not placed anywhere in the current UI.",
+      "states": [
+        "open",
+        "cancelled",
+        "confirmed"
+      ]
+    }
+  },
+  "flows": {
+    "onboarding": {
+      "entryActions": [
+        "Get started",
+        "Sign in"
+      ],
+      "skipIntroButton": false,
+      "firstSeenScope": "local device",
+      "tradingChoices": [
+        "Buyer",
+        "Grower",
+        "Both"
+      ],
+      "mascotRoles": [
+        "welcome",
+        "language guidance",
+        "trading consideration",
+        "phone use",
+        "OTP focus"
+      ]
+    },
+    "phone": {
+      "countryCode": "+91",
+      "digitCount": 10,
+      "validFirstDigits": [
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "displayGrouping": [
+        5,
+        5
+      ],
+      "acceptFormattedPaste": true,
+      "directAccountEdit": false,
+      "numberReplacementRequiresNewOtp": true
+    },
+    "otp": {
+      "digitCount": 6,
+      "fixedSlots": true,
+      "alwaysShowVerify": true,
+      "verifyOnlyAfterAllDigits": true,
+      "autofillAutoSubmits": false,
+      "pasteAutoSubmits": false,
+      "retainDigitsAfterWrongCode": true,
+      "deleteDoesNotShiftDigits": true,
+      "deliveryGoal": "WhatsApp first, SMS fallback; unverified production integration"
+    },
+    "settings": {
+      "title": "Settings",
+      "order": [
+        "Search settings",
+        "Profile identity",
+        "Eligible cards",
+        "Manage",
+        "Preferences",
+        "Sign out"
+      ],
+      "manageRows": [
+        "Account",
+        "Subscription",
+        "Wallet"
+      ],
+      "searchIncludesPrivateValues": false,
+      "manageInteriors": {
+        "Account": "Masked read-only mobile and business details; pencil only",
+        "Subscription": "Monthly status and payment history",
+        "Wallet": "Verified balance and transaction activity"
+      },
+      "separateReviewBusinessPage": false,
+      "deleteAccountUi": false
+    },
+    "membership": {
+      "period": "monthly",
+      "cardForNeverSubscribed": false,
+      "yearlyCard": false,
+      "dateLabels": {
+        "active": "Expires on",
+        "expired": "Expired on"
+      },
+      "expiredKeepsRingGeometry": true,
+      "expiredColor": "gray",
+      "activeCoverageOnly": true,
+      "walletFlipHintAligned": true,
+      "displayUnconfirmedZeroBalance": false
+    },
+    "voucher": {
+      "trigger": "confirmed first registration after OTP",
+      "quantity": 1,
+      "unit": "seller contact unlock for one bid",
+      "showToReturningSignIn": false,
+      "businessApprovalTriggersVoucher": false,
+      "dedicatedRewardsSection": false,
+      "usedTreatment": "monochrome",
+      "redeemAfter": "confirmed qualifying contact unlock tied to a bid",
+      "productionEntitlementVerified": false
+    },
+    "marketAndBid": {
+      "browseBeforeApproval": true,
+      "verification": "business only",
+      "reasonTrigger": "Place a bid",
+      "dismissReturnsToSameLot": true,
+      "autoSubmitBidOnVerification": false,
+      "privateIdentifiersInList": false
+    },
+    "businessVerification": {
+      "scope": "business only",
+      "editableFields": [
+        "full name",
+        "business name",
+        "optional GST",
+        "address"
+      ],
+      "approvalStates": [
+        "details saved",
+        "pending",
+        "verified",
+        "not confirmed"
+      ],
+      "verifiedTickRequiresApproval": true,
+      "personalAadhaarAction": false
+    },
+    "location": {
+      "fullScreen": true,
+      "fixedCenterPin": true,
+      "showAddressAndPinAboveConfirm": true,
+      "confirmUsesResolvedSelection": true,
+      "manualEntryAfterLookupFailures": 2,
+      "preserveAttribution": true
+    },
+    "signOut": {
+      "entry": "standalone button",
+      "confirmation": "Are you sure?",
+      "buttonOrder": [
+        "Sign out",
+        "Cancel"
+      ],
+      "deleteAccountPlacement": "not decided"
+    }
+  },
+  "productionUnverified": [
+    "Real WhatsApp/SMS OTP and native autofill",
+    "Provider-backed business verification, consent and reviewer workflow",
+    "Wallet/subscription ledger, charges and history integration",
+    "Voucher idempotency and concurrent stock/bid authorization",
+    "Push, OS permissions and native accessibility/performance",
+    "Tamil and Hindi native-speaker copy validation"
+  ],
+  "verificationMatrix": [
+    {
+      "flow": "Settings and cards",
+      "check": "Measure Manage alignment and flip hint; verify unknown, never subscribed, active, expired and unavailable wallet states; check forest/gold and grayscale foil at its brightest point."
+    },
+    {
+      "flow": "OTP and keyboard",
+      "check": "Exercise paste, slot replacement, fixed-slot deletion, wrong code, keyboard occlusion, disabled Verify, resend and assistive labels."
+    },
+    {
+      "flow": "Registration and first bid",
+      "check": "One voucher per new account, none on returning sign-in; business gate on action only; Never auto-submit and restore original lot."
+    },
+    {
+      "flow": "Account and business",
+      "check": "Pencil-only editing; no direct number mutation or separate review route; no verification tick before approval."
+    },
+    {
+      "flow": "Motion and accessibility",
+      "check": "Test static reduced-motion alternatives, contrast, text scaling, touch targets, focus order and hardware Back."
+    },
+    {
+      "flow": "Localized mobile layouts",
+      "check": "Verify 320/360/390/430 dp, Android safe areas, English/Tamil/Hindi, RTL out of scope until mapped."
+    }
+  ],
+  "reference": "https://getdesign.md/what-is-design-md"
+}

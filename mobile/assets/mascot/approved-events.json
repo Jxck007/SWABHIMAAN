@@ -1,0 +1,61 @@
+{
+  "fps": 30,
+  "states": {
+    "idle": [
+      0,
+      132
+    ],
+    "welcome": [
+      132,
+      169
+    ],
+    "wave": [
+      169,
+      227
+    ],
+    "lookLeft": [
+      227,
+      264
+    ],
+    "lookRight": [
+      264,
+      301
+    ],
+    "selection": [
+      301,
+      334
+    ],
+    "focus": [
+      334,
+      368
+    ],
+    "thinking": [
+      368,
+      419
+    ],
+    "success": [
+      419,
+      462
+    ],
+    "concerned": [
+      462,
+      486
+    ]
+  },
+  "staticFrame": 0,
+  "events": {
+    "welcomeMount": "welcome",
+    "idle": "idle",
+    "helpTap": "wave",
+    "choiceLeftPreview": "lookLeft",
+    "choiceRightPreview": "lookRight",
+    "choiceCommit": "selection",
+    "fieldFocus": "focus",
+    "requestPending": "thinking",
+    "requestAccepted": "success",
+    "retryableError": "concerned",
+    "fieldBlur": "idle",
+    "requestSettled": "idle"
+  },
+  "playback": "Idle loops. All gestures are bounded, enter at a neutral pose unless welcome, and return to idle. Reduced motion uses staticFrame. External lifecycle events are semantic only; do not pass identity or form values."
+}

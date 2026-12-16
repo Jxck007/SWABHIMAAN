@@ -1,0 +1,90 @@
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { maskPhone } from '../auth/format';
+import { type SavedBusiness } from '../market/journey';
+import { languageFonts, type Locale } from '../onboarding/copy';
+import { addressSummary } from '../setup/address';
+import { AppBottomSheet } from '../ui/AppBottomSheet';
+import { SecondaryButton } from '../ui/SecondaryButton';
+import { colors, radius, space } from '../ui/tokens';
+import { profileCopy } from './copy';
+import { settingsCopy } from './settings-copy';
+import { manageSheet as ui } from './manage-sheet-styles';
+
+export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,onVerify,restoreFocus}:{
+  locale:Locale;
+  phoneHint:string;
+  phoneVerified:boolean;
+  business?:SavedBusiness;
+  businessVerified:boolean;
+  onClose:()=>void;
+  onEditBusiness:()=>void;
+  onVerify:()=>void;
+  restoreFocus?:'profile-business-action';
+}) {
+  const c=profileCopy[locale], fonts=languageFonts(locale);
+  const regular={fontFamily:fonts.regular}, strong={fontFamily:fonts.strong};
+  const maskedNumber=/^[0-9]{4}$/.test(phoneHint)?maskPhone(phoneHint):null;
+  const status=(text:string,verified:boolean)=> <Text style={[ui.badge,strong,verified&&ui.positive]}>{text}</Text>;
+  return <AppBottomSheet locale={locale} title={c.account} closeLabel={c.closeSheet} onClose={onClose} onShow={()=>{
+    if(Platform.OS==='web'&&restoreFocus) requestAnimationFrame(()=>{
+      document.querySelector<HTMLElement>('[data-testid="'+restoreFocus+'"]')?.focus({preventScroll:true});
+    });
+  }}>
+    <View testID="account-security-sheet" accessibilityLanguage={locale} style={ui.content}>
+      <View style={[ui.panel,styles.group]} testID="security-mobile">
+        <View style={ui.header}>
+          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.mobileNumber}</Text>
+          {status(phoneVerified&&!!maskedNumber?c.phoneVerified:c.phoneNotVerified,phoneVerified&&!!maskedNumber)}
+        </View>
+        <Text testID="security-masked-phone" style={[ui.heading,strong]}>{maskedNumber??c.unverifiedPhone}</Text>
+        <Text style={[ui.divider,ui.label,regular]} testID="security-phone-readonly">{c.phoneReadOnly}</Text>
+      </View>
+      <View style={[ui.panel,styles.group]} testID="profile-business">
+        <View style={ui.header}>
+          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.business}</Text>
+          <View style={styles.actions}>
+            <Pressable testID="profile-business-action" accessibilityRole="button" accessibilityLanguage={locale}
+              accessibilityLabel={business?c.editBusiness:c.addBusiness}
+              onPress={onEditBusiness} style={({pressed})=>[styles.editIconButton,pressed&&styles.editPressed]}>
+              <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.editIcon}/>
+            </Pressable>
+          </View>
+        </View>
+        {business ? <View style={styles.businessFields}>
+          <View style={styles.businessIdentity}>
+            <Text testID="account-business-name" style={[ui.heading,strong]}>{business.market}</Text>
+            {businessVerified&&<View testID="profile-business-verified">{status(c.businessVerified,true)}</View>}
+          </View>
+          <View style={styles.fields}>
+            <View style={[ui.divider,styles.field]}>
+              <Text style={[ui.label,regular]}>{settingsCopy[locale].businessOwner}</Text>
+              <Text testID="account-business-full-name" style={[ui.value,regular]}>{business.name}</Text>
+            </View>
+            {!!business.gst&&<View style={[ui.divider,styles.field]}>
+              <Text style={[ui.label,regular]}>GST</Text>
+              <Text testID="account-business-gst" style={[ui.value,regular]}>{business.gst}</Text>
+            </View>}
+            <View style={[ui.divider,styles.field]}>
+              <Text style={[ui.label,regular]}>{c.address}</Text>
+              <Text testID="account-business-address" style={[ui.value,regular]}>{addressSummary(business.location.address)}</Text>
+            </View>
+          </View>
+        </View> : <Text style={[ui.label,regular]}>{c.noBusiness}</Text>}
+        {!businessVerified&&<SecondaryButton testID="profile-business-verification-action" label={c.verifyBusiness}
+          labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerify}/>}
+      </View>
+    </View>
+  </AppBottomSheet>;
+}
+
+const styles=StyleSheet.create({
+  group:{gap:space.md},
+  businessFields:{gap:space.md},
+  businessIdentity:{gap:space.xs},
+  fields:{gap:space.md},
+  field:{gap:space.xs},
+  actions:{marginVertical:-space.sm},
+  editIconButton:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:radius.control},
+  editIcon:{width:19,height:19,tintColor:colors.primary},
+  editPressed:{backgroundColor:colors.primarySoft},
+});

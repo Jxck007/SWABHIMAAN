@@ -1,0 +1,82 @@
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Keyboard, StyleSheet, Text } from 'react-native';
+import { AuthLayout } from '../../src/auth/AuthLayout';
+import { FormField } from '../../src/auth/FormField';
+import { authCopy } from '../../src/auth/copy';
+import { editNationalPhone, normalizePhone, PHONE_PREFIX } from '../../src/auth/format';
+import { authService, previewAuth } from '../../src/auth/service';
+import { entryFrom, useAuthDraft } from '../../src/auth/state';
+import { useOperation } from '../../src/auth/useOperation';
+import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
+import { useOnboardingPreferences } from '../../src/onboarding/preferences';
+import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
+import { PrimaryButton } from '../../src/ui/PrimaryButton';
+import { colors, type } from '../../src/ui/tokens';
+
+export default function MobileAuthRoute() {
+  const router = useRouter();
+  const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
+  const { locale } = useOnboardingPreferences();
+  const { raw, setRaw, setVerification, setNext, marketReady } = useAuthDraft();
+  const { pending, run } = useOperation<'send'>();
+  const copy = authCopy[locale];
+  const fonts = languageFonts(locale);
+  const [focused, setFocused] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [failure, setFailure] = useState<'network' | 'rateLimited' | 'unavailable' | null>(null);
+  const phone = normalizePhone(raw);
+  const error = touched && !phone ? copy.invalidPhone : failure ? copy[failure] : undefined;
+  useFocusEffect(useCallback(() => {
+    setTouched(false);
+    setFailure(null);
+    setFocused(false);
+  }, []));
+
+  function back() {
+    Keyboard.dismiss();
+    setVerification(null);
+    router.dismissTo(entry === 'trade' ? '/onboarding/trading-preference' : '/');
+  }
+  function submit() {
+    setTouched(true);
+    if (!phone || pending || !previewAuth) return;
+    void run('send', async signal => {
+      setFailure(null);
+      try {
+        const result = await authService.requestCode(phone, signal);
+        if (signal.aborted) return;
+        if (result.ok) {
+          setVerification({ phone, challenge: result.data });
+          setNext(null);
+          Keyboard.dismiss();
+          router.navigate({ pathname: '/auth/otp', params: { entry } });
+        } else setFailure(result.error.kind === 'rateLimited' ? 'rateLimited' :
+          result.error.kind === 'network' ? 'network' : 'unavailable');
+      } catch { if (!signal.aborted) setFailure('network'); }
+    });
+  }
+  if (marketReady) return <Redirect href="/market" />;
+  return (
+    <AuthLayout locale={locale} title={copy.phoneTitle} helper={copy.phoneHelp}
+      backLabel={entry === 'trade' ? copy.backTrade : onboardingCopy[locale].backWelcome}
+      onBack={back} inputFocused={focused} footer={
+        <OnboardingFooter>
+          <PrimaryButton label={pending ? copy.sending : copy.send} accessibilityLanguage={locale}
+            labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !previewAuth} />
+        </OnboardingFooter>
+      }>
+      <FormField fieldId="phone-number" locale={locale} focused={focused} label={copy.phone}
+        error={error} help={copy.phoneNote} accessibilityHint={copy.country} prefix={PHONE_PREFIX}
+        keyboardType="phone-pad" inputMode="tel" autoComplete="tel-national" returnKeyType="go"
+        value={raw} editable={!pending} onChangeText={value => {
+          setRaw(editNationalPhone(value));
+          setFailure(null);
+        }}
+        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); setTouched(true); }}
+        onSubmitEditing={submit} />
+      {!previewAuth && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
+    </AuthLayout>
+  );
+}
+const styles = StyleSheet.create({ notice: { ...type.caption, color: colors.secondary } });

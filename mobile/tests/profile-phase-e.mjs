@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+
+const width=Number(process.env.PROFILE_WIDTH||390),height=Number(process.env.PROFILE_HEIGHT||844);
+const out=resolve(process.env.PROFILE_EVIDENCE||'../../profile-phase-e');
+await mkdir(out,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:'reduce'});
+ const page=await context.newPage(),errors=[];
+ await context.route('https://tiles.openfreemap.org/**',r=>r.abort());
+ page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(16000);
+ const by=id=>page.getByTestId(id).filter({visible:true});
+ const button=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
+ const radio=name=>page.getByRole('radio',{name,exact:true}).filter({visible:true});
+ const capture=async id=>{await page.waitForTimeout(process.env.PROFILE_VIDEO==='1'?1000:130);await page.screenshot({path:resolve(out,id+'-'+width+'.png'),caret:'hide'});};
+ await page.goto(process.env.PROFILE_URL||'http://localhost:19064',{waitUntil:'domcontentloaded',timeout:125000});
+ await button('Sign In').waitFor({timeout:50000});await page.evaluate(()=>document.fonts.ready);
+ await button('Sign In').tap();await by('phone-number').fill('9000000005');await button('Send OTP').tap();
+ await by('otp-code').fill('024681');await button('Verify').tap();await by('market-profile').tap();await by('profile-avatar').waitFor();
+ const url=page.url();
+ const tape=[],cdp=process.env.PROFILE_VIDEO==='1'?await context.newCDPSession(page):null;
+ if(cdp){
+  cdp.on('Page.screencastFrame',f=>{tape.push([f.data,f.metadata.timestamp]);void cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{});});
+  await cdp.send('Page.startScreencast',{format:'jpeg',quality:88,maxWidth:520,maxHeight:1125});
+ }
+ const open=async name=>{
+  await by('profile-'+name).tap();await by('profile-panel-'+name).waitFor();
+  const box=await by('app-bottom-sheet').boundingBox();
+  assert.ok(box&&box.x>=0&&box.x+box.width<=width+1&&box.y>=0&&box.y+box.height<=height+1);
+  assert.equal(await by('app-bottom-sheet').count(),1);
+  assert.equal(page.url(),url);
+ };
+ const close=async()=>{await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});};
+ await open('language');await radio('தமிழ்').tap();
+ assert.equal(await radio('தமிழ்').getAttribute('aria-checked'),'true');
+ await capture('E01-language');await close();
+ assert.match(await by('profile-language').textContent(),/English/);
+ await open('language');
+ const english=radio('English');await english.focus();await page.keyboard.press('ArrowDown');
+ assert.equal(await radio('தமிழ்').getAttribute('aria-checked'),'true');
+ await button('Apply').tap();
+ assert.match(await by('profile-language').textContent(),/தமிழ்/);
+ await open('language');await radio('हिन्दी').tap();await button('பயன்படுத்து').tap();
+ assert.match(await by('profile-language').textContent(),/हिन्दी/);
+ await open('language');await radio('English').tap();await button('लागू करें').tap();
+ await open('mode');await radio('Both').tap();await capture('E02-mode');await button('Apply').tap();
+ assert.match(await by('profile-mode').textContent(),/Both/);
+ assert.match(await by('profile-phone').textContent(),/0005/);
+ await open('mode');assert.equal(await radio('Both').getAttribute('aria-checked'),'true');await close();
+ await open('notifications');assert.equal(await page.getByRole('switch').count(),4);
+ assert.match(await by('profile-panel-notifications').textContent(),/can’t be turned off here/);
+ await by('profile-notification-trading').tap();await by('profile-notification-optional').tap();
+ await capture('E03-notifications');await close();
+ await by('onboarding-back').tap();await by('market-profile').tap();
+ await open('notifications');
+ assert.equal(await page.getByRole('switch',{name:'Trading updates',exact:true}).isChecked(),false);
+ assert.equal(await page.getByRole('switch',{name:'Optional messages',exact:true}).isChecked(),true);
+ await close();
+ await open('permissions');
+ assert.match(await by('profile-panel-permissions').textContent(),/Location.*Device notifications.*Photos/);
+ assert.equal(await button('Open device settings').count(),0);
+ assert.match(await by('profile-panel-permissions').textContent(),/site’s permissions in your browser/);
+ await capture('E04-permissions');
+ await context.grantPermissions(['geolocation']);
+ await by('profile-panel-permissions').getByText('Allowed',{exact:true}).waitFor();
+ await page.keyboard.press('Escape');await by('app-bottom-sheet').waitFor({state:'hidden'});
+ await open('about');
+ assert.match(await by('profile-panel-about').textContent(),/0\.1\.0/);
+ const attribution=page.getByRole('link',{name:'© OpenStreetMap',exact:true});
+ assert.equal(await attribution.getAttribute('href'),'https://www.openstreetmap.org/copyright');
+ assert.equal(await page.getByRole('link',{name:'Manrope',exact:true}).count(),1);
+ await capture('E05-about');await close();
+ assert.equal(await page.getByText('Appearance',{exact:true}).count(),0);
+ if(cdp){await cdp.send('Page.stopScreencast');await writeFile(resolve(out,'walkthrough-tape.json'),JSON.stringify(tape));}
+ assert.deepEqual(errors,[]);
+ console.log('PASS',width,height,'language Apply/cancel and keyboard, role persistence, local notification settings, browser permissions, About and attribution');
+}finally{await browser.close();}

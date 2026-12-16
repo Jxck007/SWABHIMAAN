@@ -1,0 +1,28 @@
+import type { Locale } from '../onboarding/copy';
+
+export const rewardCopy = {
+  en: {
+    newReward: 'New reward', showRewards: 'Go to rewards',
+    eyebrow: 'FIRST BID REWARD', surprise: 'Your first reward', opening: 'Opening your reward…',
+    open: 'Open mystery box', close: 'Close', voucher: 'ONE-TIME VOUCHER',
+    first: 'First bid free', unlockTerms: 'Unlock one seller contact on one bid.', save: 'Save to Profile', profile: 'Profile', rewards: 'Rewards', available: 'Available', used: 'Used', empty: 'No vouchers yet.',
+    contact: 'One free contact', terms: 'Use it on one bid.', done: 'Got it',
+    titleFont: 'Manrope700', bodyFont: 'NotoSans400',
+  },
+  ta: {
+    newReward: 'புதிய பரிசு', showRewards: 'பரிசுகளைப் பார்க்கவும்',
+    eyebrow: 'முதல் ஏலப் பரிசு', surprise: 'உங்கள் முதல் பரிசு', opening: 'உங்கள் பரிசு திறக்கப்படுகிறது…',
+    open: 'பரிசுப் பெட்டியைத் திற', close: 'மூடு', voucher: 'ஒருமுறை சலுகை',
+    first: 'முதல் ஏலம் இலவசம்', unlockTerms: 'ஓர் ஏலத்தில் விற்பனையாளரின் தொடர்பைத் திறக்கலாம்.', save: 'சுயவிவரத்தில் சேமி', profile: 'சுயவிவரம்', rewards: 'பரிசுகள்', available: 'பயன்படுத்தலாம்', used: 'பயன்படுத்தப்பட்டது', empty: 'இதுவரை சலுகைகள் இல்லை.',
+    contact: 'ஒரு இலவசத் தொடர்பு', terms: 'ஒரு ஏலத்திற்குப் பயன்படுத்தலாம்.', done: 'புரிந்தது',
+    titleFont: 'NotoTamil700', bodyFont: 'NotoTamil400',
+  },
+  hi: {
+    newReward: 'नया इनाम', showRewards: 'इनाम देखें',
+    eyebrow: 'पहली बोली का इनाम', surprise: 'आपका पहला इनाम', opening: 'आपका इनाम खुल रहा है…',
+    open: 'इनाम का डिब्बा खोलें', close: 'बंद करें', voucher: 'एक बार का वाउचर',
+    first: 'पहली बोली मुफ़्त', unlockTerms: 'एक बोली पर विक्रेता का संपर्क खोलें।', save: 'प्रोफ़ाइल में सहेजें', profile: 'प्रोफ़ाइल', rewards: 'इनाम', available: 'उपलब्ध', used: 'इस्तेमाल हुआ', empty: 'अभी कोई वाउचर नहीं है।',
+    contact: 'एक मुफ़्त संपर्क', terms: 'इसे एक बोली पर इस्तेमाल करें।', done: 'समझ गया',
+    titleFont: 'NotoDevanagari700', bodyFont: 'NotoDevanagari400',
+  },
+} satisfies Record<Locale, Record<string, string>>;

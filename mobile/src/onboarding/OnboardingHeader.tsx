@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { BrandWordmark } from '../brand/BrandWordmark';
+import { colors, radius } from '../ui/tokens';
+import type { Locale } from './copy';
+
+export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=false }: {
+  locale: Locale; backLabel: string; onBack: () => void; focusOnlyKeyboard?:boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.header} testID="onboarding-header">
+      <BrandWordmark testID="onboarding-brand" />
+      <Pressable accessibilityRole="button" accessibilityLabel={backLabel} accessibilityLanguage={locale}
+        testID="onboarding-back" onPress={onBack} onFocus={event => setFocused(!focusOnlyKeyboard || Platform.OS!=='web' || !!(event.target as unknown as HTMLElement)?.matches?.(':focus-visible'))} onBlur={() => setFocused(false)}
+        style={[styles.back, focused && styles.focused]}>
+        {/* The path is geometric, so there is no font baseline or glyph padding to offset. */}
+        <View aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={styles.arrow} testID="back-arrow-visible">
+          <View style={styles.shaft} />
+          <View style={[styles.diagonal, styles.up]} />
+          <View style={[styles.diagonal, styles.down]} />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+const stroke = { position: 'absolute', backgroundColor: colors.primary, height: 2, borderRadius: 1 } as const;
+const styles = StyleSheet.create({
+  header: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  back: { position: 'absolute', left: 0, width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
+  focused: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
+  arrow: { width: 20, height: 20 },
+  shaft: { ...stroke, width: 15, left: 2.5, top: 9 },
+  diagonal: { ...stroke, width: 8, left: 1.4 },
+  up: { top: 6.3, transform: [{ rotate: '-45deg' }] },
+  down: { top: 11.7, transform: [{ rotate: '45deg' }] },
+});
