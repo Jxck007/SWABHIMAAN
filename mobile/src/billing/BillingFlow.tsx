@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
+import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { billingCopy, billingLocale } from './copy';
 import { PricingCards } from './PricingCards';
@@ -25,6 +26,7 @@ type Props={locale:Locale;entry:'pricing'|'recharge';wallet:WalletBalance;active
 export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controller,shortfall}:Props) {
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
+  const reducedMotion=useReducedMotion();
   const [stage,setStage]=useState<Stage>(entry);
   const [termsFrom,setTermsFrom]=useState<Stage>(entry);
   const [reviewFrom,setReviewFrom]=useState<'pricing'|'recharge'>(entry);
@@ -105,13 +107,29 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const status=payment.status;
   const outcomeTitle=({
     ready:payment.issue==='quoteChanged'?c.quoteChanged:c.paymentOff,
-    creatingOrder:c.creatingOrder,paymentOpened:c.paymentOpened,processing:c.pending,
+    creatingOrder:c.creatingOrder,paymentOpened:c.paymentOpened,processing:c.checking,
     successful:outcomeKind==='wallet'?c.successfulWallet:c.successfulMonthly,
-    failed:c.failed,cancelled:c.cancelled,pending:c.pending,expired:c.expired,unknown:c.unknown,refunded:c.refunded,
+    failed:c.failed,cancelled:unresolved?c.pending:c.cancelled,pending:c.pending,expired:c.expired,unknown:c.unknown,refunded:c.refunded,
   })[status];
-  const title=stage==='pricing'?c.plans:stage==='recharge'?c.recharge:stage==='terms'?c.terms:c.review;
+  const title=stage==='pricing'?c.plans:stage==='recharge'?c.recharge:stage==='terms'?c.terms:stage==='outcome'?c.statusTitle:c.review;
+  const canRetry=stage==='outcome'&&status==='failed'&&payment.retrySafe;
+  const statusMark=status==='successful'?'✓':status==='failed'?'!':status==='cancelled'&&!unresolved?'−':unresolved?'◷':null;
+  const needsBack=stage==='outcome'&&canRetry;
+  const backToReview=()=>setStage('review');
+  const amountConfirmed=outcome?.confirmedAmountPaise;
+  const note=status==='refunded'?c.refundedBody:status==='cancelled'&&outcome?.noPayment?c.cancelledBody:
+    unresolved&&!inProgress?c.pendingBody:status==='expired'?c.expiredBody:status==='failed'?c.failureBody:null;
+  const outcomeActions=stage!=='outcome'||inProgress?null:unresolved?<View style={s.actions}>
+    <PrimaryButton label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>
+    <SecondaryButton label={c.later} onPress={back} {...actionProps}/>
+  </View>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
+    :<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:status==='expired'||status==='ready'?c.goToReview:c.back}
+      onPress={status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.56:0.65;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
+    fullScreen={stage==='review'||stage==='outcome'} hideHeaderAction={stage==='outcome'&&!needsBack}
+    footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
+      label={dev?c.previewPay:c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:outcomeActions}
     lockPassiveDismiss={stage!=='pricing'} pricing={stage==='pricing'?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>
@@ -168,32 +186,25 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
         <Text style={[s.link,strong]}>{c.terms}</Text>
       </Pressable>
       {!quote&&<Text style={[s.body,regular]}>{activeMonthly&&kind==='monthly'?c.alreadyActive:c.paymentOff}</Text>}
-      <PrimaryButton testID="billing-pay" label={quote&&dev?c.previewPay:c.pay} disabled={!quote||!controller.enabled||unresolved}
-        onPress={()=>void run()} {...actionProps}/>
     </View>}
-    {stage==='outcome'&&<View testID="billing-outcome" style={s.stack} accessibilityLiveRegion="polite">
+    {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
-      <View style={s.resultRow}>
-        {(status==='cancelled'||status==='failed')&&<View aria-hidden style={s.stopBadge}>
-          <Text aria-hidden style={[s.stopMark,strong]}>{status==='cancelled'?'−':'!'}</Text>
-        </View>}
+      <View style={s.resultIntro}>
+        {inProgress?(reducedMotion?<Text aria-hidden style={[s.statusMark,strong]}>···</Text>:<ActivityIndicator accessibilityElementsHidden importantForAccessibility="no" color={colors.primary} size="small"/>)
+          :statusMark&&<View testID="billing-status-symbol" aria-hidden style={[s.statusBadge,status==='failed'||status==='cancelled'?s.stopBadge:unresolved&&s.waitBadge]}>
+            <Text aria-hidden style={[s.statusMark,strong,(status==='failed'||status==='cancelled')&&s.resultError]}>{statusMark}</Text>
+          </View>}
         <Text accessibilityRole="header" style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
+        {!!note&&<Text style={[s.body,regular]}>{note}</Text>}
       </View>
-      {status==='successful'&&outcome&&<>
-        {outcome.confirmedAmountPaise!=null&&line(c.total,money(outcome.confirmedAmountPaise))}
-        {outcome.walletCreditedPaise!=null&&line(c.credited,money(outcome.walletCreditedPaise))}
+      {status==='successful'&&outcome&&<View>
+        {outcome.walletCreditedPaise!=null
+          ?line(c.credited,money(outcome.walletCreditedPaise))
+          :amountConfirmed!=null&&line(c.total,money(amountConfirmed))}
         {outcome.walletBalancePaise!=null&&line(c.available,money(outcome.walletBalancePaise))}
         {outcome.membershipExpiresAt&&line(c.expiry,fmt(outcome.membershipExpiresAt))}
-      </>}
+      </View>}
       {outcome?.reference&&line(c.reference,outcome.reference)}
-      {(status==='cancelled'||status==='failed'||status==='expired'||status==='unknown'||status==='pending'||status==='processing'||status==='refunded')&&
-        <Text style={[s.body,regular]}>{status==='refunded'?c.refundedBody:status==='cancelled'&&outcome?.noPayment?c.cancelledBody:
-          unresolved?c.pendingBody:status==='expired'?c.expiredBody:c.failureBody}</Text>}
-      {unresolved&&!inProgress&&<PrimaryButton label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>}
-      {!inProgress&&<SecondaryButton label={status==='successful'||status==='refunded'?c.done:unresolved?c.later:c.back}
-        onPress={back} {...actionProps}/>}
-      {payment.retrySafe&&hasTrackedPayment&&status!=='ready'&&<ActionButton variant={status==='failed'?'danger':'secondary'} label={c.retry}
-        onPress={()=>{void controller.reset().then(()=>setStage('review'));}} {...actionProps}/>}
     </View>}
   </AppBottomSheet>;
 }
@@ -216,9 +227,11 @@ const s=StyleSheet.create({
   presetSelected:{backgroundColor:colors.primary,borderColor:colors.primary},press:{opacity:.78},
   terms:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',paddingRight:space.md},
   link:{fontSize:13,lineHeight:20,color:colors.primary,textDecorationLine:'underline'},
-  resultRow:{flexDirection:'row',alignItems:'center',gap:space.sm},
-  result:{fontSize:22,lineHeight:30,color:colors.primary,flexShrink:1},
+  outcome:{gap:space.lg,paddingTop:space.md},actions:{gap:space.sm},
+  resultIntro:{gap:space.sm,alignItems:'flex-start'},
+  result:{...type.headline,color:colors.primary},
   resultError:{color:colors.danger},
-  stopBadge:{backgroundColor:colors.dangerSoft,borderRadius:radius.control,width:28,height:28,alignItems:'center',justifyContent:'center'},
-  stopMark:{fontSize:18,lineHeight:21,color:colors.danger},
+  statusBadge:{backgroundColor:colors.primarySoft,borderRadius:radius.control,width:52,height:52,alignItems:'center',justifyContent:'center'},
+  stopBadge:{backgroundColor:colors.dangerSoft},waitBadge:{backgroundColor:colors.surface},
+  statusMark:{fontSize:24,lineHeight:30,color:colors.primary},
 });

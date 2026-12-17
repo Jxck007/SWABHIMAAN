@@ -78,9 +78,14 @@ for(const width of widths){
   await by('billing-amount').fill('₹125.50');await by('billing-amount-error').waitFor({state:'hidden'});
   await shot('recharge-custom');await tap('billing-continue');await by('billing-review').waitFor();
   await tap('sheet-back');assert.equal(await by('billing-amount').inputValue(),'125.50');
-  await tap('billing-continue');await shot('payment-review');
+  await tap('billing-continue');await by('billing-review').waitFor();
+  assert.ok((await sheet.boundingBox()).height>=height-1);await shot('payment-review');
   await tap('billing-pay');await by('billing-outcome').waitFor();if(locale==='en')await page.getByText('Wallet recharged',{exact:true}).waitFor();
-  await shot('payment-success');await tap('sheet-back');await by('subscription-sheet').waitFor();
+  await by('billing-status-symbol').waitFor();
+  assert.equal(await by('sheet-back').count(),0);
+  assert.ok((await sheet.boundingBox()).height>=height-1);
+  await shot('payment-success');
+  await by('billing-done').tap();await by('subscription-sheet').waitFor();
   assert.equal(await by('finance-transaction').count(),process.env.BILLING_EXPECT_HISTORY==='1'?1:0);
   await tap('billing-entry');
   await tap('pricing-compare');await by('pricing-comparison').waitFor();
