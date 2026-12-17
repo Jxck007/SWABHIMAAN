@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  createDevelopmentPaymentAdapter, createPaymentController, developmentWalletQuote, formatInr,
+  getBillingConfig, requiresReconciliation, suggestRecharge, validateRecharge,
+} from '../src/billing/domain.ts';
+
+test('release mode does not expose fixtures even when caller requests them', async () => {
+  globalThis.__DEV__ = false;
+  process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
+  assert.equal(getBillingConfig(true).source, 'unavailable');
+  assert.equal(createDevelopmentPaymentAdapter(), null);
+  assert.equal(developmentWalletQuote(5000), null);
+  const disabled = createPaymentController(null);
+  assert.equal(disabled.enabled, false);
+});
+
+const enablePreview = () => {
+  globalThis.__DEV__ = true;
+  process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
+};
+
+test('require explicit development preview; clearly scoped V3 fixtures and no invented cap', () => {
+  enablePreview();
+  delete process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW;
+  assert.equal(getBillingConfig(true).source, 'unavailable');
+  enablePreview();
+  assert.deepEqual(getBillingConfig().suggestedRechargePaise, [5_000, 10_000, 20_000]);
+  assert.equal(getBillingConfig().monthlyAmountPaise, 65_000);
+  assert.equal(getBillingConfig().maximumRechargePaise, null);
+});
+
+test('validate integer paise, localization, grouped paste and limits', () => {
+  enablePreview();
+  const config = getBillingConfig();
+  const valid = (raw, paise) => assert.deepEqual(validateRecharge(raw, config), { ok: true, paise });
+  valid('₹ ५०.५०', 5_050);
+  valid('௫௦.௦௫', 5_005);
+  valid('５０', 5_000);
+  valid('INR 1,25,000.01', 12_500_001);
+  valid('1,250,000', 125_000_000);
+  for (const [raw, error] of [
+    ['', 'empty'], ['₹', 'empty'], ['0', 'belowMinimum'], ['49.99', 'belowMinimum'],
+    ['-50', 'negative'], ['−50', 'negative'], ['50.001', 'precision'], ['50e3', 'invalid'],
+    ['5 0', 'invalid'], ['5,0', 'invalid'], ['.50', 'invalid'], ['90071992547409.92', 'tooLarge'],
+  ]) assert.deepEqual(validateRecharge(raw, config), { ok: false, error }, raw);
+  assert.deepEqual(validateRecharge('51', { ...config, maximumRechargePaise: 5_000 }), { ok: false, error: 'aboveMaximum' });
+  assert.equal(formatInr(12_500_001), '₹1,25,000.01');
+  assert.equal(formatInr(Number.MAX_SAFE_INTEGER), '₹9,00,71,99,25,47,409.91');
+  assert.throws(() => formatInr(NaN), RangeError);
+});
+
+test('suggest only what covers the verified shortfall and policy minimum', () => {
+  enablePreview();
+  const config = getBillingConfig();
+  assert.equal(suggestRecharge(null, config), null);
+  assert.equal(suggestRecharge({ balancePaise: 0, requiredPaise: 0 }, config), null);
+  assert.equal(suggestRecharge({ balancePaise: 25, requiredPaise: 100 }, { ...config, maximumRechargePaise: 4000 }), null);
+  assert.deepEqual(suggestRecharge({ balancePaise: 2000, requiredPaise: 6000 }, config), {
+    balancePaise: 2000, requiredPaise: 6000, missingPaise: 4000, rechargePaise: 5000, resultingBalancePaise: 7000,
+  });
+  assert.equal(suggestRecharge({ balancePaise: 0, requiredPaise: 8301 }, config).rechargePaise, 8301);
+});
+
+test('mock cases are separate, unresolved attempts cannot retry, late confirmation reconciles', async () => {
+  enablePreview();
+  const quote = developmentWalletQuote(5000);
+  for (const [scenario, status, retrySafe] of [
+    ['successful', 'successful', false], ['failed', 'failed', true], ['cancelled', 'cancelled', true],
+    ['pending', 'pending', false], ['expired', 'expired', true], ['unknown', 'unknown', false],
+    ['refunded', 'refunded', false], ['priceChanged', 'ready', true],
+  ]) {
+    const controller = createPaymentController(createDevelopmentPaymentAdapter(scenario));
+    await controller.start(quote, scenario);
+    assert.equal(controller.getSnapshot().status, status, scenario);
+    assert.equal(controller.getSnapshot().retrySafe, retrySafe, scenario);
+  }
+  const late = createPaymentController(createDevelopmentPaymentAdapter('closedThenSuccessful'));
+  await late.start(quote, 'one');
+  assert.equal(late.getSnapshot().status, 'cancelled');
+  assert.equal(late.getSnapshot().localCancellation, true);
+  assert.equal(requiresReconciliation(late.getSnapshot()), true);
+  await late.start(quote, 'duplicate');
+  assert.equal(late.getSnapshot().attempt.key, 'one');
+  await late.resume();
+  assert.equal(late.getSnapshot().status, 'successful');
+  const confirmed = late.getSnapshot();
+  await late.resume();
+  assert.equal(late.getSnapshot(), confirmed);
+});
+
+test('live needs persistence, and uncertain order creation recovers by idempotency key', async () => {
+  let stored = null;
+  let opened = 0;
+  let created = 0;
+  let recovered = false;
+  const quote = {
+    id: 'test-quote', kind: 'wallet', basePaise: 5000, chargesPaise: 100, totalPaise: 5100, source: 'server',
+  };
+  const persistence = {
+    load: async () => stored,
+    save: async (attempt) => { stored = attempt; },
+    clear: async () => { stored = null; },
+  };
+  const adapter = {
+    mode: 'live',
+    async createOrder() { created++; throw new Error('Connection dropped after sending'); },
+    async open() { opened++; return 'returned'; },
+    async reconcile(attempt) {
+      if (!recovered || attempt.key !== 'one') return null;
+      return { status: 'successful', revision: 1, orderId: 'order', confirmedAmountPaise: 5100,
+        walletCreditedPaise: 5000, walletBalancePaise: 5000 };
+    },
+  };
+  assert.equal(createPaymentController(adapter).enabled, false);
+  const original = createPaymentController(adapter, persistence);
+  const first = original.start(quote, 'one');
+  assert.equal(original.start(quote, 'two'), first);
+  await first;
+  assert.equal(original.getSnapshot().status, 'unknown');
+  assert.equal(created, 1);
+  assert.equal(opened, 0);
+
+  recovered = true;
+  const restarted = createPaymentController(adapter, persistence);
+  await restarted.start(quote, 'new-key');
+  assert.equal(created, 1);
+  assert.equal(restarted.getSnapshot().status, 'successful');
+  assert.equal(restarted.getSnapshot().attempt.key, 'one');
+  await restarted.acknowledge();
+  assert.equal(stored, null);
+});
+
+test('authoritative mismatch, missing wallet credit, and stale events do not grant success', async () => {
+  const quote = {
+    id: 'test-quote', kind: 'wallet', basePaise: 5000, chargesPaise: 100, totalPaise: 5100, source: 'server',
+  };
+  const outcomes = [
+    { status: 'successful', revision: 1, orderId: 'wrong', confirmedAmountPaise: 5100 },
+    { status: 'successful', revision: 2, orderId: 'one', confirmedAmountPaise: 5000 },
+    { status: 'pending', revision: 3, orderId: 'one' },
+    { status: 'successful', revision: 4, orderId: 'one', confirmedAmountPaise: 5100 },
+    { status: 'successful', revision: 5, orderId: 'one', confirmedAmountPaise: 5100, walletCreditedPaise: 5000, walletBalancePaise: 5000 },
+    { status: 'cancelled', revision: 3, orderId: 'one', noPayment: true, retrySafe: true },
+    { status: 'refunded', revision: 6, orderId: 'one' },
+  ];
+  const controller = createPaymentController({
+    mode: 'live', createOrder: async () => ({ state: 'created', order: { orderId: 'one' } }),
+    open: async () => 'returned', reconcile: async () => outcomes.shift() ?? null,
+  }, { load: async () => null, save: async () => {}, clear: async () => {} });
+  await controller.start(quote, 'one');
+  assert.equal(controller.getSnapshot().status, 'unknown');
+  for (const status of ['unknown', 'pending', 'pending', 'successful', 'successful', 'refunded']) {
+    await controller.resume();
+    assert.equal(controller.getSnapshot().status, status);
+  }
+});

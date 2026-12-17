@@ -13,6 +13,6 @@
 ## Before a production release
 
 - Connect live authentication, business verification and account data. Until then, the phone stays read-only and the test-only verification provider stays disabled in production.
-- Connect live subscription/wallet data and agree supported payment actions. No billing or balance-changing actions are exposed in Settings.
+- Connect live subscription/wallet data and agree supported payment actions. Plans & pricing is informational in release builds. Recharge and payment simulation require an explicit development preview; live payment is disabled. See [billing integration](BILLING-INTEGRATION.md).
 - Verify notification delivery and OS permission behavior on physical devices. Map data attribution must remain visible.
 - Keep account deletion out of this layout until placement and the real deletion flow are agreed.

@@ -1,0 +1,376 @@
+/** Checkout domain only. No provider SDK or client-side entitlement mutation. */
+declare const __DEV__: boolean;
+
+export type PaymentKind = 'monthly' | 'wallet';
+export type Renewal = 'oneTime' | 'automatic';
+export type BillingConfig = Readonly<{
+  source: 'unavailable' | 'development' | 'approved';
+  monthlyAmountPaise: number | null;
+  minimumRechargePaise: number | null;
+  suggestedRechargePaise: readonly number[];
+  maximumRechargePaise: number | null;
+}>;
+
+const unavailableConfig: BillingConfig = Object.freeze({
+  source: 'unavailable',
+  monthlyAmountPaise: null,
+  minimumRechargePaise: null,
+  suggestedRechargePaise: Object.freeze([]),
+  maximumRechargePaise: null,
+});
+const developmentConfig: BillingConfig = Object.freeze({
+  source: 'development',
+  monthlyAmountPaise: 65_000, // V3 concept fixture; not an approved commercial price.
+  minimumRechargePaise: 5_000,
+  suggestedRechargePaise: Object.freeze([5_000, 10_000, 20_000]),
+  maximumRechargePaise: null, // Never infer a policy/provider cap.
+});
+
+export function isDevelopmentBillingAvailable() {
+  return typeof __DEV__ !== 'undefined' && __DEV__ === true &&
+    process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+}
+
+/** Release builds have no fixture or live config; an approved backend must supply one. */
+export function getBillingConfig(development = isDevelopmentBillingAvailable()): BillingConfig {
+  return development && isDevelopmentBillingAvailable() ? developmentConfig : unavailableConfig;
+}
+
+const isPaise = (amount: number): boolean => Number.isSafeInteger(amount) && amount >= 0;
+
+export function formatInr(paise: number, locale = 'en-IN'): string {
+  if (!isPaise(paise)) throw new RangeError('Invalid paise');
+  const fraction = paise % 100;
+  const formatter = new Intl.NumberFormat(locale, {
+    style: 'currency', currency: 'INR', minimumFractionDigits: fraction ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+  const whole = Math.floor(paise / 100);
+  if (!fraction) return formatter.format(whole);
+  const exact = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false }).format(fraction);
+  return formatter.formatToParts(whole).map((part) => part.type === 'fraction' ? exact : part.value).join('');
+}
+
+export type RechargeError = 'empty' | 'negative' | 'invalid' | 'precision' | 'tooLarge' | 'belowMinimum' | 'aboveMaximum' | 'unavailable';
+export type RechargeResult = { ok: true; paise: number } | { ok: false; error: RechargeError };
+
+function normalizeDigits(raw: string) {
+  return raw.replace(/[०-९௦-௯０-９]/g, (digit) =>
+    String(digit.charCodeAt(0) - (digit >= '０' ? 0xff10 : digit >= '௦' ? 0x0be6 : 0x0966)));
+}
+
+/** Understand standard INR pastes, not arbitrary punctuation or scientific notation. */
+export function validateRecharge(raw: string, config: BillingConfig): RechargeResult {
+  const amount = normalizeDigits(raw).trim().replace(/^(?:₹|INR)\s*/i, '');
+  if (!amount) return { ok: false, error: 'empty' };
+  if (/^[-−]/.test(amount)) return { ok: false, error: 'negative' };
+  if (!/^[0-9,]+(?:\.[0-9]*)?$/.test(amount)) return { ok: false, error: 'invalid' };
+  const [whole, fraction = ''] = amount.split('.');
+  if (fraction.length > 2) return { ok: false, error: 'precision' };
+  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3})$/.test(whole))
+    return { ok: false, error: 'invalid' };
+  const paise = Number(whole.replaceAll(',', '')) * 100 + Number(fraction.padEnd(2, '0'));
+  if (!isPaise(paise)) return { ok: false, error: 'tooLarge' };
+  if (config.minimumRechargePaise == null) return { ok: false, error: 'unavailable' };
+  if (paise === 0 || paise < config.minimumRechargePaise) return { ok: false, error: 'belowMinimum' };
+  if (config.maximumRechargePaise != null && paise > config.maximumRechargePaise)
+    return { ok: false, error: 'aboveMaximum' };
+  return { ok: true, paise };
+}
+
+export type WalletShortfall = Readonly<{ balancePaise: number; requiredPaise: number }>;
+export type RechargeSuggestion = WalletShortfall & Readonly<{
+  missingPaise: number; rechargePaise: number; resultingBalancePaise: number;
+}>;
+
+/** Call only with a confirmed balance and a verified required amount. Never starts checkout. */
+export function suggestRecharge(context: WalletShortfall | null, config: BillingConfig): RechargeSuggestion | null {
+  if (!context || config.minimumRechargePaise == null || !isPaise(context.balancePaise) ||
+      !isPaise(context.requiredPaise) || context.balancePaise >= context.requiredPaise) return null;
+  const missingPaise = context.requiredPaise - context.balancePaise;
+  const rechargePaise = Math.max(missingPaise, config.minimumRechargePaise);
+  if (config.maximumRechargePaise != null && rechargePaise > config.maximumRechargePaise) return null;
+  const resultingBalancePaise = context.balancePaise + rechargePaise;
+  if (!isPaise(resultingBalancePaise)) return null;
+  return { ...context, missingPaise, rechargePaise, resultingBalancePaise };
+}
+
+export type WalletBalance =
+  | { state: 'notEnabled' | 'loading' | 'unavailable' }
+  | { state: 'confirmed'; balancePaise: number };
+export type WalletTransaction = Readonly<{
+  id: string;
+  occurredAt: string;
+  amountPaise: number;
+  status: 'pending' | 'successful' | 'failed' | 'cancelled' | 'refunded';
+  reference?: string;
+}>;
+export type WalletHistory =
+  | { state: 'loading' | 'unavailable' }
+  | { state: 'confirmed'; transactions: readonly WalletTransaction[] };
+
+export type PaymentStatus =
+  | 'ready' | 'creatingOrder' | 'paymentOpened' | 'processing' | 'successful'
+  | 'failed' | 'cancelled' | 'pending' | 'expired' | 'unknown' | 'refunded';
+type ConfirmedStatus = 'processing' | 'successful' | 'failed' | 'cancelled' | 'pending' | 'expired' | 'refunded';
+
+export type PaymentQuote = Readonly<{
+  id: string;
+  kind: PaymentKind;
+  basePaise: number;
+  chargesPaise: number;
+  totalPaise: number;
+  source: 'development' | 'server';
+  expiresAt?: string;
+  validity?: string;
+  renewal?: Renewal;
+  termsVersion?: string;
+}>;
+
+export function developmentWalletQuote(amountPaise: number): PaymentQuote | null {
+  if (!isDevelopmentBillingAvailable() || !isPaise(amountPaise) || amountPaise < developmentConfig.minimumRechargePaise!)
+    return null;
+  return {
+    id: 'development-wallet-' + amountPaise, kind: 'wallet', source: 'development',
+    basePaise: amountPaise, chargesPaise: 0, totalPaise: amountPaise,
+  };
+}
+
+export function developmentMonthlyQuote(): PaymentQuote | null {
+  if (!isDevelopmentBillingAvailable() || developmentConfig.monthlyAmountPaise == null) return null;
+  const amount=developmentConfig.monthlyAmountPaise;
+  return { id:'development-monthly-'+amount,kind:'monthly',source:'development',
+    basePaise:amount,chargesPaise:0,totalPaise:amount,renewal:'oneTime' };
+}
+
+export type PaymentOutcome = Readonly<{
+  orderId: string;
+  revision: number;
+  status: ConfirmedStatus;
+  retrySafe?: boolean;
+  noPayment?: boolean;
+  reference?: string;
+  confirmedAmountPaise?: number;
+  walletCreditedPaise?: number;
+  walletBalancePaise?: number;
+  membershipExpiresAt?: string;
+  failureCode?: 'provider' | 'declined' | 'priceChanged' | 'alreadyActive' | 'notAvailable';
+}>;
+export type PaymentOrder = Readonly<{ orderId: string }>;
+export type PaymentAttempt = Readonly<{ key: string; quote: PaymentQuote; orderId?: string }>;
+export type PaymentSnapshot = Readonly<{
+  status: PaymentStatus;
+  attempt?: PaymentAttempt;
+  outcome?: PaymentOutcome;
+  retrySafe: boolean;
+  localCancellation?: boolean;
+  issue?: 'unavailable' | 'quoteChanged' | 'offline' | 'unknown' | 'persistence';
+}>;
+export type OrderCreation =
+  | { state: 'created'; order: PaymentOrder }
+  | { state: 'rejected'; reason: 'quoteChanged' | 'unavailable' };
+
+export interface PaymentAdapter {
+  readonly mode: 'development' | 'live';
+  /** Live adapter must use a backend, binding idempotency key to account and quote. */
+  createOrder(quote: PaymentQuote, idempotencyKey: string): Promise<OrderCreation>;
+  /** UI-only hint. A provider return or local close never proves payment or no payment. */
+  open(order: PaymentOrder): Promise<'returned' | 'closed'>;
+  /** Must resolve the persisted attempt by key even if creation timed out before receiving orderId. */
+  reconcile(attempt: PaymentAttempt): Promise<PaymentOutcome | null>;
+}
+export interface PaymentPersistence {
+  load(): Promise<PaymentAttempt | null>;
+  save(attempt: PaymentAttempt): Promise<void>;
+  clear(attempt: PaymentAttempt): Promise<void>;
+}
+const initial: PaymentSnapshot = Object.freeze({ status: 'ready', retrySafe: true });
+export function requiresReconciliation(state: PaymentSnapshot): boolean {
+  return !state.retrySafe && state.status !== 'successful' && state.status !== 'refunded';
+}
+
+/** Adapter is unconnected in production today. There is deliberately no default live or mock adapter. */
+export function createPaymentController(adapter: PaymentAdapter | null, persistence?: PaymentPersistence) {
+  let state = initial;
+  let running: Promise<void> | undefined;
+  const listeners = new Set<() => void>();
+  const usable = !!adapter && (adapter.mode === 'development' ? isDevelopmentBillingAvailable() : !!persistence);
+
+  const update = (next: PaymentSnapshot) => {
+    state = next;
+    listeners.forEach((listener) => listener());
+  };
+  const run = (action: () => Promise<void>) => {
+    if (running) return running;
+    const pending = Promise.resolve().then(action);
+    running = pending;
+    void pending.then(() => { running = undefined; }, () => { running = undefined; });
+    return pending;
+  };
+  const applyOutcome = (attempt: PaymentAttempt, outcome: PaymentOutcome | null) => {
+    if (!outcome || (attempt.orderId && outcome.orderId !== attempt.orderId) || !outcome.orderId ||
+      !Number.isSafeInteger(outcome.revision) || outcome.revision < 0) return false;
+    const previous = state.outcome;
+    if (previous && (previous.orderId !== outcome.orderId || outcome.revision <= previous.revision)) return false;
+    if (previous?.status === 'refunded' && outcome.status !== 'refunded') return false;
+    if (previous?.status === 'successful' && outcome.status !== 'successful' && outcome.status !== 'refunded') return false;
+    if (outcome.status === 'successful') {
+      if (outcome.confirmedAmountPaise !== attempt.quote.totalPaise) return false;
+      if (attempt.quote.source === 'server') {
+        const walletReady = outcome.walletCreditedPaise === attempt.quote.basePaise &&
+          typeof outcome.walletBalancePaise === 'number' && isPaise(outcome.walletBalancePaise);
+        const membershipReady = Boolean(outcome.membershipExpiresAt) &&
+          Number.isFinite(Date.parse(outcome.membershipExpiresAt ?? ''));
+        if (attempt.quote.kind === 'wallet' ? !walletReady : !membershipReady) return false;
+      }
+    }
+    const retrySafe = outcome.retrySafe === true && Boolean(outcome.noPayment) &&
+      ['failed', 'cancelled', 'expired'].includes(outcome.status);
+    update({ status: outcome.status, attempt: { ...attempt, orderId: outcome.orderId }, outcome, retrySafe });
+    return true;
+  };
+  async function reconcile(attempt: PaymentAttempt, closed = false) {
+    try {
+      if (applyOutcome(attempt, (await adapter?.reconcile(attempt)) ?? null)) return;
+    } catch {
+      // A failed status query is not evidence of a failed payment.
+    }
+    if (state.outcome) return; // Never replace known newer status with an older response or timeout.
+    update({
+      status: closed ? 'cancelled' : 'unknown', attempt, retrySafe: false,
+      localCancellation: closed || state.localCancellation, issue: 'unknown',
+    });
+  }
+
+  return {
+    enabled: usable,
+    getSnapshot: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    start(quote: PaymentQuote, idempotencyKey: string): Promise<void> {
+      if (running) return running;
+      if (!state.retrySafe) return Promise.resolve();
+      if (!usable || !adapter || (adapter.mode === 'development') !== (quote.source === 'development')) {
+        update({ status: 'ready', retrySafe: true, issue: 'unavailable' });
+        return Promise.resolve();
+      }
+      if (!idempotencyKey || !quote.id || !isPaise(quote.basePaise) || !isPaise(quote.chargesPaise) ||
+          !isPaise(quote.totalPaise) || quote.basePaise + quote.chargesPaise !== quote.totalPaise ||
+          !quote.totalPaise || (quote.expiresAt && !(Date.parse(quote.expiresAt) > Date.now()))) {
+        update({ status: 'ready', retrySafe: true, issue: 'quoteChanged' });
+        return Promise.resolve();
+      }
+      if (state.attempt?.key === idempotencyKey) return Promise.resolve();
+      const attempt: PaymentAttempt = { key: idempotencyKey, quote };
+      return run(async () => {
+        if (persistence) {
+          try {
+            const saved = await persistence.load();
+            if (saved && saved.key !== state.attempt?.key) {
+              await reconcile(saved);
+              return;
+            }
+          } catch {
+            update({ status: 'unknown', retrySafe: false, issue: 'persistence' });
+            return;
+          }
+        }
+        update({ status: 'creatingOrder', attempt, retrySafe: false });
+        try { await persistence?.save(attempt); }
+        catch { update({ status: 'ready', retrySafe: true, issue: 'persistence' }); return; }
+        let known = attempt;
+        try {
+          const result = await adapter.createOrder(quote, idempotencyKey);
+          if (result.state === 'rejected') {
+            try { await persistence?.clear(attempt); }
+            catch { update({ status: 'unknown', attempt, retrySafe: false, issue: 'persistence' }); return; }
+            update({ status: 'ready', retrySafe: true, issue: result.reason });
+            return;
+          }
+          if (!result.order.orderId) throw new Error('Missing order ID');
+          known = { ...attempt, orderId: result.order.orderId };
+          await persistence?.save(known);
+          update({ status: 'paymentOpened', attempt: known, retrySafe: false });
+          const callback = await adapter.open(result.order);
+          if (callback !== 'closed') update({ status: 'processing', attempt: known, retrySafe: false });
+          await reconcile(known, callback === 'closed');
+        } catch {
+          await reconcile(known);
+        }
+      });
+    },
+    resume(): Promise<void> {
+      if (!usable) return Promise.resolve();
+      return run(async () => {
+        let attempt = state.attempt;
+        if (!attempt && persistence) {
+          try { attempt = (await persistence.load()) ?? undefined; }
+          catch { update({ status: 'unknown', retrySafe: false, issue: 'persistence' }); return; }
+        }
+        if (attempt) await reconcile(attempt, state.localCancellation);
+      });
+    },
+    /** UI may navigate back while pending, but must not clear the tracked payment. */
+    reset(): Promise<void> {
+      if (running || !state.retrySafe) return Promise.resolve();
+      return run(async () => {
+        try { if (state.attempt) await persistence?.clear(state.attempt); }
+        catch { update({ ...state, retrySafe: false, issue: 'persistence' }); return; }
+        update(initial);
+      });
+    },
+    /** Success/refund can be dismissed only after the caller refreshes backend projections. */
+    acknowledge(): Promise<void> {
+      if (running || (state.status !== 'successful' && state.status !== 'refunded')) return Promise.resolve();
+      return run(async () => {
+        try { if (state.attempt) await persistence?.clear(state.attempt); }
+        catch { return; }
+        update(initial);
+      });
+    },
+  };
+}
+
+export type DevelopmentScenario =
+  | 'successful' | 'failed' | 'cancelled' | 'pending' | 'expired' | 'unknown'
+  | 'refunded' | 'closedThenSuccessful' | 'priceChanged';
+
+/** Never use this adapter to mutate the app's wallet, ledger, or membership. */
+export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario = 'successful'): PaymentAdapter | null {
+  if (!isDevelopmentBillingAvailable()) return null;
+  const orders = new Map<string, PaymentAttempt>();
+  const checks = new Map<string, number>();
+  return {
+    mode: 'development',
+    async createOrder(quote, key) {
+      if (quote.source !== 'development') return { state: 'rejected', reason: 'unavailable' };
+      if (scenario === 'priceChanged') return { state: 'rejected', reason: 'quoteChanged' };
+      const orderId = 'DEV-' + key;
+      if (!orders.has(key)) orders.set(key, { key, quote, orderId });
+      return { state: 'created', order: { orderId } };
+    },
+    async open() {
+      return scenario === 'cancelled' || scenario === 'closedThenSuccessful' ? 'closed' : 'returned';
+    },
+    async reconcile(attempt) {
+      const order = orders.get(attempt.key);
+      if (!order?.orderId || scenario === 'unknown' || scenario === 'priceChanged') return null;
+      const check = (checks.get(order.key) ?? 0) + 1;
+      checks.set(order.key, check);
+      if (scenario === 'closedThenSuccessful' && check === 1) return null;
+      const status = scenario === 'closedThenSuccessful' ? 'successful' : scenario;
+      const noPayment = status === 'failed' || status === 'expired' || status === 'cancelled';
+      return {
+        orderId: order.orderId, revision: 1, status, noPayment, retrySafe: noPayment,
+        reference: order.orderId,
+        failureCode: status === 'failed' ? 'declined' : undefined,
+        confirmedAmountPaise: status === 'successful' ? order.quote.totalPaise : undefined,
+        membershipExpiresAt: status === 'successful' && order.quote.kind === 'monthly'
+          ? new Date(Date.now()+30*24*60*60*1000).toISOString() : undefined,
+        walletCreditedPaise: status === 'successful' && order.quote.kind === 'wallet' ? order.quote.basePaise : undefined,
+      };
+    },
+  };
+}

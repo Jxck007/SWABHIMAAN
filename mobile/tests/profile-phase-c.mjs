@@ -71,7 +71,7 @@ try{
   assert.match(rows[2],/Contact unlock.*-₹75/);assert.match(rows[3],/Successful/);
  }else assert.equal(await by('finance-empty-history').count(),1);
  assert.equal(await by('wallet-membership-note').count(),['both','financial-history','membership'].includes(fixture)?1:0);
- assert.equal(await button('Recharge').count(),0);
+ assert.equal(await button('Recharge').count(),process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW==='1'?1:0);
  assert.equal(page.url(),startingURL);
  await capture('C02-wallet-'+fixture+'-'+width);
  if(hasWalletHistory){

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BillingFlow, makeBillingController } from '../billing/BillingFlow';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
 import { useMarketJourney } from '../market/state';
@@ -48,6 +49,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const labels=settingsCopy[locale];
   const [query,setQuery]=useState('');
   const searchRef=useRef<TextInput>(null);
+  const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
+  const [billingController]=useState(makeBillingController);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const accountFocus=useRef<'profile-business-action'|undefined>(undefined);
   useEffect(()=>{onOverlayChange(!!panel);return ()=>onOverlayChange(false);},[panel,onOverlayChange]);
@@ -190,10 +193,16 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     </AppBottomSheet>}
     {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onClose={()=>returnToAccount('profile-business-action')}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
-    {panel==='membership' && <SubscriptionManagementSheet locale={locale} account={account} error={error}
+    {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} account={account} error={error} onPricing={()=>setBilling('pricing')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
-    {panel==='wallet' && <WalletManagementSheet locale={locale} account={account} error={error}
+    {!billing && panel==='wallet' && <WalletManagementSheet locale={locale} account={account} error={error} onPricing={()=>setBilling('recharge')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
+    {billing&&<BillingFlow locale={locale} entry={billing} controller={billingController}
+      activeMonthly={account?.membership.status==='active'} onClose={()=>setBilling(null)}
+      wallet={error?{state:'unavailable'}:!account?{state:'loading'}:account.wallet.enabled
+        ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
+          ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}
+        :{state:'notEnabled'}}/>}
     {panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
       onVerify={onVerify} restoreFocus={accountFocus.current}/>}

@@ -1,4 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { billingCopy } from '../billing/copy';
+import { getBillingConfig } from '../billing/domain';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { SecondaryButton } from '../ui/SecondaryButton';
@@ -13,6 +15,7 @@ type SheetProps = {
   error: boolean;
   onRetry: () => void;
   onClose: () => void;
+  onPricing: () => void;
 };
 const localeTags = {en:'en-IN',ta:'ta-IN',hi:'hi-IN'};
 
@@ -24,11 +27,13 @@ export function WalletManagementSheet(props:SheetProps) {
   return <FinancialSheet {...props} kind="wallet"/>;
 }
 
-function FinancialSheet({locale,account,error,onRetry,onClose,kind}:SheetProps & {kind:'membership'|'wallet'}) {
+function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:SheetProps & {kind:'membership'|'wallet'}) {
   const c=profileCopy[locale], fonts=languageFonts(locale);
   const regular={fontFamily:fonts.regular}, strong={fontFamily:fonts.strong};
   const isWallet=kind==='wallet';
   const title=isWallet?c.wallet:c.subscription;
+  const billing=billingCopy[locale];
+  const showRecharge=isWallet&&getBillingConfig().source==='development';
   const dateFormat=new Intl.DateTimeFormat(localeTags[locale],{dateStyle:'medium',timeZone:'UTC'});
   const moneyFormat=new Intl.NumberFormat(localeTags[locale],{style:'currency',currency:'INR'});
   const date=(value:string)=>dateFormat.format(new Date(value));
@@ -51,7 +56,9 @@ function FinancialSheet({locale,account,error,onRetry,onClose,kind}:SheetProps &
         {isWallet&&wallet ? <View testID="wallet-summary" style={[ui.panel,styles.summary,wallet.enabled&&styles.walletSummary]}>
           {wallet.enabled?<View style={styles.balance}>
             {label(c.balance)}
-            <Text testID="wallet-balance" style={[styles.amount,strong]}>{money(wallet.availablePaise)}</Text>
+            {Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0
+              ?<Text testID="wallet-balance" style={[styles.amount,strong]}>{money(wallet.availablePaise)}</Text>
+              :<Text style={[ui.value,regular]}>{billing.balanceMissing}</Text>}
           </View>:<Text style={[ui.heading,strong]}>{c.walletInactive}</Text>}
           {plan?.status==='active'&&<View style={ui.divider}>
             <Text testID="wallet-membership-note" style={[ui.label,regular]}>{c.covered}</Text>
@@ -72,6 +79,9 @@ function FinancialSheet({locale,account,error,onRetry,onClose,kind}:SheetProps &
             {plan.status==='active'&&label(c.unlimited)}
           </>}
         </View>}
+        {(!isWallet||showRecharge)&&<SecondaryButton testID="billing-entry"
+          label={isWallet?billing.recharge:billing.plans} onPress={onPricing}
+          labelFontFamily={fonts.strong} accessibilityLanguage={locale}/>}
         <View style={styles.history}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.history}</Text>
           {entries.length ? <View style={[ui.panel,styles.ledger]}>
