@@ -5,10 +5,11 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { useReducedMotion } from './useReducedMotion';
 import { colors, space, type } from './tokens';
 
-export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing }: {
+export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false }: {
   locale: Locale; title: string; closeLabel: string; onClose: () => void;
   onShow?: () => void; footer?: ReactNode; expansion?: { expandLabel: string; collapseLabel: string }; children: ReactNode; lockPassiveDismiss?:boolean; backHeader?:boolean;
   pricing?: { expanded:boolean; expand:()=>void; collapse:()=>void; collapseRatio:number };
+  fullScreen?:boolean; hideHeaderAction?:boolean;
 }) {
   const inset = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -98,12 +99,12 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
       <Pressable testID="sheet-backdrop" style={styles.shade} onPress={()=>{if(!lockPassiveDismiss)onClose();}} accessible={false} importantForAccessibility="no"
         focusable={false} tabIndex={-1} aria-hidden />
       <Animated.View testID="app-bottom-sheet" accessibilityViewIsModal aria-modal aria-label={title}
-        style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight}]}>
-        <View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,pricing&&styles.dragHandle]} {...(pricing&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
+        style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:fullScreen?height:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight},fullScreen&&[styles.full,{paddingTop:inset.top}]]}>
+        {!fullScreen&&<View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,pricing&&styles.dragHandle]} {...(pricing&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
           <View style={styles.grab}/>
-        </View>
-        <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&styles.backHeader]}>
-          {backHeader && <Pressable testID="sheet-back" accessibilityRole="button" accessibilityLabel={closeLabel}
+        </View>}
+        <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&!hideHeaderAction&&styles.backHeader,fullScreen&&styles.fullHeader]}>
+          {backHeader && !hideHeaderAction && <Pressable testID="sheet-back" accessibilityRole="button" accessibilityLabel={closeLabel}
             onPress={onClose} onBlur={()=>setBackFocused(false)}
             onFocus={e=>setBackFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))}
             style={({pressed})=>[styles.close,pressed&&styles.backPressed,backFocused&&styles.backFocused]}>
@@ -114,13 +115,13 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
             accessibilityLabel={expanded?expansion.collapseLabel:expansion.expandLabel} onPress={()=>setExpanded(v=>!v)} style={styles.close}>
             <Text aria-hidden style={styles.expandIcon}>{expanded?'↓':'↑'}</Text>
           </Pressable>}
-          {!backHeader && <Pressable testID="sheet-close" accessibilityRole="button" accessibilityLabel={closeLabel}
+          {!backHeader && !hideHeaderAction && <Pressable testID="sheet-close" accessibilityRole="button" accessibilityLabel={closeLabel}
             onPress={onClose} style={styles.close}>
             <Text aria-hidden style={styles.closeIcon}>×</Text>
           </Pressable>}
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
-          style={[styles.scroll,pricing&&styles.pricingScroll]} nestedScrollEnabled>
+          style={[styles.scroll,(pricing||fullScreen)&&styles.pricingScroll]} nestedScrollEnabled>
           {children}
         </ScrollView>
         {!!footer && <View style={styles.footer}>{footer}</View>}
@@ -134,6 +135,8 @@ const styles = StyleSheet.create({
   shade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66'},
   sheet:{backgroundColor:colors.canvas,borderTopLeftRadius:24,borderTopRightRadius:24,width:'100%',maxWidth:650,
     alignSelf:'center',overflow:'hidden'},
+  full:{flex:1,maxWidth:undefined,borderTopLeftRadius:0,borderTopRightRadius:0},
+  fullHeader:{paddingTop:space.sm,paddingBottom:space.sm,borderBottomWidth:1,borderColor:colors.border},
   pricingScroll:{flexGrow:1},
   dragHandle:{height:24,...(Platform.OS==='web'?{touchAction:'none'}:{})} as ViewStyle,
   backHeader:{paddingHorizontal:space.md,gap:space.xs},
