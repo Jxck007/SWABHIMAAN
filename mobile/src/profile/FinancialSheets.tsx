@@ -1,11 +1,12 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
 import { billingCopy } from '../billing/copy';
 import { getBillingConfig } from '../billing/domain';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, space, type } from '../ui/tokens';
-import { type Benefits } from './benefits';
+import { type Benefits, type Transaction } from './benefits';
 import { profileCopy } from './copy';
 import { manageSheet as ui } from './manage-sheet-styles';
 
@@ -28,6 +29,7 @@ export function WalletManagementSheet(props:SheetProps) {
 }
 
 function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:SheetProps & {kind:'membership'|'wallet'}) {
+  const [selected,setSelected]=useState<Transaction|null>(null);
   const c=profileCopy[locale], fonts=languageFonts(locale);
   const regular={fontFamily:fonts.regular}, strong={fontFamily:fonts.strong};
   const isWallet=kind==='wallet';
@@ -46,18 +48,30 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:Sh
   const entries=(account?.transactions??[]).filter(t=>isWallet?t.kind!=='subscription':t.kind==='subscription')
     .sort((a,b)=>b.at.localeCompare(a.at));
 
-  return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose}
-    expansion={{expandLabel:c.expandSheet,collapseLabel:c.collapseSheet}}>
+  const description=(entry:Transaction)=>entry.kind==='recharge'?c.walletTopUp:c[entry.kind];
+  const transactionBadge=(entry:Transaction)=>badge(entry.status==='refunded'?billing.refunded:c[entry.status],
+    entry.status==='successful'||entry.status==='refunded'?'positive':entry.status);
+  return <AppBottomSheet locale={locale} title={selected?description(selected):title} closeLabel={billing.back}
+    onClose={()=>selected?setSelected(null):onClose()} backHeader lockPassiveDismiss={!!selected}>
+    {selected?<View testID="finance-transaction-detail" style={[ui.panel,styles.summary]}>
+      <Text style={[styles.amount,strong]}>{money(selected.amountPaise)}</Text>
+      <View style={styles.detailStatus}>{transactionBadge(selected)}</View>
+      {label(date(selected.at))}
+      {selected.reference&&label(billing.reference+': '+selected.reference)}
+    </View>:
     <View testID={isWallet?'wallet-sheet':'subscription-sheet'} accessibilityLanguage={locale} style={ui.content}>
       {error?<View accessibilityLiveRegion="polite" style={[ui.panel,styles.summary]}>
         <Text style={[ui.sectionTitle,strong]}>{c.failure}</Text>
         <SecondaryButton label={c.retry} onPress={onRetry} labelFontFamily={fonts.strong} accessibilityLanguage={locale}/>
-      </View>:!account?<Text accessibilityLiveRegion="polite" style={[ui.value,regular]}>{c.working}</Text>:<>
+      </View>:!account?<View accessibilityLabel={c.working} accessible style={ui.content}>
+      <View style={[ui.panel,styles.skeletonPanel]}><View style={styles.skeletonLine}/><View style={[styles.skeletonLine,styles.skeletonAmount]}/></View>
+      <View style={[ui.panel,styles.skeletonPanel]}><View style={styles.skeletonLine}/><View style={styles.skeletonLine}/></View>
+    </View>:<>
         {isWallet&&wallet ? <View testID="wallet-summary" style={[ui.panel,styles.summary,wallet.enabled&&styles.walletSummary]}>
           {wallet.enabled?<View style={styles.balance}>
-            {label(c.balance)}
+
             {Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0
-              ?<Text testID="wallet-balance" style={[styles.amount,strong]}>{money(wallet.availablePaise)}</Text>
+              ?<Text testID="wallet-balance" accessibilityLabel={billing.available+': '+money(wallet.availablePaise)} style={[styles.amount,strong]}>{money(wallet.availablePaise)}</Text>
               :<Text style={[ui.value,regular]}>{billing.balanceMissing}</Text>}
           </View>:<Text style={[ui.heading,strong]}>{c.walletInactive}</Text>}
           {plan?.status==='active'&&<View style={ui.divider}>
@@ -77,6 +91,7 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:Sh
               <Text style={[ui.value,strong]}>{date(plan.expires)}</Text>
             </View>}
             {plan.status==='active'&&label(c.unlimited)}
+            {label(billing.renewal+': '+(plan.renewal??billing.unknownRenewal))}
           </>}
         </View>}
         {(!isWallet||showRecharge)&&<SecondaryButton testID="billing-entry"
@@ -85,7 +100,7 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:Sh
         <View style={styles.history}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.history}</Text>
           {entries.length ? <View style={[ui.panel,styles.ledger]}>
-            {entries.map((entry,index)=><View testID="finance-transaction" key={entry.id} style={[styles.transaction,index>0&&styles.separator]}>
+            {entries.map((entry,index)=><Pressable accessibilityRole="button" testID="finance-transaction" key={entry.id} onPress={()=>setSelected(entry)} style={({pressed})=>[styles.transaction,index>0&&styles.separator,pressed&&styles.pressed]}>
               <View style={styles.transactionLabel}>
                 <Text style={[ui.value,strong]}>{entry.kind==='recharge'?c.walletTopUp:c[entry.kind]}</Text>
                 {label(date(entry.at))}
@@ -93,10 +108,10 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:Sh
               <View style={styles.transactionValue}>
                 <Text style={[ui.value,strong,styles.transactionAmount]}>{entry.kind==='recharge'&&entry.amountPaise>0?'+':''}{money(entry.amountPaise)}</Text>
                 <View style={styles.transactionStatus}>
-                  {badge(c[entry.status],entry.status==='successful'?'positive':entry.status)}
+                  {transactionBadge(entry)}
                 </View>
               </View>
-            </View>)}
+            </Pressable>)}
           </View>:<View style={[ui.panel,styles.empty]} testID="finance-empty-history">
             <View aria-hidden style={styles.emptyIcon}>
               <View style={styles.iconLine}/><View style={styles.iconLine}/><View style={[styles.iconLine,{width:8}]}/>
@@ -108,12 +123,17 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind}:Sh
           </View>}
         </View>
       </>}
-    </View>
+    </View>}
   </AppBottomSheet>;
 }
 
 const styles=StyleSheet.create({
   summary:{gap:space.sm},
+  pressed:{opacity:.75},
+  detailStatus:{alignSelf:'flex-start'},
+  skeletonPanel:{gap:space.sm,minHeight:80},
+  skeletonLine:{width:'48%',height:13,borderRadius:8,backgroundColor:colors.border},
+  skeletonAmount:{height:34,width:'55%'},
   summaryTitle:{flex:1,minWidth:112},
   walletSummary:{backgroundColor:'#ECF5F0',borderColor:'#CBDFD2'},
   activeSummary:{backgroundColor:'#F2F7F2',borderColor:'#CBDFD2'},

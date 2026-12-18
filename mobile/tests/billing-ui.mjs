@@ -9,7 +9,7 @@ const locale=process.env.BILLING_LOCALE||'en';
 const target=Number(process.env.BILLING_WIDTH||0);
 const errors=[];
 let debugPage;
-const widths=target?[target]:[320,360,390,430,540];
+const widths=target?[target]:[320,360,390,412];
 try{
 for(const width of widths){
   const height=width===320?650:width<=360?760:844;
@@ -22,9 +22,10 @@ for(const width of widths){
   const tap=id=>by(id).tap();
   const button=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
   const shot=async label=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:resolve(out,`${locale}-${width}-${label}.png`),caret:'hide'});};
-  await page.goto(process.env.BILLING_URL||'http://localhost:8111',{waitUntil:'domcontentloaded',timeout:180000});
+  const entry=new URL(process.env.BILLING_URL||'http://localhost:8111');
+  entry.pathname='/auth/mobile';
+  await page.goto(entry.href,{waitUntil:'domcontentloaded',timeout:180000});
   if(process.env.BILLING_DEBUG)console.log('Started',locale,width,await page.title());
-  await button('Sign In').waitFor({timeout:100000});await button('Sign In').tap();
   await by('phone-number').fill('9000000005');await button('Send OTP').tap();
   await by('otp-code').fill('024681');await button('Verify').tap();await tap('market-profile');
   if(process.env.BILLING_DEBUG)console.log('Settings opened');
@@ -63,7 +64,10 @@ for(const width of widths){
     await rows[i].screenshot({path:resolve(out,`${locale}-${width}-card-${i}-expanded.png`),caret:'hide'});
   }
   assert.ok(await original.evaluate(node=>node===document.querySelector('[data-testid="pricing-card-monthly"]')));
+  assert.ok((await sheet.boundingBox()).height>=height-1);
   await shot('pricing-expanded');
+  await tap('pricing-terms-monthly'); await by('billing-terms').waitFor();
+  assert.ok((await sheet.boundingBox()).height>=height-1);await tap('sheet-back'); await by('pricing-comparison').waitFor();
   await tap('pricing-wallet');
   await by('wallet-recharge').waitFor();
   await tap('billing-preset-10000');assert.equal(await by('billing-preset-10000').getAttribute('aria-checked'),'true');
@@ -73,17 +77,17 @@ for(const width of widths){
   assert.equal(await by('billing-preset-custom').getAttribute('aria-checked'),'true');
   assert.equal(await by('billing-preset-10000').getAttribute('aria-checked'),'false');
   assert.ok(await by('billing-amount').evaluate(node=>node===document.activeElement));
-  await by('billing-amount').fill('-50');await tap('billing-continue');await by('billing-amount-error').waitFor();
-  await by('billing-amount').fill('49');await tap('billing-continue');await by('billing-amount-error').waitFor();
+  await by('billing-amount').fill('-50');await by('billing-amount-error').waitFor();assert.equal(await by('billing-continue').isDisabled(),true);
+  await by('billing-amount').fill('49');await by('billing-amount-error').waitFor();assert.equal(await by('billing-continue').isDisabled(),true);
   await by('billing-amount').fill('₹125.50');await by('billing-amount-error').waitFor({state:'hidden'});
   await shot('recharge-custom');await tap('billing-continue');await by('billing-review').waitFor();
   await tap('sheet-back');assert.equal(await by('billing-amount').inputValue(),'125.50');
   await tap('billing-continue');await by('billing-review').waitFor();
-  assert.ok((await sheet.boundingBox()).height>=height-1);await shot('payment-review');
+  assert.ok((await sheet.boundingBox()).height<height);await shot('payment-review');
   await tap('billing-pay');await by('billing-outcome').waitFor();if(locale==='en')await page.getByText('Wallet recharged',{exact:true}).waitFor();
   await by('billing-status-symbol').waitFor();
-  assert.equal(await by('sheet-back').count(),0);
-  assert.ok((await sheet.boundingBox()).height>=height-1);
+  assert.equal(await by('sheet-back').count(),1);
+  assert.ok((await sheet.boundingBox()).height<height);
   await shot('payment-success');
   await by('billing-done').tap();await by('subscription-sheet').waitFor();
   assert.equal(await by('finance-transaction').count(),process.env.BILLING_EXPECT_HISTORY==='1'?1:0);

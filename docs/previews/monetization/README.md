@@ -1,9 +1,13 @@
-# SWABHIMAAN monetization UI preview (V4)
+# SWABHIMAAN monetization UI review
 
-For review only. From a local checkout, open `docs/previews/monetization/index.html` in a browser. The page uses the repository’s own fonts and the assets in this directory. It is not bundled into the Expo app.
+Open `index.html` with the supplied assets and repository fonts, or use the standalone HTML review file. Start in the half-height pricing drawer; open **Compare plans** (or drag up from the handle) to see the same cards above the comparison. The only full-screen presentations are detailed comparison, Wallet terms and Monthly subscription terms. Choose **Preview screens** to jump to representative states.
 
-- Start at Plans & pricing. Use **Compare plans** or drag the handle to expand.
-- Open **Recharge** and choose ₹50, ₹100, ₹200, or **Custom**. Review and payment outcomes fill the screen. Simulate checkout to see checking and pending; pending can be checked or left without trying to pay again.
-- Direct review states include `index.html?state=7` (wallet success), `?state=20` (pending), `?state=28` (subscription success), `?state=23` (cancelled) and `?state=24` (unsuccessful). These are standalone design studies, not app routes.
+A live flow in the review goes from recharge or subscription → review → checking → pending; **Check status** returns the example confirmed outcome. Other outcomes can be inspected directly. The review uses sample prices, balances, charges, expiration and payment results; it does not call a provider, store credentials, submit a trade, or change real balances or membership.
 
-The displayed prices, balances and results are samples. No provider is opened and no money, wallet balance or membership changes. Browser-only layout and motion studies are not physical-device or payment-sandbox verification. The separate [billing integration handoff](../../../mobile/docs/BILLING-INTEGRATION.md) describes the Expo checkout scaffolding and what is still needed for live billing.
+The payment artwork uses the original 3D poses. A fixed-size ring and an offset status badge remain mounted as the drawer changes status. Runtime deductions, prices, expiry, fees and refund rules remain subject to approved policy. See the [mobile integration handoff](../../../mobile/docs/BILLING-INTEGRATION.md). Review screenshots are browser captures, not physical-device or payment-sandbox tests.
+
+## Browser verification
+
+After installing `mobile` dependencies, run `CHROMIUM_PATH=/path/to/chromium node docs/previews/monetization/verify.mjs` from the repository root. Optional `SWABHIMAAN_CAPTURE_DIR` captures every review state once at 390 px and writes the state manifest. It checks layout and touch targets at 320/360/390/412 px, same mounted plan cards and artwork, recharge input and short-viewport CTA, pending lockout, and skeleton geometry.
+
+Design audit: UI/UX Pro Max for touch and responsive checks; Awesome DESIGN.md (Stripe and Wise) for amount hierarchy and stable numeric alignment, not palette; Oil UI for screenshot review against Harvest Ledger; Emil Design Engineering for mounted-state continuity and reduced motion.

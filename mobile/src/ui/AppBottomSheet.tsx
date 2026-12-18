@@ -5,11 +5,11 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { useReducedMotion } from './useReducedMotion';
 import { colors, space, type } from './tokens';
 
-export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false }: {
+export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false }: {
   locale: Locale; title: string; closeLabel: string; onClose: () => void;
   onShow?: () => void; footer?: ReactNode; expansion?: { expandLabel: string; collapseLabel: string }; children: ReactNode; lockPassiveDismiss?:boolean; backHeader?:boolean;
   pricing?: { expanded:boolean; expand:()=>void; collapse:()=>void; collapseRatio:number };
-  fullScreen?:boolean; hideHeaderAction?:boolean;
+  fullScreen?:boolean; hideHeaderAction?:boolean; hideTitle?:boolean; backDisabled?:boolean;
 }) {
   const inset = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -99,18 +99,18 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
       <Pressable testID="sheet-backdrop" style={styles.shade} onPress={()=>{if(!lockPassiveDismiss)onClose();}} accessible={false} importantForAccessibility="no"
         focusable={false} tabIndex={-1} aria-hidden />
       <Animated.View testID="app-bottom-sheet" accessibilityViewIsModal aria-modal aria-label={title}
-        style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:fullScreen?height:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight},fullScreen&&[styles.full,{paddingTop:inset.top}]]}>
+        style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:fullScreen?height:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight},fullScreen&&[pricing?styles.fullPricing:styles.full,{paddingTop:inset.top}]]}>
         {!fullScreen&&<View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,pricing&&styles.dragHandle]} {...(pricing&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
           <View style={styles.grab}/>
         </View>}
         <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&!hideHeaderAction&&styles.backHeader,fullScreen&&styles.fullHeader]}>
           {backHeader && !hideHeaderAction && <Pressable testID="sheet-back" accessibilityRole="button" accessibilityLabel={closeLabel}
-            onPress={onClose} onBlur={()=>setBackFocused(false)}
+            onPress={onClose} disabled={backDisabled} onBlur={()=>setBackFocused(false)}
             onFocus={e=>setBackFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))}
             style={({pressed})=>[styles.close,pressed&&styles.backPressed,backFocused&&styles.backFocused]}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.backIcon}><View style={styles.backTip}/><View style={styles.backStem}/></View>
           </Pressable>}
-          <Text ref={heading} accessibilityRole="header" style={[styles.title,{fontFamily:font.strong}]}>{title}</Text>
+          {!hideTitle&&<Text ref={heading} accessibilityRole="header" style={[styles.title,{fontFamily:font.strong}]}>{title}</Text>}
           {expansion && !pricing && <Pressable testID="sheet-expand" accessibilityRole="button" accessibilityState={{expanded}} aria-expanded={expanded}
             accessibilityLabel={expanded?expansion.collapseLabel:expansion.expandLabel} onPress={()=>setExpanded(v=>!v)} style={styles.close}>
             <Text aria-hidden style={styles.expandIcon}>{expanded?'↓':'↑'}</Text>
@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
   shade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66'},
   sheet:{backgroundColor:colors.canvas,borderTopLeftRadius:24,borderTopRightRadius:24,width:'100%',maxWidth:650,
     alignSelf:'center',overflow:'hidden'},
+  fullPricing:{borderTopLeftRadius:0,borderTopRightRadius:0},
   full:{flex:1,maxWidth:undefined,borderTopLeftRadius:0,borderTopRightRadius:0},
   fullHeader:{paddingTop:space.sm,paddingBottom:space.sm,borderBottomWidth:1,borderColor:colors.border},
   pricingScroll:{flexGrow:1},

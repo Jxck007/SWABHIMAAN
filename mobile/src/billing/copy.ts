@@ -3,6 +3,9 @@ import { type Locale } from '../onboarding/copy';
 const en = {
   plans:'Plans & pricing', back:'Back', monthly:'Monthly subscription', shortMonthly:'Monthly', wallet:'Wallet',
   subscribe:'Subscribe', recharge:'Recharge', compare:'Compare plans', collapse:'Hide comparison', terms:'Terms',
+  attempted:'Attempted amount',
+  activationPending:'Subscription activation pending',creditPending:'Wallet credit pending',
+  offline:'You’re offline. Reconnect before starting a payment.', walletValidity:'Wallet validity not confirmed',
   validity:'Monthly validity', testMonthly:'Test price / month', testMinimum:'Test minimum', pricingMissing:'Price unavailable', walletPay:'Pay from balance',
   monthlyCopy:'Unlimited seller contacts while active', walletCopy:'Use balance for seller contacts', features:'Features',
   contacts:'Seller contacts', covered:'Covered while active', fromBalance:'Charged to balance', payment:'Payment',
@@ -32,6 +35,9 @@ type Copy={ [K in keyof typeof en]:string };
 const ta:Copy={
   plans:'திட்டங்களும் விலையும்',back:'பின்செல்',monthly:'மாதச் சந்தா',shortMonthly:'மாதச் சந்தா',wallet:'பணப்பை',
   subscribe:'சந்தா பெறுக',recharge:'பணம் சேர்',compare:'திட்டங்களை ஒப்பிடு',collapse:'ஒப்பீட்டை மறை',terms:'விதிமுறைகள்',
+  attempted:'செலுத்த முயன்ற தொகை',
+  activationPending:'சந்தா செயல்படுத்தப்படக் காத்திருக்கிறது',creditPending:'வாலெட்டில் தொகை சேர்க்கப்படக் காத்திருக்கிறது',
+  offline:'இணைய இணைப்பு இல்லை. கட்டணம் செலுத்தும் முன் மீண்டும் இணைக்கவும்.',walletValidity:'வாலெட்டின் செல்லுபடி உறுதிசெய்யப்படவில்லை',
   validity:'மாதச் செல்லுபடி',testMonthly:'மாதச் சோதனை விலை',testMinimum:'சோதனைக் குறைந்தபட்சம்',pricingMissing:'விலை கிடைக்கவில்லை',walletPay:'இருப்பிலிருந்து செலுத்துக',
   monthlyCopy:'சந்தா செயலில் இருக்கும்போது வரம்பற்ற விற்பனையாளர் தொடர்புகள்',walletCopy:'விற்பனையாளர் தொடர்புக்கு இருப்பைப் பயன்படுத்துக',features:'அம்சங்கள்',
   contacts:'தொடர்பு',covered:'சந்தாவில் அடங்கும்',fromBalance:'இருப்பில் இருந்து கழியும்',payment:'கட்டணம்',
@@ -60,6 +66,9 @@ const ta:Copy={
 const hi:Copy={
   plans:'प्लान और कीमतें',back:'वापस',monthly:'मासिक सदस्यता',shortMonthly:'मासिक',wallet:'वॉलेट',
   subscribe:'सदस्य बनें',recharge:'रिचार्ज',compare:'प्लान की तुलना करें',collapse:'तुलना छिपाएँ',terms:'शर्तें',
+  attempted:'भुगतान की कोशिश की राशि',
+  activationPending:'सदस्यता सक्रिय होना बाकी है',creditPending:'वॉलेट में राशि जुड़ना बाकी है',
+  offline:'आप ऑफ़लाइन हैं। भुगतान शुरू करने से पहले इंटरनेट से जुड़ें।',walletValidity:'वॉलेट की वैधता की पुष्टि नहीं हुई',
   validity:'मासिक वैधता',testMonthly:'मासिक परीक्षण मूल्य',testMinimum:'परीक्षण की न्यूनतम राशि',pricingMissing:'कीमत उपलब्ध नहीं है',walletPay:'बैलेंस से भुगतान',
   monthlyCopy:'सदस्यता सक्रिय होने पर असीमित विक्रेता संपर्क',walletCopy:'विक्रेता संपर्क के लिए बैलेंस का उपयोग',features:'सुविधाएँ',
   contacts:'विक्रेता संपर्क',covered:'सक्रिय सदस्यता में शामिल',fromBalance:'बैलेंस से कटौती',payment:'भुगतान',

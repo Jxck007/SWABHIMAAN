@@ -19,7 +19,7 @@ try {
   const by=id=>page.getByTestId(id).filter({visible:true});
   const btn=(name,scope=page)=>scope.getByRole('button',{name,exact:true}).filter({visible:true});
   const shot=async(name,fullPage=false)=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:resolve(out,`${fixture}-${name}.png`),fullPage,caret:'hide'});};
-  const close=async()=>{await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});};
+  const close=async()=>{await by('sheet-close').or(by('sheet-back')).tap();await by('app-bottom-sheet').waitFor({state:'hidden'});};
   const tap=async id=>await by(id).tap();
   await page.goto(process.env.PROFILE_URL,{waitUntil:'domcontentloaded',timeout:180000});
   await btn('Sign In').waitFor({timeout:90000});await btn('Sign In').tap();
@@ -71,13 +71,12 @@ try {
     await shot(expired?'expired':'subscription');
     await tap('profile-membership');await by('subscription-summary').waitFor();
     assert.match(await by('subscription-summary').textContent(),expired?/Expired on30 Nov 2026/:/Expires on31 Dec 2026/);
-    assert.doesNotMatch(await by('subscription-summary').textContent(),/Purchased|Starts|Started|Renewal|Valid through/);
+    assert.doesNotMatch(await by('subscription-summary').textContent(),/Purchased|Starts|Started|Valid through/);
+    assert.match(await by('subscription-summary').textContent(),/Renewal: Not confirmed/);
     assert.equal(await by('finance-transaction').count(),expired?0:1);
     assert.match(await by('subscription-sheet').textContent(),/Transaction history/);
-    const compact=await by('app-bottom-sheet').boundingBox();
-    await tap('sheet-expand');await btn('Collapse drawer').waitFor();
-    assert.equal(await by('sheet-expand').getAttribute('aria-expanded'),'true');
-    assert.ok((await by('app-bottom-sheet').boundingBox()).height>=compact.height);
+    assert.equal(await by('sheet-expand').count(),0);
+    assert.ok((await by('app-bottom-sheet').boundingBox()).height<height);
     await shot('subscription-details');await close();
     await front.tap();await page.waitForFunction(()=>document.querySelector('[data-testid="benefit-visible-side"]')?.textContent==='Wallet');
     const second=await cuePosition('wallet-card-turn');
@@ -92,6 +91,9 @@ try {
       const entries=await by('finance-transaction').allTextContents();
       assert.match(entries[0],/Wallet top-up.*\+₹100\.00.*Pending/);
       assert.match(entries[2],/Contact unlock.*-₹75\.00/);
+      await by('finance-transaction').first().tap();
+      assert.match(await by('finance-transaction-detail').textContent(),/₹100\.00Pending/);
+      await tap('sheet-back'); await by('wallet-summary').waitFor();
     }
     await shot('wallet-details');await close();
     await front.tap();await page.waitForFunction(()=>document.querySelector('[data-testid="benefit-visible-side"]')?.textContent==='Subscription');

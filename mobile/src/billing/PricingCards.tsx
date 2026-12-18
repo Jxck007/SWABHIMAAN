@@ -53,7 +53,7 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
     </Pressable>
     {expanded&&<View testID="pricing-comparison" style={s.table}>
       {[[c.features,c.shortMonthly,c.wallet],[c.contacts,c.covered,c.fromBalance],
-        [c.payment,c.monthlyPurchase,c.rechargeBalance],[c.validityLabel,c.validity,c.notAMembership]].map((row,i)=>
+        [c.payment,c.monthlyPurchase,c.rechargeBalance],[c.validityLabel,c.validity,c.walletValidity]].map((row,i)=>
         <View key={row[0]} style={[s.row,i>0&&s.rowBorder]}>
           {row.map((value,j)=><Text key={j} accessibilityRole={i===0?'header':undefined}
             accessibilityLabel={i&&j?[row[0],j===1?c.shortMonthly:c.wallet,value].join(', '):undefined}
