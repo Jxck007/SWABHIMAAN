@@ -155,3 +155,22 @@ test('authoritative mismatch, missing wallet credit, and stale events do not gra
     assert.equal(controller.getSnapshot().status, status);
   }
 });
+
+test('offline stays retry-safe and a confirmed payment awaiting benefits stays unresolved', async () => {
+  enablePreview();
+  const quote = developmentWalletQuote(5000);
+  const offline = createPaymentController(createDevelopmentPaymentAdapter('offline'));
+  await offline.start(quote, 'offline');
+  assert.equal(offline.getSnapshot().issue, 'offline');
+  assert.equal(offline.getSnapshot().attempt, undefined);
+
+  const delayed = createPaymentController(createDevelopmentPaymentAdapter('creditPending'));
+  await delayed.start(quote, 'credit-pending');
+  const state = delayed.getSnapshot();
+  assert.equal(state.status, 'processing');
+  assert.equal(state.outcome.confirmedAmountPaise, quote.totalPaise);
+  assert.equal(state.outcome.walletCreditedPaise, undefined);
+  assert.equal(requiresReconciliation(state), true);
+  await delayed.start(quote, 'duplicate');
+  assert.equal(delayed.getSnapshot().attempt.key, 'credit-pending');
+});
