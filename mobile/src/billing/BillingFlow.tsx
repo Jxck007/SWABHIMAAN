@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, AppState, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -29,7 +29,23 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
   const [confirmLeave,setConfirmLeave]=useState(false);
+  const [closing,setClosing]=useState(false);
+  const [dialogClosing,setDialogClosing]=useState(false);
+  const dialogMotion=useRef(new Animated.Value(0)).current;
+  const dialogTarget=useRef(false);
   const confirmHeading=useRef<Text>(null);
+  useEffect(()=>{
+    if(!confirmLeave){dialogMotion.setValue(0);return;}
+    const toValue=dialogClosing||closing?0:1;
+    const finish=()=>{
+      if(toValue===0&&!closing){setConfirmLeave(false);setDialogClosing(false);dialogTarget.current=false;}
+    };
+    if(reducedMotion){dialogMotion.setValue(toValue);finish();return;}
+    const animation=Animated.timing(dialogMotion,{toValue,duration:toValue===0?220:245,
+      easing:toValue===0?Easing.out(Easing.quad):Easing.out(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
+    animation.start(({finished})=>{if(finished)finish();});
+    return ()=>animation.stop();
+  },[closing,confirmLeave,dialogClosing,dialogMotion,reducedMotion]);
   useEffect(()=>{
     if(!confirmLeave||Platform.OS==='web')return;
     const node=findNodeHandle(confirmHeading.current);
@@ -73,14 +89,21 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   },[suggestedPaise]);
 
   const checkStatus=async()=>{setChecking(true);try{await controller.resume();}finally{setChecking(false);}};
-  const requestDismiss=()=>setConfirmLeave(true);
-  const passiveDismiss=()=>{if(confirmLeave)setConfirmLeave(false);else requestDismiss();};
-  const finish=()=>{
+  const requestDismiss=()=>{
+    if(closing||dialogTarget.current)return;
+    dialogTarget.current=true;
+    setConfirmLeave(true);
+  };
+  const keepOpen=()=>{if(!closing)setDialogClosing(true);};
+  const passiveDismiss=()=>{if(closing)return;if(confirmLeave)keepOpen();else requestDismiss();};
+  const finish=()=>{setClosing(true);Keyboard.dismiss();};
+  const closeAfterMotion=()=>{
     if(payment.status==='successful'||payment.status==='refunded')void controller.acknowledge();
     onClose();
   };
   const back=()=>{
-    if(confirmLeave){setConfirmLeave(false);return;}
+    if(closing)return;
+    if(confirmLeave){keepOpen();return;}
     if(stage==='terms'||stage==='review'||(stage==='recharge'&&entry==='pricing'))Keyboard.dismiss();
     if(stage==='terms')setStage(termsFrom);
     else if(stage==='review')setStage(reviewFrom);
@@ -139,20 +162,22 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       onPress={status==='successful'||status==='refunded'?finish:status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
   const rechargeAction=hasTrackedPayment&&!payment.retrySafe?<SecondaryButton label={c.check} onPress={()=>{setReviewFrom('recharge');setStage('outcome');void checkStatus();}} {...actionProps}/>
        :<PrimaryButton label={c.next} testID="billing-continue" disabled={!dev||!input.ok} onPress={()=>{setTouched(true);if(input.ok)review('wallet','recharge');}} {...actionProps}/>;
-  const confirmation=confirmLeave?<View style={s.confirmShade} accessibilityViewIsModal role="alertdialog" aria-modal aria-label={c.leaveTitle}>
-    <View style={s.confirmCard} testID="billing-confirm-leave">
+  const confirmation=confirmLeave?<Animated.View style={[s.confirmShade,{opacity:dialogMotion}]} accessibilityViewIsModal role="alertdialog" aria-modal aria-label={c.leaveTitle}>
+    <Animated.View style={[s.confirmCard,{transform:[{translateY:dialogMotion.interpolate({inputRange:[0,1],outputRange:[8,0]})},
+      {scale:dialogMotion.interpolate({inputRange:[0,1],outputRange:[.98,1]})}]}]} testID="billing-confirm-leave">
       <Text accessibilityRole="header" ref={confirmHeading} style={[s.heading,strong]}>{c.leaveTitle}</Text>
       <Text style={[s.secondary,regular]}>{unresolved||inProgress?c.leavePending:c.leaveBody}</Text>
-      <PrimaryButton label={c.keepOpen} testID="billing-keep-open" onPress={()=>setConfirmLeave(false)} {...actionProps}/>
-      <SecondaryButton label={c.leave} testID="billing-leave" onPress={finish} {...actionProps}/>
-    </View>
-  </View>:undefined;
+      <PrimaryButton label={c.keepOpen} testID="billing-keep-open" disabled={dialogClosing||closing} onPress={keepOpen} {...actionProps}/>
+      <SecondaryButton label={c.leave} testID="billing-leave" disabled={dialogClosing||closing} onPress={finish} {...actionProps}/>
+    </Animated.View>
+  </Animated.View>:undefined;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.56:0.65;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
     fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
-      label={dev?c.previewPay:c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
+      label={c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
     pricing={stage==='pricing'?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>
@@ -160,18 +185,13 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       onSelect={v=>{if(v==='monthly')review(v,'pricing');else{setKind(v);setStage('recharge');}}} onTerms={v=>terms(v,'pricing')}/>}
     {stage==='terms'&&<View testID="billing-terms" style={s.stack}>
       <Text style={[s.body,regular]}>{kind==='monthly'?c.planTerms:c.rechargeTerms}</Text>
-      <View style={s.policy}>{line(c.validityLabel,c.unknownRenewal)}
-        {kind==='monthly'?line(c.renewal,c.unknownRenewal):line(c.minimum,config.minimumRechargePaise==null?c.unknownRenewal:money(config.minimumRechargePaise))}
-        {line(c.contacts,kind==='monthly'?c.covered:c.fromBalance)}
-        {line(c.charges,c.unknownRenewal)}
-        {line([c.cancelled,c.refunded].join(' / '),c.unknownRenewal)}
-      </View>
-      {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
+      {kind==='wallet'&&config.minimumRechargePaise!=null&&<View style={s.policy}>
+        {line(c.minimum,money(config.minimumRechargePaise))}
+      </View>}
     </View>}
     {stage==='recharge'&&<View testID="wallet-recharge" style={s.stack}>
       {wallet.state==='confirmed'?line(c.available,money(wallet.balancePaise))
         :wallet.state==='loading'?<View accessible accessibilityLabel={c.balanceLoading} style={s.balanceSkeleton}><View style={s.skeleton}/><View style={s.skeleton}/></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
-      {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
       {suggest&&<View style={s.shortfall}>
         <Text style={[s.heading,strong]}>{c.shortfall}</Text>
         {line(c.currentBalance,money(suggest.balancePaise))}{line(c.required,money(suggest.requiredPaise))}
@@ -208,11 +228,13 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     </View>}
     {stage==='review'&&<View testID="billing-review" style={s.stack}>
       <Text style={[s.heading,strong]}>{kind==='wallet'?c.recharge:c.monthly}</Text>
-      {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
-      {line(c.base,quote?money(quote.basePaise):c.pricingMissing)}
-      {line(c.charges,quote?money(quote.chargesPaise):c.unknownRenewal)}
-      {line(c.total,quote?money(quote.totalPaise):c.pricingMissing,true)}
-      {kind==='monthly'&&<>{line(c.validityLabel,c.validity)}{line(c.renewal,quote?.renewal==='oneTime'?c.oneTime:quote?.renewal==='automatic'?c.automatic:c.unknownRenewal)}</>}
+      {quote&&<>
+        {line(c.base,money(quote.basePaise))}
+        {line(c.charges,money(quote.chargesPaise))}
+        {line(c.total,money(quote.totalPaise),true)}
+        {quote.source==='server'&&kind==='monthly'&&quote.validity&&line(c.validityLabel,quote.validity)}
+        {quote.source==='server'&&kind==='monthly'&&quote.renewal&&line(c.renewal,quote.renewal==='oneTime'?c.oneTime:c.automatic)}
+      </>}
       <Pressable accessibilityRole="button" style={s.terms} onPress={()=>terms(kind,'review')}>
         <Text style={[s.link,strong]}>{c.terms}</Text>
       </Pressable>
@@ -223,30 +245,29 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
         <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
         <Text accessibilityRole="header" style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
-        {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
-      </View>
+        </View>
       {(status==='successful'||status==='refunded')&&outcome&&<View>
         {outcome.walletCreditedPaise!=null
           ?line(c.credited,money(outcome.walletCreditedPaise),true)
           :amountConfirmed!=null&&line(c.total,money(amountConfirmed),true)}
         {outcome.walletBalancePaise!=null&&line(c.available,money(outcome.walletBalancePaise))}
-        {outcome.membershipExpiresAt&&line(c.expiry,fmt(outcome.membershipExpiresAt))}
+        {payment.attempt?.quote.source==='server'&&outcome.membershipExpiresAt&&line(c.expiry,fmt(outcome.membershipExpiresAt))}
       </View>}
       {status!=='successful'&&status!=='refunded'&&(amountConfirmed!=null
         ?line(c.total,money(amountConfirmed),true)
         :payment.attempt&&line(c.attempted,money(payment.attempt.quote.totalPaise),true))}
-      {outcome?.reference&&<Text style={[s.secondary,regular]}>{c.reference}: {outcome.reference}</Text>}
+      {payment.attempt?.quote.source==='server'&&outcome?.reference&&<Text style={[s.secondary,regular]}>{c.reference}: {outcome.reference}</Text>}
     </View>}
   </AppBottomSheet>;
 }
 
 const s=StyleSheet.create({
   confirmShade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66',alignItems:'center',justifyContent:'center',padding:space.xl,zIndex:2},
-  confirmCard:{width:'100%',maxWidth:390,backgroundColor:colors.canvas,borderRadius:radius.panel,padding:space.lg,gap:space.md},
+  confirmCard:{width:'100%',maxWidth:332,backgroundColor:colors.canvas,borderRadius:radius.panel,padding:space.lg,gap:space.md},
   policy:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
   stack:{gap:space.md},fieldGroup:{gap:space.sm},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
   heading:{fontSize:16,lineHeight:22,color:colors.text},body:{...type.body,color:colors.text},
-  secondary:{...type.caption,color:colors.secondary},preview:{...type.caption,color:colors.secondary},
+  secondary:{...type.caption,color:colors.secondary},
   label:{fontSize:15,lineHeight:22,color:colors.primary},selected:{color:colors.onPrimary},
   line:{flexDirection:'row',justifyContent:'space-between',gap:space.md,alignItems:'baseline',paddingVertical:space.xs},
   lineLabel:{...type.body,color:colors.secondary,flex:1},lineValue:{...type.body,color:colors.text,flexShrink:1,textAlign:'right',fontVariant:['tabular-nums']},

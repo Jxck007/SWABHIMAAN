@@ -1,4 +1,4 @@
-import {chromium} from '../../../mobile/node_modules/playwright-core/index.mjs';
+const {chromium}=await import(process.env.SWABHIMAAN_PLAYWRIGHT||new URL('../../../mobile/node_modules/playwright-core/index.mjs',import.meta.url).href);
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -61,7 +61,7 @@ assert.deepEqual(await page.locator('main').evaluate(el=>({stage:el.dataset.stat
 await page.getByRole('button',{name:'Continue'}).click();
 assert.ok(await page.getByText('₹1,250.50',{exact:true}).count()>=2);
 assert.deepEqual(await page.locator('main').boundingBox(),pricingBounds);
-await page.getByRole('button',{name:'Simulate payment'}).click();
+await page.getByRole('button',{name:'Pay ₹1,250.50'}).click();
 const old=await page.locator('.status-art').boundingBox();
 await page.evaluate(()=>window.statusRef=document.querySelector('.status-art'));
 assert.deepEqual(await page.locator('main').boundingBox(),pricingBounds);

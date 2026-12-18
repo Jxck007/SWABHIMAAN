@@ -28,7 +28,8 @@ const developmentConfig: BillingConfig = Object.freeze({
 
 export function isDevelopmentBillingAvailable() {
   return typeof __DEV__ !== 'undefined' && __DEV__ === true &&
-    process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+    process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1' &&
+    process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW === '1';
 }
 
 /** Release builds have no fixture or live config; an approved backend must supply one. */

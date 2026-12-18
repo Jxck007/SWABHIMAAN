@@ -2,18 +2,28 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, findNodeHandle, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewStyle, type PointerEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { useReducedMotion } from './useReducedMotion';
+import { useMotionPreference } from './useReducedMotion';
 import { colors, space, type } from './tokens';
 
-export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false, stableRatio, onDismissRequest, overlay, scrollKey }: {
+export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false, stableRatio, onDismissRequest, overlay, scrollKey, billingMotion }: {
   locale: Locale; title: string; closeLabel: string; onClose: () => void;
   onShow?: () => void; footer?: ReactNode; expansion?: { expandLabel: string; collapseLabel: string }; children: ReactNode; lockPassiveDismiss?:boolean; backHeader?:boolean;
   pricing?: { expanded:boolean; expand:()=>void; collapse:()=>void; collapseRatio:number };
   stableRatio?: number; onDismissRequest?:()=>void; overlay?: ReactNode; scrollKey?:string;
+  billingMotion?:{closing:boolean;onClosed:()=>void;contentKey:string};
   fullScreen?:boolean; hideHeaderAction?:boolean; hideTitle?:boolean; backDisabled?:boolean;
 }) {
   const inset = useSafeAreaInsets();
-  const reduced = useReducedMotion();
+  const preference=useMotionPreference();
+  const reduced=preference??true;
+  const animatedBilling=!!billingMotion;
+  const closing=billingMotion?.closing??false;
+  const afterClose=useRef(billingMotion?.onClosed);afterClose.current=billingMotion?.onClosed;
+  const sheetMotion=useRef(new Animated.Value(0)).current;
+  const contentMotion=useRef(new Animated.Value(1)).current;
+  const useNativeDriver=Platform.OS!=='web';
+  const contentKey=billingMotion?.contentKey;
+  const priorKey=useRef(contentKey);
   const [backFocused,setBackFocused]=useState(false);
   const [defaultExpanded, setExpanded] = useState(false);
   const expanded = pricing?.expanded ?? defaultExpanded;
@@ -21,21 +31,44 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   const available = height - inset.top;
   const isPricing = Boolean(pricing);
   const target = Math.max(1,Math.round(available * (expanded ? 1 : pricing?.collapseRatio ?? 0.62)));
+  const lift=Math.max(1,Math.round(available*(stableRatio??pricing?.collapseRatio??1)));
+  const openingDistance=useRef(lift);
+  if(closing)openingDistance.current=fullScreen?height:lift;
+  useEffect(()=>{
+    if(!animatedBilling||preference==null)return;
+    if(preference){sheetMotion.setValue(closing?0:1);if(closing)afterClose.current?.();return;}
+    const animation=Animated.timing(sheetMotion,{toValue:closing?0:1,duration:closing?245:290,
+      easing:closing?Easing.out(Easing.quad):Easing.out(Easing.cubic),useNativeDriver});
+    animation.start(({finished})=>{if(finished&&closing)afterClose.current?.();});
+    return ()=>animation.stop();
+  },[animatedBilling,closing,preference,sheetMotion,useNativeDriver]);
+  useEffect(()=>{
+    if(!animatedBilling||priorKey.current===contentKey)return;
+    priorKey.current=contentKey;
+    if(reduced){contentMotion.setValue(1);return;}
+    contentMotion.setValue(0);
+    const animation=Animated.timing(contentMotion,{toValue:1,duration:225,easing:Easing.out(Easing.cubic),useNativeDriver});
+    animation.start();return ()=>animation.stop();
+  },[animatedBilling,contentKey,contentMotion,reduced,useNativeDriver]);
   const sheetHeight = useRef(new Animated.Value(target)).current;
+  const edgeRadius=sheetHeight.interpolate({inputRange:[Math.max(0,available-80),Math.max(1,available)],
+    outputRange:[24,0],extrapolate:'clamp'});
   useEffect(()=>{
     if(!isPricing) return;
     if(reduced) { sheetHeight.setValue(target); return; }
-    const motion=Animated.timing(sheetHeight,{toValue:target,duration:235,easing:Easing.out(Easing.cubic),useNativeDriver:false});
+    const motion=Animated.timing(sheetHeight,{toValue:target,duration:275,easing:Easing.out(Easing.cubic),useNativeDriver:false});
     motion.start();return ()=>motion.stop();
   },[isPricing,reduced,sheetHeight,target]);
   const mode = useRef(pricing);mode.current=pricing;
+  const closingRef=useRef(closing);closingRef.current=closing;
+  const polishGestures=useRef(animatedBilling);polishGestures.current=animatedBilling;
   const dimensions = useRef({ available,target,reduced });dimensions.current={available,target,reduced};
   const isDragging=useRef(false);
   const dragOrigin=useRef(0);
   const restoreHeight=()=>{
     const {target:next,reduced:skip}=dimensions.current;
     if(skip)sheetHeight.setValue(next);
-    else Animated.timing(sheetHeight,{toValue:next,duration:235,easing:Easing.out(Easing.cubic),useNativeDriver:false}).start();
+    else Animated.timing(sheetHeight,{toValue:next,duration:275,easing:Easing.out(Easing.cubic),useNativeDriver:false}).start();
   };
   const heading = useRef<Text>(null);
   const hasOverlay=!!overlay;
@@ -54,8 +87,27 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   closeAction.current = onDismissRequest??onClose;
   const allowExpand=useRef(!!expansion);allowExpand.current=!!expansion;
   const passiveLocked=useRef(lockPassiveDismiss);passiveLocked.current=lockPassiveDismiss;
+  const resizeFromDrag=(distance:number)=>{
+    const max=dimensions.current.available;
+    const low=mode.current?.expanded ? max*(mode.current.collapseRatio??.62):dragOrigin.current;
+    const proposed=dragOrigin.current-distance;
+    const resisted=mode.current?.expanded&&proposed<low ? low-(low-proposed)*.16:Math.max(low,proposed);
+    sheetHeight.setValue(Math.min(max,Math.max(max*.43,resisted)));
+  };
+  const settleGesture=(distance:number,velocity:number)=>{
+    if(closingRef.current)return;
+    const polished=polishGestures.current;
+    const up=polished?(distance<-42||(distance<-14&&velocity<-.45)):distance<-35;
+    const down=polished?(distance>60||(distance>18&&velocity>.50)):distance>55;
+    if(up&&mode.current&&!mode.current.expanded){mode.current.expand();return;}
+    if(down&&!passiveLocked.current){
+      if(mode.current?.expanded){mode.current.collapse();return;}
+      closeAction.current();
+    }
+    if(mode.current)restoreHeight();
+  };
   const drag = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx),
+    onMoveShouldSetPanResponder: (_, g) => !closingRef.current && Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx),
     onPanResponderGrant: () => {
       if(!mode.current||dimensions.current.reduced)return;
       isDragging.current=true;
@@ -64,44 +116,41 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
     },
     onPanResponderMove: (_,g)=>{
       if(!mode.current||!isDragging.current)return;
-      const max=dimensions.current.available;
-      sheetHeight.setValue(Math.min(max,Math.max(mode.current.expanded?max*.43:dragOrigin.current,dragOrigin.current-g.dy)));
+      resizeFromDrag(g.dy);
     },
     onPanResponderTerminate:()=>{if(isDragging.current){isDragging.current=false;restoreHeight();}},
     onPanResponderRelease: (_, g) => {
-      if(isDragging.current){isDragging.current=false;restoreHeight();}
-      if (g.dy < -35) {if(mode.current)mode.current.expand();else if(allowExpand.current)setExpanded(true);}
-      if (g.dy > 55 && !passiveLocked.current) {
-        if(mode.current?.expanded) mode.current.collapse();else closeAction.current();
-      }
+      isDragging.current=false;
+      if(!mode.current&&allowExpand.current&&g.dy<-35){setExpanded(true);return;}
+      settleGesture(g.dy,g.vy);
     },
   })).current;
-  const webStart=useRef<number|null>(null);
+  const webStart=useRef<{y:number;t:number;lastY:number;lastT:number;velocity:number}|null>(null);
   const webDrag={
     onPointerDown:(e:PointerEvent)=>{
       const {button,isPrimary,clientY,pointerId}=e.nativeEvent;
-      if(button!==0||!isPrimary)return;
-      webStart.current=clientY;dragOrigin.current=dimensions.current.target;
+      if(button!==0||!isPrimary||closingRef.current)return;
+      const t=Date.now();webStart.current={y:clientY,t,lastY:clientY,lastT:t,velocity:0};
+      dragOrigin.current=dimensions.current.target;
+      if(mode.current&&!dimensions.current.reduced)sheetHeight.stopAnimation(v=>{if(webStart.current)dragOrigin.current=v;});
       (e.currentTarget as unknown as HTMLElement).setPointerCapture?.(pointerId);
     },
     onPointerMove:(e:PointerEvent)=>{
-      if(webStart.current==null||dimensions.current.reduced||!mode.current)return;
-      const max=dimensions.current.available;
-      sheetHeight.setValue(Math.min(max,Math.max(mode.current.expanded?max*.43:dragOrigin.current,dragOrigin.current-(e.nativeEvent.clientY-webStart.current))));
+      const start=webStart.current;if(!start)return;
+      const y=e.nativeEvent.clientY,t=Date.now();
+      if(t>start.lastT)start.velocity=(y-start.lastY)/(t-start.lastT);
+      start.lastY=y;start.lastT=t;
+      if(!dimensions.current.reduced&&mode.current)resizeFromDrag(y-start.y);
     },
     onPointerUp:(e:PointerEvent)=>{
-      if(webStart.current==null)return;
-      const distance=e.nativeEvent.clientY-webStart.current;webStart.current=null;
-      if(mode.current)restoreHeight();
-      if(distance<-35)mode.current?.expand();
-      if(distance>55&&!passiveLocked.current){
-        if(mode.current?.expanded)mode.current.collapse();else closeAction.current();
-      }
+      const start=webStart.current;if(!start)return;
+      const distance=e.nativeEvent.clientY-start.y,elapsed=Date.now()-start.lastT;webStart.current=null;
+      settleGesture(distance,elapsed<90?start.velocity:0);
     },
     onPointerCancel:()=>{if(webStart.current!=null){webStart.current=null;if(mode.current)restoreHeight();}},
   };
   const font = languageFonts(locale);
-  return <Modal transparent visible animationType={reduced ? 'none' : 'fade'} onRequestClose={onDismissRequest??onClose}
+  return <Modal transparent visible={!animatedBilling||preference!=null} animationType={animatedBilling||reduced ? 'none' : 'fade'} onRequestClose={onDismissRequest??onClose}
     onShow={() => {
       if (Platform.OS !== 'web') {
         const node = findNodeHandle(heading.current);
@@ -110,15 +159,17 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
       onShow?.();
     }}>
     <KeyboardAvoidingView style={styles.stage} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Pressable testID="sheet-backdrop" style={styles.shade} onPress={()=>{if(!lockPassiveDismiss)(onDismissRequest??onClose)();}} accessible={false} importantForAccessibility="no"
-        focusable={false} tabIndex={-1} aria-hidden />
-      <Animated.View testID="app-bottom-sheet" accessibilityViewIsModal aria-modal aria-label={title} aria-hidden={!!overlay}
-        accessibilityElementsHidden={!!overlay} importantForAccessibility={overlay?"no-hide-descendants":"auto"}
-        style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:fullScreen?height:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight},!!stableRatio&&{height:Math.round(available*stableRatio)},fullScreen&&[pricing?styles.fullPricing:styles.full,{paddingTop:inset.top}]]}>
-        {!fullScreen&&<View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,(pricing||onDismissRequest)&&styles.dragHandle]} {...((pricing||onDismissRequest)&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
+      <Animated.View style={[StyleSheet.absoluteFillObject,animatedBilling&&{opacity:sheetMotion}]}>
+        <Pressable testID="sheet-backdrop" style={styles.shade} onPress={()=>{if(!lockPassiveDismiss&&!closing)(onDismissRequest??onClose)();}} accessible={false} importantForAccessibility="no"
+          focusable={false} tabIndex={-1} aria-hidden />
+      </Animated.View>
+      <Animated.View testID="app-bottom-sheet" accessibilityViewIsModal aria-modal aria-label={title} aria-hidden={!!overlay||closing} pointerEvents={closing?'none':'auto'}
+        accessibilityElementsHidden={!!overlay||closing} importantForAccessibility={overlay||closing?"no-hide-descendants":"auto"}
+        style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:fullScreen?height:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight,borderTopLeftRadius:edgeRadius,borderTopRightRadius:edgeRadius},!!stableRatio&&{height:Math.round(available*stableRatio)},fullScreen&&!pricing&&[styles.full,{paddingTop:inset.top}],animatedBilling&&{transform:[{translateY:sheetMotion.interpolate({inputRange:[0,1],outputRange:[openingDistance.current,0]})}]}]}>
+        {(!fullScreen||pricing)&&<View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,(pricing||onDismissRequest)&&styles.dragHandle]} {...((pricing||onDismissRequest)&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
           <View style={styles.grab}/>
         </View>}
-        <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&!hideHeaderAction&&styles.backHeader,fullScreen&&styles.fullHeader]}>
+        <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&!hideHeaderAction&&styles.backHeader,fullScreen&&!pricing&&styles.fullHeader]}>
           {backHeader && !hideHeaderAction && <Pressable testID="sheet-back" accessibilityRole="button" accessibilityLabel={closeLabel}
             onPress={onClose} disabled={backDisabled} onBlur={()=>setBackFocused(false)}
             onFocus={e=>setBackFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))}
@@ -137,7 +188,10 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
         </View>
         <ScrollView key={scrollKey} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
           style={[styles.scroll,(pricing||fullScreen||!!stableRatio)&&styles.pricingScroll]} nestedScrollEnabled>
-          {children}
+          {animatedBilling&&!pricing&&!fullScreen?<Animated.View style={{
+            opacity:contentMotion.interpolate({inputRange:[0,1],outputRange:[.91,1]}),
+            transform:[{translateY:contentMotion.interpolate({inputRange:[0,1],outputRange:[5,0]})}],
+          }}>{children}</Animated.View>:children}
         </ScrollView>
         {!!footer && <View style={styles.footer}>{footer}</View>}
       </Animated.View>
@@ -151,7 +205,6 @@ const styles = StyleSheet.create({
   shade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66'},
   sheet:{backgroundColor:colors.canvas,borderTopLeftRadius:24,borderTopRightRadius:24,width:'100%',maxWidth:650,
     alignSelf:'center',overflow:'hidden'},
-  fullPricing:{borderTopLeftRadius:0,borderTopRightRadius:0},
   full:{flex:1,maxWidth:undefined,borderTopLeftRadius:0,borderTopRightRadius:0},
   fullHeader:{paddingTop:space.sm,paddingBottom:space.sm,borderBottomWidth:1,borderColor:colors.border},
   pricingScroll:{flexGrow:1},

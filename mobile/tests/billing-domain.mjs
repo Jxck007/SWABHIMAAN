@@ -8,6 +8,7 @@ import {
 test('release mode does not expose fixtures even when caller requests them', async () => {
   globalThis.__DEV__ = false;
   process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
+  process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW = '1';
   assert.equal(getBillingConfig(true).source, 'unavailable');
   assert.equal(createDevelopmentPaymentAdapter(), null);
   assert.equal(developmentWalletQuote(5000), null);
@@ -18,11 +19,15 @@ test('release mode does not expose fixtures even when caller requests them', asy
 const enablePreview = () => {
   globalThis.__DEV__ = true;
   process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
+  process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW = '1';
 };
 
 test('require explicit development preview; clearly scoped V3 fixtures and no invented cap', () => {
   enablePreview();
   delete process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW;
+  assert.equal(getBillingConfig(true).source, 'unavailable');
+  enablePreview();
+  delete process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW;
   assert.equal(getBillingConfig(true).source, 'unavailable');
   enablePreview();
   assert.deepEqual(getBillingConfig().suggestedRechargePaise, [5_000, 10_000, 20_000]);
