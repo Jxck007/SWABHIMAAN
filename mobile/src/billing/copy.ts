@@ -3,6 +3,7 @@ import { type Locale } from '../onboarding/copy';
 const en = {
   plans:'Plans & pricing', back:'Back', monthly:'Monthly subscription', shortMonthly:'Monthly', wallet:'Wallet',
   subscribe:'Subscribe', recharge:'Recharge', compare:'Compare plans', collapse:'Hide comparison', terms:'Terms',
+  leaveTitle:'Leave this drawer?',leaveBody:'You can return to Settings when you leave.',leavePending:'Leaving does not cancel the payment. Check its status before paying again.',keepOpen:'Keep open',leave:'Leave drawer',
   attempted:'Attempted amount',
   activationPending:'Subscription activation pending',creditPending:'Wallet credit pending',
   offline:'You’re offline. Reconnect before starting a payment.', walletValidity:'Wallet validity not confirmed',
@@ -35,6 +36,7 @@ type Copy={ [K in keyof typeof en]:string };
 const ta:Copy={
   plans:'திட்டங்களும் விலையும்',back:'பின்செல்',monthly:'மாதச் சந்தா',shortMonthly:'மாதச் சந்தா',wallet:'பணப்பை',
   subscribe:'சந்தா பெறுக',recharge:'பணம் சேர்',compare:'திட்டங்களை ஒப்பிடு',collapse:'ஒப்பீட்டை மறை',terms:'விதிமுறைகள்',
+  leaveTitle:'இந்தத் திரையை விட்டு வெளியேறவா?',leaveBody:'வெளியேறினால் அமைப்புகளுக்குத் திரும்பலாம்.',leavePending:'வெளியேறுவது கட்டணத்தை ரத்து செய்யாது. மீண்டும் செலுத்தும் முன் நிலையைச் சரிபார்க்கவும்.',keepOpen:'திறந்தே வை',leave:'வெளியேறு',
   attempted:'செலுத்த முயன்ற தொகை',
   activationPending:'சந்தா செயல்படுத்தப்படக் காத்திருக்கிறது',creditPending:'வாலெட்டில் தொகை சேர்க்கப்படக் காத்திருக்கிறது',
   offline:'இணைய இணைப்பு இல்லை. கட்டணம் செலுத்தும் முன் மீண்டும் இணைக்கவும்.',walletValidity:'வாலெட்டின் செல்லுபடி உறுதிசெய்யப்படவில்லை',
@@ -66,6 +68,7 @@ const ta:Copy={
 const hi:Copy={
   plans:'प्लान और कीमतें',back:'वापस',monthly:'मासिक सदस्यता',shortMonthly:'मासिक',wallet:'वॉलेट',
   subscribe:'सदस्य बनें',recharge:'रिचार्ज',compare:'प्लान की तुलना करें',collapse:'तुलना छिपाएँ',terms:'शर्तें',
+  leaveTitle:'इस पैनल से बाहर जाएँ?',leaveBody:'बाहर जाने पर आप सेटिंग्स पर लौट सकते हैं।',leavePending:'बाहर जाने से भुगतान रद्द नहीं होगा। दोबारा भुगतान करने से पहले स्थिति देखें।',keepOpen:'खुला रखें',leave:'बाहर जाएँ',
   attempted:'भुगतान की कोशिश की राशि',
   activationPending:'सदस्यता सक्रिय होना बाकी है',creditPending:'वॉलेट में राशि जुड़ना बाकी है',
   offline:'आप ऑफ़लाइन हैं। भुगतान शुरू करने से पहले इंटरनेट से जुड़ें।',walletValidity:'वॉलेट की वैधता की पुष्टि नहीं हुई',

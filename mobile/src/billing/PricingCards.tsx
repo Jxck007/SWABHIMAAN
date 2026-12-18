@@ -69,7 +69,7 @@ const s=StyleSheet.create({
   card:{flex:1,minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,paddingTop:space.md,paddingHorizontal:space.md},
   monthly:{backgroundColor:colors.primary,borderColor:colors.primary},
   wallet:{backgroundColor:colors.primarySoft,borderColor:colors.border},
-  lower:{marginTop:7},
+  lower:{marginTop:9,flex:.92},
   art:{position:'absolute',right:0,top:0,width:55,height:48,overflow:'hidden'},
   arc:{position:'absolute',borderWidth:1,width:76,height:76,right:-31,top:-44,borderRadius:38},
   arcInner:{width:56,height:56,right:-19,top:-30,borderRadius:28},

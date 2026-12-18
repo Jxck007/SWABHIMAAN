@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -28,6 +28,13 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
+  const [confirmLeave,setConfirmLeave]=useState(false);
+  const confirmHeading=useRef<Text>(null);
+  useEffect(()=>{
+    if(!confirmLeave||Platform.OS==='web')return;
+    const node=findNodeHandle(confirmHeading.current);
+    if(node)AccessibilityInfo.setAccessibilityFocus(node);
+  },[confirmLeave]);
   const [stage,setStage]=useState<Stage>(entry);
   const [termsFrom,setTermsFrom]=useState<Stage>(entry);
   const [reviewFrom,setReviewFrom]=useState<'pricing'|'recharge'>(entry);
@@ -66,17 +73,22 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   },[suggestedPaise]);
 
   const checkStatus=async()=>{setChecking(true);try{await controller.resume();}finally{setChecking(false);}};
+  const requestDismiss=()=>setConfirmLeave(true);
+  const passiveDismiss=()=>{if(confirmLeave)setConfirmLeave(false);else requestDismiss();};
+  const finish=()=>{
+    if(payment.status==='successful'||payment.status==='refunded')void controller.acknowledge();
+    onClose();
+  };
   const back=()=>{
-    Keyboard.dismiss();
+    if(confirmLeave){setConfirmLeave(false);return;}
+    if(stage==='terms'||stage==='review'||(stage==='recharge'&&entry==='pricing'))Keyboard.dismiss();
     if(stage==='terms')setStage(termsFrom);
     else if(stage==='review')setStage(reviewFrom);
-    else if(stage==='outcome'){
-      if(inProgress)return;
-      if(payment.status==='successful'||payment.status==='refunded'){void controller.acknowledge();onClose();}
-      else setStage(reviewFrom);
-    }else if(stage==='recharge'&&entry==='pricing')setStage('pricing');
+    else if(stage==='outcome'&&(unresolved||inProgress||payment.status==='successful'||payment.status==='refunded'))requestDismiss();
+    else if(stage==='outcome')setStage(reviewFrom);
+    else if(stage==='recharge'&&entry==='pricing')setStage('pricing');
     else if(stage==='pricing'&&expanded)setExpanded(false);
-    else onClose();
+    else requestDismiss();
   };
   const terms=(v:PaymentKind,from:Stage)=>{Keyboard.dismiss();setKind(v);setTermsFrom(from);setStage('terms');};
   const review=(v:PaymentKind,from:'pricing'|'recharge')=>{
@@ -124,15 +136,24 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     unresolved&&!inProgress?c.pendingBody:status==='expired'?c.expiredBody:status==='failed'?c.failureBody:null;
   const outcomeActions=stage!=='outcome'||inProgress?null:unresolved?<PrimaryButton label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
     :status==='cancelled'?null:<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:c.goToReview}
-      onPress={status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
+      onPress={status==='successful'||status==='refunded'?finish:status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
   const rechargeAction=hasTrackedPayment&&!payment.retrySafe?<SecondaryButton label={c.check} onPress={()=>{setReviewFrom('recharge');setStage('outcome');void checkStatus();}} {...actionProps}/>
        :<PrimaryButton label={c.next} testID="billing-continue" disabled={!dev||!input.ok} onPress={()=>{setTouched(true);if(input.ok)review('wallet','recharge');}} {...actionProps}/>;
+  const confirmation=confirmLeave?<View style={s.confirmShade} accessibilityViewIsModal role="alertdialog" aria-modal aria-label={c.leaveTitle}>
+    <View style={s.confirmCard} testID="billing-confirm-leave">
+      <Text accessibilityRole="header" ref={confirmHeading} style={[s.heading,strong]}>{c.leaveTitle}</Text>
+      <Text style={[s.secondary,regular]}>{unresolved||inProgress?c.leavePending:c.leaveBody}</Text>
+      <PrimaryButton label={c.keepOpen} testID="billing-keep-open" onPress={()=>setConfirmLeave(false)} {...actionProps}/>
+      <SecondaryButton label={c.leave} testID="billing-leave" onPress={finish} {...actionProps}/>
+    </View>
+  </View>:undefined;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.56:0.65;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} backDisabled={stage==='outcome'&&inProgress}
+    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
       label={dev?c.previewPay:c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
-    lockPassiveDismiss={stage!=='pricing'} pricing={stage==='pricing'?{
+    pricing={stage==='pricing'?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>
     {stage==='pricing'&&<PricingCards locale={locale} config={config} expanded={expanded} onExpand={()=>setExpanded(v=>!v)}
@@ -220,6 +241,8 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
 }
 
 const s=StyleSheet.create({
+  confirmShade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66',alignItems:'center',justifyContent:'center',padding:space.xl,zIndex:2},
+  confirmCard:{width:'100%',maxWidth:390,backgroundColor:colors.canvas,borderRadius:radius.panel,padding:space.lg,gap:space.md},
   policy:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
   stack:{gap:space.md},fieldGroup:{gap:space.sm},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
   heading:{fontSize:16,lineHeight:22,color:colors.text},body:{...type.body,color:colors.text},

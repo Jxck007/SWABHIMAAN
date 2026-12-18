@@ -105,9 +105,24 @@ dialog{background:var(--canvas);color:var(--ink);border:1px solid var(--border);
 .settings-menu .button{text-align:left}.field .amount-label{margin-top:6px}.recharge-selected{margin:4px 0 0;font-size:13px;color:var(--secondary);min-height:19px}
 @media (max-width:350px){.sheet{padding-inline:16px}.plan-terms{font-size:11px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.deck{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}.plan.wallet{margin-top:13px;padding-top:7px}
+.sheet.flow-sheet:not(.full){height:min(56svh,calc(100dvh - max(44px,env(safe-area-inset-top))));min-height:0;max-height:calc(100dvh - max(44px,env(safe-area-inset-top)))}
+.sheet.flow-sheet:not(.pricing){display:flex;flex-direction:column;overflow:hidden}
+.flow-sheet .handle{flex:none;touch-action:none}.flow-sheet .header{flex:none;touch-action:none}
+.flow-content{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.flow-sheet .flow-footer{flex:none}.flow-sheet .flow-footer:empty{display:none}
+.flow-sheet .flow-footer>.controls{margin:8px 0 0}
+.status-body .copy{margin:0 auto 6px}.status-body .h1{margin-bottom:5px}
+.status-body .money-summary{margin:6px 0}.status-art{margin-bottom:9px}
+.status-body .line{padding:4px 0}.flow-sheet .terms{margin:2px 0}
+.sheet.settings-menu{inset:0 auto 0 50%;background:var(--canvas);border-radius:0;max-height:none;padding-top:max(62px,env(safe-area-inset-top))}
+#close-checkout{max-width:360px}
+@media(max-width:350px){.plan.wallet{padding-inline:8px}.plan-terms{font-size:11px}}
 </style></head><body>
 <div class="backdrop" aria-hidden="true"></div>
 <button class="preview-chooser" type="button" hidden>Preview screens</button>
 <main class="sheet" aria-label="Plans and pricing"></main>
-<dialog aria-labelledby="scenario-title"><button class="back" type="button" data-dialog-back aria-label="Close screen list">←</button><h1 class="h1" id="scenario-title">Preview screens</h1><p class="screen-note">Example amounts and simulated payment outcomes. No money moves.</p><div class="scenario-list"></div></dialog>
+<dialog id="scenario-dialog" aria-labelledby="scenario-title"><button class="back" type="button" data-dialog-back aria-label="Close screen list">←</button><h1 class="h1" id="scenario-title">Preview screens</h1><p class="screen-note">Example amounts and simulated payment outcomes. No money moves.</p><div class="scenario-list"></div></dialog>
+<dialog id="close-checkout" aria-labelledby="leave-title" aria-describedby="leave-note"><h2 id="leave-title" class="h2"></h2><p id="leave-note" class="copy"></p><div class="controls"><button type="button" class="button" data-stay autofocus>Keep open</button><button type="button" class="button dangerQuiet" data-leave>Close drawer</button></div></dialog>
 <script src="preview.js"></script></body></html>

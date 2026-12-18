@@ -11,3 +11,5 @@ The payment artwork uses the original 3D poses. A fixed-size ring and an offset 
 After installing `mobile` dependencies, run `CHROMIUM_PATH=/path/to/chromium node docs/previews/monetization/verify.mjs` from the repository root. Optional `SWABHIMAAN_CAPTURE_DIR` captures every review state once at 390 px and writes the state manifest. It checks layout and touch targets at 320/360/390/412 px, same mounted plan cards and artwork, recharge input and short-viewport CTA, pending lockout, and skeleton geometry.
 
 Design audit: UI/UX Pro Max for touch and responsive checks; Awesome DESIGN.md (Stripe and Wise) for amount hierarchy and stable numeric alignment, not palette; Oil UI for screenshot review against Harvest Ledger; Emil Design Engineering for mounted-state continuity and reduced motion.
+
+Checkout uses one stable drawer height for pricing, recharge, review and status, with internal scrolling and an anchored CTA. Tap the backdrop or swipe down to ask before leaving. **Keep open** does not remount the drawer. A pending attempt is never marked cancelled by leaving; revisit it from Settings. Transaction history and details are available only in Settings.

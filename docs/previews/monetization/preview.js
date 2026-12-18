@@ -19,6 +19,7 @@ const copy=(s)=>s?`<p class="copy">${escape(s)}</p>`:'';
 const h2=(s)=>`<h2 class="h2">${escape(s)}</h2>`;
 const contours=(stroke)=>`<svg class="contours" viewBox="0 0 68 58" aria-hidden="true" fill="none" stroke="${stroke}" stroke-width="1"><path d="M20-5C25 10 42 11 50 20S57 42 73 48M29-5C33 5 47 7 55 16S63 32 73 37M39-5C45 1 54 4 61 11S66 24 73 26M12-5C16 15 34 17 42 25S48 47 73 57M4-5C6 18 26 22 34 29S41 52 66 62"/></svg>`;
 const full=new Set([2,11,12]), status=new Set([7,16,19,20,21,22,23,24,25,26,27,28,29,39]);
+const flow=new Set([1,3,4,5,6,8,9,10,13,17,18,40,...status]);
 const groups=[
  ['Plans & recharge',[[1,'Plans & pricing'],[2,'Detailed plan comparison'],[40,'Recharge: no amount selected'],[4,'Recharge: preset'],[5,'Recharge: custom amount'],[8,'Recharge: below minimum'],[9,'Recharge: extra decimal places'],[3,'Recharge: empty custom amount'],[10,'Insufficient wallet balance'],[11,'Wallet terms'],[12,'Monthly subscription terms']]],
  ['Checkout',[[6,'Wallet payment review'],[13,'Subscription payment review'],[16,'Offline before checkout'],[17,'Price changed'],[18,'Payment service unavailable'],[19,'Checking your payment'],[20,'Payment confirmation pending'],[21,'Payment status unavailable'],[22,'Checkout closed, payment unconfirmed'],[23,'Payment cancelled'],[24,'Payment unsuccessful'],[25,'Payment expired'],[7,'Wallet recharged'],[28,'Subscription activated'],[26,'Payment received, wallet credit pending'],[27,'Payment received, activation pending'],[29,'Refund confirmed'],[39,'Recharge complete, return to original action']]],
@@ -27,6 +28,10 @@ const groups=[
 const manifest=groups.flatMap(([group,list])=>list.map(([id,title])=>({id,title,group,mode:full.has(id)?'Full screen':'Bottom drawer'})));
 window.screenManifest=manifest;
 const named=new Map(manifest.map(x=>[x.id,x.title]));
+const closeDialog=document.querySelector('#close-checkout');
+let closeTrigger=null;
+const poseSources=Object.fromEntries(['focused','pending','cancelled','unsuccessful','success'].map(pose=>[pose,'assets/'+pose+'.png']));
+Object.values(poseSources).forEach(src=>{const image=new Image();image.src=src;});
 let demoCredit=null, demoMembership=false;
 let current=0, stack=[], type='wallet', preset='', raw='', touched=false, context=false, requoted=false, attempt=null, timer, pointerY;
 const presets=new Set(simulation.presets.map(String));
@@ -47,7 +52,7 @@ function validate(){
 }
 const planTerms=(id,label,extra='')=>`<button class="plan-terms" type="button" data-action="nav:${id}" aria-label="${id===11?'Wallet terms':'Monthly subscription terms'}">${label}<span>Terms</span>${extra?`<small class="policy-label">${extra}</small>`:''}</button>`;
 function pricing(){
- return `<div class="deck" aria-label="Pricing options"><article class="plan monthly">${contours('#BBD5BE')}<h2>Monthly subscription</h2><span class="price">₹${simulation.monthly}</span><span class="unit">Per month · example</span><ul><li>Seller contacts included while active</li><li>Review expiry before paying</li></ul><div class="actions">${btn('Subscribe','subscribe')} ${planTerms(12,'','Live validity not confirmed')}</div></article><article class="plan wallet">${contours('#47785A')}<h2>Wallet</h2><span class="price">₹${simulation.min}</span><span class="unit">Minimum recharge</span><ul><li>Pay from wallet balance</li><li>Use it for seller contacts</li></ul><div class="actions">${btn('Recharge','recharge')} ${planTerms(11,'','Balance validity not confirmed')}</div></article></div>
+ return `<div class="deck" aria-label="Pricing options"><article class="plan monthly">${contours('#BBD5BE')}<h2>Monthly subscription</h2><span class="price">₹${simulation.monthly}</span><span class="unit">Per month · example</span><ul><li>Seller contacts included while active</li><li>Review expiry before paying</li></ul><div class="actions">${btn('Subscribe','subscribe')} ${planTerms(12,'','Validity unconfirmed')}</div></article><article class="plan wallet">${contours('#47785A')}<h2>Wallet</h2><span class="price">₹${simulation.min}</span><span class="unit">Minimum recharge</span><ul><li>Pay from wallet balance</li><li>Use it for seller contacts</li></ul><div class="actions">${btn('Recharge','recharge')} ${planTerms(11,'','Validity unconfirmed')}</div></article></div>
  <button class="compare" type="button" aria-expanded="false" aria-controls="comparison" data-action="compare">${icon('up')}<span>Compare plans</span></button>
  <table class="comparison" id="comparison" hidden><thead><tr><th scope="col">Features</th><th scope="col">Monthly</th><th scope="col">Wallet</th></tr></thead><tbody><tr><th scope="row">Seller contacts</th><td>No per-contact deduction while active</td><td>Charges are deducted from balance</td></tr><tr><th scope="row">When it ends</th><td>Coverage ends at plan expiry</td><td>Balance expiry not confirmed</td></tr><tr><th scope="row">Payment timing</th><td>Review and pay for the plan</td><td>Top up first; pay per use</td></tr></tbody></table>`;
 }
@@ -95,25 +100,25 @@ function review(){
  return `${h2(m?'Monthly subscription':'Wallet recharge')}${dl([[m?'Base amount':'Recharge amount',format(q)],['Taxes & charges',format(simulation.fees)],['Total payable',format(q+simulation.fees),true],...(m?[['Validity','1 month (example)'],['Renewal','One-time (example)']]:[])])}${termsLink(m?12:11)}${controls(btn(attempt?.unresolved?'Check status':'Simulate payment',attempt?.unresolved?'resume':'pay'))}`;
 }
 const outcomes={
- 7:['Wallet recharged','Your recharge is reflected in the wallet balance.','success','success','success','Amount credited','receiptWallet','View transaction'],
+ 7:['Wallet recharged','Your recharge is reflected in the wallet balance.','success','success','success','Amount credited','complete','Done'],
  16:['You’re offline','No payment started. Reconnect before trying again.','cancelled','cancel','cancel','Total payable','review','Back to review'],
  19:['Checking your payment','We’re checking this attempt. Don’t start another payment.','focused','neutral','work','Amount',null,null],
  20:['Payment confirmation pending','We haven’t confirmed the payment. Don’t pay again yet.','pending','pending','pending','Amount','check','Check status'],
  21:['Payment status unavailable','Reconnect to check whether your payment went through. Don’t pay again yet.','pending','pending','pending','Amount','check','Check status'],
  22:['Checkout closed','We haven’t confirmed whether the payment went through. Don’t pay again yet.','pending','pending','pending','Amount','check','Check status'],
- 23:['Payment cancelled','No payment was made.','cancelled','cancel','cancel','Amount','returnManagement','View wallet'],
+ 23:['Payment cancelled','No payment was made.','cancelled','cancel','cancel','Amount','review','Back to review'],
  24:['Payment unsuccessful','The payment provider declined this attempt.','unsuccessful','error','error','Amount','review','Try again'],
  25:['Payment expired','This attempt expired. Review the amount before starting a new payment.','cancelled','cancel','cancel','Amount','review','Back to review'],
  26:['Wallet credit pending','The payment was confirmed. Your wallet balance hasn’t updated yet.','pending','pending','pending','Amount paid','check','Check status'],
  27:['Subscription activation pending','The payment was confirmed. Your subscription is still being activated.','pending','pending','pending','Amount paid','check','Check status'],
- 28:['Subscription activated','Your monthly subscription is active.','success','success','success','Amount paid','receiptSubscription','View payment'],
- 29:['Refund confirmed','The refund was issued to the original payment method.','cancelled','success','refund','Refunded amount','receiptRefund','View refund'],
+ 28:['Subscription activated','Your monthly subscription is active.','success','success','success','Amount paid','complete','Done'],
+ 29:['Refund confirmed','The refund was issued to the original payment method.','cancelled','success','refund','Refunded amount','complete','Done'],
  39:['Wallet recharged','Recharge is complete. Review the original action before continuing.','success','success','success','Amount credited','original','Return to action']
 };
 function updateStatus(id){
  const [title,message,pose,tone,mark,amountLabel,action,label]=outcomes[id];
  const art=root.querySelector('.status-art');
- art.dataset.pose=pose;art.dataset.tone=tone;const img=art.querySelector('img');const src='assets/'+pose+'.png';if(img.getAttribute('src')!==src)img.src=src;
+ art.dataset.pose=pose;art.dataset.tone=tone;const img=art.querySelector('img');const src=poseSources[pose];if(img.getAttribute('src')!==src)img.src=src;
  art.querySelector('.status-badge').innerHTML=icon(mark);
  root.querySelector('.status-heading').textContent=title;root.querySelector('.status-copy').textContent=message;
  const amt=id===39?50:attempt?.amount??quote();
@@ -122,9 +127,9 @@ function updateStatus(id){
  const details=id===7?[['Updated balance',format(simulation.balance+amt)]]:id===28?[['Expires on','17 Jan 2027']]:id===39?[['Updated balance',format(40+amt)]]:[];
  if(![16,19,23].includes(id))details.push([id===29?'Refund reference':'Reference',ref]);
  root.querySelector('.status-details').innerHTML=dl(details);
- root.querySelector('.status-actions').innerHTML=controls(action?btn(id===23&&type==='monthly'?'View subscription':label,action,tone==='error'?'danger':id===23?'dangerQuiet':''):'');
+ root.querySelector('.status-actions').innerHTML=controls(action?btn(label,action,tone==='error'?'danger':id===23?'dangerQuiet':''):'');
 }
-const statusMarkup=()=>`${handle}${heading()}<div class="status-body"><div class="status-art" aria-hidden="true"><img alt=""><span class="status-badge"></span></div><div role="status" aria-atomic="true"><h1 class="h1 status-heading" tabindex="-1"></h1><p class="copy status-copy"></p></div><div class="status-summary"></div><div class="status-details"></div><div class="status-actions"></div></div>`;
+const statusMarkup=()=>`${handle}${heading()}<div class="flow-content"><div class="status-body"><div class="status-art" aria-hidden="true"><img alt=""><span class="status-badge"></span></div><div role="status" aria-atomic="true"><h1 class="h1 status-heading" tabindex="-1"></h1><p class="copy status-copy"></p></div><div class="status-summary"></div><div class="status-details"></div></div></div><div class="status-actions flow-footer"></div>`;
 const transactions={
  46:['Wallet recharge','18 Dec 2026',125.50,'Completed','DEMO-2048'],
  35:['Wallet recharge','17 Dec 2026',125.5,'Pending','DEMO-2048'],
@@ -163,6 +168,7 @@ function render(id,{push=true,focus=true}={}){
  root.removeAttribute('aria-label');root.dataset.state=id;root.dataset.presentation=full.has(id)?'full':'drawer';
  if([1,2].includes(id)&&[1,2].includes(before)&&root.querySelector('.deck')){
    root.classList.toggle('full',id===2);
+   root.classList.toggle('flow-sheet',id===1);
    root.querySelector('.handle').hidden=id===2;
    root.querySelector('h1').textContent=id===2?'Compare plans':'Plans & pricing';
    root.setAttribute('aria-label',root.querySelector('h1').textContent);
@@ -172,7 +178,7 @@ function render(id,{push=true,focus=true}={}){
    root.scrollTop=0;if(focus)root.querySelector('h1').focus({preventScroll:true});return;
  }
  if(status.has(id)){
-   root.className='sheet status-sheet';
+   root.className='sheet status-sheet flow-sheet';
    const fresh=!root.querySelector('.status-body');
    if(fresh){root.innerHTML=statusMarkup();root.scrollTop=0;}
    updateStatus(id);
@@ -181,7 +187,7 @@ function render(id,{push=true,focus=true}={}){
  }
  let title,contents,klass='';
  if(id===0){
-   title='Settings';klass='settings-menu';contents=controls(btn('Plans & pricing','plans','secondary'),btn('Wallet','wallet','secondary'),btn('Subscription','subscription','secondary'));
+   title='Settings';klass='settings-menu';contents=controls(attempt?.unresolved?btn('Check payment status','resume'):'',btn('Plans & pricing','plans','secondary'),btn('Wallet','wallet','secondary'),btn('Subscription','subscription','secondary'));
  }else if(id===1||id===2){title=id===1?'Plans & pricing':'Compare plans';klass='pricing';contents=pricing();}
  else if([3,4,5,8,9,10,40].includes(id)){title='Recharge';klass='recharge';contents=recharge();}
  else if(id===11||id===12){title=id===11?'Wallet terms':'Monthly subscription terms';contents=termsSections(id===11?walletTerms:monthlyTerms);}
@@ -196,29 +202,48 @@ function render(id,{push=true,focus=true}={}){
  else if(id>=36&&id<=38){title='Subscription';contents=membership(id);}
  else if(transactions[id]){title='Transaction details';contents=transaction(id);}
  else {current=before;return;}
- root.className=`sheet ${full.has(id)?'full':''} ${klass}`.trim();
- root.innerHTML=(full.has(id)?(id===2?handle.replace(' aria-',' hidden aria-'):''):handle)+heading(title)+contents;
+ root.className=`sheet ${full.has(id)?'full':''} ${flow.has(id)?'flow-sheet':''} ${klass}`.trim();
+ const hasInternalScroll=flow.has(id)&&id!==1;
+ root.innerHTML=id===0?`<header class="header"><h1 class="h1" tabindex="-1">Settings</h1></header>${contents}`:
+   (full.has(id)?(id===2?handle.replace(' aria-',' hidden aria-'):''):handle)+heading(title)+
+   (hasInternalScroll?`<div class="flow-content">${contents}</div>` :contents);
+ if(hasInternalScroll){
+   const footer=root.querySelector('.flow-content > .controls');
+   if(footer){footer.classList.add('flow-footer');root.append(footer);}
+ }
  if(id===2){root.querySelector('.comparison').hidden=false;root.querySelector('.compare').hidden=true;}
  if(klass==='recharge'){root.querySelector('input').value=raw;updateRecharge();}
  root.scrollTop=0;
- if(id!==before&&!full.has(id)&&before!==0&&typeof root.animate==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   root.animate([{translate:'0 18px',opacity:.85},{translate:'0 0',opacity:1}],{duration:230,easing:'cubic-bezier(.2,.75,.25,1)'});
- }
  if(focus)root.querySelector('h1').focus({preventScroll:true});
 }
+function closeCheckout(){
+ stack=[];
+ render(0,{push:false});
+}
+function requestClose(){
+ if(current===0||closeDialog.open)return;
+ closeTrigger=document.activeElement;
+ const pending=attempt?.unresolved;
+ const checkout=flow.has(current)||current===2||current===11||current===12;
+ closeDialog.querySelector('#leave-title').textContent=pending?'Leave payment status?':checkout?'Close this drawer?':'Close this view?';
+ closeDialog.querySelector('#leave-note').textContent=pending
+   ?'Leaving won’t cancel the payment. Check its status in Settings before paying again.'
+   :'You’ll return to Settings.';
+ closeDialog.querySelector('[data-leave]').textContent=pending?'Leave':'Close drawer';
+ closeDialog.showModal();
+}
+function keepOpen(){
+ closeDialog.close();
+ if(closeTrigger?.isConnected)closeTrigger.focus({preventScroll:true});
+ closeTrigger=null;
+}
+closeDialog.querySelector('[data-stay]').addEventListener('click',keepOpen);
+closeDialog.querySelector('[data-leave]').addEventListener('click',()=>{closeDialog.close();closeTrigger=null;closeCheckout();});
+closeDialog.addEventListener('cancel',e=>{e.preventDefault();keepOpen();});
 function back(){
  if(current===0)return;
- // Leave the payment drawer without treating dismissal as cancellation.
- if(status.has(current)&&[7,28,29,39].includes(current)){
-   const id=current;stack=[];render(id===28?37:id===39?45:34,{push:false});return;
- }
- if(status.has(current)&&[24,25].includes(current)){
-   stack=type==='monthly'?[0]:[0,1];render(type==='monthly'?1:40,{push:false});return;
- }
- if(status.has(current)&&attempt?.unresolved){
-   stack=[];render(type==='monthly'?36:34,{push:false});return;
- }
- const previous=stack.pop()??0;render(previous,{push:false});
+ if(status.has(current)||current===1||!stack.length||stack.at(-1)===0){requestClose();return;}
+ render(stack.pop(),{push:false});
 }
 function resetDemo(id){
  clearTimeout(timer);attempt=null;demoCredit=null;demoMembership=false;context=id===10;requoted=false;stack=id===1?[]:id===2?[1]:[0];
@@ -245,7 +270,7 @@ function checkPayment(){
  },1050);
 }
 root.addEventListener('input',e=>{if(e.target.id==='recharge-amount'){raw=e.target.value;touched=true;updateRecharge();}});
-root.addEventListener('focusout',e=>{if(e.target.id==='recharge-amount'&&preset==='custom'){touched=true;updateRecharge();}});
+root.addEventListener('focusout',e=>{if(e.target.id==='recharge-amount'&&preset==='custom'&&!closeDialog.open){touched=true;updateRecharge();}});
 root.addEventListener('click',e=>{
  const p=e.target.closest('[data-preset]');
  if(p){preset=p.dataset.preset;touched=false;updateRecharge();if(preset==='custom'){const field=root.querySelector('input');field.focus();field.scrollIntoView({block:'nearest'});}return;}
@@ -259,10 +284,7 @@ root.addEventListener('click',e=>{
  case 'subscription':render(current===28||demoMembership?37:36);break;
  case 'recharge':if(attempt?.unresolved){render(attempt.state);break;}type='wallet';if(current!==40){context=false;preset='';raw='';touched=false;}render(40);break;
  case 'subscribe':if(attempt?.unresolved){render(attempt.state);break;}type='monthly';render(13);break;
- case 'returnManagement':render(type==='monthly'?36:34);break;
- case 'receiptWallet':transactions[46][2]=attempt?.amount??quote();render(46);break;
- case 'receiptSubscription':render(43);break;
- case 'receiptRefund':render(42);break;
+ case 'complete':closeCheckout();break;
  case 'review':
    if(attempt?.unresolved){render(attempt.state);break;}
    if([3,4,5,8,9,10,40].includes(current)&&validate())break;
@@ -279,11 +301,19 @@ root.addEventListener('click',e=>{
  case 'original':render(45,{push:false});break;
  }
 });
-root.addEventListener('pointerdown',e=>{if(current===1&&e.target.closest('.handle,.header')&&!e.target.closest('button')){pointerY=e.clientY;e.target.setPointerCapture?.(e.pointerId);}});
-root.addEventListener('pointerup',e=>{if(current===1&&pointerY!=null&&pointerY-e.clientY>36)render(2);pointerY=null;});
+root.addEventListener('pointerdown',e=>{if(e.target.closest('.handle,.header')&&!e.target.closest('button')){pointerY=e.clientY;e.target.setPointerCapture?.(e.pointerId);}});
+root.addEventListener('pointerup',e=>{if(pointerY!=null){const dy=e.clientY-pointerY;if(current===1&&dy<-36)render(2);else if(dy>48&&!full.has(current))requestClose();}pointerY=null;});
 root.addEventListener('pointercancel',()=>{pointerY=null;});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open){back();}});
-const dialog=document.querySelector('dialog'),chooser=document.querySelector('.preview-chooser');
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&!closeDialog.open){e.preventDefault();requestClose();}});
+document.querySelector('.backdrop').addEventListener('click',()=>{if(!full.has(current))requestClose();});
+if(location.protocol!=='file:' && params.get('capture')!=='1'){
+ const base={swabPreview:'base'},opened={swabPreview:'open'};
+ if(!history.state?.swabPreview){history.replaceState(base,'');history.pushState(opened,'');}
+ addEventListener('popstate',()=>{if(history.state?.swabPreview==='base'&&current!==0){
+   history.pushState(opened,'');if(closeDialog.open)keepOpen();else requestClose();
+ }});
+}
+const dialog=document.querySelector('#scenario-dialog'),chooser=document.querySelector('.preview-chooser');
 dialog.querySelector('.scenario-list').innerHTML=groups.map(([group,list])=>`<h2 class="h2">${group}</h2>${list.map(([id,label])=>btn(label,`sample:${id}`,'secondary')).join('')}`).join('');
 chooser.hidden=params.get('capture')==='1';
 chooser.addEventListener('click',()=>dialog.showModal());
