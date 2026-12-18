@@ -80,10 +80,11 @@ body{overflow:hidden}
 .status-sheet .header{margin-bottom:3px}.status-body{text-align:center}.status-body .copy{max-width:32ch;margin:0 auto 10px}.status-body .h1{margin:0 0 7px;font-size:23px}
 .status-art{width:116px;height:116px;border-radius:50%;border:1px solid var(--ring);background:var(--artTint);margin:0 auto 14px;position:relative;display:grid;place-items:center;color:var(--badgeInk)}
 .status-art img{width:88px;height:88px;object-fit:contain;transform:translate(var(--poseX),var(--poseY))}
-.status-art[data-pose=focused],.status-art[data-pose=pending]{--poseX:3.55px;--poseY:-.7px}
-.status-art[data-pose=cancelled]{--poseX:3.55px;--poseY:-3.72px}
-.status-art[data-pose=unsuccessful]{--poseX:4.08px;--poseY:-.7px}
-.status-art[data-pose=success]{--poseX:.53px;--poseY:5.50px}
+.status-art[data-pose=focused]{--poseX:.11px;--poseY:-.66px}
+.status-art[data-pose=pending]{--poseX:-.22px;--poseY:-.22px}
+.status-art[data-pose=cancelled]{--poseX:1.65px;--poseY:-3.52px}
+.status-art[data-pose=unsuccessful]{--poseX:1.76px;--poseY:-4.29px}
+.status-art[data-pose=success]{--poseX:-.33px;--poseY:-1.98px}
 .status-art{--artTint:#EFF2ED;--ring:#D3DDD3;--badgeBg:#E6ECE6;--badgeInk:#3F5B4D}
 .status-art[data-tone=success]{--artTint:#EDF4ED;--ring:#C8DECB;--badgeBg:#E0EEE2;--badgeInk:#18543C}
 .status-art[data-tone=error]{--artTint:#FAEFEB;--ring:#EDD0CB;--badgeBg:#F8E9E6;--badgeInk:#9D2F26}
