@@ -85,11 +85,20 @@ for(const width of widths){
   const rechargeBox=await sheet.boundingBox();
   assert.deepEqual(rechargeBox,box);
   const checkoutHandle=await sheet.elementHandle();
+  const checkoutScroll=(position)=>by('wallet-recharge').evaluate((node,y)=>{
+    let parent=node.parentElement;
+    while(parent&&!['scroll','auto'].includes(getComputedStyle(parent).overflowY))parent=parent.parentElement;
+    if(!parent)return null;
+    if(y!=null)parent.scrollTop=y;
+    return parent.scrollTop;
+  },position);
+  const scrollBeforeConfirm=await checkoutScroll(32);
   await page.getByTestId('sheet-backdrop').click({position:{x:8,y:8},force:true});
   await by('billing-confirm-leave').waitFor();
   await tap('billing-keep-open');await by('billing-confirm-leave').waitFor({state:'hidden'});
   assert.equal(await by('billing-amount').inputValue(),'125.50');
   assert.deepEqual(await sheet.boundingBox(),rechargeBox);
+  assert.equal(await checkoutScroll(null),scrollBeforeConfirm);
   await tap('billing-continue');await by('billing-review').waitFor();
   await tap('sheet-back');assert.equal(await by('billing-amount').inputValue(),'125.50');
   await tap('billing-continue');await by('billing-review').waitFor();

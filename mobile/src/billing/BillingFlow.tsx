@@ -54,12 +54,12 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const dev=config.source==='development';
   const fmt=(value:string)=>new Intl.DateTimeFormat(billingLocale[locale],{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value));
   const unresolved=requiresReconciliation(payment);
-  const inProgress=payment.status==='creatingOrder'||payment.status==='paymentOpened'||(payment.status==='processing'&&!payment.outcome);
+  const attemptStarted=useRef(false);
+  const inProgress=(payment.status==='ready'&&attemptStarted.current&&!payment.issue)||payment.status==='creatingOrder'||payment.status==='paymentOpened'||(payment.status==='processing'&&!payment.outcome);
   const hasTrackedPayment=payment.status!=='ready';
   const quote=kind==='monthly'?activeMonthly?null:developmentMonthlyQuote():input.ok?developmentWalletQuote(input.paise):null;
   const suggest=suggestRecharge(shortfall??null,config);
   const suggestedPaise=suggest?.rechargePaise;
-  const attemptStarted=useRef(false);
 
   useEffect(()=>{
     const listener=AppState.addEventListener('change',v=>{if(v==='active')void controller.resume();});
@@ -120,7 +120,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const outcomeKind=payment.attempt?.quote.kind??kind;
   const status=payment.status;
   const outcomeTitle=({
-    ready:payment.issue==='quoteChanged'?c.quoteChanged:payment.issue==='offline'?c.offline:c.paymentOff,
+    ready:inProgress?c.checking:payment.issue==='quoteChanged'?c.quoteChanged:payment.issue==='offline'?c.offline:c.paymentOff,
     creatingOrder:c.creatingOrder,paymentOpened:c.paymentOpened,processing:outcome?.confirmedAmountPaise!=null?(outcomeKind==='monthly'?c.activationPending:c.creditPending):c.checking,
     successful:outcomeKind==='wallet'?c.successfulWallet:c.successfulMonthly,
     failed:c.failed,cancelled:unresolved?c.pending:c.cancelled,pending:c.pending,expired:c.expired,unknown:c.unknown,refunded:c.refunded,

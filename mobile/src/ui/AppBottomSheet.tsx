@@ -65,7 +65,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
     onPanResponderMove: (_,g)=>{
       if(!mode.current||!isDragging.current)return;
       const max=dimensions.current.available;
-      sheetHeight.setValue(Math.min(max,Math.max(max*.43,dragOrigin.current-g.dy)));
+      sheetHeight.setValue(Math.min(max,Math.max(mode.current.expanded?max*.43:dragOrigin.current,dragOrigin.current-g.dy)));
     },
     onPanResponderTerminate:()=>{if(isDragging.current){isDragging.current=false;restoreHeight();}},
     onPanResponderRelease: (_, g) => {
@@ -87,7 +87,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
     onPointerMove:(e:PointerEvent)=>{
       if(webStart.current==null||dimensions.current.reduced||!mode.current)return;
       const max=dimensions.current.available;
-      sheetHeight.setValue(Math.min(max,Math.max(max*.43,dragOrigin.current-(e.nativeEvent.clientY-webStart.current))));
+      sheetHeight.setValue(Math.min(max,Math.max(mode.current.expanded?max*.43:dragOrigin.current,dragOrigin.current-(e.nativeEvent.clientY-webStart.current))));
     },
     onPointerUp:(e:PointerEvent)=>{
       if(webStart.current==null)return;
