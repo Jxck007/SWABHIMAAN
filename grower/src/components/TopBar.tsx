@@ -51,8 +51,8 @@ export function TopBar({
               ? onSelectSellerTab('account')
               : onSelectBuyerTab('account')
           }
-          aria-label={role === 'seller' ? 'Seller account' : 'Buyer account'}
-          title={role === 'seller' ? 'Seller Account' : 'Buyer Account'}
+          aria-label={role === 'seller' ? 'Grower account' : 'Buyer account'}
+          title={role === 'seller' ? 'Grower Account' : 'Buyer Account'}
           className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-bold shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {role === 'seller' ? (
@@ -60,7 +60,7 @@ export function TopBar({
           ) : (
             <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span>{role === 'seller' ? 'Seller' : 'Buyer'}</span>
+          <span>{role === 'seller' ? 'Grower' : 'Buyer'}</span>
         </button>
       </div>
     </header>
