@@ -1,0 +1,417 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { INITIAL_STATE } from '../data/seedData';
+import type {
+  AppState,
+  BidRecord,
+  FarmProfile,
+  OrderRecord,
+  ProduceListing,
+  UserRole,
+} from '../types';
+
+const STORAGE_KEY = 'agriconnect_state_v1';
+
+function loadInitialState(): AppState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return INITIAL_STATE;
+    const parsed = JSON.parse(raw) as Partial<AppState>;
+    if (!parsed || !Array.isArray(parsed.listings) || !Array.isArray(parsed.bids)) {
+      return INITIAL_STATE;
+    }
+    return {
+      role: parsed.role === 'buyer' ? 'buyer' : 'seller',
+      listings: parsed.listings,
+      bids: parsed.bids,
+      orders: Array.isArray(parsed.orders) ? parsed.orders : INITIAL_STATE.orders,
+      profile: { ...INITIAL_STATE.profile, ...(parsed.profile ?? {}) },
+      historicalVolumeKg:
+        typeof parsed.historicalVolumeKg === 'number'
+          ? parsed.historicalVolumeKg
+          : INITIAL_STATE.historicalVolumeKg,
+      historicalDealValue:
+        typeof parsed.historicalDealValue === 'number'
+          ? parsed.historicalDealValue
+          : INITIAL_STATE.historicalDealValue,
+    };
+  } catch {
+    return INITIAL_STATE;
+  }
+}
+
+export interface AddProduceInput {
+  name: string;
+  category: string;
+  grade: string;
+  pricePerUnit: number;
+  unit: string;
+  availableStockKg: number;
+  imageUrl: string;
+  storageNote?: string;
+}
+
+export interface PlaceBuyerBidInput {
+  listingId: string;
+  requestedQtyKg: number;
+  offeredPricePerKg: number;
+}
+
+export function useAgriStore() {
+  const [state, setState] = useState<AppState>(loadInitialState);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota errors in restricted browsing contexts
+    }
+  }, [state]);
+
+  const setRole = useCallback((role: UserRole) => {
+    setState((prev) => ({ ...prev, role }));
+  }, []);
+
+  const addProduce = useCallback((input: AddProduceInput): ProduceListing => {
+    const prefix = input.name.trim().slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'LOT') || 'LOT';
+    const num = Math.floor(100 + Math.random() * 899);
+    const created: ProduceListing = {
+      id: `lot-${Date.now()}`,
+      lotCode: `${prefix}-${num}`,
+      name: input.name.trim(),
+      category: input.category,
+      grade: input.grade,
+      pricePerUnit: input.pricePerUnit,
+      unit: input.unit,
+      availableStockKg: input.availableStockKg,
+      reservedStockKg: 0,
+      status: 'active',
+      imageUrl: input.imageUrl,
+      storageNote: input.storageNote || `Cold Storage Bay #GV-${num}`,
+      sellerName: state.profile.farmName,
+      sellerLocation: state.profile.location,
+      sellerPhone: state.profile.phone,
+      isOwnFarm: true,
+      harvestDate: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    };
+    setState((prev) => ({
+      ...prev,
+      listings: [created, ...prev.listings],
+    }));
+    return created;
+  }, [state.profile.farmName, state.profile.location, state.profile.phone]);
+
+  const updateStock = useCallback((listingId: string, newStockKg: number) => {
+    setState((prev) => ({
+      ...prev,
+      listings: prev.listings.map((item) => {
+        if (item.id !== listingId) return item;
+        const safeStock = Math.max(item.reservedStockKg, newStockKg);
+        return { ...item, availableStockKg: safeStock };
+      }),
+    }));
+  }, []);
+
+  const toggleListingStatus = useCallback((listingId: string) => {
+    setState((prev) => ({
+      ...prev,
+      listings: prev.listings.map((item) => {
+        if (item.id !== listingId) return item;
+        return { ...item, status: item.status === 'active' ? 'paused' : 'active' };
+      }),
+    }));
+  }, []);
+
+  const acceptBid = useCallback((bidId: string): OrderRecord | null => {
+    let createdOrder: OrderRecord | null = null;
+    setState((prev) => {
+      const target = prev.bids.find((b) => b.id === bidId);
+      if (!target || target.status === 'accepted' || target.status === 'rejected') {
+        return prev;
+      }
+
+      const finalPrice =
+        target.status === 'countered' && typeof target.counterPricePerKg === 'number'
+          ? target.counterPricePerKg
+          : target.offeredPricePerKg;
+      const totalValue = finalPrice * target.requestedQtyKg;
+
+      const orderCode = `AC-${Math.floor(4100 + Math.random() * 5800)}`;
+      const todayLabel = new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+
+      const order: OrderRecord = {
+        id: `ord-${Date.now()}`,
+        orderCode,
+        bidId: target.id,
+        listingId: target.listingId,
+        produceName: target.produceName,
+        grade: target.grade,
+        buyerName: target.buyerName,
+        buyerLocation: target.buyerLocation,
+        buyerPhone: target.buyerPhone,
+        sellerName: target.sellerName,
+        sellerLocation: target.sellerLocation,
+        sellerPhone: target.sellerPhone,
+        confirmedQtyKg: target.requestedQtyKg,
+        unit: target.unit,
+        acceptedPricePerKg: finalPrice,
+        totalValue,
+        status: 'active',
+        acceptedDate: todayLabel,
+        paymentNote: 'Contact unlocked · Pending settlement',
+        deliveryNote: 'Coordinate pickup with counterparty',
+        rolePerspective:
+          target.originRole === 'buyer-placed'
+            ? target.sellerName === prev.profile.farmName
+              ? 'both'
+              : 'buyer'
+            : 'seller',
+      };
+      createdOrder = order;
+
+      const updatedBids = prev.bids.map((b) =>
+        b.id === bidId ? { ...b, status: 'accepted' as const } : b
+      );
+
+      const updatedListings = prev.listings.map((item) => {
+        if (item.id !== target.listingId) return item;
+        const nextAvailable = Math.max(0, item.availableStockKg - target.requestedQtyKg);
+        const nextReserved = Math.max(0, item.reservedStockKg - target.requestedQtyKg);
+        return {
+          ...item,
+          availableStockKg: nextAvailable,
+          reservedStockKg: Math.min(nextAvailable, nextReserved),
+        };
+      });
+
+      return {
+        ...prev,
+        bids: updatedBids,
+        listings: updatedListings,
+        orders: [order, ...prev.orders],
+      };
+    });
+    return createdOrder;
+  }, []);
+
+  const sendCounteroffer = useCallback((bidId: string, counterRatePerKg: number) => {
+    setState((prev) => ({
+      ...prev,
+      bids: prev.bids.map((b) =>
+        b.id === bidId
+          ? {
+              ...b,
+              counterPricePerKg: counterRatePerKg,
+              status: 'countered' as const,
+            }
+          : b
+      ),
+    }));
+  }, []);
+
+  const rejectBid = useCallback((bidId: string, reason?: string) => {
+    setState((prev) => ({
+      ...prev,
+      bids: prev.bids.map((b) =>
+        b.id === bidId
+          ? {
+              ...b,
+              status: 'rejected' as const,
+              rejectionReason: reason?.trim() || undefined,
+            }
+          : b
+      ),
+    }));
+  }, []);
+
+  const placeBuyerBid = useCallback((input: PlaceBuyerBidInput): BidRecord | null => {
+    let created: BidRecord | null = null;
+    setState((prev) => {
+      const listing = prev.listings.find((l) => l.id === input.listingId);
+      if (!listing) return prev;
+      const code = `BID-${Math.floor(4200 + Math.random() * 5600)}`;
+      const bid: BidRecord = {
+        id: `bid-${Date.now()}`,
+        bidCode: code,
+        listingId: listing.id,
+        produceName: listing.name,
+        grade: listing.grade,
+        buyerName: `${prev.profile.farmName} (Procurement)`,
+        buyerLocation: prev.profile.location,
+        buyerPhone: prev.profile.phone,
+        buyerVerified: true,
+        sellerName: listing.sellerName,
+        sellerLocation: listing.sellerLocation,
+        sellerPhone: listing.sellerPhone,
+        timestamp: 'Just now',
+        expiresIn: '12h 00m',
+        requestedQtyKg: input.requestedQtyKg,
+        unit: listing.unit,
+        offeredPricePerKg: input.offeredPricePerKg,
+        listedPricePerKg: listing.pricePerUnit,
+        status: 'pending',
+        originRole: 'buyer-placed',
+      };
+      created = bid;
+      return {
+        ...prev,
+        bids: [bid, ...prev.bids],
+      };
+    });
+    return created;
+  }, []);
+
+  const toggleOrderStatus = useCallback((orderId: string) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => {
+        if (o.id !== orderId) return o;
+        const nextStatus = o.status === 'active' ? 'completed' : 'active';
+        return {
+          ...o,
+          status: nextStatus,
+          paymentNote:
+            nextStatus === 'completed'
+              ? 'Settled via NEFT'
+              : 'Contact unlocked · Pending settlement',
+          deliveryNote:
+            nextStatus === 'completed'
+              ? 'Dispatched · Delivered'
+              : 'Pickup coordination in progress',
+        };
+      }),
+    }));
+  }, []);
+
+  const updateProfile = useCallback((patch: Partial<FarmProfile>) => {
+    setState((prev) => {
+      const nextFarmName = patch.farmName?.trim() || prev.profile.farmName;
+      const computedInitials = nextFarmName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() || '')
+        .join('');
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...patch,
+          farmName: nextFarmName,
+          initials: patch.initials || computedInitials || prev.profile.initials,
+        },
+      };
+    });
+  }, []);
+
+  const resetDemoData = useCallback(() => {
+    setState(INITIAL_STATE);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STATE));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const ownListings = useMemo(
+    () => state.listings.filter((l) => l.isOwnFarm),
+    [state.listings]
+  );
+
+  const marketplaceListings = useMemo(
+    () => state.listings.filter((l) => l.status === 'active'),
+    [state.listings]
+  );
+
+  const incomingBids = useMemo(
+    () =>
+      state.bids.filter(
+        (b) => b.originRole === 'incoming' || b.sellerName === state.profile.farmName
+      ),
+    [state.bids, state.profile.farmName]
+  );
+
+  const buyerPlacedBids = useMemo(
+    () => state.bids.filter((b) => b.originRole === 'buyer-placed'),
+    [state.bids]
+  );
+
+  const pendingIncomingCount = useMemo(
+    () => incomingBids.filter((b) => b.status === 'pending').length,
+    [incomingBids]
+  );
+
+  const activeListingsCount = useMemo(
+    () => ownListings.filter((l) => l.status === 'active').length,
+    [ownListings]
+  );
+
+  const sellerOrders = useMemo(
+    () =>
+      state.orders.filter(
+        (o) => o.rolePerspective === 'seller' || o.rolePerspective === 'both'
+      ),
+    [state.orders]
+  );
+
+  const buyerOrders = useMemo(
+    () =>
+      state.orders.filter(
+        (o) => o.rolePerspective === 'buyer' || o.rolePerspective === 'both'
+      ),
+    [state.orders]
+  );
+
+  const totalSaleVolumeKg = useMemo(() => {
+    const ordersVolume = sellerOrders.reduce((sum, o) => sum + o.confirmedQtyKg, 0);
+    return state.historicalVolumeKg + ordersVolume;
+  }, [sellerOrders, state.historicalVolumeKg]);
+
+  const totalDealValue = useMemo(() => {
+    const ordersValue = sellerOrders.reduce((sum, o) => sum + o.totalValue, 0);
+    return state.historicalDealValue + ordersValue;
+  }, [sellerOrders, state.historicalDealValue]);
+
+  const getActiveBidCountForListing = useCallback(
+    (listingId: string) =>
+      incomingBids.filter(
+        (b) =>
+          b.listingId === listingId &&
+          (b.status === 'pending' || b.status === 'countered')
+      ).length,
+    [incomingBids]
+  );
+
+  return {
+    state,
+    ownListings,
+    marketplaceListings,
+    incomingBids,
+    buyerPlacedBids,
+    sellerOrders,
+    buyerOrders,
+    pendingIncomingCount,
+    activeListingsCount,
+    totalSaleVolumeKg,
+    totalDealValue,
+    getActiveBidCountForListing,
+    setRole,
+    addProduce,
+    updateStock,
+    toggleListingStatus,
+    acceptBid,
+    sendCounteroffer,
+    rejectBid,
+    placeBuyerBid,
+    toggleOrderStatus,
+    updateProfile,
+    resetDemoData,
+  };
+}

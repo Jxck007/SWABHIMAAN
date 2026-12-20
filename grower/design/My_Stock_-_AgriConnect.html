@@ -1,0 +1,346 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Green Valley Farms - My Stock</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&amp;family=Noto+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#005b3f",
+            "on-primary-fixed-variant": "#005138",
+            "primary-fixed": "#99f5c9",
+            "on-surface": "#111e18",
+            "on-tertiary-fixed-variant": "#3a4a43",
+            "surface-container-high": "#dcece2",
+            "on-tertiary": "#ffffff",
+            "on-error": "#ffffff",
+            "surface-dim": "#ceded4",
+            "surface-container-lowest": "#ffffff",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#8dd5b5",
+            "inverse-on-surface": "#e4f5eb",
+            "outline": "#6e7a72",
+            "inverse-primary": "#7dd8ae",
+            "on-primary-fixed": "#002114",
+            "primary-fixed-dim": "#7dd8ae",
+            "surface-container-highest": "#d6e6dd",
+            "surface-variant": "#d6e6dd",
+            "outline-variant": "#bec9c1",
+            "surface-container": "#e2f2e8",
+            "on-secondary-container": "#277156",
+            "secondary": "#1f6a50",
+            "on-background": "#111e18",
+            "surface-bright": "#edfdf3",
+            "tertiary-fixed": "#d4e7dd",
+            "on-primary-container": "#9dface",
+            "on-tertiary-fixed": "#0f1f19",
+            "error-container": "#ffdad6",
+            "error": "#ba1a1a",
+            "tertiary": "#42534c",
+            "on-secondary-fixed": "#002115",
+            "inverse-surface": "#26332d",
+            "primary-container": "#087653",
+            "tertiary-fixed-dim": "#b8cbc1",
+            "on-secondary": "#ffffff",
+            "on-tertiary-container": "#d8ebe1",
+            "on-primary": "#ffffff",
+            "tertiary-container": "#5a6b63",
+            "surface-container-low": "#e7f7ed",
+            "secondary-container": "#a8f2d1",
+            "background": "#edfdf3",
+            "surface-tint": "#006c4b",
+            "surface": "#edfdf3",
+            "on-secondary-fixed-variant": "#00513a",
+            "secondary-fixed": "#a8f2d1",
+            "on-surface-variant": "#3e4943"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "margin-desktop": "2rem",
+            "space-lg": "1.5rem",
+            "gutter-tablet": "1.25rem",
+            "margin-tablet": "1.5rem",
+            "space-sm": "0.5rem",
+            "margin": "1rem",
+            "space-xl": "2.5rem",
+            "gutter-desktop": "1.5rem"
+          },
+          "fontFamily": {
+            "label-md": ["Noto Sans"],
+            "body-lg": ["Noto Sans"],
+            "body-md": ["Noto Sans"],
+            "headline-sm": ["Manrope"],
+            "display-lg-mobile": ["Manrope"],
+            "body-sm": ["Noto Sans"],
+            "label-lg": ["Noto Sans"],
+            "label-sm": ["Noto Sans"],
+            "headline-md": ["Manrope"],
+            "headline-lg": ["Manrope"],
+            "metric-num": ["Manrope"],
+            "headline-lg-mobile": ["Manrope"],
+            "display-lg": ["Manrope"]
+          },
+          "fontSize": {
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "display-lg-mobile": ["30px", { "lineHeight": "38px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "metric-num": ["24px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tactile-card {
+      box-shadow: 0 1px 3px 0 rgba(20, 43, 34, 0.04), 0 1px 2px -1px rgba(20, 43, 34, 0.02);
+    }
+    .btn-primary-depress:active {
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.12);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen pb-24 antialiased">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-lowest dark:bg-inverse-surface shadow-sm dark:shadow-none">
+<div class="flex justify-between items-center w-full px-4 py-2">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary dark:text-inverse-primary text-[24px]" data-icon="agriculture">agriculture</span>
+<span class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface dark:text-inverse-on-surface">Green Valley Farms</span>
+</div>
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1 rounded-full border border-surface-container-high">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-md text-label-md text-primary dark:text-inverse-primary">Seller</span>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+<!-- Compact Page Header -->
+<div class="flex items-center justify-between">
+<div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">My Stock</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">3 active &amp; paused produce lots</p>
+</div>
+<button class="btn-primary-depress inline-flex items-center gap-1.5 h-11 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-lg text-label-lg transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+<span>Add Produce</span>
+</button>
+</div>
+<!-- Produce Listing Cards -->
+<section aria-label="Produce Inventory" class="space-y-4">
+<!-- Card 1: Fresh Shimla Apples -->
+<article class="tactile-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 space-y-3.5" data-status="active">
+<div class="flex gap-3.5">
+<img alt="Fresh Shimla Apples" class="w-20 h-20 rounded-lg object-cover shrink-0 border border-surface-container-high" src="https://lh3.googleusercontent.com/aida/ALJJyrDK-3Cx9yi8vT-qPeq3zr0dus_KZ_8kjlFUWBDOGMZNvWZmsILsKpxOvTKIiuTNrkLyym1GJUpaerxZUd8wdHsuFnN_n7eKoP8Ilt3hM1s1dpjXx8gE__vC4xrIuQ8HLHuoxUxNKgCCHp04HgtLN3MwgmjKA2cqGmPBgofYHJeAyDbAI-lMn7hrL8TNPojjum4wl40UUXveqb-gQayq7upH1dgVXoolKvnX93cmCTYgegu3hioGFOsSQJAA">
+<div class="flex-1 min-w-0">
+<div class="flex items-start justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Fresh Shimla Apples</h2>
+<span class="status-pill inline-flex items-center h-7 px-3 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0">Active</span>
+</div>
+<div class="mt-1 flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant">
+<span>Category: <strong class="text-on-surface font-semibold">Fruit</strong></span>
+<span class="text-outline-variant">•</span>
+<span>Grade <strong class="text-on-surface font-semibold">A</strong></span>
+</div>
+<div class="mt-2 flex items-center gap-1.5">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-low border border-surface-container-high font-label-sm text-label-sm text-primary">
+<span class="material-symbols-outlined text-[14px]" data-icon="gavel">gavel</span>
+                2 Active Bids
+              </span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3 pt-3 border-t border-surface-container-high">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Listed Price</p>
+<p class="font-metric-num text-metric-num text-primary mt-0.5">₹85.00<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">/kg</span></p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Available Stock</p>
+<p class="font-metric-num text-metric-num text-on-surface mt-0.5">500 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">kg</span></p>
+</div>
+</div>
+<div class="pt-3 border-t border-surface-container-high flex flex-wrap items-center gap-2">
+
+
+<button class="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md border border-surface-container-high transition-colors flex-1 justify-center" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="inventory">inventory</span>
+            Update Stock
+          </button>
+
+<button class="inline-flex items-center gap-1 px-3.5 h-9 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md transition-colors flex-1 justify-center" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="gavel">gavel</span>
+            View Bids
+          </button>
+</div>
+</article>
+<!-- Card 2: Fresh Nashik Tomatoes -->
+<article class="tactile-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 space-y-3.5" data-status="active">
+<div class="flex gap-3.5">
+<img alt="Fresh Nashik Tomatoes" class="w-20 h-20 rounded-lg object-cover shrink-0 border border-surface-container-high" src="https://lh3.googleusercontent.com/aida/ALJJyrCtf8xPKTfNUibCKMMMXeUQODNiF_DOLYjBf-8Ytq9GYH4WfVG7S3PNioQu19JfmHrS9C_Z4T_PwQxiSF8UKChPCKrBwbu2mjFJBo6zezR6hHHJlSqEoytivyOfkAfPv9KXKkVuiZPk8wXsBqErTC9j4S21sVNxFCDn-mJd8JbN755AVdIh9ZMPiXGHUEUhNfJmUfuaWdmQOP96nEDq0uTxAGMQ9ePj3JUDl8K1f-jiqjvJ4jiqQLYHvLOc">
+<div class="flex-1 min-w-0">
+<div class="flex items-start justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Fresh Nashik Tomatoes</h2>
+<span class="status-pill inline-flex items-center h-7 px-3 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0">Active</span>
+</div>
+<div class="mt-1 flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant">
+<span>Category: <strong class="text-on-surface font-semibold">Vegetable</strong></span>
+<span class="text-outline-variant">•</span>
+<span>Grade <strong class="text-on-surface font-semibold">A</strong></span>
+</div>
+<div class="mt-2 flex items-center gap-1.5">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-low border border-surface-container-high font-label-sm text-label-sm text-primary">
+<span class="material-symbols-outlined text-[14px]" data-icon="gavel">gavel</span>
+                1 Active Bid
+              </span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3 pt-3 border-t border-surface-container-high">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Listed Price</p>
+<p class="font-metric-num text-metric-num text-primary mt-0.5">₹30.00<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">/kg</span></p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Available Stock</p>
+<p class="font-metric-num text-metric-num text-on-surface mt-0.5">1,000 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">kg</span></p>
+</div>
+</div>
+<div class="pt-3 border-t border-surface-container-high flex flex-wrap items-center gap-2">
+
+
+<button class="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md border border-surface-container-high transition-colors flex-1 justify-center" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="inventory">inventory</span>
+            Update Stock
+          </button>
+
+<button class="inline-flex items-center gap-1 px-3.5 h-9 rounded-lg bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md transition-colors flex-1 justify-center" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="gavel">gavel</span>
+            View Bids
+          </button>
+</div>
+</article>
+<!-- Card 3: Alphonso Mangoes -->
+<article class="tactile-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 space-y-3.5" data-status="paused">
+<div class="flex gap-3.5">
+<img alt="Alphonso Mangoes" class="w-20 h-20 rounded-lg object-cover shrink-0 border border-surface-container-high opacity-90" src="https://lh3.googleusercontent.com/aida/ALJJyrAWxGQIdvNVKJ0Qzg-wqS14IS13k_gmxr7ICHL-8PhtQTU-K3TRvM7jp1dJZajomFYyco4bPMg_Vz0mPRiHt5mbLIeHvCjAHygkb_heGBoZGoHrdhY-416eWeepBY1bkzyxX0zTPIRt4Jd1TjiOk9fiqSY344ErQ_PbJ_Y9OixdJC162QGeah1IUt0tZsU_expCN0aa8mMGWUHBuUPhaspE2n_R9FqD8-pCxiZUEP6givIvz_acaYYdpNs">
+<div class="flex-1 min-w-0">
+<div class="flex items-start justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate">Alphonso Mangoes</h2>
+<span class="status-pill inline-flex items-center h-7 px-3 rounded-full bg-surface-container-low text-on-surface-variant border border-surface-container-high font-label-md text-label-md shrink-0">Paused</span>
+</div>
+<div class="mt-1 flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant">
+<span>Category: <strong class="text-on-surface font-semibold">Fruit</strong></span>
+<span class="text-outline-variant">•</span>
+<span>Grade <strong class="text-on-surface font-semibold">A</strong></span>
+</div>
+<div class="mt-2 flex items-center gap-1.5">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-low border border-surface-container-high font-label-sm text-label-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px]" data-icon="gavel">gavel</span>
+                0 Active Bids
+              </span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3 pt-3 border-t border-surface-container-high">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Listed Price</p>
+<p class="font-metric-num text-metric-num text-primary mt-0.5">₹120.00<span class="font-body-sm text-body-sm text-on-surface-variant font-normal">/kg</span></p>
+</div>
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Available Stock</p>
+<p class="font-metric-num text-metric-num text-on-surface mt-0.5">250 <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">kg</span></p>
+</div>
+</div>
+<div class="pt-3 border-t border-surface-container-high flex flex-wrap items-center gap-2">
+
+
+<button class="inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-label-md border border-surface-container-high transition-colors flex-1 justify-center" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="inventory">inventory</span>
+            Update Stock
+          </button>
+
+<button class="inline-flex items-center gap-1 px-3.5 h-9 rounded-lg bg-surface-container-low text-on-surface-variant border border-surface-container-high font-label-md text-label-md transition-colors flex-1 justify-center" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="gavel">gavel</span>
+            View Bids
+          </button>
+</div>
+</article>
+</section>
+</main>
+<!-- BottomNavBar (5-tab persistent navigation) -->
+<nav aria-label="Bottom Navigation" class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-1 py-1.5 bg-surface-container-lowest dark:bg-inverse-surface shadow-sm dark:shadow-none md:hidden">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-2 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="dashboard">dashboard</span>
+<span class="font-label-sm text-label-sm mt-0.5">Dashboard</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-secondary-container dark:bg-secondary text-on-secondary-container dark:text-on-secondary rounded-xl px-2 py-1.5 active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-sm text-label-sm mt-0.5">My Stock</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-2 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="gavel">gavel</span>
+<span class="font-label-sm text-label-sm mt-0.5">Incoming Bids</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-2 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-sm text-label-sm mt-0.5">Orders</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-2 py-1.5 hover:bg-surface-container-low dark:hover:bg-surface-container active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm mt-0.5">Account</span>
+</a>
+</nav>
+<script>
+    function togglePause(btn) {
+      const card = btn.closest('article');
+      const statusPill = card.querySelector('.status-pill');
+      const label = btn.querySelector('.pause-label');
+      const icon = btn.querySelector('.material-symbols-outlined');
+      const isPaused = card.getAttribute('data-status') === 'paused';
+
+      if (isPaused) {
+        card.setAttribute('data-status', 'active');
+        statusPill.textContent = 'Active';
+        statusPill.className = 'status-pill inline-flex items-center h-7 px-3 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0';
+        label.textContent = 'Pause';
+        icon.textContent = 'pause_circle';
+        btn.className = 'inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-md text-label-md border border-surface-container-high transition-colors';
+      } else {
+        card.setAttribute('data-status', 'paused');
+        statusPill.textContent = 'Paused';
+        statusPill.className = 'status-pill inline-flex items-center h-7 px-3 rounded-full bg-surface-container-low text-on-surface-variant border border-surface-container-high font-label-md text-label-md shrink-0';
+        label.textContent = 'Resume';
+        icon.textContent = 'play_circle';
+        btn.className = 'inline-flex items-center gap-1 px-3 h-9 rounded-lg bg-secondary-container hover:bg-primary-fixed text-on-secondary-container font-label-md text-label-md transition-colors';
+      }
+    }
+  </script>
+
+
+<span id="PING_CONTENT_PUSH_NOTIFICATION" style="display: none;"></span></body></html>

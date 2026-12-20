@@ -1,0 +1,6 @@
+{
+  "name": "AgriConnect",
+  "description": "B2B agricultural produce marketplace and seller trade desk for Green Valley Farms — manage stock, negotiate buyer bids, and unlock verified trade deals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
