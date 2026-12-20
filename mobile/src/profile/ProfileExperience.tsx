@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BillingFlow, makeBillingController } from '../billing/BillingFlow';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
@@ -106,6 +106,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const hasBusinessVerification=journey.businessVerified;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];
+  const {width}=useWindowDimensions();
+  const wide=width>=768;
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
   return <View style={styles.root} testID="profile-experience">
     <View style={styles.settingsHeader}>
@@ -137,26 +139,28 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         : info(c.working)}
     </View>}
     {journey.reward!=='none'&&<ProfileRewards locale={locale} reward={journey.reward} />}
-    <View style={styles.sectionCard} testID="profile-manage">
-      {header(labels.manage)}
-      <View style={styles.cardList}>
-        <Row label={c.account} subtitle={labels.accountSubtitle} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
-        <Row label={c.subscription} subtitle={labels.subscriptionSubtitle} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
-        <Row label={c.wallet} subtitle={labels.walletSubtitle} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
+    <View style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]} testID="profile-manage">
+        {header(labels.manage)}
+        <View style={styles.cardList}>
+          <Row label={c.account} subtitle={labels.accountSubtitle} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
+          <Row label={c.subscription} subtitle={labels.subscriptionSubtitle} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
+          <Row label={c.wallet} subtitle={labels.walletSubtitle} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
+        </View>
       </View>
-    </View>
-    <View style={styles.sectionCard}>{header(c.preferences)}
-      <View style={styles.cardList}>
-        {row(c.language,'language',languageDetail)}
-        {row(c.mode,'mode',modeDetail)}
-        {row(c.notifications,'notifications')}
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
+        <View style={styles.cardList}>
+          {row(c.language,'language',languageDetail)}
+          {row(c.mode,'mode',modeDetail)}
+          {row(c.notifications,'notifications')}
+        </View>
       </View>
-    </View>
-    <View style={styles.sectionCard}>{header(c.privacy)}
-      <View style={styles.cardList}>{row(c.permissions,'permissions')}</View>
-    </View>
-    <View style={styles.sectionCard}>{header(c.support)}
-      <View style={styles.cardList}>{row(c.about,'about')}</View>
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.privacy)}
+        <View style={styles.cardList}>{row(c.permissions,'permissions')}</View>
+      </View>
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.support)}
+        <View style={styles.cardList}>{row(c.about,'about')}</View>
+      </View>
     </View>
     <View style={styles.signoutWrap} testID="profile-account-actions">
       <SecondaryButton testID="profile-signout" label={c.signout} labelFontFamily={strong.fontFamily}
@@ -216,8 +220,11 @@ const styles=StyleSheet.create({
   primaryCard:{gap:space.sm},body:{...type.body,color:growerTheme.muted},
   avatarBadge:{position:'absolute',right:-1,bottom:-1,width:18,height:18,borderRadius:9,borderWidth:2,borderColor:growerTheme.card,backgroundColor:growerTheme.primary,alignItems:'center',justifyContent:'center'},
   avatarTick:{width:5,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.onPrimary,transform:[{translateY:-.5},{rotate:'45deg'}]},
+  cardsGrid:{gap:space.base},
+  cardsGridWide:{flexDirection:'row',flexWrap:'wrap',alignItems:'stretch'},
   sectionCard:{backgroundColor:growerTheme.card,borderRadius:16,borderWidth:1,borderColor:growerTheme.cardBorder,paddingHorizontal:space.base,paddingTop:space.base,paddingBottom:space.xs,gap:space.xs,
     shadowColor:'#142b22',shadowOpacity:0.04,shadowRadius:5,shadowOffset:{width:0,height:1},elevation:1},
+  sectionCardHalf:{flexBasis:'48.5%',flexGrow:1},
   cardList:{},
   signoutWrap:{paddingTop:space.xs},
   heading:{...type.caption,color:growerTheme.muted,fontSize:12,lineHeight:18,letterSpacing:0.5,textTransform:'uppercase',marginBottom:space.xs},

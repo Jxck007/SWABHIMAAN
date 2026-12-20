@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
@@ -18,7 +19,6 @@ import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { rewardCopy } from '../../src/rewards/reward-copy';
-import { Screen } from '../../src/ui/Screen';
 import { colors, radius, space } from '../../src/ui/tokens';
 
 export default function GrowerDashboardRoute() {
@@ -71,11 +71,13 @@ export default function GrowerDashboardRoute() {
   return (
     <View style={styles.container} testID="grower-dashboard">
       {showProfile ? (
-        <View style={styles.profileSurface}>
-          <Screen horizontalPadding={space.xl}>
-            <View style={styles.top}>
+        <SafeAreaView style={styles.profileSurface}>
+          <View style={styles.profileTopBar}>
+            <View style={styles.profileTopInner}>
               <OnboardingHeader locale={locale} backLabel={reward.done} onBack={() => setShowProfile(false)} />
             </View>
+          </View>
+          <ScrollView style={styles.profileScroll} contentContainerStyle={styles.profileScrollContent} keyboardShouldPersistTaps="handled">
             <View style={styles.profileContent} testID="grower-profile-content">
               <ProfileExperience
                 openAccountOnEntry={false}
@@ -88,8 +90,8 @@ export default function GrowerDashboardRoute() {
                 onOverlayChange={setProfileOverlay}
               />
             </View>
-          </Screen>
-        </View>
+          </ScrollView>
+        </SafeAreaView>
       ) : (
         <>
           {!loaded && (
@@ -169,6 +171,26 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   profileSurface: { flex: 1, backgroundColor: '#edfdf3' },
-  top: { marginTop: 22, paddingBottom: 16, borderBottomWidth: 1, borderColor: '#dcece2', justifyContent: 'center', minHeight: 56 },
-  profileContent: { paddingTop: 20, paddingBottom: 30 },
+  profileTopBar: {
+    width: '100%',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderBottomWidth: 1,
+    borderColor: '#dcece2',
+    paddingVertical: 10,
+    paddingHorizontal: space.base,
+  },
+  profileTopInner: {
+    width: '100%',
+    maxWidth: 1152,
+    alignSelf: 'center',
+  },
+  profileScroll: { flex: 1 },
+  profileScrollContent: { flexGrow: 1, paddingBottom: 48 },
+  profileContent: {
+    width: '100%',
+    maxWidth: 1152,
+    alignSelf: 'center',
+    paddingHorizontal: space.base,
+    paddingTop: space.lg,
+  },
 });
