@@ -1,6 +1,6 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
@@ -99,10 +99,8 @@ export default function GrowerDashboardRoute() {
               accessibilityRole="button"
               accessibilityLabel={reward.profile}
               onPress={() => setShowProfile(true)}
-              style={({ pressed }) => [styles.voucherPill, pressed && styles.pressed]}
-            >
-              <Text style={styles.voucherEmoji} aria-hidden>👤</Text>
-            </Pressable>
+              style={styles.voucherPill}
+            />
           )}
         </>
       )}
@@ -136,20 +134,13 @@ const styles = StyleSheet.create({
   },
   voucherPill: {
     position: 'absolute',
-    top: 9,
-    right: 112,
-    width: 34,
-    height: 34,
+    top: 10,
+    right: 16,
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.canvas,
-    alignItems: 'center',
-    justifyContent: 'center',
     zIndex: 5,
   },
-  voucherEmoji: { fontSize: 16, lineHeight: 20 },
-  pressed: { backgroundColor: colors.primarySoft },
   profileSurface: { flex: 1, backgroundColor: colors.canvas },
   top: { marginTop: 22, paddingBottom: 16, borderBottomWidth: 1, borderColor: colors.border, justifyContent: 'center', minHeight: 56 },
   profileContent: { paddingTop: 28, paddingBottom: 30 },

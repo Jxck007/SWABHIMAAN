@@ -1,4 +1,4 @@
-import { MapPin, ShoppingBag, Sprout, Store } from 'lucide-react';
+import { MapPin, ShoppingBag, Sprout, User } from 'lucide-react';
 import type { BuyerTab, SellerTab, UserRole } from '../types';
 
 interface TopBarProps {
@@ -33,9 +33,16 @@ export function TopBar({
             <Sprout className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <span className="block font-display text-[17px] font-extrabold tracking-tight text-on-surface leading-tight whitespace-nowrap">
-              {farmName}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="block font-display text-[17px] font-extrabold tracking-tight text-on-surface leading-tight whitespace-nowrap">
+                {farmName}
+              </span>
+              {role === 'seller' && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold tracking-wide shrink-0">
+                  Grower
+                </span>
+              )}
+            </div>
             <span className="flex items-center gap-1 text-[12px] text-on-surface-variant leading-tight">
               <MapPin className="w-3 h-3 text-primary shrink-0" />
               <span className="truncate">{location}</span>
@@ -43,7 +50,7 @@ export function TopBar({
           </div>
         </button>
 
-        {/* Top-Right Seller / Role Indicator */}
+        {/* Top-Right Profile Icon */}
         <button
           type="button"
           onClick={() => {
@@ -57,16 +64,15 @@ export function TopBar({
               onSelectBuyerTab('account');
             }
           }}
-          aria-label={role === 'seller' ? 'Grower account' : 'Buyer account'}
-          title={role === 'seller' ? 'Grower Account' : 'Buyer Account'}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-bold shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label={role === 'seller' ? 'Grower profile' : 'Buyer account'}
+          title={role === 'seller' ? 'Grower Profile' : 'Buyer Account'}
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-secondary-container text-primary shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {role === 'seller' ? (
-            <Store className="w-3.5 h-3.5 shrink-0" />
+            <User className="w-[18px] h-[18px]" strokeWidth={2.1} />
           ) : (
-            <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+            <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={2.1} />
           )}
-          <span>{role === 'seller' ? 'Grower' : 'Buyer'}</span>
         </button>
       </div>
     </header>
