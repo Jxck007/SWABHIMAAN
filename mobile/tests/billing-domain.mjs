@@ -8,6 +8,7 @@ import {
 test('release mode does not expose fixtures even when caller requests them', async () => {
   globalThis.__DEV__ = false;
   process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
+  process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW = '1';
   assert.equal(getBillingConfig(true).source, 'unavailable');
   assert.equal(createDevelopmentPaymentAdapter(), null);
   assert.equal(developmentWalletQuote(5000), null);
@@ -18,11 +19,15 @@ test('release mode does not expose fixtures even when caller requests them', asy
 const enablePreview = () => {
   globalThis.__DEV__ = true;
   process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
+  process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW = '1';
 };
 
 test('require explicit development preview; clearly scoped V3 fixtures and no invented cap', () => {
   enablePreview();
   delete process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW;
+  assert.equal(getBillingConfig(true).source, 'unavailable');
+  enablePreview();
+  delete process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW;
   assert.equal(getBillingConfig(true).source, 'unavailable');
   enablePreview();
   assert.deepEqual(getBillingConfig().suggestedRechargePaise, [5_000, 10_000, 20_000]);
@@ -154,4 +159,23 @@ test('authoritative mismatch, missing wallet credit, and stale events do not gra
     await controller.resume();
     assert.equal(controller.getSnapshot().status, status);
   }
+});
+
+test('offline stays retry-safe and a confirmed payment awaiting benefits stays unresolved', async () => {
+  enablePreview();
+  const quote = developmentWalletQuote(5000);
+  const offline = createPaymentController(createDevelopmentPaymentAdapter('offline'));
+  await offline.start(quote, 'offline');
+  assert.equal(offline.getSnapshot().issue, 'offline');
+  assert.equal(offline.getSnapshot().attempt, undefined);
+
+  const delayed = createPaymentController(createDevelopmentPaymentAdapter('creditPending'));
+  await delayed.start(quote, 'credit-pending');
+  const state = delayed.getSnapshot();
+  assert.equal(state.status, 'processing');
+  assert.equal(state.outcome.confirmedAmountPaise, quote.totalPaise);
+  assert.equal(state.outcome.walletCreditedPaise, undefined);
+  assert.equal(requiresReconciliation(state), true);
+  await delayed.start(quote, 'duplicate');
+  assert.equal(delayed.getSnapshot().attempt.key, 'credit-pending');
 });

@@ -28,7 +28,8 @@ const developmentConfig: BillingConfig = Object.freeze({
 
 export function isDevelopmentBillingAvailable() {
   return typeof __DEV__ !== 'undefined' && __DEV__ === true &&
-    process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+    process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1' &&
+    process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW === '1';
 }
 
 /** Release builds have no fixture or live config; an approved backend must supply one. */
@@ -168,7 +169,7 @@ export type PaymentSnapshot = Readonly<{
 }>;
 export type OrderCreation =
   | { state: 'created'; order: PaymentOrder }
-  | { state: 'rejected'; reason: 'quoteChanged' | 'unavailable' };
+  | { state: 'rejected'; reason: 'quoteChanged' | 'unavailable' | 'offline' };
 
 export interface PaymentAdapter {
   readonly mode: 'development' | 'live';
@@ -335,7 +336,7 @@ export function createPaymentController(adapter: PaymentAdapter | null, persiste
 
 export type DevelopmentScenario =
   | 'successful' | 'failed' | 'cancelled' | 'pending' | 'expired' | 'unknown'
-  | 'refunded' | 'closedThenSuccessful' | 'priceChanged';
+  | 'refunded' | 'closedThenSuccessful' | 'priceChanged' | 'offline' | 'activationPending' | 'creditPending';
 
 /** Never use this adapter to mutate the app's wallet, ledger, or membership. */
 export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario = 'successful'): PaymentAdapter | null {
@@ -346,6 +347,7 @@ export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario = 
     mode: 'development',
     async createOrder(quote, key) {
       if (quote.source !== 'development') return { state: 'rejected', reason: 'unavailable' };
+      if (scenario === 'offline') return { state: 'rejected', reason: 'offline' };
       if (scenario === 'priceChanged') return { state: 'rejected', reason: 'quoteChanged' };
       const orderId = 'DEV-' + key;
       if (!orders.has(key)) orders.set(key, { key, quote, orderId });
@@ -356,17 +358,18 @@ export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario = 
     },
     async reconcile(attempt) {
       const order = orders.get(attempt.key);
-      if (!order?.orderId || scenario === 'unknown' || scenario === 'priceChanged') return null;
+      if (!order?.orderId || scenario === 'unknown' || scenario === 'priceChanged' || scenario === 'offline') return null;
       const check = (checks.get(order.key) ?? 0) + 1;
       checks.set(order.key, check);
       if (scenario === 'closedThenSuccessful' && check === 1) return null;
-      const status = scenario === 'closedThenSuccessful' ? 'successful' : scenario;
+      const updatingBenefits = scenario === 'activationPending' || scenario === 'creditPending';
+      const status = updatingBenefits ? 'processing' : scenario === 'closedThenSuccessful' ? 'successful' : scenario;
       const noPayment = status === 'failed' || status === 'expired' || status === 'cancelled';
       return {
         orderId: order.orderId, revision: 1, status, noPayment, retrySafe: noPayment,
         reference: order.orderId,
         failureCode: status === 'failed' ? 'declined' : undefined,
-        confirmedAmountPaise: status === 'successful' ? order.quote.totalPaise : undefined,
+        confirmedAmountPaise: status === 'successful' || status === 'refunded' || updatingBenefits ? order.quote.totalPaise : undefined,
         membershipExpiresAt: status === 'successful' && order.quote.kind === 'monthly'
           ? new Date(Date.now()+30*24*60*60*1000).toISOString() : undefined,
         walletCreditedPaise: status === 'successful' && order.quote.kind === 'wallet' ? order.quote.basePaise : undefined,

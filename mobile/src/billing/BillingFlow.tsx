@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, AppState, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -8,6 +8,7 @@ import { SecondaryButton } from '../ui/SecondaryButton';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { billingCopy, billingLocale } from './copy';
+import { PaymentIllustration } from './PaymentIllustration';
 import { PricingCards } from './PricingCards';
 import {
   createDevelopmentPaymentAdapter, createPaymentController, developmentMonthlyQuote, developmentWalletQuote, formatInr, getBillingConfig,
@@ -16,7 +17,7 @@ import {
 
 type Stage='pricing'|'recharge'|'review'|'terms'|'outcome';
 const scenario=process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_SCENARIO as DevelopmentScenario|undefined;
-const devScenarios:readonly DevelopmentScenario[]=['successful','failed','cancelled','pending','expired','unknown','refunded','closedThenSuccessful','priceChanged'];
+const devScenarios:readonly DevelopmentScenario[]=['successful','failed','cancelled','pending','expired','unknown','refunded','closedThenSuccessful','priceChanged','offline','activationPending','creditPending'];
 export function makeBillingController() {
   return createPaymentController(createDevelopmentPaymentAdapter(scenario&&devScenarios.includes(scenario)?scenario:'successful'));
 }
@@ -27,6 +28,29 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
+  const [confirmLeave,setConfirmLeave]=useState(false);
+  const [closing,setClosing]=useState(false);
+  const [dialogClosing,setDialogClosing]=useState(false);
+  const dialogMotion=useRef(new Animated.Value(0)).current;
+  const dialogTarget=useRef(false);
+  const confirmHeading=useRef<Text>(null);
+  useEffect(()=>{
+    if(!confirmLeave){dialogMotion.setValue(0);return;}
+    const toValue=dialogClosing||closing?0:1;
+    const finish=()=>{
+      if(toValue===0&&!closing){setConfirmLeave(false);setDialogClosing(false);dialogTarget.current=false;}
+    };
+    if(reducedMotion){dialogMotion.setValue(toValue);finish();return;}
+    const animation=Animated.timing(dialogMotion,{toValue,duration:toValue===0?220:245,
+      easing:toValue===0?Easing.out(Easing.quad):Easing.out(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
+    animation.start(({finished})=>{if(finished)finish();});
+    return ()=>animation.stop();
+  },[closing,confirmLeave,dialogClosing,dialogMotion,reducedMotion]);
+  useEffect(()=>{
+    if(!confirmLeave||Platform.OS==='web')return;
+    const node=findNodeHandle(confirmHeading.current);
+    if(node)AccessibilityInfo.setAccessibilityFocus(node);
+  },[confirmLeave]);
   const [stage,setStage]=useState<Stage>(entry);
   const [termsFrom,setTermsFrom]=useState<Stage>(entry);
   const [reviewFrom,setReviewFrom]=useState<'pricing'|'recharge'>(entry);
@@ -46,12 +70,12 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const dev=config.source==='development';
   const fmt=(value:string)=>new Intl.DateTimeFormat(billingLocale[locale],{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value));
   const unresolved=requiresReconciliation(payment);
-  const inProgress=payment.status==='creatingOrder'||payment.status==='paymentOpened'||(payment.status==='processing'&&!payment.outcome);
+  const attemptStarted=useRef(false);
+  const inProgress=(payment.status==='ready'&&attemptStarted.current&&!payment.issue)||payment.status==='creatingOrder'||payment.status==='paymentOpened'||(payment.status==='processing'&&!payment.outcome);
   const hasTrackedPayment=payment.status!=='ready';
   const quote=kind==='monthly'?activeMonthly?null:developmentMonthlyQuote():input.ok?developmentWalletQuote(input.paise):null;
   const suggest=suggestRecharge(shortfall??null,config);
   const suggestedPaise=suggest?.rechargePaise;
-  const attemptStarted=useRef(false);
 
   useEffect(()=>{
     const listener=AppState.addEventListener('change',v=>{if(v==='active')void controller.resume();});
@@ -65,16 +89,29 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   },[suggestedPaise]);
 
   const checkStatus=async()=>{setChecking(true);try{await controller.resume();}finally{setChecking(false);}};
+  const requestDismiss=()=>{
+    if(closing||dialogTarget.current)return;
+    dialogTarget.current=true;
+    setConfirmLeave(true);
+  };
+  const keepOpen=()=>{if(!closing)setDialogClosing(true);};
+  const passiveDismiss=()=>{if(closing)return;if(confirmLeave)keepOpen();else requestDismiss();};
+  const finish=()=>{setClosing(true);Keyboard.dismiss();};
+  const closeAfterMotion=()=>{
+    if(payment.status==='successful'||payment.status==='refunded')void controller.acknowledge();
+    onClose();
+  };
   const back=()=>{
-    Keyboard.dismiss();
+    if(closing)return;
+    if(confirmLeave){keepOpen();return;}
+    if(stage==='terms'||stage==='review'||(stage==='recharge'&&entry==='pricing'))Keyboard.dismiss();
     if(stage==='terms')setStage(termsFrom);
     else if(stage==='review')setStage(reviewFrom);
-    else if(stage==='outcome'){
-      if(inProgress)return;
-      if(payment.status==='successful'||payment.status==='refunded'){void controller.acknowledge();onClose();}
-      else setStage(reviewFrom);
-    }else if(stage==='recharge'&&entry==='pricing')setStage('pricing');
-    else onClose();
+    else if(stage==='outcome'&&(unresolved||inProgress||payment.status==='successful'||payment.status==='refunded'))requestDismiss();
+    else if(stage==='outcome')setStage(reviewFrom);
+    else if(stage==='recharge'&&entry==='pricing')setStage('pricing');
+    else if(stage==='pricing'&&expanded)setExpanded(false);
+    else requestDismiss();
   };
   const terms=(v:PaymentKind,from:Stage)=>{Keyboard.dismiss();setKind(v);setTermsFrom(from);setStage('terms');};
   const review=(v:PaymentKind,from:'pricing'|'recharge')=>{
@@ -106,40 +143,55 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const outcomeKind=payment.attempt?.quote.kind??kind;
   const status=payment.status;
   const outcomeTitle=({
-    ready:payment.issue==='quoteChanged'?c.quoteChanged:c.paymentOff,
-    creatingOrder:c.creatingOrder,paymentOpened:c.paymentOpened,processing:c.checking,
+    ready:inProgress?c.checking:payment.issue==='quoteChanged'?c.quoteChanged:payment.issue==='offline'?c.offline:c.paymentOff,
+    creatingOrder:c.creatingOrder,paymentOpened:c.paymentOpened,processing:outcome?.confirmedAmountPaise!=null?(outcomeKind==='monthly'?c.activationPending:c.creditPending):c.checking,
     successful:outcomeKind==='wallet'?c.successfulWallet:c.successfulMonthly,
     failed:c.failed,cancelled:unresolved?c.pending:c.cancelled,pending:c.pending,expired:c.expired,unknown:c.unknown,refunded:c.refunded,
   })[status];
-  const title=stage==='pricing'?c.plans:stage==='recharge'?c.recharge:stage==='terms'?c.terms:stage==='outcome'?c.statusTitle:c.review;
+  const title=stage==='pricing'?c.plans:stage==='recharge'?c.recharge:stage==='terms'
+    ?(kind==='monthly'?c.monthly:c.wallet)+' · '+c.terms:stage==='outcome'?c.statusTitle:c.review;
   const canRetry=stage==='outcome'&&status==='failed'&&payment.retrySafe;
-  const statusMark=status==='successful'?'✓':status==='failed'?'!':status==='cancelled'&&!unresolved?'−':unresolved?'◷':null;
-  const needsBack=stage==='outcome'&&canRetry;
+  const illustration=inProgress||status==='ready'?'processing':status==='successful'?'successful':status==='refunded'?'refunded'
+    :unresolved?'pending':status==='cancelled'?'cancelled':'failed';
   const backToReview=()=>setStage('review');
   const amountConfirmed=outcome?.confirmedAmountPaise;
   const note=status==='refunded'?c.refundedBody:status==='cancelled'&&outcome?.noPayment?c.cancelledBody:
     unresolved&&!inProgress?c.pendingBody:status==='expired'?c.expiredBody:status==='failed'?c.failureBody:null;
-  const outcomeActions=stage!=='outcome'||inProgress?null:unresolved?<View style={s.actions}>
-    <PrimaryButton label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>
-    <SecondaryButton label={c.later} onPress={back} {...actionProps}/>
-  </View>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
-    :<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:status==='expired'||status==='ready'?c.goToReview:c.back}
-      onPress={status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
+  const outcomeActions=stage!=='outcome'||inProgress?null:unresolved?<PrimaryButton label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
+    :status==='cancelled'?null:<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:c.goToReview}
+      onPress={status==='successful'||status==='refunded'?finish:status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
+  const rechargeAction=hasTrackedPayment&&!payment.retrySafe?<SecondaryButton label={c.check} onPress={()=>{setReviewFrom('recharge');setStage('outcome');void checkStatus();}} {...actionProps}/>
+       :<PrimaryButton label={c.next} testID="billing-continue" disabled={!dev||!input.ok} onPress={()=>{setTouched(true);if(input.ok)review('wallet','recharge');}} {...actionProps}/>;
+  const confirmation=confirmLeave?<Animated.View style={[s.confirmShade,{opacity:dialogMotion}]} accessibilityViewIsModal role="alertdialog" aria-modal aria-label={c.leaveTitle}>
+    <Animated.View style={[s.confirmCard,{transform:[{translateY:dialogMotion.interpolate({inputRange:[0,1],outputRange:[8,0]})},
+      {scale:dialogMotion.interpolate({inputRange:[0,1],outputRange:[.98,1]})}]}]} testID="billing-confirm-leave">
+      <Text accessibilityRole="header" ref={confirmHeading} style={[s.heading,strong]}>{c.leaveTitle}</Text>
+      <Text style={[s.secondary,regular]}>{unresolved||inProgress?c.leavePending:c.leaveBody}</Text>
+      <PrimaryButton label={c.keepOpen} testID="billing-keep-open" disabled={dialogClosing||closing} onPress={keepOpen} {...actionProps}/>
+      <SecondaryButton label={c.leave} testID="billing-leave" disabled={dialogClosing||closing} onPress={finish} {...actionProps}/>
+    </Animated.View>
+  </Animated.View>:undefined;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.56:0.65;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='review'||stage==='outcome'} hideHeaderAction={stage==='outcome'&&!needsBack}
+    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
+    stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
-      label={dev?c.previewPay:c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:outcomeActions}
-    lockPassiveDismiss={stage!=='pricing'} pricing={stage==='pricing'?{
+      label={c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
+    pricing={stage==='pricing'?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>
     {stage==='pricing'&&<PricingCards locale={locale} config={config} expanded={expanded} onExpand={()=>setExpanded(v=>!v)}
       onSelect={v=>{if(v==='monthly')review(v,'pricing');else{setKind(v);setStage('recharge');}}} onTerms={v=>terms(v,'pricing')}/>}
-    {stage==='terms'&&<Text testID="billing-terms" style={[s.body,regular]}>{kind==='monthly'?c.planTerms:c.rechargeTerms}</Text>}
+    {stage==='terms'&&<View testID="billing-terms" style={s.stack}>
+      <Text style={[s.body,regular]}>{kind==='monthly'?c.planTerms:c.rechargeTerms}</Text>
+      {kind==='wallet'&&config.minimumRechargePaise!=null&&<View style={s.policy}>
+        {line(c.minimum,money(config.minimumRechargePaise))}
+      </View>}
+    </View>}
     {stage==='recharge'&&<View testID="wallet-recharge" style={s.stack}>
       {wallet.state==='confirmed'?line(c.available,money(wallet.balancePaise))
-        :<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:wallet.state==='loading'?c.balanceLoading:c.balanceMissing}</Text>}
-      {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
+        :wallet.state==='loading'?<View accessible accessibilityLabel={c.balanceLoading} style={s.balanceSkeleton}><View style={s.skeleton}/><View style={s.skeleton}/></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
       {suggest&&<View style={s.shortfall}>
         <Text style={[s.heading,strong]}>{c.shortfall}</Text>
         {line(c.currentBalance,money(suggest.balancePaise))}{line(c.required,money(suggest.requiredPaise))}
@@ -152,7 +204,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
           <Text aria-hidden style={[s.prefix,strong]}>₹</Text>
           <TextInput ref={amountRef} testID="billing-amount" accessibilityLabel={c.amount} accessibilityLabelledBy="billing-amount-label"
             inputMode="decimal" keyboardType="decimal-pad" value={raw} autoCorrect={false} style={[s.input,regular]}
-            onChangeText={v=>{rawEdited.current=true;setRaw(v.replace(/^\s*(?:₹|INR)\s*/i,''));setPreset('custom');}} onFocus={()=>setFieldFocused(true)} onBlur={()=>{setFieldFocused(false);if(raw.length)setTouched(true);}}/>
+            onChangeText={v=>{rawEdited.current=true;setRaw(v.replace(/^\s*(?:₹|INR)\s*/i,''));setPreset('custom');setTouched(true);}} onFocus={()=>setFieldFocused(true)} onBlur={()=>{setFieldFocused(false);if(raw.length)setTouched(true);}}/>
         </View>
         {!!payError&&<Text testID="billing-amount-error" accessibilityLiveRegion="polite" style={[s.error,regular]}>{payError}</Text>}
       </View>
@@ -172,53 +224,56 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       <Pressable accessibilityRole="button" onPress={()=>terms('wallet','recharge')} style={s.terms}>
         <Text style={[s.secondary,regular]}>{config.minimumRechargePaise!=null?c.minimum+' '+money(config.minimumRechargePaise)+' · ':''}<Text style={s.link}>{c.terms}</Text></Text>
       </Pressable>
-      {hasTrackedPayment&&!payment.retrySafe?<SecondaryButton label={c.check} onPress={()=>{setReviewFrom('recharge');setStage('outcome');void checkStatus();}} {...actionProps}/>
-       :<PrimaryButton label={c.next} testID="billing-continue" disabled={!dev} onPress={()=>{setTouched(true);if(input.ok)review('wallet','recharge');}} {...actionProps}/>}
+
     </View>}
     {stage==='review'&&<View testID="billing-review" style={s.stack}>
       <Text style={[s.heading,strong]}>{kind==='wallet'?c.recharge:c.monthly}</Text>
-      {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
-      {line(c.base,quote?money(quote.basePaise):c.pricingMissing)}
-      {line(c.charges,quote?money(quote.chargesPaise):c.unknownRenewal)}
-      {line(c.total,quote?money(quote.totalPaise):c.pricingMissing,true)}
-      {kind==='monthly'&&<>{line(c.validityLabel,c.validity)}{line(c.renewal,quote?.renewal==='oneTime'?c.oneTime:quote?.renewal==='automatic'?c.automatic:c.unknownRenewal)}</>}
+      {quote&&<>
+        {line(c.base,money(quote.basePaise))}
+        {line(c.charges,money(quote.chargesPaise))}
+        {line(c.total,money(quote.totalPaise),true)}
+        {quote.source==='server'&&kind==='monthly'&&quote.validity&&line(c.validityLabel,quote.validity)}
+        {quote.source==='server'&&kind==='monthly'&&quote.renewal&&line(c.renewal,quote.renewal==='oneTime'?c.oneTime:c.automatic)}
+      </>}
       <Pressable accessibilityRole="button" style={s.terms} onPress={()=>terms(kind,'review')}>
         <Text style={[s.link,strong]}>{c.terms}</Text>
       </Pressable>
       {!quote&&<Text style={[s.body,regular]}>{activeMonthly&&kind==='monthly'?c.alreadyActive:c.paymentOff}</Text>}
     </View>}
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
-      {dev&&<Text style={[s.preview,regular]}>{c.development}</Text>}
       <View style={s.resultIntro}>
-        {inProgress?(reducedMotion?<Text aria-hidden style={[s.statusMark,strong]}>···</Text>:<ActivityIndicator accessibilityElementsHidden importantForAccessibility="no" color={colors.primary} size="small"/>)
-          :statusMark&&<View testID="billing-status-symbol" aria-hidden style={[s.statusBadge,status==='failed'||status==='cancelled'?s.stopBadge:unresolved&&s.waitBadge]}>
-            <Text aria-hidden style={[s.statusMark,strong,(status==='failed'||status==='cancelled')&&s.resultError]}>{statusMark}</Text>
-          </View>}
+        <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
         <Text accessibilityRole="header" style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
-        {!!note&&<Text style={[s.body,regular]}>{note}</Text>}
-      </View>
-      {status==='successful'&&outcome&&<View>
+        {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
+        </View>
+      {(status==='successful'||status==='refunded')&&outcome&&<View>
         {outcome.walletCreditedPaise!=null
-          ?line(c.credited,money(outcome.walletCreditedPaise))
-          :amountConfirmed!=null&&line(c.total,money(amountConfirmed))}
+          ?line(c.credited,money(outcome.walletCreditedPaise),true)
+          :amountConfirmed!=null&&line(c.total,money(amountConfirmed),true)}
         {outcome.walletBalancePaise!=null&&line(c.available,money(outcome.walletBalancePaise))}
-        {outcome.membershipExpiresAt&&line(c.expiry,fmt(outcome.membershipExpiresAt))}
+        {payment.attempt?.quote.source==='server'&&outcome.membershipExpiresAt&&line(c.expiry,fmt(outcome.membershipExpiresAt))}
       </View>}
-      {outcome?.reference&&line(c.reference,outcome.reference)}
+      {status!=='successful'&&status!=='refunded'&&(amountConfirmed!=null
+        ?line(c.total,money(amountConfirmed),true)
+        :payment.attempt&&line(c.attempted,money(payment.attempt.quote.totalPaise),true))}
+      {payment.attempt?.quote.source==='server'&&outcome?.reference&&<Text style={[s.secondary,regular]}>{c.reference}: {outcome.reference}</Text>}
     </View>}
   </AppBottomSheet>;
 }
 
 const s=StyleSheet.create({
+  confirmShade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66',alignItems:'center',justifyContent:'center',padding:space.xl,zIndex:2},
+  confirmCard:{width:'100%',maxWidth:332,backgroundColor:colors.canvas,borderRadius:radius.panel,padding:space.lg,gap:space.md},
+  policy:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
   stack:{gap:space.md},fieldGroup:{gap:space.sm},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
   heading:{fontSize:16,lineHeight:22,color:colors.text},body:{...type.body,color:colors.text},
-  secondary:{...type.caption,color:colors.secondary},preview:{...type.caption,color:colors.secondary},
+  secondary:{...type.caption,color:colors.secondary},
   label:{fontSize:15,lineHeight:22,color:colors.primary},selected:{color:colors.onPrimary},
   line:{flexDirection:'row',justifyContent:'space-between',gap:space.md,alignItems:'baseline',paddingVertical:space.xs},
   lineLabel:{...type.body,color:colors.secondary,flex:1},lineValue:{...type.body,color:colors.text,flexShrink:1,textAlign:'right',fontVariant:['tabular-nums']},
   total:{borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},totalValue:{fontSize:20,lineHeight:26,color:colors.primary},
-  field:{borderColor:colors.controlBorder,borderWidth:1,borderRadius:radius.control,flexDirection:'row',alignItems:'center',paddingHorizontal:space.md,backgroundColor:colors.surface},
-  fieldFocus:{borderColor:colors.primary,backgroundColor:colors.primarySoft},
+  field:{borderColor:colors.controlBorder,borderBottomWidth:2,flexDirection:'row',alignItems:'center',paddingHorizontal:space.sm},
+  fieldFocus:{borderColor:colors.primary},
   fieldError:{borderColor:colors.danger},error:{...type.caption,color:colors.danger},
   input:{minHeight:56,flex:1,minWidth:0,outlineWidth:0,outlineColor:'transparent',outlineStyle:'solid',color:colors.text,fontSize:23,paddingVertical:space.sm,paddingLeft:space.sm,fontVariant:['tabular-nums']},
   prefix:{fontSize:22,color:colors.primary},presets:{flexDirection:'row',flexWrap:'wrap',gap:space.sm},
@@ -227,11 +282,10 @@ const s=StyleSheet.create({
   presetSelected:{backgroundColor:colors.primary,borderColor:colors.primary},press:{opacity:.78},
   terms:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',paddingRight:space.md},
   link:{fontSize:13,lineHeight:20,color:colors.primary,textDecorationLine:'underline'},
-  outcome:{gap:space.lg,paddingTop:space.md},actions:{gap:space.sm},
-  resultIntro:{gap:space.sm,alignItems:'flex-start'},
-  result:{...type.headline,color:colors.primary},
+  outcome:{gap:space.md},
+  resultIntro:{gap:space.sm,alignItems:'center'},
+  resultNote:{...type.caption,textAlign:'center',color:colors.secondary},
+  balanceSkeleton:{minHeight:32,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},skeleton:{height:14,width:'32%',borderRadius:8,backgroundColor:colors.border},
+  result:{...type.headline,fontSize:24,lineHeight:30,color:colors.primary,textAlign:'center'},
   resultError:{color:colors.danger},
-  statusBadge:{backgroundColor:colors.primarySoft,borderRadius:radius.control,width:52,height:52,alignItems:'center',justifyContent:'center'},
-  stopBadge:{backgroundColor:colors.dangerSoft},waitBadge:{backgroundColor:colors.surface},
-  statusMark:{fontSize:24,lineHeight:30,color:colors.primary},
 });

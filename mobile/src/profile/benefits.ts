@@ -1,5 +1,5 @@
 export type Membership = { status: 'none' | 'active' | 'paused' | 'expired'; starts?: string; purchased?: string; expires?: string; renewal?: string };
-export type Transaction = { id: string; kind: 'recharge' | 'contact' | 'subscription'; amountPaise: number; status: 'pending' | 'successful' | 'failed'; at: string };
+export type Transaction = { id: string; kind: 'recharge' | 'contact' | 'subscription'; amountPaise: number; status: 'pending' | 'successful' | 'failed' | 'refunded'; at: string; reference?:string };
 export type Benefits = { membership: Membership; wallet: { availablePaise: number; enabled: boolean }; transactions: Transaction[] };
 export type ContactResult =
   | { kind:'subscription'; account:Benefits }

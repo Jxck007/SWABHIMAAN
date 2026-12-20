@@ -1,9 +1,13 @@
-# SWABHIMAAN monetization UI preview (V4)
+# SWABHIMAAN monetization UI review
 
-For review only. From a local checkout, open `docs/previews/monetization/index.html` in a browser. The page uses the repository’s own fonts and the assets in this directory. It is not bundled into the Expo app.
+Open `index.html` with the supplied assets and repository fonts, or use the portable HTML review file. The default route presents payment-unavailable behavior; it does not show unapproved amounts. Use `?qa=1` to turn on fixture checkout and the **Payment scenarios** picker in the owner-only review. Use `?qa=1&start=settings` to exercise opening from Settings. Capture links use `?capture=1&state=<id>`.
 
-- Start at Plans & pricing. Use **Compare plans** or drag the handle to expand.
-- Open **Recharge** and choose ₹50, ₹100, ₹200, or **Custom**. Review and payment outcomes fill the screen. Simulate checkout to see checking and pending; pending can be checked or left without trying to pay again.
-- Direct review states include `index.html?state=7` (wallet success), `?state=20` (pending), `?state=28` (subscription success), `?state=23` (cancelled) and `?state=24` (unsuccessful). These are standalone design studies, not app routes.
+Detailed comparison, Wallet terms and Monthly subscription terms are the only full-screen monetization views. The same cards remain mounted during expansion and collapse. Separate payment states share a stationary drawer and illustration frame. Backdrop and drag dismissal are guarded; **Keep open** preserves the current step and entered amount. Leaving an unresolved attempt does not cancel it. Reopen the same attempt from Settings; no transaction history is shown in checkout.
 
-The displayed prices, balances and results are samples. No provider is opened and no money, wallet balance or membership changes. Browser-only layout and motion studies are not physical-device or payment-sandbox verification. The separate [billing integration handoff](../../../mobile/docs/BILLING-INTEGRATION.md) describes the Expo checkout scaffolding and what is still needed for live billing.
+Fixture amounts, charges and expiry are not approved commercial policies. The browser review does not call a payment provider, handle credentials, submit a trade or affect a real account. See the [mobile integration notes](../../../mobile/docs/BILLING-INTEGRATION.md).
+
+## Verification
+
+After installing mobile dependencies, run `CHROMIUM_PATH=/path/to/chromium node docs/previews/monetization/verify.mjs` from the repository root. Set `SWABHIMAAN_CAPTURE_DIR` to capture each manifest state at 390 CSS px. Use `SWABHIMAAN_PLAYWRIGHT` only to point at an alternate Playwright installation.
+
+The design audit used UI/UX Pro Max for targets and responsive checks, Awesome DESIGN.md (Stripe and Wise) for amount hierarchy and tabular numerals, Oil UI for screenshot review against Harvest Ledger, and Emil Design Engineering for continuity and reduced motion. Browser results do not establish physical Android gesture, keyboard, or lower-end performance behavior.
