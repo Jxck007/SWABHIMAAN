@@ -17,7 +17,7 @@ import { colors, type } from '../../src/ui/tokens';
 export default function MobileAuthRoute() {
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
-  const { locale } = useOnboardingPreferences();
+  const { locale, role } = useOnboardingPreferences();
   const { raw, setRaw, setVerification, setNext, marketReady } = useAuthDraft();
   const { pending, run } = useOperation<'send'>();
   const copy = authCopy[locale];
@@ -56,7 +56,7 @@ export default function MobileAuthRoute() {
       } catch { if (!signal.aborted) setFailure('network'); }
     });
   }
-  if (marketReady) return <Redirect href="/market" />;
+  if (marketReady) return <Redirect href={role === 'grower' ? '/grower' : '/market'} />;
   return (
     <AuthLayout locale={locale} title={copy.phoneTitle} helper={copy.phoneHelp}
       backLabel={entry === 'trade' ? copy.backTrade : onboardingCopy[locale].backWelcome}

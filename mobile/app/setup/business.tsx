@@ -17,9 +17,10 @@ export default function BusinessPreview() {
   const {pending,run}=useOperation<'verify'>();
   const [error,setError]=useState<Exclude<VerificationResult,'approved'>|null>(null);
 
+  const home = role === 'grower' ? '/grower' : '/market';
   if(!previewAuth || !marketReady) return <Redirect href="/" />;
   if((!journey.lot && !journey.verificationFromProfile) || journey.businessVerified || journey.step!=='business')
-    return <Redirect href="/market" />;
+    return <Redirect href={home} />;
 
   function verify(profile:SavedBusiness){
     setError(null);
@@ -28,11 +29,11 @@ export default function BusinessPreview() {
       if(signal.aborted)return;
       if(result!=='approved'){setError(result);return;}
       dispatch({type:'businessVerified',profile});
-      router.dismissTo('/market');
+      router.dismissTo(home);
     });
   }
 
   return <BusinessDetailsEditor locale={locale} role={role} initial={journey.businessProfile}
     verification={{pending:!!pending,error}}
-    onClose={()=>{dispatch({type:'cancel'});router.dismissTo('/market');}} onSave={verify} />;
+    onClose={()=>{dispatch({type:'cancel'});router.dismissTo(home);}} onSave={verify} />;
 }

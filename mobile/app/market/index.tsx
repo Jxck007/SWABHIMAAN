@@ -37,7 +37,7 @@ export default function Marketplace() {
   const trial = useMemo(() => previewBenefitsService(benefits),[benefits]);
   const activePlan = benefits === 'both' || benefits === 'membership';
   const { marketReady } = useAuthDraft();
-  const { locale } = useOnboardingPreferences();
+  const { locale, role } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
   const [showProfile, setShowProfile] = useState(false);
   const [openAccountOnEntry,setOpenAccountOnEntry]=useState(false);
@@ -143,6 +143,7 @@ export default function Marketplace() {
   },[journey.step,journey.showReward]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
+  if (role === 'grower') return <Redirect href="/grower" />;
 
   function pick(id: LotId) {
     Keyboard.dismiss(); setIntent('none'); setTouched(false);
