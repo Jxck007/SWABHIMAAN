@@ -81,7 +81,6 @@ export function BottomNav({
       icon: Gavel,
       badge: pendingBidsCount > 0 ? pendingBidsCount : undefined,
     },
-    { id: 'account', label: 'Account', icon: User },
   ];
 
   return (
@@ -89,7 +88,7 @@ export function BottomNav({
       aria-label="Primary Navigation"
       className="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-surface-container-high px-1.5 sm:px-2 pt-1.5 pb-safe shadow-[0_-2px_10px_rgba(20,43,34,0.06)]"
     >
-      <div className="grid grid-cols-4 gap-1 sm:gap-2 max-w-3xl mx-auto">
+      <div className="grid grid-cols-3 gap-1 sm:gap-2 max-w-3xl mx-auto">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = sellerTab === item.id;

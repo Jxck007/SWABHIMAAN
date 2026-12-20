@@ -46,11 +46,17 @@ export function TopBar({
         {/* Top-Right Seller / Role Indicator */}
         <button
           type="button"
-          onClick={() =>
-            role === 'seller'
-              ? onSelectSellerTab('account')
-              : onSelectBuyerTab('account')
-          }
+          onClick={() => {
+            if (role === 'seller') {
+              if (window.parent !== window) {
+                window.parent.postMessage({ type: 'open-profile' }, '*');
+              } else {
+                onSelectSellerTab('dashboard');
+              }
+            } else {
+              onSelectBuyerTab('account');
+            }
+          }}
           aria-label={role === 'seller' ? 'Grower account' : 'Buyer account'}
           title={role === 'seller' ? 'Grower Account' : 'Buyer Account'}
           className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-bold shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

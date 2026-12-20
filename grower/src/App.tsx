@@ -139,20 +139,6 @@ export default function App() {
                 onShowToast={showToast}
               />
             )}
-
-            {sellerTab === 'account' && (
-              <AccountView
-                profile={store.state.profile}
-                role={store.state.role}
-                orders={store.sellerOrders}
-                totalVolumeKg={store.totalSaleVolumeKg}
-                totalDealValue={store.totalDealValue}
-                onToggleRole={store.setRole}
-                onUpdateProfile={store.updateProfile}
-                onResetDemoData={store.resetDemoData}
-                onShowToast={showToast}
-              />
-            )}
           </>
         ) : (
           <>

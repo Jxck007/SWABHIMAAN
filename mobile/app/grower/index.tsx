@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { previewAuth } from '../../src/auth/service';
@@ -12,7 +12,7 @@ import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { Screen } from '../../src/ui/Screen';
-import { colors, radius, space, type } from '../../src/ui/tokens';
+import { colors, radius, space } from '../../src/ui/tokens';
 
 const GROWER_URL = process.env.EXPO_PUBLIC_GROWER_URL ?? 'http://localhost:3000/';
 
@@ -32,6 +32,15 @@ export default function GrowerDashboardRoute() {
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
   }, [dispatch]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'open-profile') setShowProfile(true);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (role !== 'grower') return <Redirect href="/market" />;
@@ -92,7 +101,7 @@ export default function GrowerDashboardRoute() {
               onPress={() => setShowProfile(true)}
               style={({ pressed }) => [styles.voucherPill, pressed && styles.pressed]}
             >
-              <Text style={styles.voucherText}>{reward.profile}</Text>
+              <Text style={styles.voucherEmoji} aria-hidden>👤</Text>
             </Pressable>
           )}
         </>
@@ -127,10 +136,10 @@ const styles = StyleSheet.create({
   },
   voucherPill: {
     position: 'absolute',
-    top: 10,
+    top: 9,
     right: 112,
-    height: 32,
-    paddingHorizontal: space.md,
+    width: 34,
+    height: 34,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
@@ -139,7 +148,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 5,
   },
-  voucherText: { ...type.caption, color: colors.primary },
+  voucherEmoji: { fontSize: 16, lineHeight: 20 },
   pressed: { backgroundColor: colors.primarySoft },
   profileSurface: { flex: 1, backgroundColor: colors.canvas },
   top: { marginTop: 22, paddingBottom: 16, borderBottomWidth: 1, borderColor: colors.border, justifyContent: 'center', minHeight: 56 },
