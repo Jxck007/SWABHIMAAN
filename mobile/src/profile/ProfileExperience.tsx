@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BillingFlow, makeBillingController } from '../billing/BillingFlow';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
@@ -9,6 +9,7 @@ import { useMarketJourney } from '../market/state';
 import { languageFonts, languages, onboardingCopy, type Locale } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
 import { ProfileRewards } from '../rewards/ProfileRewards';
+import { rewardCopy } from '../rewards/reward-copy';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { SetupField } from '../setup/SetupField';
@@ -47,8 +48,6 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const {journey,dispatch}=useMarketJourney();
   const c=profileCopy[locale], strong={fontFamily:languageFonts(locale).strong}, regular={fontFamily:languageFonts(locale).regular};
   const labels=settingsCopy[locale];
-  const [query,setQuery]=useState('');
-  const searchRef=useRef<TextInput>(null);
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
   const [billingController]=useState(makeBillingController);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
@@ -105,41 +104,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const header=(text:string)=> <Text accessibilityRole="header" style={[styles.heading,strong]}>{text}</Text>;
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
-  const words=query.normalize('NFKC').toLocaleLowerCase(locale).trim().split(/\s+/).filter(Boolean);
-  const match=(...terms:string[])=>{
-    const haystack=terms.join(' ').normalize('NFKC').toLocaleLowerCase(locale);
-    return words.every(word=>haystack.includes(word));
-  };
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];
-  const matches={
-    account:match(labels.manage,c.account,labels.accountSubtitle,c.security,c.mobileNumber,c.business,c.address,c.verifyBusiness,'OTP','GST'),
-    language:match(c.language,languageDetail??''),
-    mode:match(c.mode,modeDetail),
-    notifications:match(c.notifications,c.trading,c.deals,c.renewals,c.optional),
-    permissions:match(c.permissions,labels.location,labels.photos,labels.notificationPermission),
-    about:match(c.about,c.support,labels.mapCredits,labels.licenses,labels.version),
-    signout:match(c.signout),
-    membership:match(labels.manage,c.subscription,c.membership,c.subscriptionDetails,c.renewal,labels.subscriptionSubtitle),
-    wallet:match(labels.manage,c.wallet,c.walletDetails,c.balance,c.recharge,labels.walletSubtitle),
-  };
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
   return <View style={styles.root} testID="profile-experience">
     <View style={styles.settingsHeader}>
-      <Text testID="settings-heading" accessibilityRole="header" style={[styles.screenTitle,strong]}>{labels.title}</Text>
-      <View style={styles.search}>
-        <View aria-hidden pointerEvents="none" style={styles.searchIcon}>
-          <View style={styles.searchLens}/><View style={styles.searchHandle}/>
-        </View>
-        <TextInput ref={searchRef} testID="settings-search" value={query} onChangeText={setQuery}
-          accessibilityLabel={labels.search} accessibilityLanguage={locale} placeholder={labels.search}
-          placeholderTextColor={colors.secondary} autoCorrect={false} autoCapitalize="none" returnKeyType="search"
-          maxLength={80} onSubmitEditing={()=>Keyboard.dismiss()} style={[styles.searchInput,regular]}/>
-        {!!query&&<Pressable testID="settings-search-clear" accessibilityRole="button" accessibilityLabel={labels.clearSearch}
-          onPress={()=>{setQuery('');searchRef.current?.focus();}} style={({pressed})=>[styles.searchClear,pressed&&styles.pressed]}>
-          <Text aria-hidden style={styles.clearGlyph}>×</Text>
-        </Pressable>}
-      </View>
+      <Text testID="settings-heading" accessibilityRole="header" style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>
     <View style={styles.identity} testID="profile-identity">
       <View style={styles.avatar} testID="profile-avatar" aria-hidden>
@@ -167,25 +137,24 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         : info(c.working)}
     </View>}
     {journey.reward!=='none'&&<ProfileRewards locale={locale} reward={journey.reward} />}
-    {(matches.account||matches.membership||matches.wallet)&&<View style={styles.section} testID="profile-manage">
+    <View style={styles.section} testID="profile-manage">
       {header(labels.manage)}
       <View>
-        {matches.account&&<Row label={c.account} subtitle={labels.accountSubtitle} onPress={()=>open('security')} testID="profile-security" locale={locale}/>}
-        {matches.membership&&<Row label={c.subscription} subtitle={labels.subscriptionSubtitle} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>}
-        {matches.wallet&&<Row label={c.wallet} subtitle={labels.walletSubtitle} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>}
+        <Row label={c.account} subtitle={labels.accountSubtitle} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
+        <Row label={c.subscription} subtitle={labels.subscriptionSubtitle} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
+        <Row label={c.wallet} subtitle={labels.walletSubtitle} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
       </View>
-    </View>}
-    {(matches.language||matches.mode||matches.notifications)&&<View style={styles.section}>{header(c.preferences)}
-      {matches.language&&row(c.language,'language',languageDetail)}
-      {matches.mode&&row(c.mode,'mode',modeDetail)}{matches.notifications&&row(c.notifications,'notifications')}
-    </View>}
-    {matches.permissions&&<View style={styles.section}>{header(c.privacy)}{row(c.permissions,'permissions')}</View>}
-    {matches.about&&<View style={styles.section}>{header(c.support)}{row(c.about,'about')}</View>}
-    {matches.signout&&<View style={styles.section} testID="profile-account-actions">
+    </View>
+    <View style={styles.section}>{header(c.preferences)}
+      {row(c.language,'language',languageDetail)}
+      {row(c.mode,'mode',modeDetail)}{row(c.notifications,'notifications')}
+    </View>
+    <View style={styles.section}>{header(c.privacy)}{row(c.permissions,'permissions')}</View>
+    <View style={styles.section}>{header(c.support)}{row(c.about,'about')}</View>
+    <View style={styles.section} testID="profile-account-actions">
       <SecondaryButton testID="profile-signout" label={c.signout} labelFontFamily={strong.fontFamily}
         accessibilityLanguage={locale} onPress={()=>open('signout')}/>
-    </View>}
-    {!Object.values(matches).some(Boolean)&&<Text accessibilityLiveRegion="polite" style={[styles.body,regular]}>{labels.noResults}</Text>}
+    </View>
     {panel==='edit' && <AppBottomSheet locale={locale} title={c.edit} closeLabel={c.cancel} lockPassiveDismiss={name!==actualName} onClose={close}
       footer={<PrimaryButton label={c.save} onPress={()=>{dispatch({type:'editAccount',name});close();}}
         disabled={!name.trim()} labelFontFamily={strong.fontFamily} accessibilityLanguage={locale}/>}>
