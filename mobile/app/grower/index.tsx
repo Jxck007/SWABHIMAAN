@@ -5,6 +5,13 @@ import { WebView } from 'react-native-webview';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { useMarketJourney } from '../../src/market/state';
+import {
+  clearPendingBuyerBids,
+  GROWER_URL,
+  loadPendingBuyerBids,
+  saveGrowerListings,
+  type SyncedGrowerListing,
+} from '../../src/market/grower-sync';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
@@ -13,8 +20,6 @@ import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { Screen } from '../../src/ui/Screen';
 import { colors, radius, space } from '../../src/ui/tokens';
-
-const GROWER_URL = process.env.EXPO_PUBLIC_GROWER_URL ?? 'http://localhost:3000/';
 
 export default function GrowerDashboardRoute() {
   const router = useRouter();
@@ -27,16 +32,34 @@ export default function GrowerDashboardRoute() {
   const [showProfile, setShowProfile] = useState(false);
   const [profileOverlay, setProfileOverlay] = useState(false);
   const profileTarget = useRef<View>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const reward = rewardCopy[locale];
 
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
   }, [dispatch]);
 
+  const flushBuyerBids = useCallback(async () => {
+    if (Platform.OS !== 'web' || !iframeRef.current?.contentWindow) return;
+    const pending = await loadPendingBuyerBids();
+    if (pending.length > 0) {
+      iframeRef.current.contentWindow.postMessage(
+        { type: 'agriconnect:buyer-bids', bids: pending },
+        '*'
+      );
+    }
+  }, []);
+
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === 'open-profile') setShowProfile(true);
+      if (event.data?.type === 'agriconnect:sync' && Array.isArray(event.data.listings)) {
+        void saveGrowerListings(event.data.listings as SyncedGrowerListing[]);
+      }
+      if (event.data?.type === 'agriconnect:buyer-bids-ack' && Array.isArray(event.data.ids)) {
+        void clearPendingBuyerBids(event.data.ids as string[]);
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -76,9 +99,13 @@ export default function GrowerDashboardRoute() {
           )}
           {Platform.OS === 'web' ? (
             <iframe
+              ref={iframeRef}
               src={GROWER_URL}
               title="AgriConnect Grower Dashboard"
-              onLoad={() => setLoaded(true)}
+              onLoad={() => {
+                setLoaded(true);
+                void flushBuyerBids();
+              }}
               style={{
                 ...iframeStyle,
                 opacity: loaded ? 1 : 0,

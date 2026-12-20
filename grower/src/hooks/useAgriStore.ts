@@ -65,7 +65,71 @@ export function useAgriStore() {
     } catch {
       // Ignore quota errors in restricted browsing contexts
     }
+    if (window.parent !== window) {
+      window.parent.postMessage(
+        { type: 'agriconnect:sync', listings: state.listings },
+        '*'
+      );
+    }
   }, [state]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'agriconnect:buyer-bids') return;
+      const incoming = event.data.bids as Array<{
+        id: string;
+        listingId: string;
+        offeredPricePerKg: number;
+        requestedQtyKg: number;
+        buyerName: string;
+        buyerLocation: string;
+      }>;
+      if (!Array.isArray(incoming) || incoming.length === 0) return;
+      const acceptedIds: string[] = [];
+      setState((prev) => {
+        const existingIds = new Set(prev.bids.map((b) => b.id));
+        const newBids: BidRecord[] = [];
+        for (const item of incoming) {
+          if (!item?.id || existingIds.has(item.id)) continue;
+          const listing = prev.listings.find((l) => l.id === item.listingId);
+          if (!listing) continue;
+          acceptedIds.push(item.id);
+          newBids.push({
+            id: item.id,
+            bidCode: `BID-${Math.floor(1000 + Math.random() * 8999)}`,
+            listingId: listing.id,
+            produceName: listing.name,
+            grade: listing.grade,
+            buyerName: item.buyerName || 'SWABHIMAAN Buyer',
+            buyerVerified: true,
+            buyerLocation: item.buyerLocation || 'Local Market',
+            buyerPhone: '+91 90000 00005',
+            sellerName: listing.sellerName,
+            sellerLocation: listing.sellerLocation,
+            sellerPhone: listing.sellerPhone,
+            timestamp: 'Just now',
+            expiresIn: '12h 00m',
+            requestedQtyKg: item.requestedQtyKg || Math.min(50, listing.availableStockKg),
+            unit: listing.unit,
+            offeredPricePerKg: item.offeredPricePerKg,
+            listedPricePerKg: listing.pricePerUnit,
+            status: 'pending',
+            originRole: 'incoming',
+          });
+        }
+        if (newBids.length === 0) return prev;
+        return { ...prev, bids: [...newBids, ...prev.bids] };
+      });
+      if (window.parent !== window) {
+        window.parent.postMessage(
+          { type: 'agriconnect:buyer-bids-ack', ids: incoming.map((b) => b.id) },
+          '*'
+        );
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   const setRole = useCallback((role: UserRole) => {
     setState((prev) => ({ ...prev, role }));

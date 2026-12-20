@@ -7,6 +7,12 @@ import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { marketCopy } from '../../src/market/copy';
+import {
+  loadGrowerListings,
+  queueBuyerBid,
+  resolveGrowerImageUrl,
+  type SyncedGrowerListing,
+} from '../../src/market/grower-sync';
 import type { LotId } from '../../src/market/journey';
 import { useMarketJourney } from '../../src/market/state';
 import { languageFonts } from '../../src/onboarding/copy';
@@ -48,7 +54,11 @@ export default function Marketplace() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [returnToSheet, setReturnToSheet] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [focusedLot, setFocusedLot] = useState<LotId | null>(null);
+  const [focusedLot, setFocusedLot] = useState<string | null>(null);
+  const [growerListings, setGrowerListings] = useState<SyncedGrowerListing[]>([]);
+  const [selectedGrowerLot, setSelectedGrowerLot] = useState<SyncedGrowerListing | null>(null);
+  const [growerDrafts, setGrowerDrafts] = useState<Record<string, string>>({});
+  const [growerBids, setGrowerBids] = useState<Record<string, number>>({});
   const scroll = useRef<ScrollView>(null);
   const profileTarget = useRef<View>(null);
   const sheetCloseRef = useRef<View>(null);
@@ -76,8 +86,10 @@ export default function Marketplace() {
   const labels = journey.lot ? copy.lots[journey.lot] : null;
   const bid = journey.lot ? journey.bids[journey.lot] : null;
   const subscriptionContact = !!(journey.lot && journey.subscriptionContacts?.[journey.lot]);
-  const amount = journey.lot ? drafts[journey.lot] ?? '' : '';
-  const showSheet = sheetOpen && Boolean(lot) && !showProfile && !journey.showReward && intent !== 'verify';
+  const amount = selectedGrowerLot
+    ? (growerDrafts[selectedGrowerLot.id] ?? '')
+    : (journey.lot ? drafts[journey.lot] ?? '' : '');
+  const showSheet = sheetOpen && (Boolean(lot) || Boolean(selectedGrowerLot)) && !showProfile && !journey.showReward && intent !== 'verify';
   const showGate = intent === 'verify' && !showProfile && !journey.showReward;
   const modalOpen = showSheet || showGate || journey.showReward;
   const validAmount = /^\d{1,6}$/.test(amount) && Number(amount) >= 1;
@@ -134,6 +146,7 @@ export default function Marketplace() {
   useFocusEffect(useCallback(() => {
     // Native/system Back may leave setup without pressing the visible back button.
     dispatch({ type: 'cancel' });
+    void loadGrowerListings().then(setGrowerListings);
   }, [dispatch]));
 
   useEffect(()=>{
@@ -147,10 +160,16 @@ export default function Marketplace() {
 
   function pick(id: LotId) {
     Keyboard.dismiss(); setIntent('none'); setTouched(false);
+    setSelectedGrowerLot(null);
     dispatch({ type: 'pick', lot: id }); setSheetOpen(true);
   }
+  function pickGrowerLot(item: SyncedGrowerListing) {
+    Keyboard.dismiss(); setIntent('none'); setTouched(false);
+    setSelectedGrowerLot(item);
+    setSheetOpen(true);
+  }
   function begin() {
-    if (!journey.lot) return;
+    if (!journey.lot && !selectedGrowerLot) return;
     setIntent('none'); setReturnToSheet(true);
     dispatch({ type: 'begin' });
     router.push('/setup/business');
@@ -187,7 +206,20 @@ export default function Marketplace() {
           {journey.reward === 'available' && <View style={styles.badge}><Text style={[styles.eyebrow, strong]}>{copy.rewardAvailable}</Text></View>}
         </View>
         <Text accessibilityRole="header" style={[styles.groupHeading, strong]}>{copy.inventory}</Text>
-        <View style={styles.rows}>{(Object.keys(lots) as LotId[]).map(id => {
+        <View style={styles.rows}>
+          {growerListings.map(item => (
+            <Pressable key={item.id} accessibilityRole="button" accessibilityLanguage={locale} onPress={() => pickGrowerLot(item)}
+              testID={'market-grower-' + item.id} onFocus={() => setFocusedLot(item.id)} onBlur={() => setFocusedLot(null)}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed, focusedLot === item.id && styles.focus]}>
+              <Image source={{ uri: resolveGrowerImageUrl(item.imageUrl) }} style={styles.thumb} accessible={false} />
+              <View style={styles.lotCopy}>
+                <Text style={[styles.lotTitle, strong]}>{item.name}</Text>
+                <Text style={[styles.muted, regular]}>{item.sellerName} · {item.sellerLocation} · {item.availableStockKg} {item.unit}</Text>
+              </View>
+              <Text style={[styles.rowPrice, strong]}>₹{item.pricePerUnit}</Text>
+            </Pressable>
+          ))}
+          {(Object.keys(lots) as LotId[]).map(id => {
           const item = lots[id];
           const [title, district] = copy.lots[id];
           return <Pressable key={id} ref={node => { lotButtons.current[id] = node; }} accessibilityRole="button" accessibilityLanguage={locale} onPress={() => pick(id)}
@@ -204,7 +236,7 @@ export default function Marketplace() {
       </View>}
       </Screen>
     </View>
-    {showSheet && lot && labels && <View style={styles.modal} accessibilityViewIsModal role="dialog" aria-modal accessibilityLabel={labels[0]}>
+    {showSheet && (selectedGrowerLot || (lot && labels)) && <View style={styles.modal} accessibilityViewIsModal role="dialog" aria-modal accessibilityLabel={selectedGrowerLot ? selectedGrowerLot.name : labels![0]}>
       <Pressable style={styles.shade} onPress={closeSheet} accessible={false} focusable={false} />
       <Animated.View style={[styles.sheet, { height: (keyboardOpen && intent === 'bid' ? '88%' : '60%') },
         { transform: [{ translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [height * 0.6, 0] }) }] }]}>
@@ -213,20 +245,75 @@ export default function Marketplace() {
           <Pressable ref={sheetCloseRef} testID="market-close-lot" accessibilityRole="button" accessibilityLabel={copy.back}
             onPress={closeSheet} style={styles.sheetClose}><Text style={[styles.price, strong]}>×</Text></Pressable>
         </View>
+        {selectedGrowerLot ? (
+          <>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:insets.bottom}}>
+              <View style={styles.detail} testID="market-grower-detail">
+                <View style={styles.detailHead}>
+                  <Image source={{ uri: resolveGrowerImageUrl(selectedGrowerLot.imageUrl) }} resizeMode="cover" style={styles.detailArt} accessible={false} />
+                  <View style={styles.lotCopy}>
+                    <Text style={[styles.eyebrow, strong]}>{selectedGrowerLot.sellerName} · {selectedGrowerLot.sellerLocation}</Text>
+                    <Text accessibilityRole="header" style={[styles.title, strong]}>{selectedGrowerLot.name}</Text>
+                  </View>
+                </View>
+                <View style={styles.facts}>
+                  <View style={styles.fact}><Text style={[styles.muted, regular]}>{copy.ask}</Text><Text style={[styles.price, strong]}>₹{selectedGrowerLot.pricePerUnit}/{selectedGrowerLot.unit}</Text></View>
+                  <View style={styles.fact}><Text style={[styles.muted, regular]}>{copy.quantity}</Text><Text style={[styles.price, strong]}>{selectedGrowerLot.availableStockKg} {selectedGrowerLot.unit}</Text></View>
+                </View>
+                <Text style={[styles.body, regular]}>{selectedGrowerLot.grade}{selectedGrowerLot.storageNote ? ` · ${selectedGrowerLot.storageNote}` : ''}</Text>
+                {growerBids[selectedGrowerLot.id] ? (
+                  <View style={[styles.end, styles.panel]} testID="market-grower-bid-confirmed" accessibilityLiveRegion="polite">
+                    <Text style={[styles.panelTitle, strong]}>{copy.bidDone}</Text>
+                    <Text style={[styles.body, regular]}>{copy.bidRecorded}: ₹{growerBids[selectedGrowerLot.id]}/{selectedGrowerLot.unit}</Text>
+                  </View>
+                ) : (
+                  intent === 'bid' && journey.businessVerified && (
+                    <View style={styles.panel} testID="market-bid-form">
+                      <SetupField id="bid-price" label={copy.rate} locale={locale} inputMode="numeric" keyboardType="number-pad"
+                        value={amount} maxLength={6} onChangeText={value => setGrowerDrafts(current => ({ ...current, [selectedGrowerLot.id]: localDigits(value).replace(/[^0-9]/g, '') }))}
+                        onBlur={() => setTouched(true)} error={touched && !validAmount ? copy.badBid : undefined} />
+                      <PrimaryButton {...localeButton} label={copy.submit} disabled={!validAmount}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          const price = Number(amount);
+                          setGrowerBids(current => ({ ...current, [selectedGrowerLot.id]: price }));
+                          void queueBuyerBid({
+                            id: `bid-buyer-${Date.now()}`,
+                            listingId: selectedGrowerLot.id,
+                            offeredPricePerKg: price,
+                            requestedQtyKg: Math.min(50, selectedGrowerLot.availableStockKg),
+                            buyerName: journey.businessProfile?.name || 'SWABHIMAAN Buyer',
+                            buyerLocation: journey.businessProfile?.market || 'Local Market',
+                          });
+                          setIntent('none');
+                        }} />
+                      <SecondaryButton {...localeButton} label={copy.close} onPress={() => setIntent('none')} />
+                    </View>
+                  )
+                )}
+              </View>
+            </ScrollView>
+            {intent === 'none' && !growerBids[selectedGrowerLot.id] && <View style={[styles.sheetFooter, {paddingBottom:Math.max(insets.bottom, space.sm)}]}>
+              <PrimaryButton {...localeButton} label={copy.bid}
+                onPress={() => { if (journey.businessVerified) setIntent('bid'); else setIntent('verify'); }} />
+            </View>}
+          </>
+        ) : (
+          <>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:insets.bottom}}>
           <View style={styles.detail} testID="market-lot-detail">
               <View style={styles.detailHead}>
-                <Image source={lot.artwork} resizeMode="cover" style={styles.detailArt} accessible={false} />
+                <Image source={lot!.artwork} resizeMode="cover" style={styles.detailArt} accessible={false} />
                 <View style={styles.lotCopy}>
-                  <Text style={[styles.eyebrow, strong]}>{labels[1]}</Text>
-                  <Text accessibilityRole="header" style={[styles.title, strong]}>{labels[0]}</Text>
+                  <Text style={[styles.eyebrow, strong]}>{labels![1]}</Text>
+                  <Text accessibilityRole="header" style={[styles.title, strong]}>{labels![0]}</Text>
                 </View>
               </View>
               <View style={styles.facts}>
-                <View style={styles.fact}><Text style={[styles.muted, regular]}>{copy.ask}</Text><Text style={[styles.price, strong]}>₹{lot.price}/{copy.unit}</Text></View>
-                <View style={styles.fact}><Text style={[styles.muted, regular]}>{copy.quantity}</Text><Text style={[styles.price, strong]}>{lot.weight} {copy.unit}</Text></View>
+                <View style={styles.fact}><Text style={[styles.muted, regular]}>{copy.ask}</Text><Text style={[styles.price, strong]}>₹{lot!.price}/{copy.unit}</Text></View>
+                <View style={styles.fact}><Text style={[styles.muted, regular]}>{copy.quantity}</Text><Text style={[styles.price, strong]}>{lot!.weight} {copy.unit}</Text></View>
               </View>
-              <Text style={[styles.body, regular]}>{labels[2]}</Text>
+              <Text style={[styles.body, regular]}>{labels![2]}</Text>
               {bid ? <View style={[styles.end, styles.panel]} testID="market-bid-confirmed" accessibilityLiveRegion="polite">
                 <Text style={[styles.panelTitle, strong]}>{copy.bidDone}</Text>
                 <Text style={[styles.body, regular]}>{copy.bidRecorded}: ₹{bid.amount}/{copy.unit}</Text>
@@ -251,6 +338,8 @@ export default function Marketplace() {
           <PrimaryButton {...localeButton} label={copy.bid}
             onPress={() => { if (journey.businessVerified) setIntent('bid'); else setIntent('verify'); }} />
         </View>}
+          </>
+        )}
       </Animated.View>
     </View>}
     {showGate && <View style={[styles.modal, styles.gate]} accessibilityViewIsModal role="alertdialog" aria-modal accessibilityLabel={copy.verifyTitle}>
