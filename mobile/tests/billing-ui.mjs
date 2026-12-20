@@ -41,10 +41,16 @@ for(const width of widths){
   const shot=async label=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:resolve(out,`${locale}-${width}-${label}.png`),caret:'hide'});};
   const entry=new URL(process.env.BILLING_URL||'http://localhost:8111');
   entry.pathname='/auth/mobile';
-  await page.goto(entry.href,{waitUntil:'domcontentloaded',timeout:180000});
+  await page.goto(entry.href,{waitUntil:'networkidle',timeout:300000});
   if(process.env.BILLING_DEBUG)console.log('Started',locale,width,await page.title());
-  await by('phone-number').fill('9000000005');await button('Send OTP').tap();
-  await by('otp-code').fill('024681');await button('Verify').tap();await tap('market-profile');
+  const phone=by('phone-number'),send=button('Send OTP');
+  for(let i=0;i<8;i++){
+    await phone.fill('');await phone.fill('9000000005');
+    if(await send.isEnabled())break;
+    await page.waitForTimeout(200);
+  }
+  await send.tap();
+  await by('otp-code').fill('024681');await button('Verify').tap();await by('market-profile').click({timeout:45000});
   if(process.env.BILLING_DEBUG)console.log('Settings opened');
   if(locale!=='en'){
     await tap('profile-language');

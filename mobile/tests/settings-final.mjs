@@ -24,7 +24,7 @@ try {
   await page.goto(process.env.PROFILE_URL,{waitUntil:'domcontentloaded',timeout:180000});
   await btn('Sign In').waitFor({timeout:90000});await btn('Sign In').tap();
   await by('phone-number').fill('9000000005');await btn('Send OTP').tap();
-  await by('otp-code').fill('024681');await btn('Verify').tap();await tap('market-profile');
+  await by('otp-code').fill('024681');await btn('Verify').tap();await by('market-profile').click({timeout:45000});
   const profile=by('profile-experience'), search=by('settings-search');
   await profile.waitFor();
   const title=by('settings-heading');
