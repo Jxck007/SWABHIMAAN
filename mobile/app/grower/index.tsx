@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     zIndex: 5,
   },
-  profileSurface: { flex: 1, backgroundColor: colors.canvas },
-  top: { marginTop: 22, paddingBottom: 16, borderBottomWidth: 1, borderColor: colors.border, justifyContent: 'center', minHeight: 56 },
-  profileContent: { paddingTop: 28, paddingBottom: 30 },
+  profileSurface: { flex: 1, backgroundColor: '#edfdf3' },
+  top: { marginTop: 22, paddingBottom: 16, borderBottomWidth: 1, borderColor: '#dcece2', justifyContent: 'center', minHeight: 56 },
+  profileContent: { paddingTop: 20, paddingBottom: 30 },
 });

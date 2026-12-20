@@ -111,7 +111,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     <View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>
-    <View style={styles.identity} testID="profile-identity">
+    <View style={styles.identityCard} testID="profile-identity">
       <View style={styles.avatar} testID="profile-avatar" aria-hidden>
         <Text style={[styles.initials,strong]}>{initials || '·'}</Text>
         {hasBusinessVerification&&<View aria-hidden testID="profile-business-tick" style={styles.avatarBadge}>
@@ -137,21 +137,28 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         : info(c.working)}
     </View>}
     {journey.reward!=='none'&&<ProfileRewards locale={locale} reward={journey.reward} />}
-    <View style={styles.section} testID="profile-manage">
+    <View style={styles.sectionCard} testID="profile-manage">
       {header(labels.manage)}
-      <View>
+      <View style={styles.cardList}>
         <Row label={c.account} subtitle={labels.accountSubtitle} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
         <Row label={c.subscription} subtitle={labels.subscriptionSubtitle} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
         <Row label={c.wallet} subtitle={labels.walletSubtitle} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
       </View>
     </View>
-    <View style={styles.section}>{header(c.preferences)}
-      {row(c.language,'language',languageDetail)}
-      {row(c.mode,'mode',modeDetail)}{row(c.notifications,'notifications')}
+    <View style={styles.sectionCard}>{header(c.preferences)}
+      <View style={styles.cardList}>
+        {row(c.language,'language',languageDetail)}
+        {row(c.mode,'mode',modeDetail)}
+        {row(c.notifications,'notifications')}
+      </View>
     </View>
-    <View style={styles.section}>{header(c.privacy)}{row(c.permissions,'permissions')}</View>
-    <View style={styles.section}>{header(c.support)}{row(c.about,'about')}</View>
-    <View style={styles.section} testID="profile-account-actions">
+    <View style={styles.sectionCard}>{header(c.privacy)}
+      <View style={styles.cardList}>{row(c.permissions,'permissions')}</View>
+    </View>
+    <View style={styles.sectionCard}>{header(c.support)}
+      <View style={styles.cardList}>{row(c.about,'about')}</View>
+    </View>
+    <View style={styles.signoutWrap} testID="profile-account-actions">
       <SecondaryButton testID="profile-signout" label={c.signout} labelFontFamily={strong.fontFamily}
         accessibilityLanguage={locale} onPress={()=>open('signout')}/>
     </View>
@@ -182,29 +189,41 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onConfirm={()=>{Keyboard.dismiss();setPanel(null);dispatch({type:'reset'});signOut();router.dismissTo('/');}}/>}
   </View>;
 }
+const growerTheme = {
+  bg: '#edfdf3',
+  card: '#ffffff',
+  cardBorder: '#dcece2',
+  divider: '#e2f2e8',
+  primary: '#005b3f',
+  pillBg: '#a8f2d1',
+  text: '#111e18',
+  muted: '#3e4943',
+  softHover: '#e7f7ed',
+} as const;
+
 const styles=StyleSheet.create({
-  root:{gap:space.lg},settingsHeader:{gap:space.sm},
-  screenTitle:{...type.button,fontSize:22,lineHeight:30,color:colors.text},identity:{flexDirection:'row',alignItems:'flex-start',gap:space.md},avatar:{width:56,height:56,borderRadius:28,flexShrink:0,
-    alignItems:'center',justifyContent:'center',backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.border},
-  initials:{...type.headline,color:colors.primary},name:{...type.headline,fontSize:22,lineHeight:30,color:colors.text,flexShrink:1},
-  phone:{...type.caption,fontSize:14,lineHeight:21,color:colors.secondary},
-  identityMeta:{flex:1,minWidth:0,gap:space.xs},
-  editIconButton:{width:48,height:48,flexShrink:0,borderRadius:24,alignItems:'center',justifyContent:'center'},
-  editIcon:{width:22,height:22,tintColor:colors.primary},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
-  search:{flexDirection:'row',alignItems:'center',minHeight:50,borderWidth:1,borderColor:colors.border,borderRadius:12,backgroundColor:colors.surface},
-  searchInput:{...type.body,flex:1,minWidth:0,minHeight:48,paddingLeft:space.sm,paddingRight:space.md,color:colors.text},
-  searchIcon:{marginLeft:space.md,width:20,height:20,position:'relative'},
-  searchLens:{position:'absolute',top:2,left:2,width:12,height:12,borderRadius:6,borderWidth:1.7,borderColor:colors.secondary},
-  searchHandle:{position:'absolute',top:13,left:12,width:7,height:2,borderRadius:1,backgroundColor:colors.secondary,transform:[{rotate:'45deg'}]},
-  searchClear:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'},
-  clearGlyph:{fontSize:23,lineHeight:25,color:colors.primary},
-  primaryCard:{gap:space.sm},body:{...type.body,color:colors.secondary},
-  avatarBadge:{position:'absolute',right:-1,bottom:-1,width:18,height:18,borderRadius:9,borderWidth:2,borderColor:colors.canvas,backgroundColor:colors.primary,alignItems:'center',justifyContent:'center'},
+  root:{gap:space.base},settingsHeader:{gap:space.xs,paddingHorizontal:space.xs},
+  screenTitle:{...type.headline,fontSize:24,lineHeight:32,color:growerTheme.text},
+  identityCard:{flexDirection:'row',alignItems:'center',gap:space.md,backgroundColor:growerTheme.card,borderRadius:16,borderWidth:1,borderColor:growerTheme.cardBorder,padding:space.base,
+    shadowColor:'#142b22',shadowOpacity:0.05,shadowRadius:6,shadowOffset:{width:0,height:2},elevation:1},
+  avatar:{width:56,height:56,borderRadius:28,flexShrink:0,
+    alignItems:'center',justifyContent:'center',backgroundColor:growerTheme.pillBg,borderWidth:1,borderColor:growerTheme.cardBorder},
+  initials:{...type.headline,color:growerTheme.primary},name:{...type.headline,fontSize:20,lineHeight:28,color:growerTheme.text,flexShrink:1},
+  phone:{...type.caption,fontSize:14,lineHeight:21,color:growerTheme.muted},
+  identityMeta:{flex:1,minWidth:0,gap:2},
+  editIconButton:{width:44,height:44,flexShrink:0,borderRadius:22,backgroundColor:growerTheme.softHover,alignItems:'center',justifyContent:'center'},
+  editIcon:{width:20,height:20,tintColor:growerTheme.primary},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
+  primaryCard:{gap:space.sm},body:{...type.body,color:growerTheme.muted},
+  avatarBadge:{position:'absolute',right:-1,bottom:-1,width:18,height:18,borderRadius:9,borderWidth:2,borderColor:growerTheme.card,backgroundColor:growerTheme.primary,alignItems:'center',justifyContent:'center'},
   avatarTick:{width:5,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.onPrimary,transform:[{translateY:-.5},{rotate:'45deg'}]},
-  section:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
-  heading:{...type.button,color:colors.text,fontSize:18,lineHeight:26},row:{minHeight:52,flexDirection:'row',alignItems:'center',gap:space.sm,
-    borderBottomWidth:1,borderColor:colors.border,paddingVertical:space.sm},rowLabel:{flex:1,minWidth:0,gap:2},rowText:{...type.body,color:colors.text},
-  rowSubtitle:{...type.caption,fontSize:14,lineHeight:21,color:colors.secondary},
-  detail:{...type.caption,fontSize:14,lineHeight:21,color:colors.secondary,flexShrink:1,maxWidth:'48%'},arrow:{...type.button,color:colors.primary,minWidth:12,textAlign:'right'},
-  pressed:{backgroundColor:colors.primarySoft},
+  sectionCard:{backgroundColor:growerTheme.card,borderRadius:16,borderWidth:1,borderColor:growerTheme.cardBorder,paddingHorizontal:space.base,paddingTop:space.base,paddingBottom:space.xs,gap:space.xs,
+    shadowColor:'#142b22',shadowOpacity:0.04,shadowRadius:5,shadowOffset:{width:0,height:1},elevation:1},
+  cardList:{},
+  signoutWrap:{paddingTop:space.xs},
+  heading:{...type.caption,color:growerTheme.muted,fontSize:12,lineHeight:18,letterSpacing:0.5,textTransform:'uppercase',marginBottom:space.xs},
+  row:{minHeight:52,flexDirection:'row',alignItems:'center',gap:space.sm,
+    borderTopWidth:1,borderColor:growerTheme.divider,paddingVertical:space.sm},rowLabel:{flex:1,minWidth:0,gap:2},rowText:{...type.body,color:growerTheme.text},
+  rowSubtitle:{...type.caption,fontSize:13,lineHeight:19,color:growerTheme.muted},
+  detail:{...type.caption,fontSize:13,lineHeight:19,color:growerTheme.primary,flexShrink:1,maxWidth:'48%'},arrow:{...type.button,color:growerTheme.primary,minWidth:12,textAlign:'right'},
+  pressed:{backgroundColor:growerTheme.softHover},
 });
