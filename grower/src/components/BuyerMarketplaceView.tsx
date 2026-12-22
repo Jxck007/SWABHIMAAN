@@ -53,7 +53,12 @@ export function BuyerMarketplaceView({
 
   const openBidSheet = (item: ProduceListing) => {
     setSelectedListing(item);
-    setQty(Math.min(250, Math.max(50, item.availableStockKg)));
+    const minStep = item.unit === 'box' ? 5 : 50;
+    setQty(
+      item.availableStockKg < minStep
+        ? item.availableStockKg
+        : Math.min(250, Math.max(minStep, item.availableStockKg))
+    );
     setRate(Math.max(1, Math.round(item.pricePerUnit * 0.95)));
   };
 
@@ -272,15 +277,16 @@ export function BuyerMarketplaceView({
                     <Minus className="w-4 h-4" />
                   </button>
                   <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    inputMode="numeric"
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Offer rate in rupees"
                     value={rate}
                     onChange={(e) => {
-                      const digits = e.target.value.replace(/[^0-9]/g, '');
-                      const next = parseInt(digits, 10);
-                      setRate(Number.isNaN(next) ? 1 : Math.max(1, next));
+                      const raw = e.target.value.replace(/[^0-9.]/g, '');
+                      const next = Number(raw);
+                      if (!raw.includes('.') && /^[0-9]+$/.test(raw) && next >= 1) {
+                        setRate(next);
+                      }
                     }}
                     className="flex-1 h-11 rounded-xl border border-outline-variant text-center font-display text-[20px] font-bold tabular-nums focus:border-2 focus:border-primary-container focus:outline-none"
                   />

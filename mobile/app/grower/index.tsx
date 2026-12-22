@@ -9,7 +9,9 @@ import { useMarketJourney } from '../../src/market/state';
 import {
   clearPendingBuyerBidActions,
   clearPendingBuyerBids,
+  GROWER_ORIGIN,
   GROWER_URL,
+  isTrustedGrowerMessage,
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
   saveGrowerBidStatuses,
@@ -37,41 +39,85 @@ export default function GrowerDashboardRoute() {
   const [profileOverlay, setProfileOverlay] = useState(false);
   const profileTarget = useRef<View>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const webViewRef = useRef<WebView | null>(null);
   const reward = rewardCopy[locale];
 
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
   }, [dispatch]);
 
+  const handleGrowerBridgePayload = useCallback(
+    (data: Record<string, unknown> | null | undefined) => {
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'open-profile') setShowProfile(true);
+      if (data.type === 'switch-role' && data.role === 'buyer') {
+        setRole('buyer');
+      }
+      if (data.type === 'agriconnect:sync' && Array.isArray(data.listings)) {
+        void saveGrowerListings(data.listings as SyncedGrowerListing[]);
+        if (Array.isArray(data.bids)) {
+          void saveGrowerBidStatuses(data.bids as SyncedGrowerBidStatus[]);
+        }
+      }
+      if (data.type === 'agriconnect:buyer-bids-ack' && Array.isArray(data.ids)) {
+        void clearPendingBuyerBids(data.ids as string[]);
+      }
+      if (data.type === 'agriconnect:buyer-bid-actions-ack' && Array.isArray(data.ids)) {
+        void clearPendingBuyerBidActions(data.ids as string[]);
+      }
+    },
+    [setRole]
+  );
+
   const flushBuyerBids = useCallback(async () => {
-    if (Platform.OS !== 'web' || !iframeRef.current?.contentWindow) return;
     const savedName = journey.accountName?.trim() || journey.businessProfile?.name?.trim();
     const savedCity = journey.businessProfile?.location.address.city?.trim();
-    if (savedName || savedCity) {
-      iframeRef.current.contentWindow.postMessage(
-        {
-          type: 'agriconnect:profile-sync',
-          farmName: savedName,
-          location: savedCity,
-        },
-        '*'
-      );
-    }
     const [pending, pendingActions] = await Promise.all([
       loadPendingBuyerBids(),
       loadPendingBuyerBidActions(),
     ]);
-    if (pending.length > 0) {
-      iframeRef.current.contentWindow.postMessage(
-        { type: 'agriconnect:buyer-bids', bids: pending },
-        '*'
-      );
+
+    if (Platform.OS === 'web') {
+      if (!iframeRef.current?.contentWindow) return;
+      const targetOrigin = GROWER_ORIGIN || '*';
+      if (savedName || savedCity) {
+        iframeRef.current.contentWindow.postMessage(
+          { type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity },
+          targetOrigin
+        );
+      }
+      if (pending.length > 0) {
+        iframeRef.current.contentWindow.postMessage(
+          { type: 'agriconnect:buyer-bids', bids: pending },
+          targetOrigin
+        );
+      }
+      if (pendingActions.length > 0) {
+        iframeRef.current.contentWindow.postMessage(
+          { type: 'agriconnect:buyer-bid-actions', actions: pendingActions },
+          targetOrigin
+        );
+      }
+      return;
     }
-    if (pendingActions.length > 0) {
-      iframeRef.current.contentWindow.postMessage(
-        { type: 'agriconnect:buyer-bid-actions', actions: pendingActions },
-        '*'
-      );
+
+    if (webViewRef.current) {
+      const messages: Record<string, unknown>[] = [];
+      if (savedName || savedCity) {
+        messages.push({ type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity });
+      }
+      if (pending.length > 0) {
+        messages.push({ type: 'agriconnect:buyer-bids', bids: pending });
+      }
+      if (pendingActions.length > 0) {
+        messages.push({ type: 'agriconnect:buyer-bid-actions', actions: pendingActions });
+      }
+      if (messages.length > 0) {
+        const script = messages
+          .map((m) => `window.postMessage(${JSON.stringify(m)}, window.location.origin);`)
+          .join('');
+        webViewRef.current.injectJavaScript(`(function(){${script}})();true;`);
+      }
     }
   }, [journey.accountName, journey.businessProfile]);
 
@@ -82,26 +128,12 @@ export default function GrowerDashboardRoute() {
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'open-profile') setShowProfile(true);
-      if (event.data?.type === 'switch-role' && event.data?.role === 'buyer') {
-        setRole('buyer');
-      }
-      if (event.data?.type === 'agriconnect:sync' && Array.isArray(event.data.listings)) {
-        void saveGrowerListings(event.data.listings as SyncedGrowerListing[]);
-        if (Array.isArray(event.data.bids)) {
-          void saveGrowerBidStatuses(event.data.bids as SyncedGrowerBidStatus[]);
-        }
-      }
-      if (event.data?.type === 'agriconnect:buyer-bids-ack' && Array.isArray(event.data.ids)) {
-        void clearPendingBuyerBids(event.data.ids as string[]);
-      }
-      if (event.data?.type === 'agriconnect:buyer-bid-actions-ack' && Array.isArray(event.data.ids)) {
-        void clearPendingBuyerBidActions(event.data.ids as string[]);
-      }
+      if (!isTrustedGrowerMessage(event, iframeRef.current?.contentWindow ?? null)) return;
+      handleGrowerBridgePayload(event.data as Record<string, unknown>);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [setRole]);
+  }, [handleGrowerBridgePayload]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (role !== 'grower') return <Redirect href="/market" />;
@@ -155,9 +187,21 @@ export default function GrowerDashboardRoute() {
             />
           ) : (
             <WebView
+              ref={webViewRef}
               source={{ uri: GROWER_URL }}
               style={styles.webview}
-              onLoadEnd={() => setLoaded(true)}
+              onLoadEnd={() => {
+                setLoaded(true);
+                void flushBuyerBids();
+              }}
+              onMessage={(event) => {
+                try {
+                  const parsed = JSON.parse(event.nativeEvent.data) as Record<string, unknown>;
+                  handleGrowerBridgePayload(parsed);
+                } catch {
+                  // Ignore non-JSON WebView messages.
+                }
+              }}
             />
           )}
           {!profileOverlay && (

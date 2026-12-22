@@ -1,4 +1,4 @@
-import { Gavel, Package, Plus } from 'lucide-react';
+import { CheckCircle2, Gavel, Package, Plus } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../data/seedData';
 import type { ProduceListing } from '../types';
 import { ProduceImage } from './ProduceImage';
@@ -8,6 +8,7 @@ interface MyStockViewProps {
   getActiveBidCountForListing: (listingId: string) => number;
   onAddProduce: () => void;
   onUpdateStock: (listing: ProduceListing) => void;
+  onToggleListInBids: (listing: ProduceListing) => void;
   onViewBids: (listingId: string) => void;
 }
 
@@ -16,6 +17,7 @@ export function MyStockView({
   getActiveBidCountForListing,
   onAddProduce,
   onUpdateStock,
+  onToggleListInBids,
   onViewBids,
 }: MyStockViewProps) {
   const totalAvailableKg = listings.reduce((sum, l) => sum + l.availableStockKg, 0);
@@ -91,6 +93,7 @@ export function MyStockView({
         >
           {listings.map((item) => {
             const activeBids = getActiveBidCountForListing(item.id);
+            const isListed = item.listedForBids !== false;
             return (
               <article
                 key={item.id}
@@ -102,13 +105,20 @@ export function MyStockView({
                     alt={item.name}
                     className="w-20 h-20 rounded-lg shrink-0"
                   />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-display text-[17px] font-bold text-on-surface leading-snug line-clamp-2">
-                        {item.name}
-                      </h2>
-                      <span className="inline-flex items-center h-7 px-3 rounded-full text-[11px] font-semibold shrink-0 bg-secondary-container text-on-secondary-container">
-                        Active
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <h2 className="font-display text-[17px] font-bold text-on-surface leading-snug break-words">
+                      {item.name}
+                    </h2>
+                    <div>
+                      <span
+                        className={`inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[11px] font-semibold ${
+                          isListed
+                            ? 'bg-secondary-container text-on-secondary-container'
+                            : 'bg-surface-container-high text-on-surface-variant'
+                        }`}
+                      >
+                        {isListed && <CheckCircle2 className="w-3 h-3" />}
+                        <span>{isListed ? 'Listed in Bids' : 'In Inventory'}</span>
                       </span>
                     </div>
                     <p className="mt-1 text-[12px] text-on-surface-variant">
@@ -161,27 +171,52 @@ export function MyStockView({
                 </div>
 
                 {/* Action Row */}
-                <div className="pt-3 border-t border-surface-container-high flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateStock(item)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 h-10 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface text-[12px] font-semibold border border-surface-container-high transition-colors flex-1 whitespace-nowrap"
-                  >
-                    <Package className="w-3.5 h-3.5" />
-                    <span>Update Stock</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onViewBids(item.id)}
-                    className={`inline-flex items-center justify-center gap-1.5 px-3 h-10 rounded-lg text-[12px] font-semibold transition-colors flex-1 whitespace-nowrap ${
-                      activeBids > 0
-                        ? 'bg-primary-container hover:bg-primary text-on-primary'
-                        : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-surface-container-high'
-                    }`}
-                  >
-                    <Gavel className="w-3.5 h-3.5" />
-                    <span>View Bids</span>
-                  </button>
+                <div className="pt-3 border-t border-surface-container-high space-y-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateStock(item)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 h-10 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface text-[12px] font-semibold border border-surface-container-high transition-colors flex-1 whitespace-nowrap"
+                    >
+                      <Package className="w-3.5 h-3.5" />
+                      <span>Update Stock</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isListed && activeBids > 0}
+                      onClick={() => onToggleListInBids(item)}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 h-10 rounded-lg text-[12px] font-semibold transition-colors flex-1 whitespace-nowrap ${
+                        isListed
+                          ? activeBids > 0
+                            ? 'bg-secondary-container/60 text-on-secondary-container cursor-not-allowed'
+                            : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-surface-container-high'
+                          : 'bg-primary-container hover:bg-primary text-on-primary'
+                      }`}
+                    >
+                      <Gavel className="w-3.5 h-3.5" />
+                      <span>
+                        {isListed
+                          ? activeBids > 0
+                            ? 'Bids Active'
+                            : 'Unlist'
+                          : 'List in Bids'}
+                      </span>
+                    </button>
+                  </div>
+                  {isListed && (
+                    <button
+                      type="button"
+                      onClick={() => onViewBids(item.id)}
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg text-[12px] font-semibold transition-colors whitespace-nowrap ${
+                        activeBids > 0
+                          ? 'bg-primary-container hover:bg-primary text-on-primary'
+                          : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-surface-container-high'
+                      }`}
+                    >
+                      <Gavel className="w-3.5 h-3.5" />
+                      <span>View Bids ({activeBids})</span>
+                    </button>
+                  )}
                 </div>
               </article>
             );

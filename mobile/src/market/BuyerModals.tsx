@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
+  getMinimumLotQuantity,
+  validateBidSubmission,
+  validateWholeRupeeRate,
+} from './bid-domain';
+import {
   type BuyerBid,
   defaultFilters,
   type FilterState,
@@ -16,7 +21,7 @@ import {
 const categories: ProduceCategory[] = ['All', 'Fruits', 'Vegetables', 'Grains'];
 const sortOptions: { id: SortOption; label: string }[] = [
   { id: 'price_asc', label: 'Price: Low to High' },
-  { id: 'nearest', label: 'Nearest' },
+  { id: 'price_desc', label: 'Price: High to Low' },
   { id: 'stock_desc', label: 'Highest Stock' },
 ];
 
@@ -160,30 +165,51 @@ export function PlaceBidSheet({
 }) {
   const [priceText, setPriceText] = useState('');
   const [qtyText, setQtyText] = useState('');
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (lot) {
-      setPriceText(String(Math.max(1, lot.askingRate - 1)));
-      const initialQty = Math.min(lot.availableKg, Math.max(50, Math.round(1000 / 50) * 50));
+      setPriceText(String(Math.max(1, Math.round(lot.askingRate - 1))));
+      const minQty = getMinimumLotQuantity(lot.availableKg, 50);
+      const initialQty =
+        lot.availableKg < 50
+          ? minQty
+          : Math.min(lot.availableKg, Math.max(minQty, Math.round(1000 / 50) * 50));
       setQtyText(String(initialQty));
+      setSubmitError(null);
     }
   }, [lot]);
 
   if (!lot) return null;
 
-  const price = Math.round(Number(priceText) || 0);
-  const qty = Math.round(Number(qtyText) || 0);
+  const minQty = getMinimumLotQuantity(lot.availableKg, 50);
+  const rateValidation = validateWholeRupeeRate(priceText);
+  const validation = validateBidSubmission({
+    availableKg: lot.availableKg,
+    quantityRaw: qtyText,
+    rateRaw: priceText,
+    step: 50,
+    isOwnListing: false,
+  });
+  const price = rateValidation.ok ? rateValidation.value : 0;
+  const qty = /^[0-9]+$/.test(qtyText.trim()) ? Number(qtyText.trim()) : 0;
   const total = price * qty;
-  const canSubmit = price > 0 && qty >= 50 && qty <= lot.availableKg;
+  const canSubmit = validation.ok;
 
   const stepPrice = (delta: number) => {
-    const next = Math.max(1, (price || lot.askingRate) + delta);
+    const base = rateValidation.ok ? rateValidation.value : Math.max(1, Math.round(lot.askingRate));
+    const next = Math.max(1, base + delta);
     setPriceText(String(next));
+    setSubmitError(null);
   };
 
   const stepQty = (delta: number) => {
-    const next = Math.max(50, Math.min(lot.availableKg, (Math.round(qty / 50) * 50 || 50) + delta));
-    setQtyText(String(next));
+    const snapped =
+      lot.availableKg < 50
+        ? lot.availableKg
+        : Math.max(minQty, Math.min(lot.availableKg, (Math.round(qty / 50) * 50 || minQty) + delta));
+    setQtyText(String(snapped));
+    setSubmitError(null);
   };
 
   return (
@@ -201,29 +227,43 @@ export function PlaceBidSheet({
 
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {lot.title} · Asking {formatPricePerKg(lot.askingRate)} · Min 50 Kg
+              {lot.title} · Asking {formatPricePerKg(lot.askingRate)} · Min {minQty} Kg
             </Text>
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Offer Price (₹/kg · integer steps)</Text>
+            <Text style={styles.label}>Offer Price (₹/kg · whole rupees)</Text>
             <View style={styles.stepperRow}>
-              <Pressable style={styles.stepBtn} onPress={() => stepPrice(-1)}>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => stepPrice(-1)}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease offer price by 1 rupee"
+              >
                 <Text style={styles.stepBtnText}>-₹1</Text>
               </Pressable>
               <View style={[styles.priceInputWrap, styles.flex1]}>
                 <Text style={styles.currencyPrefix}>₹</Text>
                 <TextInput
                   style={styles.priceInput}
-                  keyboardType="numeric"
+                  keyboardType="decimal-pad"
+                  accessibilityLabel="Offer price per kilogram in rupees"
                   value={priceText}
-                  onChangeText={(v) => setPriceText(v.replace(/[^0-9]/g, ''))}
+                  onChangeText={(v) => {
+                    setPriceText(v.replace(/[^0-9.]/g, ''));
+                    setSubmitError(null);
+                  }}
                   placeholder="27"
                   placeholderTextColor={harvestTheme.muted}
                 />
                 <Text style={styles.unitSuffix}>/kg</Text>
               </View>
-              <Pressable style={styles.stepBtn} onPress={() => stepPrice(1)}>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => stepPrice(1)}
+                accessibilityRole="button"
+                accessibilityLabel="Increase offer price by 1 rupee"
+              >
                 <Text style={styles.stepBtnText}>+₹1</Text>
               </Pressable>
             </View>
@@ -231,36 +271,54 @@ export function PlaceBidSheet({
 
           <View style={styles.fieldGroup}>
             <View style={styles.rowBetweenInline}>
-              <Text style={styles.label}>Quantity (Kg · 50 Kg steps)</Text>
+              <Text style={styles.label}>
+                Quantity ({lot.availableKg < 50 ? `${minQty} Kg lot` : 'Kg · 50 Kg steps'})
+              </Text>
               <Text style={styles.availHint}>Avail: {formatWeight(lot.availableKg)}</Text>
             </View>
             <View style={styles.stepperRow}>
-              <Pressable style={styles.stepBtn} onPress={() => stepQty(-50)}>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => stepQty(-50)}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease quantity by 50 kilograms"
+              >
                 <Text style={styles.stepBtnText}>-50</Text>
               </Pressable>
               <TextInput
                 style={[styles.input, styles.stepperInput]}
                 keyboardType="numeric"
+                accessibilityLabel="Bid quantity in kilograms"
                 value={qtyText}
-                onChangeText={(v) => setQtyText(v.replace(/[^0-9]/g, ''))}
+                onChangeText={(v) => {
+                  setQtyText(v.replace(/[^0-9]/g, ''));
+                  setSubmitError(null);
+                }}
                 onBlur={() => {
-                  const snapped = Math.max(50, Math.min(lot.availableKg, Math.round((Number(qtyText) || 50) / 50) * 50));
+                  if (lot.availableKg <= 0) return;
+                  const parsed = Number(qtyText) || minQty;
+                  const snapped =
+                    lot.availableKg < 50
+                      ? lot.availableKg
+                      : Math.max(minQty, Math.min(lot.availableKg, Math.round(parsed / 50) * 50));
                   setQtyText(String(snapped));
                 }}
-                placeholder="1000"
+                placeholder={String(minQty || 50)}
                 placeholderTextColor={harvestTheme.muted}
               />
-              <Pressable style={styles.stepBtn} onPress={() => stepQty(50)}>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => stepQty(50)}
+                accessibilityRole="button"
+                accessibilityLabel="Increase quantity by 50 kilograms"
+              >
                 <Text style={styles.stepBtnText}>+50</Text>
               </Pressable>
             </View>
           </View>
 
-          {qty > 0 && qty < 50 && (
-            <Text style={styles.errorText}>Minimum bid quantity is 50 Kg</Text>
-          )}
-          {qty > lot.availableKg && (
-            <Text style={styles.errorText}>Max available: {formatWeight(lot.availableKg)}</Text>
+          {(!validation.ok || submitError) && (
+            <Text style={styles.errorText}>{submitError || (!validation.ok ? validation.error : '')}</Text>
           )}
 
           <View style={styles.totalBox}>
@@ -270,7 +328,13 @@ export function PlaceBidSheet({
 
           <Pressable
             disabled={!canSubmit}
-            onPress={() => onSubmit(lot, price, qty)}
+            onPress={() => {
+              if (!validation.ok) {
+                setSubmitError(validation.error);
+                return;
+              }
+              onSubmit(lot, validation.price, validation.quantityKg);
+            }}
             style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
           >
             <Text style={styles.primaryBtnText}>Submit Bid</Text>

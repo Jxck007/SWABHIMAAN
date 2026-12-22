@@ -10,25 +10,36 @@ interface CounterofferSheetProps {
 }
 
 export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetProps) {
-  const [rate, setRate] = useState<number>(0);
+  const [rateRaw, setRateRaw] = useState<string>('0');
+  const [rateError, setRateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (bid) {
       const midpoint =
         typeof bid.counterPricePerKg === 'number'
-          ? bid.counterPricePerKg
+          ? Math.round(bid.counterPricePerKg)
           : Math.round((bid.offeredPricePerKg + bid.listedPricePerKg) / 2);
-      setRate(midpoint);
+      setRateRaw(String(Math.max(1, midpoint)));
+      setRateError(null);
     }
   }, [bid]);
 
   if (!bid) return null;
 
+  const hasDecimal = rateRaw.includes('.');
+  const rate = /^[0-9]+$/.test(rateRaw.trim()) ? Number(rateRaw.trim()) : 0;
   const recalculatedTotal = rate * bid.requestedQtyKg;
 
   const handleConfirm = () => {
-    const safeRate = Math.max(1, rate);
-    onSubmit(bid.id, safeRate);
+    if (hasDecimal) {
+      setRateError('Enter a whole ₹ amount (decimals are not supported).');
+      return;
+    }
+    if (!Number.isSafeInteger(rate) || rate < 1) {
+      setRateError('Enter a valid counter rate of at least ₹1.');
+      return;
+    }
+    onSubmit(bid.id, rate);
     onClose();
   };
 
@@ -109,7 +120,10 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
               <button
                 type="button"
                 aria-label="Decrease rate"
-                onClick={() => setRate((r) => Math.max(1, r - 1))}
+                onClick={() => {
+                  setRateRaw(String(Math.max(1, (rate || 1) - 1)));
+                  setRateError(null);
+                }}
                 className="w-12 h-12 flex items-center justify-center rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface hover:bg-surface-container-low active:scale-95 transition-transform shrink-0"
               >
                 <Minus className="w-5 h-5" />
@@ -120,15 +134,12 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
                 </span>
                 <input
                   id="counter-rate-input"
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputMode="numeric"
-                  value={rate}
+                  type="text"
+                  inputMode="decimal"
+                  value={rateRaw}
                   onChange={(e) => {
-                    const digits = e.target.value.replace(/[^0-9]/g, '');
-                    const next = parseInt(digits, 10);
-                    setRate(Number.isNaN(next) ? 0 : next);
+                    setRateRaw(e.target.value.replace(/[^0-9.]/g, ''));
+                    setRateError(null);
                   }}
                   className="w-full h-12 pl-9 pr-4 rounded-xl bg-surface-container-lowest border border-surface-container-high focus:border-2 focus:border-primary-container font-display text-[22px] font-bold text-on-surface text-center outline-none tabular-nums"
                 />
@@ -136,12 +147,16 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
               <button
                 type="button"
                 aria-label="Increase rate"
-                onClick={() => setRate((r) => Math.round(r) + 1)}
+                onClick={() => {
+                  setRateRaw(String(Math.max(1, rate) + 1));
+                  setRateError(null);
+                }}
                 className="w-12 h-12 flex items-center justify-center rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface hover:bg-surface-container-low active:scale-95 transition-transform shrink-0"
               >
                 <Plus className="w-5 h-5" />
               </button>
             </div>
+            {rateError && <p className="text-[12px] font-medium text-error">{rateError}</p>}
           </div>
 
           {/* Recalculated Total Offer Value Box */}

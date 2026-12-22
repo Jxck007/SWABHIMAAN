@@ -29,9 +29,24 @@ export default function App() {
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [freeBidUsed, setFreeBidUsed] = useState(false);
-  const [subscribed, setSubscribed] = useState(false);
+  const [freeBidUsed, setFreeBidUsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('agriconnect_free_bid_used_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [subscribed] = useState(false);
   const [subscribePromptOpen, setSubscribePromptOpen] = useState(false);
+
+  const markFreeBidUsed = useCallback(() => {
+    setFreeBidUsed(true);
+    try {
+      window.localStorage.setItem('agriconnect_free_bid_used_v1', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -132,6 +147,18 @@ export default function App() {
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => setIsAddProduceOpen(true)}
                 onUpdateStock={(listing) => setStockSheetListing(listing)}
+                onToggleListInBids={(listing) => {
+                  const res = store.toggleListInBids(listing.id);
+                  if (!res.ok) {
+                    showToast(res.reason || 'Cannot update listing status');
+                  } else if (res.listed) {
+                    showToast(`${listing.name} listed for bids`);
+                    setBidListingFilter(null);
+                    setSellerTab('bids');
+                  } else {
+                    showToast(`${listing.name} unlisted from bids`);
+                  }
+                }}
                 onViewBids={(listingId) => handleOpenBids(listingId)}
               />
             )}
@@ -174,7 +201,6 @@ export default function App() {
                 onShowToast={showToast}
                 subscribed={subscribed}
                 freeBidUsed={freeBidUsed}
-                onSubscribe={() => setSubscribed(true)}
               />
             )}
           </>
@@ -194,9 +220,11 @@ export default function App() {
                     offeredPricePerKg: rate,
                   });
                   if (placed) {
-                    setFreeBidUsed(true);
+                    markFreeBidUsed();
                     showToast(`Bid #${placed.bidCode} submitted`);
                     setBuyerTab('my-bids');
+                  } else {
+                    showToast('Unable to place bid — check stock and rate');
                   }
                 }}
               />
@@ -224,7 +252,6 @@ export default function App() {
                 onShowToast={showToast}
                 subscribed={subscribed}
                 freeBidUsed={freeBidUsed}
-                onSubscribe={() => setSubscribed(true)}
               />
             )}
           </>
@@ -250,7 +277,7 @@ export default function App() {
         onClose={() => setIsAddProduceOpen(false)}
         onPublish={(input) => {
           const created = store.addProduce(input);
-          showToast(`${created.name} published`);
+          showToast(`${created.name} added to Inventory`);
           setSellerTab('stock');
         }}
       />
@@ -277,7 +304,6 @@ export default function App() {
         onClose={() => setCounterofferBid(null)}
         onSubmit={(bidId, counterRate) => {
           store.sendCounteroffer(bidId, counterRate);
-          setFreeBidUsed(true);
           showToast(`Counteroffer sent at ₹${Math.round(counterRate)}`);
         }}
       />
@@ -287,9 +313,13 @@ export default function App() {
         role={store.state.role}
         onClose={() => setAcceptDialogBid(null)}
         onConfirm={(bidId) => {
-          store.acceptBid(bidId);
-          setFreeBidUsed(true);
-          showToast('Deal accepted — contact unlocked');
+          const order = store.acceptBid(bidId);
+          if (order) {
+            markFreeBidUsed();
+            showToast('Deal accepted — contact unlocked');
+          } else {
+            showToast('Unable to accept bid — lot stock or expiry changed');
+          }
         }}
       />
 
@@ -316,23 +346,12 @@ export default function App() {
             className="w-full max-w-[380px] bg-surface-container-lowest rounded-2xl border border-surface-container-high p-5 modal-elevation space-y-4 animate-dialog-pop"
           >
             <h2 className="font-display text-[20px] font-bold text-on-surface">
-              Subscribe to Continue
+              Membership or Wallet Required
             </h2>
             <p className="text-[13px] text-on-surface-variant leading-relaxed">
-              Your 1 free bid has been used. Subscribe to accept, counter, or place unlimited bids.
+              Your 1 free contact voucher has been used. An active subscription or wallet balance is required to unlock additional contacts.
             </p>
             <div className="space-y-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setSubscribed(true);
-                  setSubscribePromptOpen(false);
-                  showToast('Monthly Trade Pass activated');
-                }}
-                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
-              >
-                Subscribe Now (₹499/mo)
-              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -340,9 +359,16 @@ export default function App() {
                   if (store.state.role === 'seller') setSellerTab('account');
                   else setBuyerTab('account');
                 }}
+                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
+              >
+                View Plans & Wallet in Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubscribePromptOpen(false)}
                 className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-all"
               >
-                View Plans in Profile
+                Cancel
               </button>
             </div>
           </div>

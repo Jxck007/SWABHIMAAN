@@ -31,14 +31,15 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const [priceRaw, setPriceRaw] = useState('80');
   const [unit, setUnit] = useState('kg');
   const [stockQty, setStockQty] = useState<number>(500);
-  const [selectedImages, setSelectedImages] = useState<string[]>([PRESET_IMAGE_OPTIONS[0].url]);
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [showPresetPicker, setShowPresetPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
-  const parsedPrice = parseInt(priceRaw.replace(/[^0-9]/g, ''), 10) || 0;
+  const hasDecimalPrice = priceRaw.includes('.');
+  const parsedPrice = /^[0-9]+$/.test(priceRaw.trim()) ? Number(priceRaw.trim()) : 0;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -64,6 +65,10 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       setError('Enter a produce variety name.');
       return;
     }
+    if (hasDecimalPrice) {
+      setError('Enter a whole ₹ price per unit (decimals are not supported).');
+      return;
+    }
     if (parsedPrice <= 0) {
       setError('Enter a valid price per unit.');
       return;
@@ -72,7 +77,11 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       setError(`Stock must be at least ${stockStep} ${unit}.`);
       return;
     }
-    const photos = selectedImages.length > 0 ? selectedImages : [PRESET_IMAGE_OPTIONS[0].url];
+    if (selectedImages.length === 0) {
+      setError('Please upload at least one produce photo.');
+      return;
+    }
+    const photos = selectedImages;
     onPublish({
       name: name.trim(),
       category,
@@ -86,7 +95,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
     setName('');
     setPriceRaw('80');
     setStockQty(500);
-    setSelectedImages([PRESET_IMAGE_OPTIONS[0].url]);
+    setSelectedImages([]);
     setError(null);
     setShowPresetPicker(false);
     onClose();
@@ -177,18 +186,16 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                       alt={`Selected produce ${idx + 1}`}
                       className="w-12 h-12 rounded-lg"
                     />
-                    {selectedImages.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`Remove photo ${idx + 1}`}
-                        onClick={() =>
-                          setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-error text-white flex items-center justify-center text-[10px]"
-                      >
-                        ×
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove photo ${idx + 1}`}
+                      onClick={() =>
+                        setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-error text-white flex items-center justify-center text-[10px]"
+                    >
+                      ×
+                    </button>
                   </div>
                 ))}
                 <button

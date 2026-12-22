@@ -5,8 +5,25 @@ const BIDS_KEY = 'swabhimaan.grower.pending_bids.v1';
 const BID_ACTIONS_KEY = 'swabhimaan.grower.pending_bid_actions.v1';
 const GROWER_BID_STATUS_KEY = 'swabhimaan.grower.bid_statuses.v1';
 const BUYER_BIDS_KEY = 'swabhimaan.buyer.bids.v1';
+const VOUCHER_USED_KEY = 'swabhimaan.voucher.used.v1';
 
 export const GROWER_URL = process.env.EXPO_PUBLIC_GROWER_URL ?? 'http://localhost:3000/';
+export const GROWER_ORIGIN = (() => {
+  try {
+    return new URL(GROWER_URL).origin;
+  } catch {
+    return '';
+  }
+})();
+
+export function isTrustedGrowerMessage(
+  event: MessageEvent,
+  expectedSource?: Window | null
+): boolean {
+  if (GROWER_ORIGIN && event.origin !== GROWER_ORIGIN) return false;
+  if (expectedSource && event.source !== expectedSource) return false;
+  return true;
+}
 
 export interface SyncedGrowerListing {
   id: string;
@@ -25,6 +42,7 @@ export interface SyncedGrowerListing {
   sellerLocation: string;
   isOwnListing?: boolean;
   isOwnFarm?: boolean;
+  listedForBids?: boolean;
 }
 
 export interface SyncedGrowerBidStatus {
@@ -41,6 +59,7 @@ export interface SyncedBuyerBid {
   requestedQtyKg: number;
   buyerName: string;
   buyerLocation: string;
+  expiresAtMs?: number;
 }
 
 export interface SyncedBuyerBidAction {
@@ -61,6 +80,7 @@ export async function saveGrowerListings(listings: SyncedGrowerListing[]): Promi
       (item) =>
         item.isOwnListing !== false &&
         item.isOwnFarm !== false &&
+        item.listedForBids !== false &&
         item.status !== 'sold_out' &&
         item.availableStockKg > 0
     );
@@ -170,6 +190,22 @@ export async function loadPendingBuyerBidActions(): Promise<SyncedBuyerBidAction
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+export async function saveVoucherUsed(used: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(VOUCHER_USED_KEY, used ? '1' : '0');
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export async function loadVoucherUsed(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(VOUCHER_USED_KEY)) === '1';
+  } catch {
+    return false;
   }
 }
 

@@ -29,6 +29,7 @@ export interface ProduceListing {
   pendingStockUpdate?: {
     availableStockKg: number;
     pricePerUnit: number;
+    soldSinceQueuedKg?: number;
   };
   status: ListingStatus;
   imageUrl: string;
@@ -38,6 +39,7 @@ export interface ProduceListing {
   sellerLocation: string;
   sellerPhone: string;
   isOwnFarm: boolean;
+  listedForBids?: boolean;
   harvestDate: string;
 }
 

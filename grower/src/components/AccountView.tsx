@@ -68,8 +68,7 @@ export function AccountView({
     storageCapacity: profile.storageCapacity,
   });
 
-  const [localSubscribed, setLocalSubscribed] = useState(false);
-  const subscribed = externalSubscribed ?? localSubscribed;
+  const subscribed = externalSubscribed ?? false;
   const [walletBalance, setWalletBalance] = useState(1250);
   const [compareOpen, setCompareOpen] = useState(false);
   const [language, setLanguage] = useState('English');
@@ -560,23 +559,23 @@ export function AccountView({
                       <p className="text-[12px] font-semibold text-[#a8f2d1]">
                         Monthly subscription
                       </p>
-                      <p className="font-display text-[26px] font-bold mt-1">₹499 / mo</p>
+                      <p className="font-display text-[22px] font-bold mt-1">
+                        Plans & pricing unavailable
+                      </p>
                       <p className="text-[13px] text-white/85 mt-1">
-                        Unlimited contacts included
+                        Subscription activation requires live billing integration.
                       </p>
                     </div>
                     <div className="space-y-2.5">
                       <button
                         type="button"
                         onClick={() => {
-                          setLocalSubscribed(true);
-                          onSubscribe?.();
-                          onShowToast('Monthly Trade Pass activated');
+                          onShowToast('Live billing is not enabled in this build');
                           setPanel('membership');
                         }}
                         className="w-full h-11 rounded-xl bg-white text-[#005b3f] font-semibold text-[14px] hover:bg-[#e7f7ed]"
                       >
-                        {subscribed ? 'Active Plan' : 'Subscribe'}
+                        {subscribed ? 'Active Plan' : 'Back to Subscription'}
                       </button>
                       <p className="text-[11px] text-center underline text-white/80">
                         Terms of Service
