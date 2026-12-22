@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   getMinimumLotQuantity,
   validateBidSubmission,
@@ -45,7 +55,10 @@ export function SearchFiltersSheet({
 
   return (
     <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable style={styles.dismissArea} onPress={onClose} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
@@ -151,7 +164,7 @@ export function SearchFiltersSheet({
             </Pressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -240,7 +253,10 @@ export function PlaceBidSheet({
 
   return (
     <Modal visible={Boolean(lot)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Pressable style={styles.dismissArea} onPress={onClose} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
@@ -361,7 +377,7 @@ export function PlaceBidSheet({
             <Text style={styles.primaryBtnText}>Send offer · {formatCurrency(total)}</Text>
           </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -466,7 +482,10 @@ export function WithdrawBidDialog({
 
   return (
     <Modal visible={Boolean(bid)} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
-      <View style={styles.dialogBackdrop}>
+      <KeyboardAvoidingView
+        style={styles.dialogBackdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View style={styles.dialogCard}>
           <Text style={styles.dialogTitle}>Withdraw Bid?</Text>
           <View style={styles.summaryPill}>
@@ -490,7 +509,7 @@ export function WithdrawBidDialog({
             </Pressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

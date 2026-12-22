@@ -1,6 +1,14 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { previewAuth } from '../../src/auth/service';
@@ -40,7 +48,25 @@ export default function GrowerDashboardRoute() {
   const profileTarget = useRef<View>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const webViewRef = useRef<WebView | null>(null);
+  const webViewCanGoBack = useRef(false);
   const reward = rewardCopy[locale];
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showProfile) {
+        if (profileOverlay) return false;
+        setShowProfile(false);
+        return true;
+      }
+      if (webViewCanGoBack.current && webViewRef.current) {
+        webViewRef.current.goBack();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [showProfile, profileOverlay]);
 
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
@@ -190,6 +216,9 @@ export default function GrowerDashboardRoute() {
               ref={webViewRef}
               source={{ uri: GROWER_URL }}
               style={styles.webview}
+              onNavigationStateChange={(nav) => {
+                webViewCanGoBack.current = nav.canGoBack;
+              }}
               onLoadEnd={() => {
                 setLoaded(true);
                 void flushBuyerBids();

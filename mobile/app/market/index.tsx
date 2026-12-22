@@ -2,7 +2,9 @@ import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  BackHandler,
   Image,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -62,8 +64,10 @@ import {
 import {
   clearPendingBuyerBidActions,
   clearPendingBuyerBids,
+  fetchAuthoritativeSync,
   GROWER_ORIGIN,
   GROWER_URL,
+  isAuthoritativeSyncConfigured,
   isTrustedGrowerMessage,
   loadBuyerBidsSnapshot,
   loadGrowerBidStatuses,
@@ -78,11 +82,14 @@ import {
   saveGrowerBidStatuses,
   saveGrowerListings,
   saveVoucherUsed,
+  submitBidActionToServer,
+  submitBidToServer,
   type SyncedGrowerBidStatus,
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
 import { marketCopy } from '../../src/market/copy';
 import { useMarketJourney } from '../../src/market/state';
+import { languageFonts } from '../../src/onboarding/copy';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
@@ -124,12 +131,12 @@ interface RankedBidEntry {
   isYou: boolean;
 }
 
-function getTopBidRanking(bid: BuyerBid): RankedBidEntry[] {
+function getTopBidRanking(bid: BuyerBid, youLabel = 'You'): RankedBidEntry[] {
   const yourRate = Math.round(bid.offerPrice);
   const isTop = bid.status === 'top_bidder' || bid.status === 'accepted';
   const raw: Omit<RankedBidEntry, 'rank'>[] = isTop
     ? [
-        { bidder: 'You', rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
+        { bidder: youLabel, rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
         { bidder: 'Buyer #B-904', rate: Math.max(1, yourRate - 1), qtyKg: 750, isYou: false },
         { bidder: 'Buyer #B-618', rate: Math.max(1, yourRate - 2), qtyKg: 500, isYou: false },
       ]
@@ -140,7 +147,7 @@ function getTopBidRanking(bid: BuyerBid): RankedBidEntry[] {
           qtyKg: Math.max(500, bid.quantityKg),
           isYou: false,
         },
-        { bidder: 'You', rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
+        { bidder: youLabel, rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
         { bidder: 'Buyer #B-618', rate: Math.max(1, yourRate - 2), qtyKg: 500, isYou: false },
       ];
   return raw
@@ -148,7 +155,12 @@ function getTopBidRanking(bid: BuyerBid): RankedBidEntry[] {
     .map((entry, idx) => ({ ...entry, rank: (idx + 1) as 1 | 2 | 3 }));
 }
 
-const WEEKLY_BUYER_SERIES = [
+const WEEKLY_BUYER_SERIES: {
+  day: keyof (typeof marketCopy)['en']['days'];
+  spend: number;
+  bids: number;
+  kg: number;
+}[] = [
   { day: 'Mon', spend: 28000, bids: 2, kg: 950 },
   { day: 'Tue', spend: 54000, bids: 3, kg: 1400 },
   { day: 'Wed', spend: 42000, bids: 2, kg: 1100 },
@@ -189,25 +201,28 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
   };
 }
 
-function getBadgeProps(bid: BuyerBid): { label: string; bg: string; text: string } {
+function getBadgeProps(
+  bid: BuyerBid,
+  copy: (typeof marketCopy)['en']
+): { label: string; bg: string; text: string } {
   switch (bid.status) {
     case 'counteroffer':
       return {
-        label: `Counter: ${formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}`,
+        label: `${copy.statusCounter}: ${formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}`,
         bg: harvestTheme.coralBg,
         text: harvestTheme.coralText,
       };
     case 'top_bidder':
-      return { label: 'Top Bidder', bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
+      return { label: copy.statusTopBidder, bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
     case 'accepted':
-      return { label: 'Accepted', bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
+      return { label: copy.statusAccepted, bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
     case 'declined':
-      return { label: 'Declined', bg: harvestTheme.coralBg, text: harvestTheme.coralText };
+      return { label: copy.statusDeclined, bg: harvestTheme.coralBg, text: harvestTheme.coralText };
     case 'expired':
-      return { label: 'Expired', bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
+      return { label: copy.statusExpired, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'awaiting':
     default:
-      return { label: 'Awaiting Seller', bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
+      return { label: copy.statusAwaiting, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
   }
 }
 
@@ -221,6 +236,9 @@ export default function Marketplace() {
   const { journey, dispatch } = useMarketJourney();
   const copy = marketCopy[locale];
   const reward = rewardCopy[locale];
+  const fonts = languageFonts(locale);
+  const strongFont = { fontFamily: fonts.strong };
+  const regularFont = { fontFamily: fonts.regular };
 
   const [activeTab, setActiveTab] = useState<BuyerTab>('dashboard');
   const [showProfile, setShowProfile] = useState(false);
@@ -289,21 +307,79 @@ export default function Marketplace() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (billingOpen) setBillingOpen(false);
-      else if (selectedBidDetail) setSelectedBidDetail(null);
-      else if (notificationsOpen) setNotificationsOpen(false);
-      else if (subscribePromptLot) setSubscribePromptLot(null);
-      else if (gateLot) setGateLot(null);
-      else if (withdrawTargetBid) setWithdrawTargetBid(null);
-      else if (counterTargetBid) setCounterTargetBid(null);
-      else if (bidTargetLot) setBidTargetLot(null);
-      else if (filtersVisible) setFiltersVisible(false);
+    const closeTopLayer = (): boolean => {
+      if (billingOpen) {
+        setBillingOpen(false);
+        return true;
+      }
+      if (selectedBidDetail) {
+        setSelectedBidDetail(null);
+        return true;
+      }
+      if (notificationsOpen) {
+        setNotificationsOpen(false);
+        return true;
+      }
+      if (subscribePromptLot) {
+        setSubscribePromptLot(null);
+        return true;
+      }
+      if (gateLot) {
+        setGateLot(null);
+        return true;
+      }
+      if (withdrawTargetBid) {
+        setWithdrawTargetBid(null);
+        return true;
+      }
+      if (counterTargetBid) {
+        setCounterTargetBid(null);
+        return true;
+      }
+      if (bidTargetLot) {
+        setBidTargetLot(null);
+        return true;
+      }
+      if (filtersVisible) {
+        setFiltersVisible(false);
+        return true;
+      }
+      return false;
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+
+    if (Platform.OS === 'web') {
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        closeTopLayer();
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }
+
+    if (Platform.OS === 'android') {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (closeTopLayer()) return true;
+        if (showProfile) {
+          setShowProfile(false);
+          return true;
+        }
+        if (selectedDeal) {
+          setSelectedDeal(null);
+          return true;
+        }
+        if (selectedLot) {
+          setSelectedLot(null);
+          return true;
+        }
+        if (activeTab !== 'dashboard') {
+          setActiveTab('dashboard');
+          return true;
+        }
+        return false;
+      });
+      return () => sub.remove();
+    }
+    return undefined;
   }, [
     billingOpen,
     selectedBidDetail,
@@ -314,6 +390,10 @@ export default function Marketplace() {
     counterTargetBid,
     bidTargetLot,
     filtersVisible,
+    showProfile,
+    selectedDeal,
+    selectedLot,
+    activeTab,
   ]);
 
   const pushNotification = useCallback(
@@ -468,6 +548,29 @@ export default function Marketplace() {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [applyGrowerStatuses, pushNotification]);
+
+  useEffect(() => {
+    if (!isAuthoritativeSyncConfigured) return;
+    let active = true;
+    const syncOnce = async () => {
+      const snap = await fetchAuthoritativeSync();
+      if (!active || !snap) return;
+      void saveGrowerListings(snap.listings);
+      setSyncedLots(snap.listings.map(mapSyncedListingToLot));
+      if (snap.bids.length > 0) {
+        void saveGrowerBidStatuses(snap.bids);
+        applyGrowerStatuses(snap.bids);
+      }
+    };
+    void syncOnce();
+    const timer = setInterval(() => {
+      void syncOnce();
+    }, 8000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [applyGrowerStatuses]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -730,7 +833,7 @@ export default function Marketplace() {
     setVoucherUsed(true);
     void saveVoucherUsed(true);
     if (lot.syncedListingId) {
-      void queueBuyerBid({
+      const payload = {
         id: newBid.id,
         listingId: lot.syncedListingId,
         offeredPricePerKg: check.price,
@@ -738,7 +841,23 @@ export default function Marketplace() {
         buyerName,
         buyerLocation,
         expiresAtMs,
-      }).then(() => flushToGrowerBridge());
+      };
+      if (isAuthoritativeSyncConfigured) {
+        void submitBidToServer(payload).then((res) => {
+          if (!res.ok) {
+            setBids((prev) =>
+              prev.map((b) =>
+                b.id === newBid.id && !isTerminalBuyerStatus(b.status)
+                  ? { ...b, status: 'declined', updatedAt: 'Rejected' }
+                  : b
+              )
+            );
+            pushNotification('rejected', 'Bid Not Accepted', res.error);
+          }
+        });
+      } else {
+        void queueBuyerBid(payload).then(() => flushToGrowerBridge());
+      }
     }
     setBidTargetLot(null);
     setSelectedLot(null);
@@ -761,7 +880,15 @@ export default function Marketplace() {
       updatedAt: 'Just now',
     };
     setBids((prev) => prev.map((item) => (item.id === bid.id ? updated : item)));
-    void queueBuyerBidAction({ id: bid.id, action: 'accept' }).then(() => flushToGrowerBridge());
+    if (isAuthoritativeSyncConfigured) {
+      void submitBidActionToServer({ id: bid.id, action: 'accept' }).then((res) => {
+        if (!res.ok) {
+          pushNotification('rejected', 'Accept Failed', res.error);
+        }
+      });
+    } else {
+      void queueBuyerBidAction({ id: bid.id, action: 'accept' }).then(() => flushToGrowerBridge());
+    }
     pushNotification(
       'accepted',
       'Deal Accepted',
@@ -783,7 +910,11 @@ export default function Marketplace() {
         item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Just now' } : item
       )
     );
-    void queueBuyerBidAction({ id: bid.id, action: 'decline' }).then(() => flushToGrowerBridge());
+    if (isAuthoritativeSyncConfigured) {
+      void submitBidActionToServer({ id: bid.id, action: 'decline' });
+    } else {
+      void queueBuyerBidAction({ id: bid.id, action: 'decline' }).then(() => flushToGrowerBridge());
+    }
     pushNotification(
       'rejected',
       'Counteroffer Declined',
@@ -799,7 +930,11 @@ export default function Marketplace() {
         item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Withdrawn' } : item
       )
     );
-    void queueBuyerBidAction({ id: bid.id, action: 'withdraw' }).then(() => flushToGrowerBridge());
+    if (isAuthoritativeSyncConfigured) {
+      void submitBidActionToServer({ id: bid.id, action: 'withdraw' });
+    } else {
+      void queueBuyerBidAction({ id: bid.id, action: 'withdraw' }).then(() => flushToGrowerBridge());
+    }
     pushNotification(
       'withdrawn',
       'Bid Withdrawn',
@@ -830,9 +965,9 @@ export default function Marketplace() {
   const awaitingPct = Math.max(0, 100 - acceptedPct - counterPct);
 
   const mixItems: { key: MixKey; label: string; pct: number; count: number; color: string }[] = [
-    { key: 'accepted', label: 'Accepted', pct: acceptedPct, count: acceptedDeals.length, color: '#059669' },
-    { key: 'counter', label: 'Counter', pct: counterPct, count: counterofferCount, color: '#f59e0b' },
-    { key: 'awaiting', label: 'Awaiting', pct: awaitingPct, count: awaitingCount, color: '#0284c7' },
+    { key: 'accepted', label: copy.mixAccepted, pct: acceptedPct, count: acceptedDeals.length, color: '#059669' },
+    { key: 'counter', label: copy.mixCounter, pct: counterPct, count: counterofferCount, color: '#f59e0b' },
+    { key: 'awaiting', label: copy.mixAwaiting, pct: awaitingPct, count: awaitingCount, color: '#0284c7' },
   ];
   const effectiveMixKey = hoveredMix ?? activeMix;
   const selectedMix = mixItems.find((m) => m.key === effectiveMixKey) ?? null;
@@ -887,24 +1022,24 @@ export default function Marketplace() {
                   <Pressable onPress={() => setSelectedDeal(null)} style={styles.backBtn} hitSlop={8}>
                     <BackArrowIcon color={harvestTheme.text} />
                   </Pressable>
-                  <Text style={styles.stackTitle}>Deal Confirmed</Text>
+                  <Text style={[styles.stackTitle, strongFont]}>{copy.dealConfirmed}</Text>
                   <View style={styles.stackRightSpacer} />
                 </View>
               </View>
               <ScrollView style={styles.flex1} contentContainerStyle={styles.stackScrollContent}>
                 <View style={styles.narrowContainer}>
                   <View style={styles.unlockedBanner}>
-                    <Text style={styles.unlockedBannerText}>
-                      Offer accepted · Contact unlocked (arrange payment & pickup directly)
+                    <Text style={[styles.unlockedBannerText, regularFont]}>
+                      {copy.dealBanner}
                     </Text>
                   </View>
 
                   <View style={styles.card}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.cardSectionTitle}>Deal Summary</Text>
+                      <Text style={[styles.cardSectionTitle, strongFont]}>{copy.dealSummary}</Text>
                       <View style={[styles.badge, { backgroundColor: harvestTheme.softMint }]}>
-                        <Text style={[styles.badgeText, { color: harvestTheme.onSoftMint }]}>
-                          Confirmed
+                        <Text style={[styles.badgeText, strongFont, { color: harvestTheme.onSoftMint }]}>
+                          {copy.confirmed}
                         </Text>
                       </View>
                     </View>
@@ -918,20 +1053,20 @@ export default function Marketplace() {
                     </View>
                     <View style={styles.dealHighlightGrid}>
                       <View style={styles.dealHighlightBox}>
-                        <Text style={styles.dealHighlightLabel}>Total Quantity</Text>
+                        <Text style={[styles.dealHighlightLabel, regularFont]}>{copy.totalQty}</Text>
                         <Text style={styles.dealHighlightValue}>
                           {formatWeight(selectedDeal.quantityKg, selectedDeal.unit ?? 'kg')}
                         </Text>
                       </View>
                       <View style={styles.dealHighlightBox}>
-                        <Text style={styles.dealHighlightLabel}>Agreed Rate</Text>
+                        <Text style={[styles.dealHighlightLabel, regularFont]}>{copy.agreedRate}</Text>
                         <Text style={styles.dealHighlightValuePrimary}>
                           {formatPricePerKg(selectedDeal.offerPrice, selectedDeal.unit ?? 'kg')}
                         </Text>
                       </View>
                     </View>
                     <View style={styles.dealHighlightBox}>
-                      <Text style={styles.dealHighlightLabel}>Total Deal Value</Text>
+                      <Text style={[styles.dealHighlightLabel, regularFont]}>{copy.totalDealValue}</Text>
                       <Text style={styles.dealTotalBigValue}>
                         {formatCurrency(selectedDeal.offerPrice * selectedDeal.quantityKg)}
                       </Text>
@@ -940,10 +1075,10 @@ export default function Marketplace() {
 
                   <View style={styles.card}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.cardSectionTitle}>Unlocked Seller</Text>
+                      <Text style={[styles.cardSectionTitle, strongFont]}>{copy.unlockedSeller}</Text>
                       <View style={[styles.badge, { backgroundColor: harvestTheme.softMint }]}>
-                        <Text style={[styles.badgeText, { color: harvestTheme.onSoftMint }]}>
-                          Verified
+                        <Text style={[styles.badgeText, strongFont, { color: harvestTheme.onSoftMint }]}>
+                          {copy.verified}
                         </Text>
                       </View>
                     </View>
@@ -970,15 +1105,15 @@ export default function Marketplace() {
                         </View>
                       </Pressable>
                     ) : (
-                      <Text style={styles.mutedLine}>
-                        {selectedDeal.location || 'Address shared after seller confirmation'}
+                      <Text style={[styles.mutedLine, regularFont]}>
+                        {selectedDeal.location || copy.addressPending}
                       </Text>
                     )}
                     {selectedDeal.sellerContact?.phone ? (
                       <Pressable
                         testID="deal-call-phone"
                         accessibilityRole="button"
-                        accessibilityLabel="Call seller phone number"
+                        accessibilityLabel={copy.callSeller}
                         onPress={() => {
                           const tel = selectedDeal.sellerContact!.phone!.replace(/\s+/g, '');
                           void Linking.openURL(`tel:${tel}`);
@@ -987,7 +1122,7 @@ export default function Marketplace() {
                         <Text style={styles.phoneText}>{selectedDeal.sellerContact.phone}</Text>
                       </Pressable>
                     ) : (
-                      <Text style={styles.mutedLine}>Phone unavailable</Text>
+                      <Text style={[styles.mutedLine, regularFont]}>{copy.phoneUnavailable}</Text>
                     )}
                   </View>
                 </View>
@@ -1003,7 +1138,7 @@ export default function Marketplace() {
                         void Linking.openURL(`tel:${tel}`);
                       }}
                     >
-                      <Text style={styles.primaryCtaText}>Call Seller</Text>
+                      <Text style={[styles.primaryCtaText, strongFont]}>{copy.callSeller}</Text>
                     </Pressable>
                     <Pressable
                       style={[styles.secondaryCta, styles.flex1]}
@@ -1012,7 +1147,7 @@ export default function Marketplace() {
                         void Linking.openURL(`https://wa.me/${digits}`);
                       }}
                     >
-                      <Text style={styles.secondaryCtaText}>WhatsApp</Text>
+                      <Text style={[styles.secondaryCtaText, strongFont]}>{copy.whatsapp}</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -1026,7 +1161,7 @@ export default function Marketplace() {
                   <Pressable onPress={() => setSelectedLot(null)} style={styles.backBtn} hitSlop={8}>
                     <BackArrowIcon color={harvestTheme.text} />
                   </Pressable>
-                  <Text style={styles.stackTitle}>Lot Details</Text>
+                  <Text style={[styles.stackTitle, strongFont]}>{copy.lotDetails}</Text>
                   <View style={styles.stackRightSpacer} />
                 </View>
               </View>
@@ -1068,7 +1203,7 @@ export default function Marketplace() {
                   <View style={styles.lotHeader}>
                     <Text style={styles.lotHeroTitle}>{selectedLot.title}</Text>
                     <Text style={styles.lotHeroLocation}>
-                      {selectedLot.growerCode} · Min{' '}
+                      {selectedLot.growerCode} · {copy.minLabel}{' '}
                       {selectedLot.availableKg < (selectedLot.unit === 'box' ? 5 : 50)
                         ? selectedLot.availableKg
                         : selectedLot.unit === 'box'
@@ -1080,13 +1215,13 @@ export default function Marketplace() {
 
                   <View style={styles.statGridRow}>
                     <View style={[styles.card, styles.flex1, styles.statCard]}>
-                      <Text style={styles.statLabel}>Asking Rate</Text>
+                      <Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text>
                       <Text style={styles.statValuePrimary}>
                         {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
                       </Text>
                     </View>
                     <View style={[styles.card, styles.flex1, styles.statCard]}>
-                      <Text style={styles.statLabel}>Available Stock</Text>
+                      <Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text>
                       <Text style={styles.statValue}>
                         {formatWeight(selectedLot.availableKg, selectedLot.unit ?? 'kg')}
                       </Text>
@@ -1097,13 +1232,13 @@ export default function Marketplace() {
                     <View style={styles.rowBetween}>
                       <Text style={styles.sellerName}>{selectedLot.growerCode}</Text>
                       <View style={[styles.badge, { backgroundColor: harvestTheme.softMint }]}>
-                        <Text style={[styles.badgeText, { color: harvestTheme.onSoftMint }]}>
-                          {selectedLot.sellerVerified ? 'Verified Grower' : 'Grower Lot'}
+                        <Text style={[styles.badgeText, strongFont, { color: harvestTheme.onSoftMint }]}>
+                          {selectedLot.sellerVerified ? copy.verifiedGrower : copy.growerLot}
                         </Text>
                       </View>
                     </View>
-                    <Text style={styles.privacyNote}>
-                      Identity protected until bid acceptance
+                    <Text style={[styles.privacyNote, regularFont]}>
+                      {copy.privacyNote}
                     </Text>
                   </View>
                 </View>
@@ -1112,7 +1247,7 @@ export default function Marketplace() {
               <View style={styles.stickyBar}>
                 <View style={styles.stickyInner}>
                   <View style={styles.stickyPriceWrap}>
-                    <Text style={styles.stickyPriceLabel}>Asking Rate</Text>
+                    <Text style={[styles.stickyPriceLabel, regularFont]}>{copy.askingRate}</Text>
                     <Text style={styles.stickyPriceValue}>
                       {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
                     </Text>
@@ -1121,7 +1256,7 @@ export default function Marketplace() {
                     style={[styles.primaryCta, styles.stickyBtn]}
                     onPress={() => requestPlaceBid(selectedLot)}
                   >
-                    <Text style={styles.primaryCtaText}>{copy.makeOffer}</Text>
+                    <Text style={[styles.primaryCtaText, strongFont]}>{copy.makeOffer}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1142,7 +1277,7 @@ export default function Marketplace() {
                         'SWABHIMAAN'}
                     </Text>
                     <View style={styles.rolePill}>
-                      <Text style={styles.rolePillText}>Buyer</Text>
+                      <Text style={[styles.rolePillText, strongFont]}>{copy.roleBuyer}</Text>
                     </View>
                   </Pressable>
 
@@ -1150,7 +1285,7 @@ export default function Marketplace() {
                     <Pressable
                       testID="market-notifications"
                       accessibilityRole="button"
-                      accessibilityLabel="Notifications"
+                      accessibilityLabel={copy.notifications}
                       onPress={() => setNotificationsOpen(true)}
                       style={styles.bellIconBtn}
                     >
@@ -1179,6 +1314,10 @@ export default function Marketplace() {
               </View>
 
               {/* Main Content */}
+              <KeyboardAvoidingView
+                style={styles.flex1}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              >
               <ScrollView
                 style={styles.flex1}
                 contentContainerStyle={styles.mainScrollContent}
@@ -1197,7 +1336,9 @@ export default function Marketplace() {
                           }}
                         >
                           <View style={styles.rowBetween}>
-                            <Text style={styles.kpiLabel}>Active Bids</Text>
+                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
+                              {copy.activeBids}
+                            </Text>
                             <View style={[styles.kpiIconBadge, { backgroundColor: '#fef3c7' }]}>
                               <BidsIcon color="#b45309" />
                             </View>
@@ -1213,7 +1354,9 @@ export default function Marketplace() {
                           }}
                         >
                           <View style={styles.rowBetween}>
-                            <Text style={styles.kpiLabel}>Accepted Deals</Text>
+                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
+                              {copy.acceptedDeals}
+                            </Text>
                             <View style={[styles.kpiIconBadge, { backgroundColor: '#d1fae5' }]}>
                               <CheckCircleIcon color="#087653" />
                             </View>
@@ -1223,7 +1366,9 @@ export default function Marketplace() {
 
                         <View style={[styles.kpiCard, styles.kpiSkyBorder]}>
                           <View style={styles.rowBetween}>
-                            <Text style={styles.kpiLabel}>Purchase Volume</Text>
+                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
+                              {copy.purchaseVolume}
+                            </Text>
                             <View style={[styles.kpiIconBadge, { backgroundColor: '#e0f2fe' }]}>
                               <ScaleIcon color="#0369a1" />
                             </View>
@@ -1233,7 +1378,9 @@ export default function Marketplace() {
 
                         <View style={[styles.kpiCard, styles.kpiTealBorder]}>
                           <View style={styles.rowBetween}>
-                            <Text style={styles.kpiLabel}>Deal Value</Text>
+                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
+                              {copy.dealValue}
+                            </Text>
                             <View style={[styles.kpiIconBadge, { backgroundColor: '#ccfbf1' }]}>
                               <RupeeIcon color="#0f766e" />
                             </View>
@@ -1250,7 +1397,7 @@ export default function Marketplace() {
 
                       {/* Primary CTA */}
                       <Pressable style={styles.primaryCta} onPress={() => setActiveTab('market')}>
-                        <Text style={styles.primaryCtaText}>Browse Marketplace</Text>
+                        <Text style={[styles.primaryCtaText, strongFont]}>{copy.browseMarket}</Text>
                       </Pressable>
 
                       {/* Counteroffer Alert Banner */}
@@ -1262,8 +1409,11 @@ export default function Marketplace() {
                             setActiveTab('bids');
                           }}
                         >
-                          <Text style={styles.alertBannerText}>
-                            {counterofferCount} counteroffer awaiting your response →
+                          <Text style={[styles.alertBannerText, strongFont]}>
+                            {counterofferCount}{' '}
+                            {counterofferCount === 1
+                              ? copy.counterAwaitingOne
+                              : copy.counterAwaitingMany}
                           </Text>
                         </Pressable>
                       )}
@@ -1273,8 +1423,8 @@ export default function Marketplace() {
                         {/* Weekly Purchasing Activity */}
                         <View style={styles.card}>
                           <View style={styles.rowBetween}>
-                            <Text style={styles.sectionHeadingSmall}>
-                              Weekly Purchasing Activity
+                            <Text style={[styles.sectionHeadingSmall, strongFont, styles.flex1]}>
+                              {copy.weeklyActivity}
                             </Text>
                             <View style={styles.metricToggleWrap}>
                               <Pressable
@@ -1287,10 +1437,11 @@ export default function Marketplace() {
                                 <Text
                                   style={[
                                     styles.metricToggleText,
+                                    strongFont,
                                     chartMetric === 'spend' && styles.metricToggleTextActive,
                                   ]}
                                 >
-                                  Spend ₹
+                                  {copy.spendLabel}
                                 </Text>
                               </Pressable>
                               <Pressable
@@ -1303,18 +1454,20 @@ export default function Marketplace() {
                                 <Text
                                   style={[
                                     styles.metricToggleText,
+                                    strongFont,
                                     chartMetric === 'bids' && styles.metricToggleTextActive,
                                   ]}
                                 >
-                                  Bids
+                                  {copy.bidsLabel}
                                 </Text>
                               </Pressable>
                             </View>
                           </View>
 
                           <View style={styles.daySummaryPill}>
-                            <Text style={styles.daySummaryLeft}>
-                              {activeDay.day} · {activeDay.bids} bids · {formatWeight(activeDay.kg)}
+                            <Text style={[styles.daySummaryLeft, regularFont]}>
+                              {copy.days[activeDay.day]} · {activeDay.bids} {copy.bidsLower} ·{' '}
+                              {formatWeight(activeDay.kg)}
                             </Text>
                             <Text style={styles.daySummaryRight}>
                               {formatCurrency(activeDay.spend)}
@@ -1383,10 +1536,11 @@ export default function Marketplace() {
                                   <Text
                                     style={[
                                       styles.barDayLabel,
+                                      regularFont,
                                       (isSelected || isHovered) && styles.barDayLabelActive,
                                     ]}
                                   >
-                                    {pt.day}
+                                    {copy.days[pt.day]}
                                   </Text>
                                 </Pressable>
                               );
@@ -1397,11 +1551,13 @@ export default function Marketplace() {
                         {/* Bid Breakdown Pie Chart */}
                         <View style={styles.card}>
                           <View style={styles.rowBetween}>
-                            <Text style={styles.sectionHeadingSmall}>Bid Breakdown</Text>
-                            <Text style={styles.kpiSub}>
+                            <Text style={[styles.sectionHeadingSmall, strongFont]}>
+                              {copy.bidBreakdown}
+                            </Text>
+                            <Text style={[styles.kpiSub, regularFont]}>
                               {selectedMix
                                 ? `${selectedMix.label}: ${selectedMix.count} (${selectedMix.pct}%)`
-                                : `${totalMixCount} bids`}
+                                : `${totalMixCount} ${copy.bidsLower}`}
                             </Text>
                           </View>
 
@@ -1453,8 +1609,8 @@ export default function Marketplace() {
                                 <Text style={styles.pieCenterValue}>
                                   {selectedMix ? `${selectedMix.pct}%` : totalMixCount}
                                 </Text>
-                                <Text style={styles.pieCenterLabel}>
-                                  {selectedMix ? selectedMix.label : 'Total'}
+                                <Text style={[styles.pieCenterLabel, regularFont]}>
+                                  {selectedMix ? selectedMix.label : copy.total}
                                 </Text>
                               </View>
                             </View>
@@ -1492,7 +1648,7 @@ export default function Marketplace() {
                       {/* Recent Deals (2x2 Compact Grid) */}
                       {recentDeals.length > 0 && (
                         <View style={styles.recentSection}>
-                          <Text style={styles.sectionHeading}>Recent Deal</Text>
+                          <Text style={[styles.sectionHeading, strongFont]}>{copy.recentDeal}</Text>
                           <View style={styles.feedGrid}>
                             {recentDeals.map((deal) => (
                               <Pressable
@@ -1511,10 +1667,11 @@ export default function Marketplace() {
                                     <Text
                                       style={[
                                         styles.badgeText,
+                                        strongFont,
                                         { color: harvestTheme.onSoftMint },
                                       ]}
                                     >
-                                      Accepted
+                                      {copy.statusAccepted}
                                     </Text>
                                   </View>
                                 </View>
@@ -1531,7 +1688,7 @@ export default function Marketplace() {
                                     </Text>
                                   </View>
                                   <View style={styles.rowBetween}>
-                                    <Text style={styles.metricLabel}>Total Value</Text>
+                                    <Text style={[styles.metricLabel, regularFont]}>{copy.totalValue}</Text>
                                     <Text style={styles.recentDealTotalValue}>
                                       {formatCurrency(deal.offerPrice * deal.quantityKg)}
                                     </Text>
@@ -1552,10 +1709,10 @@ export default function Marketplace() {
                         <View style={styles.searchInputWrap}>
                           <SearchIcon color={harvestTheme.muted} />
                           <TextInput
-                            style={styles.searchInput}
-                            placeholder="Search crop or ID..."
+                            style={[styles.searchInput, regularFont]}
+                            placeholder={copy.searchPlaceholder}
                             placeholderTextColor={harvestTheme.muted}
-                            accessibilityLabel="Search produce or grower ID"
+                            accessibilityLabel={copy.searchA11y}
                             value={searchQuery}
                             onChangeText={setSearchQuery}
                           />
@@ -1563,7 +1720,7 @@ export default function Marketplace() {
                         <Pressable
                           style={styles.filterBtn}
                           onPress={() => setFiltersVisible(true)}
-                          accessibilityLabel="Search and Filters"
+                          accessibilityLabel={copy.searchFilters}
                         >
                           <FilterIcon color={harvestTheme.primary} />
                         </Pressable>
@@ -1572,7 +1729,7 @@ export default function Marketplace() {
                       {/* Produce Feed (2x2 Grid) */}
                       {filteredLots.length === 0 ? (
                         <View style={styles.emptyCard}>
-                          <Text style={styles.emptyTitle}>No produce found</Text>
+                          <Text style={[styles.emptyTitle, strongFont]}>{copy.noProduce}</Text>
                           <Pressable
                             style={styles.smallPrimaryBtn}
                             onPress={() => {
@@ -1580,7 +1737,7 @@ export default function Marketplace() {
                               setFilters(defaultFilters);
                             }}
                           >
-                            <Text style={styles.smallPrimaryBtnText}>Reset Filters</Text>
+                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.resetFilters}</Text>
                           </Pressable>
                         </View>
                       ) : (
@@ -1624,7 +1781,7 @@ export default function Marketplace() {
                                   </Text>
                                 </View>
                                 <View style={styles.rowBetween}>
-                                  <Text style={styles.metricLabel}>Total Value</Text>
+                                  <Text style={[styles.metricLabel, regularFont]}>{copy.totalValue}</Text>
                                   <Text style={styles.compactPrice}>
                                     {formatCurrency(lot.askingRate * lot.availableKg)}
                                   </Text>
@@ -1649,10 +1806,10 @@ export default function Marketplace() {
                   {activeTab === 'bids' && (
                     <>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.pageTitle}>My Bids</Text>
+                        <Text style={[styles.pageTitle, strongFont]}>{copy.myBids}</Text>
                         <View style={[styles.badge, { backgroundColor: harvestTheme.surfaceHigh }]}>
-                          <Text style={[styles.badgeText, { color: harvestTheme.muted }]}>
-                            {activeBids.length} Active
+                          <Text style={[styles.badgeText, strongFont, { color: harvestTheme.muted }]}>
+                            {activeBids.length} {copy.activeCount}
                           </Text>
                         </View>
                       </View>
@@ -1661,6 +1818,14 @@ export default function Marketplace() {
                       <View style={styles.filterTabRow}>
                         {(['All', 'Active', 'Accepted', 'Withdrawn'] as BidFilterTab[]).map((tab) => {
                           const active = bidFilter === tab;
+                          const tabLabel =
+                            tab === 'All'
+                              ? copy.filterAll
+                              : tab === 'Active'
+                                ? copy.filterActive
+                                : tab === 'Accepted'
+                                  ? copy.filterAccepted
+                                  : copy.filterWithdrawn;
                           return (
                             <Pressable
                               key={tab}
@@ -1668,9 +1833,13 @@ export default function Marketplace() {
                               style={[styles.filterTab, active && styles.filterTabActive]}
                             >
                               <Text
-                                style={[styles.filterTabText, active && styles.filterTabTextActive]}
+                                style={[
+                                  styles.filterTabText,
+                                  strongFont,
+                                  active && styles.filterTabTextActive,
+                                ]}
                               >
-                                {tab} ({bidTabCounts[tab]})
+                                {tabLabel} ({bidTabCounts[tab]})
                               </Text>
                             </Pressable>
                           );
@@ -1680,20 +1849,20 @@ export default function Marketplace() {
                       {/* Bid Cards (2x2 Grid) */}
                       {visibleBids.length === 0 ? (
                         <View style={styles.emptyCard}>
-                          <Text style={styles.emptyTitle}>
-                            No {bidFilter === 'All' ? '' : `${bidFilter.toLowerCase()} `}bids yet
+                          <Text style={[styles.emptyTitle, strongFont]}>
+                            {bidFilter === 'All' ? copy.noBidsYet : copy.noFilteredBids}
                           </Text>
                           <Pressable
                             style={styles.smallPrimaryBtn}
                             onPress={() => setActiveTab('market')}
                           >
-                            <Text style={styles.smallPrimaryBtnText}>Browse Marketplace</Text>
+                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.browseMarket}</Text>
                           </Pressable>
                         </View>
                       ) : (
                         <View style={styles.feedGrid}>
                           {visibleBids.map((bid) => {
-                            const badge = getBadgeProps(bid);
+                            const badge = getBadgeProps(bid, copy);
                             const effectivePrice = bid.counterPrice ?? bid.offerPrice;
                             const total = effectivePrice * bid.quantityKg;
                             const isActiveBid =
@@ -1735,7 +1904,7 @@ export default function Marketplace() {
                                     ]}
                                   >
                                     <Text
-                                      style={[styles.badgeText, { color: badge.text }]}
+                                      style={[styles.badgeText, strongFont, { color: badge.text }]}
                                       numberOfLines={1}
                                     >
                                       {badge.label}
@@ -1744,19 +1913,21 @@ export default function Marketplace() {
 
                                   {countdown && (
                                     <View style={styles.countdownPill}>
-                                      <Text style={styles.countdownText}>{countdown} left</Text>
+                                      <Text style={[styles.countdownText, regularFont]}>
+                                        {countdown} {copy.timeLeft}
+                                      </Text>
                                     </View>
                                   )}
 
                                   <View style={styles.compactMetricGrid}>
                                     <View style={styles.rowBetween}>
-                                      <Text style={styles.metricLabel}>Rate</Text>
+                                      <Text style={[styles.metricLabel, regularFont]}>{copy.rateLabel}</Text>
                                       <Text style={styles.metricValuePrimary}>
                                         {formatPricePerKg(bid.offerPrice, bid.unit ?? 'kg')}
                                       </Text>
                                     </View>
                                     <View style={styles.rowBetween}>
-                                      <Text style={styles.metricLabel}>Qty</Text>
+                                      <Text style={[styles.metricLabel, regularFont]}>{copy.qtyLabel}</Text>
                                       <Text style={styles.metricValueDark}>
                                         {formatWeight(bid.quantityKg, bid.unit ?? 'kg')}
                                       </Text>
@@ -1764,7 +1935,7 @@ export default function Marketplace() {
                                   </View>
 
                                   <View style={styles.rowBetween}>
-                                    <Text style={styles.metricLabel}>Total</Text>
+                                    <Text style={[styles.metricLabel, regularFont]}>{copy.total}</Text>
                                     <Text style={styles.compactPrice}>
                                       {formatCurrency(total)}
                                     </Text>
@@ -1780,7 +1951,7 @@ export default function Marketplace() {
                                             setCounterTargetBid(bid);
                                           }}
                                         >
-                                          <Text style={styles.smallPrimaryBtnText}>Review</Text>
+                                          <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.reviewBtn}</Text>
                                         </Pressable>
                                       )}
                                       {isActiveBid && (
@@ -1791,7 +1962,7 @@ export default function Marketplace() {
                                             setWithdrawTargetBid(bid);
                                           }}
                                         >
-                                          <Text style={styles.smallSecondaryBtnText}>Withdraw</Text>
+                                          <Text style={[styles.smallSecondaryBtnText, strongFont]}>{copy.withdrawBtn}</Text>
                                         </Pressable>
                                       )}
                                       {bid.status === 'accepted' && (
@@ -1802,7 +1973,7 @@ export default function Marketplace() {
                                             setSelectedDeal(bid);
                                           }}
                                         >
-                                          <Text style={styles.smallPrimaryBtnText}>View Deal</Text>
+                                          <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.viewDealBtn}</Text>
                                         </Pressable>
                                       )}
                                     </View>
@@ -1817,6 +1988,7 @@ export default function Marketplace() {
                   )}
                 </View>
               </ScrollView>
+              </KeyboardAvoidingView>
 
               {/* Bottom Navigation Bar (3 Tabs: Dashboard, Market, My Bids) */}
               <View style={styles.bottomNav}>
@@ -1938,7 +2110,7 @@ export default function Marketplace() {
         onRequestClose={() => setSelectedBidDetail(null)}
       >
         {selectedBidDetail && (() => {
-          const detailBadge = getBadgeProps(selectedBidDetail);
+          const detailBadge = getBadgeProps(selectedBidDetail, copy);
           const effectiveRate = selectedBidDetail.counterPrice ?? selectedBidDetail.offerPrice;
           const detailTotal = effectiveRate * selectedBidDetail.quantityKg;
           const isDetailActive =
@@ -1948,7 +2120,7 @@ export default function Marketplace() {
           const detailCountdown = isDetailActive
             ? formatCountdown(selectedBidDetail.expiresAtMs, nowMs)
             : null;
-          const ranking = getTopBidRanking(selectedBidDetail);
+          const ranking = getTopBidRanking(selectedBidDetail, copy.you);
           return (
             <Pressable
               style={styles.gateBackdrop}
@@ -1988,26 +2160,28 @@ export default function Marketplace() {
                   </View>
                   {detailCountdown && (
                     <View style={styles.countdownPill}>
-                      <Text style={styles.countdownText}>{detailCountdown} left</Text>
+                      <Text style={[styles.countdownText, regularFont]}>
+                        {detailCountdown} {copy.timeLeft}
+                      </Text>
                     </View>
                   )}
                 </View>
 
                 <View style={styles.bidDetailSummaryBox}>
                   <View style={styles.flex1}>
-                    <Text style={styles.metricLabel}>Your Rate</Text>
+                    <Text style={[styles.metricLabel, regularFont]}>{copy.yourRate}</Text>
                     <Text style={styles.metricValuePrimary}>
                       {formatPricePerKg(selectedBidDetail.offerPrice)}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
-                    <Text style={styles.metricLabel}>Qty</Text>
+                    <Text style={[styles.metricLabel, regularFont]}>{copy.qtyLabel}</Text>
                     <Text style={styles.metricValueDark}>
                       {formatWeight(selectedBidDetail.quantityKg)}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
-                    <Text style={styles.metricLabel}>Total Value</Text>
+                    <Text style={[styles.metricLabel, regularFont]}>{copy.totalValue}</Text>
                     <Text style={styles.metricValuePrimary}>
                       {formatCurrency(detailTotal)}
                     </Text>
@@ -2016,7 +2190,7 @@ export default function Marketplace() {
 
                 {/* Top 1-2-3 Bid Ranking */}
                 <View style={styles.rankSection}>
-                  <Text style={styles.rankHeading}>Top Bids Ranking</Text>
+                  <Text style={[styles.rankHeading, strongFont]}>{copy.topBidsRanking}</Text>
                   {ranking.map((entry) => (
                     <View
                       key={`${entry.rank}-${entry.bidder}`}
@@ -2043,9 +2217,9 @@ export default function Marketplace() {
                         </Text>
                       </View>
                       <View style={styles.flex1}>
-                        <Text style={styles.rankBidderName}>
+                        <Text style={[styles.rankBidderName, strongFont]}>
                           {entry.bidder}
-                          {entry.rank === 1 ? ' · Top Bid' : ''}
+                          {entry.rank === 1 ? ` · ${copy.topBid}` : ''}
                         </Text>
                         <Text style={styles.compactMeta}>{formatWeight(entry.qtyKg)}</Text>
                       </View>
@@ -2065,8 +2239,8 @@ export default function Marketplace() {
                         handleAcceptCounteroffer(target);
                       }}
                     >
-                      <Text style={styles.primaryCtaText}>
-                        Accept {formatPricePerKg(effectiveRate)}
+                      <Text style={[styles.primaryCtaText, strongFont]}>
+                        {copy.acceptBtn} {formatPricePerKg(effectiveRate)}
                       </Text>
                     </Pressable>
                   )}
@@ -2079,7 +2253,7 @@ export default function Marketplace() {
                         setWithdrawTargetBid(target);
                       }}
                     >
-                      <Text style={styles.secondaryCtaText}>Withdraw</Text>
+                      <Text style={[styles.secondaryCtaText, strongFont]}>{copy.withdrawBtn}</Text>
                     </Pressable>
                   )}
                   {selectedBidDetail.status === 'accepted' && (
@@ -2091,7 +2265,7 @@ export default function Marketplace() {
                         setSelectedDeal(target);
                       }}
                     >
-                      <Text style={styles.primaryCtaText}>View Contact</Text>
+                      <Text style={[styles.primaryCtaText, strongFont]}>{copy.viewContact}</Text>
                     </Pressable>
                   )}
                 </View>
@@ -2113,9 +2287,9 @@ export default function Marketplace() {
           onPress={() => setSubscribePromptLot(null)}
         >
           <Pressable style={styles.gateCard} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.gateTitle}>Membership or Wallet Required</Text>
-            <Text style={styles.gateBody}>
-              Your 1 free contact voucher has been used. Review approved subscription and wallet options to continue.
+            <Text style={[styles.gateTitle, strongFont]}>{copy.membershipRequired}</Text>
+            <Text style={[styles.gateBody, regularFont]}>
+              {copy.membershipBody}
             </Text>
             <Pressable
               style={styles.primaryCta}
@@ -2126,7 +2300,7 @@ export default function Marketplace() {
                 setBillingOpen(true);
               }}
             >
-              <Text style={styles.primaryCtaText}>View Plans & Pricing</Text>
+              <Text style={[styles.primaryCtaText, strongFont]}>{copy.viewPlans}</Text>
             </Pressable>
             <Pressable
               style={styles.secondaryCta}
@@ -2135,10 +2309,10 @@ export default function Marketplace() {
                 setShowProfile(true);
               }}
             >
-              <Text style={styles.secondaryCtaText}>Open Profile & Wallet</Text>
+              <Text style={[styles.secondaryCtaText, strongFont]}>{copy.openProfileWallet}</Text>
             </Pressable>
             <Pressable onPress={() => setSubscribePromptLot(null)} style={styles.cancelLinkBtn}>
-              <Text style={styles.cancelLinkText}>Cancel</Text>
+              <Text style={[styles.cancelLinkText, strongFont]}>{copy.cancel}</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -2174,11 +2348,11 @@ export default function Marketplace() {
         >
           <Pressable style={styles.notifCard} onPress={(e) => e.stopPropagation()}>
             <View style={styles.rowBetween}>
-              <Text style={styles.gateTitle}>Notifications</Text>
+              <Text style={[styles.gateTitle, strongFont]}>{copy.notifications}</Text>
               <View style={styles.notifHeaderActions}>
                 {unreadNotificationCount > 0 && (
                   <Pressable onPress={markAllNotificationsRead}>
-                    <Text style={styles.markReadText}>Mark read</Text>
+                    <Text style={[styles.markReadText, strongFont]}>{copy.markRead}</Text>
                   </Pressable>
                 )}
                 <Pressable onPress={() => setNotificationsOpen(false)}>
@@ -2188,7 +2362,7 @@ export default function Marketplace() {
             </View>
             <ScrollView style={styles.notifScroll} contentContainerStyle={styles.notifList}>
               {notifications.length === 0 ? (
-                <Text style={styles.mutedLine}>No notifications yet</Text>
+                <Text style={[styles.mutedLine, regularFont]}>{copy.noNotifications}</Text>
               ) : (
                 notifications.map((n) => (
                   <View
@@ -2240,6 +2414,7 @@ export default function Marketplace() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: harvestTheme.bg },
   flex1: { flex: 1 },
+  kpiLabelWrap: { flex: 1, flexShrink: 1, paddingRight: 6 },
   topBar: {
     width: '100%',
     backgroundColor: 'rgba(255,255,255,0.95)',

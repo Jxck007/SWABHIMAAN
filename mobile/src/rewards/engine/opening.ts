@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sampleIdleShake } from './entrance';
 import { CARD_REVEAL, createRevealCard, reviewEase, sampleRevealCard } from './revealCard';
 import {
   BOX,
@@ -137,16 +138,25 @@ export const createOpening = (gift: any, options: { neutralCard?: boolean; cardF
     gift.gift.position.y += (plan.fromLift ?? 0) * (1 - smooth(t / 0.23))
       - 0.021 * Math.sin(Math.PI * touch) ** 2;
 
+    const shakeCharge = clamp01((t - 0.45) / (TIMES.pop - 0.45));
     const charge = clamp01((t - TIMES.charge) / (TIMES.pop - TIMES.charge));
-    const rattle = charge * charge * 0.52;
+    const rattle = Math.pow(shakeCharge, 1.35);
     const popped = t >= TIMES.pop;
-    gift.gift.position.x = 0.008 * rattle * Math.sin(t * 73);
+    const freq = 46 + shakeCharge * 18;
     if (!popped) {
-      lid.position.y += 0.014 * rattle * Math.abs(Math.sin(t * 34));
-      lid.rotation.x += 0.035 * rattle * Math.sin(t * 47);
-      lid.rotation.z += 0.035 * rattle * Math.sin(t * 41 + 1);
+      gift.gift.position.x = 0.055 * rattle * Math.sin(t * freq);
+      gift.shadow.position.x = gift.gift.position.x * 0.6;
+      gift.gift.position.y -= 0.038 * rattle * Math.sin(Math.PI * shakeCharge);
+      gift.gift.rotation.z += 0.115 * rattle * Math.sin(t * freq + 0.4);
+      gift.gift.rotation.x += 0.046 * rattle * Math.sin(t * (freq - 7) + 1.1);
+      lid.position.y += 0.072 * rattle * Math.abs(Math.sin(t * 36));
+      lid.rotation.x += 0.11 * rattle * Math.sin(t * 44);
+      lid.rotation.z += 0.105 * rattle * Math.sin(t * 38 + 1);
     } else {
       const tp = t - TIMES.pop;
+      const settle = 1 - smooth(tp / 0.14);
+      gift.gift.position.x = 0.055 * Math.sin(TIMES.pop * 64) * settle;
+      gift.shadow.position.x = gift.gift.position.x * 0.6;
       const lift = reviewEase(tp / 0.29);
       const drift = reviewEase((tp - 0.06) / 0.48);
       const retire = reviewEase((tp - 0.62) / 0.60);
@@ -240,9 +250,16 @@ export const createOpening = (gift: any, options: { neutralCard?: boolean; cardF
 
   const renderIdle = (time: number, hintLift = 0) => {
     applyFrame(plan.from);
-    // Disable the source's repeating hop. The controller supplies at most one.
+    // Disable the source's repeating hop; apply a gentle periodic wiggle inviting tap.
+    const wiggle = sampleIdleShake(time);
     gift.idle(time, 1);
-    gift.gift.position.y += hintLift;
+    gift.gift.position.x = wiggle.x;
+    gift.gift.position.y += hintLift + wiggle.lidY * 0.25;
+    gift.gift.rotation.z += wiggle.roll;
+    gift.gift.rotation.x += wiggle.pitch;
+    lid.position.y += wiggle.lidY;
+    lid.rotation.z += wiggle.lidTilt;
+    gift.shadow.position.x = wiggle.x * 0.6;
     gift.shadow.scale.multiplyScalar(1 - 0.45 * hintLift);
     gift.shadow.material.opacity *= 1 - 2 * hintLift;
     gift.floor.material.uniforms.uOpacity.value *= 1 - 1.45 * hintLift;
@@ -264,6 +281,8 @@ export const createOpening = (gift: any, options: { neutralCard?: boolean; cardF
     bow.position.set(0, 0, 0);
     bow.rotation.set(0, 0, 0);
     gift.gift.position.x = 0;
+    gift.gift.rotation.set(0, 0, 0);
+    gift.shadow.position.x = 0;
     arms.forEach((arm: any, k: number) => {
       writeTrim(retract[k].wall, arm.wallGeometry, retract[k].wall.total);
       writeTrim(retract[k].lid, arm.lidGeometry, retract[k].lid.total);

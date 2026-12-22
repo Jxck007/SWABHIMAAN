@@ -8,6 +8,8 @@ const BUYER_BIDS_KEY = 'swabhimaan.buyer.bids.v1';
 const VOUCHER_USED_KEY = 'swabhimaan.voucher.used.v1';
 
 export const GROWER_URL = process.env.EXPO_PUBLIC_GROWER_URL ?? 'http://localhost:3000/';
+export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');
+export const isAuthoritativeSyncConfigured = API_BASE_URL.length > 0;
 export const GROWER_ORIGIN = (() => {
   try {
     return new URL(GROWER_URL).origin;
@@ -218,5 +220,93 @@ export async function clearPendingBuyerBidActions(ids: string[]): Promise<void> 
     await AsyncStorage.setItem(BID_ACTIONS_KEY, JSON.stringify(remaining));
   } catch {
     // Ignore storage errors.
+  }
+}
+
+export interface AuthoritativeSyncSnapshot {
+  version: number;
+  serverTimeMs: number;
+  listings: SyncedGrowerListing[];
+  bids: SyncedGrowerBidStatus[];
+}
+
+function apiHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = process.env.EXPO_PUBLIC_SWABHIMAAN_API_TOKEN;
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(extra ?? {}),
+  };
+}
+
+export async function fetchAuthoritativeSync(
+  signal?: AbortSignal
+): Promise<AuthoritativeSyncSnapshot | null> {
+  if (!isAuthoritativeSyncConfigured) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/sync`, {
+      method: 'GET',
+      headers: apiHeaders(),
+      signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<AuthoritativeSyncSnapshot>;
+    if (!Array.isArray(data.listings) || !Array.isArray(data.bids)) return null;
+    return {
+      version: typeof data.version === 'number' ? data.version : 0,
+      serverTimeMs: typeof data.serverTimeMs === 'number' ? data.serverTimeMs : Date.now(),
+      listings: data.listings,
+      bids: data.bids,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function submitBidToServer(
+  bid: SyncedBuyerBid,
+  signal?: AbortSignal
+): Promise<{ ok: true; bidId: string } | { ok: false; status: number; error: string }> {
+  if (!isAuthoritativeSyncConfigured) {
+    return { ok: false, status: 0, error: 'Authoritative sync API not configured.' };
+  }
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/bids`, {
+      method: 'POST',
+      headers: apiHeaders({ 'Idempotency-Key': bid.id }),
+      body: JSON.stringify(bid),
+      signal,
+    });
+    const body = (await res.json().catch(() => ({}))) as { bid?: { id?: string }; error?: string };
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: body.error ?? 'Bid rejected by server.' };
+    }
+    return { ok: true, bidId: body.bid?.id ?? bid.id };
+  } catch {
+    return { ok: false, status: 0, error: 'Network unavailable while submitting bid.' };
+  }
+}
+
+export async function submitBidActionToServer(
+  entry: SyncedBuyerBidAction,
+  signal?: AbortSignal
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (!isAuthoritativeSyncConfigured) {
+    return { ok: false, status: 0, error: 'Authoritative sync API not configured.' };
+  }
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/bids/${encodeURIComponent(entry.id)}/action`, {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({ action: entry.action }),
+      signal,
+    });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: body.error ?? 'Action rejected by server.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, status: 0, error: 'Network unavailable while updating bid.' };
   }
 }

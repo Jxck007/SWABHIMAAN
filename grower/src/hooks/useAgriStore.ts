@@ -16,6 +16,23 @@ import type {
 } from '../types';
 
 const STORAGE_KEY = 'agriconnect_state_v1';
+const API_BASE_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL ?? ''
+).replace(/\/$/, '');
+
+function parseBridgeEventData(data: unknown): Record<string, unknown> | null {
+  if (!data) return null;
+  if (typeof data === 'object') return data as Record<string, unknown>;
+  if (typeof data === 'string') {
+    try {
+      const parsed = JSON.parse(data);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 const PARENT_ORIGIN = (() => {
   try {
@@ -31,6 +48,13 @@ function isTrustedHostEvent(event: MessageEvent): boolean {
   if (typeof window === 'undefined') return false;
   if (window.parent !== window) {
     return event.source === window.parent || event.source === window;
+  }
+  const hasNativeBridge = Boolean(
+    (window as unknown as { ReactNativeWebView?: { postMessage?: unknown } }).ReactNativeWebView
+      ?.postMessage
+  );
+  if (hasNativeBridge && (!event.source || event.source === window)) {
+    return true;
   }
   return event.source === window;
 }
@@ -221,10 +245,46 @@ export function useAgriStore() {
   }, [state]);
 
   useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (!isTrustedHostEvent(event)) return;
-      if (event.data?.type !== 'agriconnect:buyer-bids') return;
-      const incoming = event.data.bids as Array<{
+    if (!API_BASE_URL) return;
+    let active = true;
+    const pull = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/sync`);
+        if (!active || !res.ok) return;
+        const snap = (await res.json()) as {
+          listings?: ProduceListing[];
+          bids?: BidRecord[];
+          orders?: OrderRecord[];
+        };
+        if (Array.isArray(snap.listings) && Array.isArray(snap.bids)) {
+          setState((prev) => ({
+            ...prev,
+            listings: snap.listings!,
+            bids: ensureBidExpiry(snap.bids!),
+            orders: Array.isArray(snap.orders) ? snap.orders : prev.orders,
+          }));
+        }
+      } catch {
+        // Keep local snapshot when sync API is unreachable.
+      }
+    };
+    void pull();
+    const id = window.setInterval(() => {
+      void pull();
+    }, 8000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onMessage = (event: Event) => {
+      const msgEvent = event as MessageEvent;
+      if (!isTrustedHostEvent(msgEvent)) return;
+      const payload = parseBridgeEventData(msgEvent.data);
+      if (payload?.type !== 'agriconnect:buyer-bids') return;
+      const incoming = payload.bids as Array<{
         id: string;
         listingId: string;
         offeredPricePerKg: number;
@@ -320,15 +380,21 @@ export function useAgriStore() {
       }
     };
     window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
+    document.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      document.removeEventListener('message', onMessage);
+    };
   }, []);
 
   useEffect(() => {
-    const onProfileSync = (event: MessageEvent) => {
-      if (!isTrustedHostEvent(event)) return;
-      if (event.data?.type !== 'agriconnect:profile-sync') return;
-      const farmName = typeof event.data.farmName === 'string' ? event.data.farmName.trim() : '';
-      const location = typeof event.data.location === 'string' ? event.data.location.trim() : '';
+    const onProfileSync = (event: Event) => {
+      const msgEvent = event as MessageEvent;
+      if (!isTrustedHostEvent(msgEvent)) return;
+      const payload = parseBridgeEventData(msgEvent.data);
+      if (payload?.type !== 'agriconnect:profile-sync') return;
+      const farmName = typeof payload.farmName === 'string' ? payload.farmName.trim() : '';
+      const location = typeof payload.location === 'string' ? payload.location.trim() : '';
       if (!farmName && !location) return;
       setState((prev) => ({
         ...prev,
@@ -340,7 +406,11 @@ export function useAgriStore() {
       }));
     };
     window.addEventListener('message', onProfileSync);
-    return () => window.removeEventListener('message', onProfileSync);
+    document.addEventListener('message', onProfileSync);
+    return () => {
+      window.removeEventListener('message', onProfileSync);
+      document.removeEventListener('message', onProfileSync);
+    };
   }, []);
 
   useEffect(() => {
@@ -749,10 +819,12 @@ export function useAgriStore() {
   }, []);
 
   useEffect(() => {
-    const onActionMessage = (event: MessageEvent) => {
-      if (!isTrustedHostEvent(event)) return;
-      if (event.data?.type !== 'agriconnect:buyer-bid-actions') return;
-      const actions = event.data.actions as Array<{
+    const onActionMessage = (event: Event) => {
+      const msgEvent = event as MessageEvent;
+      if (!isTrustedHostEvent(msgEvent)) return;
+      const payload = parseBridgeEventData(msgEvent.data);
+      if (payload?.type !== 'agriconnect:buyer-bid-actions') return;
+      const actions = payload.actions as Array<{
         id: string;
         action: 'accept' | 'decline' | 'withdraw';
       }>;
@@ -775,7 +847,11 @@ export function useAgriStore() {
       }
     };
     window.addEventListener('message', onActionMessage);
-    return () => window.removeEventListener('message', onActionMessage);
+    document.addEventListener('message', onActionMessage);
+    return () => {
+      window.removeEventListener('message', onActionMessage);
+      document.removeEventListener('message', onActionMessage);
+    };
   }, [acceptBid, rejectBid]);
 
   const toggleOrderStatus = useCallback((orderId: string) => {

@@ -19,6 +19,30 @@ export function sampleIdleHint(seconds: number) {
   return p <= 0 || p >= 1 ? 0 : 0.12 * Math.sin(Math.PI*p) ** 2;
 }
 
+export const SHAKE_FIRST_WAIT = 1.05;
+export const SHAKE_PERIOD = 2.8;
+export const SHAKE_DURATION = 0.72;
+/** Periodic gentle gift-box wiggle inviting the user to tap. */
+export function sampleIdleShake(seconds: number) {
+  if (seconds < SHAKE_FIRST_WAIT) {
+    return { x: 0, roll: 0, pitch: 0, lidY: 0, lidTilt: 0 };
+  }
+  const cycle = (seconds - SHAKE_FIRST_WAIT) % SHAKE_PERIOD;
+  if (cycle > SHAKE_DURATION) {
+    return { x: 0, roll: 0, pitch: 0, lidY: 0, lidTilt: 0 };
+  }
+  const p = cycle / SHAKE_DURATION;
+  const envelope = Math.sin(Math.PI * p) ** 1.3;
+  const wave = Math.sin(p * Math.PI * 5);
+  return {
+    x: 0.032 * envelope * wave,
+    roll: 0.078 * envelope * wave,
+    pitch: 0.024 * envelope * Math.sin(p * Math.PI * 4),
+    lidY: 0.026 * envelope * Math.abs(wave),
+    lidTilt: 0.048 * envelope * wave,
+  };
+}
+
 export function sampleEntrance(seconds: number, final: Frame, viewport: Size) {
   const t = unit(seconds / ENTRANCE_SECONDS);
   const travel = easeTravel((t - 0.055) / 0.945);
