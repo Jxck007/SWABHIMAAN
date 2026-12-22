@@ -4,7 +4,7 @@ export type ProduceCategory = 'All' | 'Fruits' | 'Vegetables' | 'Grains';
 export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
 export type TradeUnit = 'kg' | 'box';
 export type BuyerTab = 'dashboard' | 'market' | 'bids';
-export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';
+export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn' | 'Closed';
 export type BidStatus =
   | 'counteroffer'
   | 'awaiting'
@@ -50,12 +50,19 @@ export interface BuyerBid {
   quantityKg: number;
   unit?: TradeUnit;
   sellerContact?: SellerContact;
+  bridgeListingId?: string;
+  acceptedRate?: number;
+  confirmedAtMs?: number;
+  historicalDemoContact?: boolean;
+  submissionStatus?: 'pending'|'confirmed'|'rejected';
+  pendingAction?: {id:string; action:'accept'|'decline'|'withdraw'};
   updatedAt: string;
   expiresAtMs?: number;
 }
 
 export interface FilterState {
   category: ProduceCategory;
+  unit: 'all' | TradeUnit;
   minPrice: string;
   maxPrice: string;
   minQuantity: string;
@@ -64,6 +71,7 @@ export interface FilterState {
 
 export const defaultFilters: FilterState = {
   category: 'All',
+  unit: 'all',
   minPrice: '',
   maxPrice: '',
   minQuantity: '',
@@ -107,7 +115,7 @@ export function formatCurrency(amount: number): string {
 }
 
 export function formatWeight(qty: number, unit: TradeUnit = 'kg'): string {
-  const label = unit === 'box' ? 'box' : 'Kg';
+  const label = unit === 'box' ? (qty === 1 ? 'box' : 'boxes') : 'kg';
   return `${Math.round(qty).toLocaleString('en-IN')} ${label}`;
 }
 
@@ -216,7 +224,7 @@ export const initialBuyerBids: BuyerBid[] = [
     title: 'Crisp Shimla Apples',
     growerCode: 'Grower #G-205',
     image: require('../../assets/market/stitch_apples.png'),
-    status: 'top_bidder',
+    status: 'awaiting',
     offerPrice: 96,
     quantityKg: 800,
     updatedAt: '4h ago',
@@ -230,6 +238,7 @@ export const initialBuyerBids: BuyerBid[] = [
     growerCode: 'Grower #G-402',
     image: require('../../assets/market/stitch_tomatoes.png'),
     status: 'accepted',
+    historicalDemoContact: true,
     offerPrice: 28,
     quantityKg: 1000,
     sellerContact: {
@@ -247,6 +256,7 @@ export const initialBuyerBids: BuyerBid[] = [
     growerCode: 'Grower #G-514',
     image: require('../../assets/market/basmati_paddy.jpg'),
     status: 'accepted',
+    historicalDemoContact: true,
     offerPrice: 80,
     quantityKg: 3200,
     sellerContact: {

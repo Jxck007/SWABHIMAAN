@@ -89,6 +89,7 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
   const active = Math.min(cursor ?? value.length, value.length, OTP_LENGTH - 1);
   const outcome = useSharedValue(0);
   const shake = useSharedValue(0);
+  const statusProgress = useSharedValue(0);
   const [finishedTick, setFinishedTick] = useState(false);
   useEffect(() => {
     if (!verified) { setFinishedTick(false); return; }
@@ -97,9 +98,9 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
   }, [verified]);
   useEffect(() => {
     shake.value = rejectionFeedback === 'symbol' && !reduced ? withSequence(
-      withTiming(-4, { duration: 55 }), withTiming(4, { duration: 70 }),
-      withTiming(-3, { duration: 70 }), withTiming(2, { duration: 60 }),
-      withTiming(0, { duration: 55 }),
+      withTiming(-3, { duration: 45 }), withTiming(3, { duration: 55 }),
+      withTiming(-2, { duration: 50 }), withTiming(1, { duration: 35 }),
+      withTiming(0, { duration: 40 }),
     ) : 0;
   }, [reduced, rejectionFeedback, shake]);
   const feedbackMotion = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
@@ -112,6 +113,12 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
       duration: showOutcome ? 230 : 165, easing: settle,
     });
   }, [outcome, reduced, showOutcome]);
+  const showStatus = (verified && finishedTick) || rejectionFeedback === 'message';
+  useEffect(() => {
+    statusProgress.value = reduced ? Number(showStatus) : withTiming(Number(showStatus), { duration: 145, easing: settle });
+  }, [reduced, showStatus, statusProgress]);
+  const statusMotion = useAnimatedStyle(() => ({ opacity: statusProgress.value,
+    transform: [{ translateY: 3 * (1 - statusProgress.value) }] }));
   const wash = useAnimatedStyle(() => ({ opacity: outcome.value }));
   const glyph = useAnimatedStyle(() => ({
     opacity: outcome.value,
@@ -136,10 +143,10 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
             style={[styles.glyph, failure && styles.glyphFailure, glyph]}>
             {failure ? '×' : '✓'}
           </Animated.Text> : null}
-          {rejectionFeedback === 'message' && <Text testID="otp-retry-warning" accessibilityLiveRegion="polite"
-            style={[styles.status, styles.warning, { fontFamily: fonts.strong }]}>{retryLabel}</Text>}
-          {verified && finishedTick && <Text testID="otp-verified-status" accessibilityLiveRegion="polite"
-            style={[styles.status, { fontFamily: fonts.strong }]}>{verifiedLabel}</Text>}
+          {rejectionFeedback === 'message' && <Animated.Text testID="otp-retry-warning" accessibilityLiveRegion="polite"
+            style={[styles.status, styles.warning, { fontFamily: fonts.strong }, statusMotion]}>{retryLabel}</Animated.Text>}
+          {verified && finishedTick && <Animated.Text testID="otp-verified-status" accessibilityLiveRegion="polite"
+            style={[styles.status, { fontFamily: fonts.strong }, statusMotion]}>{verifiedLabel}</Animated.Text>}
         </Animated.View>}
         {!verified && <TextInput
           ref={element => { node.current = element; if (typeof ref === 'function') ref(element); else if (ref) ref.current = element; }} {...props} value={value} testID={fieldId} accessibilityLabel={label}
@@ -195,13 +202,10 @@ function CodeSlot({ digit, index, cascade, rejected, active, reduced }: {
     if (reduced) { movement.value = digit === undefined ? 0 : 1; return; }
     if (digit !== undefined) {
       movement.value = 0;
-      const land = withSequence(
-        withTiming(1.09, { duration: 180, easing: settle }),
-        withTiming(1, { duration: 75, easing: settle }),
-      );
-      movement.value = cascade ? withDelay(index * 20, land) : land;
+      // Never delay typed or pasted digits; keep a small coordinated response.
+      movement.value = withTiming(1, { duration: cascade ? 100 : 120, easing: settle });
     } else {
-      const drain = withTiming(0, { duration: 150, easing: settle });
+      const drain = withTiming(0, { duration: 110, easing: settle });
       movement.value = rejected ? withDelay((OTP_LENGTH - 1 - index) * 20, drain) : drain;
     }
   }, [cascade, digit, index, movement, reduced, rejected]);
@@ -219,7 +223,7 @@ function CodeSlot({ digit, index, cascade, rejected, active, reduced }: {
   }));
   const ink = useAnimatedStyle(() => ({
     opacity: Math.min(1, movement.value),
-    transform: [{ translateY: (1 - movement.value) * (rejected ? -7 : 7) }],
+    transform: [{ translateY: (1 - movement.value) * (rejected ? -4 : 4) }],
   }));
   return (
     <Animated.View testID="otp-slot" style={[styles.slot, frame, active && styles.active]}>

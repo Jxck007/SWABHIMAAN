@@ -15,6 +15,9 @@ import {
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
   saveGrowerBidStatuses,
+  saveBuyerActionReceipts,
+  saveRejectedBuyerSubmissions,
+  type SyncedBuyerActionReceipt,
   saveGrowerListings,
   type SyncedGrowerBidStatus,
   type SyncedGrowerListing,
@@ -24,6 +27,8 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
+import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
+import { useIsFocused } from '@react-navigation/native';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { colors, radius, space } from '../../src/ui/tokens';
 
@@ -34,6 +39,8 @@ export default function GrowerDashboardRoute() {
   const { marketReady } = useAuthDraft();
   const { locale, role, setRole } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
+  const rewardRouteFocused = useIsFocused();
+  useRegistrationRewardGate(previewAuth && marketReady && role === 'grower');
   const [loaded, setLoaded] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [profileOverlay, setProfileOverlay] = useState(false);
@@ -59,11 +66,14 @@ export default function GrowerDashboardRoute() {
           void saveGrowerBidStatuses(data.bids as SyncedGrowerBidStatus[]);
         }
       }
-      if (data.type === 'agriconnect:buyer-bids-ack' && Array.isArray(data.ids)) {
-        void clearPendingBuyerBids(data.ids as string[]);
+      if(data.type==='agriconnect:buyer-bids-ack'){
+        const ids=Array.isArray(data.ids)?data.ids.filter(x=>typeof x==='string'):[];
+        const rejected=Array.isArray(data.rejectedIds)?data.rejectedIds.filter(x=>typeof x==='string'):[];
+        void clearPendingBuyerBids([...ids,...rejected]);void saveRejectedBuyerSubmissions(rejected);
       }
-      if (data.type === 'agriconnect:buyer-bid-actions-ack' && Array.isArray(data.ids)) {
-        void clearPendingBuyerBidActions(data.ids as string[]);
+      if(data.type==='agriconnect:buyer-bid-actions-ack'&&Array.isArray(data.results)){
+        const receipts=data.results as SyncedBuyerActionReceipt[];
+        void saveBuyerActionReceipts(receipts);void clearPendingBuyerBidActions(receipts.map(x=>x.requestId));
       }
     },
     [setRole]
@@ -79,7 +89,8 @@ export default function GrowerDashboardRoute() {
 
     if (Platform.OS === 'web') {
       if (!iframeRef.current?.contentWindow) return;
-      const targetOrigin = GROWER_ORIGIN || '*';
+      if(!GROWER_ORIGIN)return;
+      const targetOrigin=GROWER_ORIGIN;
       if (savedName || savedCity) {
         iframeRef.current.contentWindow.postMessage(
           { type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity },
@@ -151,7 +162,6 @@ export default function GrowerDashboardRoute() {
             <View style={styles.profileContent} testID="grower-profile-content">
               <ProfileExperience
                 openAccountOnEntry={false}
-                showVoucher
                 fixture={benefits}
                 onVerify={() => {
                   setShowProfile(false);
@@ -196,6 +206,7 @@ export default function GrowerDashboardRoute() {
               }}
               onMessage={(event) => {
                 try {
+                  if(!GROWER_ORIGIN||new URL(event.nativeEvent.url).origin!==GROWER_ORIGIN)return;
                   const parsed = JSON.parse(event.nativeEvent.data) as Record<string, unknown>;
                   handleGrowerBridgePayload(parsed);
                 } catch {
@@ -217,7 +228,7 @@ export default function GrowerDashboardRoute() {
         </>
       )}
       <FirstBidReward
-        visible={journey.showReward}
+        visible={rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && journey.showReward}
         locale={locale}
         onDismiss={dismissReward}
         profileTarget={profileTarget}

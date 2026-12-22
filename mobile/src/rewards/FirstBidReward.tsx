@@ -6,6 +6,7 @@ import { useMotionPreference } from '../ui/useReducedMotion';
 import { nativeRewardHtml } from './native-document';
 import { giftArt, voucherArt } from './reward-art';
 import { rewardCopy } from './reward-copy';
+import { rewardDuration } from './reward-motion';
 import type { RewardProps } from './reward-props';
 
 type Stage='loading'|'sealed'|'opening'|'revealed'|'stowing';
@@ -80,7 +81,7 @@ function RewardView({locale,onDismiss,profileTarget}:Omit<RewardProps,'visible'>
       anchor.measureInWindow((tx,ty,tw,th)=>{
         if(!alive.current||!tw||!th||ty+th<=y||ty>y+height)return;
         setDestination({x:tx+tw/2-x-cardFrame.left-cardFrame.width/2,y:ty+th/2-y-cardFrame.top-cardFrame.height/2});
-        flightRun.current=Animated.timing(flight,{toValue:1,duration:500,easing:Easing.inOut(Easing.cubic),useNativeDriver:true});
+        flightRun.current=Animated.timing(flight,{toValue:1,duration:rewardDuration(500),easing:Easing.inOut(Easing.cubic),useNativeDriver:true});
         flightRun.current.start(({finished})=>{clearTimeout(deadline);if(finished&&alive.current)onDismiss();});
       });
     });
