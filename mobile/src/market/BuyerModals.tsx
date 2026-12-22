@@ -76,7 +76,9 @@ export function SearchFiltersSheet({
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Price Range (₹/kg)</Text>
+              <Text style={styles.label}>Listed unit</Text>
+              <View style={styles.pillRow}>{(['all','kg','box'] as const).map(unit=><Pressable key={unit} onPress={()=>setDraft(prev=>({...prev,unit}))} style={[styles.pill,draft.unit===unit&&styles.pillActive]}><Text style={[styles.pillText,draft.unit===unit&&styles.pillTextActive]}>{unit==='all'?'All units':unit}</Text></Pressable>)}</View>
+              <Text style={styles.label}>Price Range (₹/{draft.unit==='all'?'listed unit':draft.unit})</Text>
               <View style={styles.rowGap}>
                 <TextInput
                   style={[styles.input, styles.flexInput]}
@@ -99,7 +101,7 @@ export function SearchFiltersSheet({
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Min Quantity (Kg)</Text>
+              <Text style={styles.label}>Min Quantity ({draft.unit==='all'?'listed unit':draft.unit})</Text>
               <TextInput
                 style={styles.input}
                 placeholder="e.g. 500"
@@ -112,6 +114,7 @@ export function SearchFiltersSheet({
 
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Sort By</Text>
+              <Text style={styles.availHint}>When all units are shown, sorting compares kg with kg and boxes with boxes.</Text>
               <View style={styles.pillRow}>
                 {sortOptions.map((opt) => {
                   const active = draft.sortBy === opt.id;
@@ -184,7 +187,7 @@ export function PlaceBidSheet({
         setPriceText(draft.priceText);
         setQtyText(draft.qtyText);
       } else {
-        setPriceText(String(Math.max(1, Math.round(lot.askingRate - 1))));
+        setPriceText(String(Math.max(1, Math.round(lot.askingRate))));
         const minQty = getMinimumLotQuantity(lot.availableKg, unitStep);
         const defaultQty = unit === 'box' ? Math.min(lot.availableKg, Math.max(minQty, 20)) : Math.min(lot.availableKg, Math.max(minQty, 100));
         setQtyText(String(lot.availableKg < unitStep ? minQty : defaultQty));
@@ -196,12 +199,12 @@ export function PlaceBidSheet({
   if (!lot) return null;
 
   const minQty = getMinimumLotQuantity(lot.availableKg, unitStep);
-  const rateValidation = validateWholeRupeeRate(priceText);
+  const rateValidation = validateWholeRupeeRate(priceText,unit);
   const validation = validateBidSubmission({
     availableKg: lot.availableKg,
     quantityRaw: qtyText,
     rateRaw: priceText,
-    step: unitStep,
+    step: unitStep,unit,
     isOwnListing: false,
   });
   const price = rateValidation.ok ? rateValidation.value : 0;
@@ -315,15 +318,6 @@ export function PlaceBidSheet({
                 accessibilityLabel={`Offer quantity in ${unit}`}
                 value={qtyText}
                 onChangeText={(v) => updateQty(v.replace(/[^0-9]/g, ''))}
-                onBlur={() => {
-                  if (lot.availableKg <= 0) return;
-                  const parsed = Number(qtyText) || minQty;
-                  const snapped =
-                    lot.availableKg < unitStep
-                      ? lot.availableKg
-                      : Math.max(minQty, Math.min(lot.availableKg, Math.round(parsed / unitStep) * unitStep));
-                  updateQty(String(snapped));
-                }}
                 placeholder={String(minQty || unitStep)}
                 placeholderTextColor={harvestTheme.muted}
               />
@@ -422,10 +416,11 @@ export function ReviewCounterofferSheet({
             <Text style={styles.totalValue}>{formatCurrency(newTotal)}</Text>
           </View>
 
+          <Text style={styles.availHint}>Acceptance must be confirmed by the Grower. No payment is collected here; arrange payment and pickup directly.</Text>
           {hasVoucher && (
             <View style={styles.voucherHint}>
               <Text style={styles.voucherHintText}>
-                1 free contact unlock applies on acceptance
+                Your voucher remains available until you unlock the seller contact after confirmed acceptance.
               </Text>
             </View>
           )}

@@ -44,12 +44,15 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const fonts = languageFonts(locale);
   const reduced = useReducedMotion();
   const entrance = useSharedValue(1);
+  const entranceRan = useRef(false);
   const scroll = useRef<ScrollView>(null);
 
   useEffect(() => {
     if (reduced) { entrance.value = 1; return; }
+    if (entranceRan.current) return;
+    entranceRan.current = true;
     entrance.value = 0;
-    entrance.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
+    entrance.value = withTiming(1, { duration: 220, easing: Easing.bezier(0.23, 1, 0.32, 1), reduceMotion: ReduceMotion.System });
   }, [reduced, entrance]);
 
   useEffect(() => {
@@ -66,8 +69,8 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   }, [keyboardOpen]);
 
   const arrive = useAnimatedStyle(() => ({
-    opacity: 0.88 + entrance.value * 0.12,
-    transform: [{ translateY: 5 * (1 - entrance.value) }],
+    opacity: 0.94 + entrance.value * 0.06,
+    transform: [{ translateY: 6 * (1 - entrance.value) }],
   }));
 
   const compact = keyboardOpen || height < 650;

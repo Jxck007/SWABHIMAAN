@@ -66,21 +66,25 @@ import {
   GROWER_URL,
   isTrustedGrowerMessage,
   loadBuyerBidsSnapshot,
+  loadBuyerActionReceipts,
+  loadRejectedBuyerSubmissions,
+  saveBuyerActionReceipts,
+  saveRejectedBuyerSubmissions,
+  type SyncedBuyerActionReceipt,
   loadGrowerBidStatuses,
   loadGrowerListings,
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
-  loadVoucherUsed,
   queueBuyerBid,
   queueBuyerBidAction,
   resolveGrowerImageUrl,
   saveBuyerBidsSnapshot,
   saveGrowerBidStatuses,
   saveGrowerListings,
-  saveVoucherUsed,
   type SyncedGrowerBidStatus,
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
+import { agreedRate, canUnlockConfirmedContact, isListedUnit, reconcileBuyerBid } from '../../src/market/trade-reconciliation';
 import { marketCopy } from '../../src/market/copy';
 import { useMarketJourney } from '../../src/market/state';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
@@ -88,10 +92,12 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
+import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
+import { useIsFocused } from '@react-navigation/native';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { space } from '../../src/ui/tokens';
 
-const BASE_DEAL_VALUE_OFFSET = 285000 - (28 * 1000 + 80 * 3200);
+// Totals derive from the accepted review rows; no hidden offsets.
 const fallbackImage = require('../../assets/market/stitch_tomatoes.png');
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
@@ -114,38 +120,6 @@ function formatCountdown(expiresAtMs: number | undefined, nowMs: number): string
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
-}
-
-interface RankedBidEntry {
-  rank: 1 | 2 | 3;
-  bidder: string;
-  rate: number;
-  qtyKg: number;
-  isYou: boolean;
-}
-
-function getTopBidRanking(bid: BuyerBid): RankedBidEntry[] {
-  const yourRate = Math.round(bid.offerPrice);
-  const isTop = bid.status === 'top_bidder' || bid.status === 'accepted';
-  const raw: Omit<RankedBidEntry, 'rank'>[] = isTop
-    ? [
-        { bidder: 'You', rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
-        { bidder: 'Buyer #B-904', rate: Math.max(1, yourRate - 1), qtyKg: 750, isYou: false },
-        { bidder: 'Buyer #B-618', rate: Math.max(1, yourRate - 2), qtyKg: 500, isYou: false },
-      ]
-    : [
-        {
-          bidder: 'Buyer #B-904',
-          rate: Math.round(bid.counterPrice ? bid.counterPrice : yourRate + 2),
-          qtyKg: Math.max(500, bid.quantityKg),
-          isYou: false,
-        },
-        { bidder: 'You', rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
-        { bidder: 'Buyer #B-618', rate: Math.max(1, yourRate - 2), qtyKg: 500, isYou: false },
-      ];
-  return raw
-    .sort((a, b) => b.rate - a.rate)
-    .map((entry, idx) => ({ ...entry, rank: (idx + 1) as 1 | 2 | 3 }));
 }
 
 const WEEKLY_BUYER_SERIES = [
@@ -190,6 +164,8 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
 }
 
 function getBadgeProps(bid: BuyerBid): { label: string; bg: string; text: string } {
+  if(bid.pendingAction)return {label:'Confirmation pending',bg:harvestTheme.amberBg,text:harvestTheme.amberText};
+  if(bid.submissionStatus==='pending')return {label:'Sending offer…',bg:harvestTheme.amberBg,text:harvestTheme.amberText};
   switch (bid.status) {
     case 'counteroffer':
       return {
@@ -198,9 +174,11 @@ function getBadgeProps(bid: BuyerBid): { label: string; bg: string; text: string
         text: harvestTheme.coralText,
       };
     case 'top_bidder':
-      return { label: 'Top Bidder', bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
+      return { label: 'Awaiting Seller', bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'accepted':
       return { label: 'Accepted', bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
+    case 'withdrawn':
+      return { label:'Withdrawn',bg:harvestTheme.neutralBg,text:harvestTheme.neutralText };
     case 'declined':
       return { label: 'Declined', bg: harvestTheme.coralBg, text: harvestTheme.coralText };
     case 'expired':
@@ -219,6 +197,8 @@ export default function Marketplace() {
   const { marketReady } = useAuthDraft();
   const { locale, role } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
+  const rewardRouteFocused = useIsFocused();
+  useRegistrationRewardGate(previewAuth && marketReady && role !== 'grower');
   const copy = marketCopy[locale];
   const reward = rewardCopy[locale];
 
@@ -232,7 +212,9 @@ export default function Marketplace() {
   const [subscribePromptLot, setSubscribePromptLot] = useState<ProduceLot | null>(null);
   const [billingOpen, setBillingOpen] = useState(false);
   const [billingController] = useState(makeBillingController);
-  const [voucherUsed, setVoucherUsed] = useState(false);
+  const submittingRef=useRef(false);
+  const pendingActionIds=useRef(new Set<string>());
+  const [snapshotHydrated,setSnapshotHydrated]=useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [preservedLotForBilling, setPreservedLotForBilling] = useState<ProduceLot | null>(null);
   const [draftsByLot, setDraftsByLot] = useState<
@@ -282,9 +264,6 @@ export default function Marketplace() {
   const dismissReward = useCallback(() => dispatch({ type: 'dismissReward' }), [dispatch]);
 
   useEffect(() => {
-    void loadVoucherUsed().then((used) => {
-      if (used) setVoucherUsed(true);
-    });
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
   }, []);
 
@@ -348,63 +327,42 @@ export default function Marketplace() {
     setNotifications((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
   }, []);
 
-  const applyGrowerStatuses = useCallback(
-    (growerStatuses: SyncedGrowerBidStatus[]) => {
-      if (growerStatuses.length === 0) return;
-      const statusMap = new Map(growerStatuses.map((s) => [s.id, s]));
-      setBids((prev) =>
-        prev.map((b) => {
-          const match = statusMap.get(b.id);
-          if (!match || isTerminalBuyerStatus(b.status)) return b;
-          if (match.status === 'countered' && canTransitionBuyerStatus(b.status, 'counteroffer', b.expiresAtMs)) {
-            pushNotification(
-              'counteroffer',
-              'Counteroffer Received',
-              `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
-            );
-            return {
-              ...b,
-              status: 'counteroffer',
-              counterPrice: match.counterPricePerKg ?? b.counterPrice,
-              expiresAtMs: match.expiresAtMs ?? b.expiresAtMs ?? Date.now() + TWELVE_HOURS_MS,
-              updatedAt: 'Updated',
-            };
-          }
-          if (match.status === 'accepted' && b.status !== 'accepted') {
-            pushNotification(
-              'accepted',
-              'Deal Accepted',
-              `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
-            );
-            return {
-              ...b,
-              status: 'accepted',
-              offerPrice: match.counterPricePerKg ?? b.offerPrice,
-              updatedAt: 'Accepted',
-            };
-          }
-          if (match.status === 'rejected' && b.status !== 'declined') {
-            pushNotification(
-              'rejected',
-              'Bid Rejected',
-              `${b.title} · ${formatWeight(b.quantityKg)}`
-            );
-            return { ...b, status: 'declined', updatedAt: 'Declined' };
-          }
-          if (match.status === 'expired' && b.status !== 'expired') {
-            pushNotification('expired', 'Bid Expired', `${b.title} · 12h window ended`);
-            return { ...b, status: 'expired', updatedAt: 'Expired' };
-          }
-          return b;
-        })
-      );
-    },
-    [pushNotification]
-  );
+  const applyGrowerStatuses = useCallback((growerStatuses:SyncedGrowerBidStatus[])=>{
+    const statusMap=new Map(growerStatuses.map(x=>[x.id,x]));
+    setBids(prev=>prev.map(b=>{
+      const match=statusMap.get(b.id);if(!match)return b;
+      const next=reconcileBuyerBid(b,match);
+      if(next!==b && next.status!==b.status){
+        const detail=`${b.title} · ${formatWeight(b.quantityKg,b.unit)} @ ${formatPricePerKg(agreedRate(next),b.unit)}`;
+        const kind=next.status==='accepted'?'accepted':next.status==='counteroffer'?'counteroffer':next.status==='withdrawn'?'withdrawn':next.status==='expired'?'expired':'rejected';
+        pushNotification(kind,next.status==='accepted'?'Deal confirmed':next.status==='counteroffer'?'Counteroffer received':next.status==='withdrawn'?'Bid withdrawn':next.status==='expired'?'Bid expired':'Bid declined',detail);
+      }
+      return next;
+    }));
+  },[pushNotification]);
+
+  const applyActionReceipts=useCallback((receipts:SyncedBuyerActionReceipt[])=>{
+    const byId=new Map(receipts.map(x=>[x.requestId,x]));
+    setBids(prev=>prev.map(b=>{
+      if(!b.pendingAction)return b;
+      const receipt=byId.get(b.pendingAction.id);
+      if(!receipt||receipt.id!==b.id||receipt.ok)return b;
+      pendingActionIds.current.delete(b.id);
+      pushNotification('rejected','Offer not confirmed',`${b.title} · ${receipt.reason??'Check the current terms and try again.'}`);
+      return {...b,pendingAction:undefined,updatedAt:'Confirmation unsuccessful'};
+    }));
+  },[pushNotification]);
+
+  const applyRejectedSubmissions=useCallback((ids:string[])=>{
+    const rejected=new Set(ids);
+    setBids(prev=>prev.map(b=>rejected.has(b.id)&&!isTerminalBuyerStatus(b.status)
+      ? {...b,status:'declined',submissionStatus:'rejected',updatedAt:'Submission rejected'}:b));
+  },[]);
 
   const flushToGrowerBridge = useCallback(async () => {
     if (Platform.OS !== 'web' || !bridgeIframeRef.current?.contentWindow) return;
-    const targetOrigin = GROWER_ORIGIN || '*';
+    if(!GROWER_ORIGIN)return;
+    const targetOrigin=GROWER_ORIGIN;
     const [pendingBids, pendingActions] = await Promise.all([
       loadPendingBuyerBids(),
       loadPendingBuyerBidActions(),
@@ -430,44 +388,28 @@ export default function Marketplace() {
       if (event.data?.type === 'agriconnect:sync' && Array.isArray(event.data.listings)) {
         const syncedListings = event.data.listings as SyncedGrowerListing[];
         void saveGrowerListings(syncedListings);
-        setSyncedLots(syncedListings.map(mapSyncedListingToLot));
+        setSyncedLots(syncedListings.filter(x=>x.status==='active'&&isListedUnit(x.unit)&&x.availableStockKg>0).map(mapSyncedListingToLot));
         if (Array.isArray(event.data.bids)) {
           const syncedBids = event.data.bids as SyncedGrowerBidStatus[];
           void saveGrowerBidStatuses(syncedBids);
           applyGrowerStatuses(syncedBids);
         }
       }
-      if (event.data?.type === 'agriconnect:buyer-bids-ack') {
-        if (Array.isArray(event.data.ids) && event.data.ids.length > 0) {
-          void clearPendingBuyerBids(event.data.ids as string[]);
-        }
-        if (Array.isArray(event.data.rejectedIds) && event.data.rejectedIds.length > 0) {
-          const rejectedSet = new Set(event.data.rejectedIds as string[]);
-          void clearPendingBuyerBids(event.data.rejectedIds as string[]);
-          setBids((prev) =>
-            prev.map((b) =>
-              rejectedSet.has(b.id) && !isTerminalBuyerStatus(b.status)
-                ? { ...b, status: 'declined', updatedAt: 'Rejected' }
-                : b
-            )
-          );
-          pushNotification(
-            'rejected',
-            'Bid Not Accepted',
-            'Lot stock or rate changed before submission.'
-          );
-        }
+      if(event.data?.type==='agriconnect:buyer-bids-ack'){
+        const ids=Array.isArray(event.data.ids)?event.data.ids.filter((x:unknown)=>typeof x==='string'):[];
+        const rejected=Array.isArray(event.data.rejectedIds)?event.data.rejectedIds.filter((x:unknown)=>typeof x==='string'):[];
+        if(ids.length){void clearPendingBuyerBids(ids);setBids(prev=>prev.map(b=>ids.includes(b.id)?{...b,submissionStatus:'confirmed'}:b));}
+        if(rejected.length){void clearPendingBuyerBids(rejected);void saveRejectedBuyerSubmissions(rejected);applyRejectedSubmissions(rejected);
+          pushNotification('rejected','Offer not sent','Stock, unit, expiry or rate changed. Your draft remains available.');}
       }
-      if (
-        event.data?.type === 'agriconnect:buyer-bid-actions-ack' &&
-        Array.isArray(event.data.ids)
-      ) {
-        void clearPendingBuyerBidActions(event.data.ids as string[]);
+      if(event.data?.type==='agriconnect:buyer-bid-actions-ack'&&Array.isArray(event.data.results)){
+        const receipts=event.data.results as SyncedBuyerActionReceipt[];
+        void saveBuyerActionReceipts(receipts);void clearPendingBuyerBidActions(receipts.map(x=>x.requestId));applyActionReceipts(receipts);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [applyGrowerStatuses, pushNotification]);
+  }, [applyGrowerStatuses,applyActionReceipts,applyRejectedSubmissions,pushNotification]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -493,7 +435,7 @@ export default function Marketplace() {
         pushNotification(
           'expired',
           'Bid Expired',
-          `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(b.offerPrice)}`
+          `${b.title} · ${formatWeight(b.quantityKg, b.unit)} @ ${formatPricePerKg(agreedRate(b), b.unit)}`
         );
       });
       return next;
@@ -503,79 +445,27 @@ export default function Marketplace() {
   useFocusEffect(
     useCallback(() => {
       dispatch({ type: 'cancel' });
-      void Promise.all([
-        loadGrowerListings(),
-        loadGrowerBidStatuses(),
-        loadBuyerBidsSnapshot<BuyerBid>(),
-      ]).then(([items, growerStatuses, savedBids]) => {
-        setSyncedLots(items.map(mapSyncedListingToLot));
-        const statusMap = new Map(growerStatuses.map((s) => [s.id, s]));
-        setBids((prev) => {
-          const base = savedBids.length > 0 ? savedBids : prev;
-          return base.map((b) => {
-            const match = statusMap.get(b.id);
-            if (!match) return b;
-            if (match.status === 'countered' && b.status !== 'counteroffer') {
-              pushNotification(
-                'counteroffer',
-                'Counteroffer Received',
-                `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
-              );
-              return {
-                ...b,
-                status: 'counteroffer',
-                counterPrice: match.counterPricePerKg ?? b.counterPrice,
-                expiresAtMs: match.expiresAtMs ?? b.expiresAtMs ?? Date.now() + TWELVE_HOURS_MS,
-                updatedAt: 'Updated',
-              };
-            }
-            if (match.status === 'accepted' && b.status !== 'accepted') {
-              pushNotification(
-                'accepted',
-                'Deal Accepted',
-                `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
-              );
-              return {
-                ...b,
-                status: 'accepted',
-                offerPrice: match.counterPricePerKg ?? b.offerPrice,
-                updatedAt: 'Accepted',
-              };
-            }
-            if (match.status === 'rejected' && b.status !== 'declined') {
-              pushNotification(
-                'rejected',
-                'Bid Rejected',
-                `${b.title} · ${formatWeight(b.quantityKg)}`
-              );
-              return { ...b, status: 'declined', updatedAt: 'Declined' };
-            }
-            if (match.status === 'expired' && b.status !== 'expired') {
-              pushNotification(
-                'expired',
-                'Bid Expired',
-                `${b.title} · 12h window ended`
-              );
-              return { ...b, status: 'expired', updatedAt: 'Expired' };
-            }
-            return b;
-          });
+      void Promise.all([loadGrowerListings(),loadGrowerBidStatuses(),loadBuyerBidsSnapshot<BuyerBid>(),loadBuyerActionReceipts(),loadRejectedBuyerSubmissions()])
+        .then(([items,statuses,savedBids,receipts,rejected])=>{
+          setSyncedLots(items.filter(x=>x.status==='active'&&isListedUnit(x.unit)&&x.availableStockKg>0).map(mapSyncedListingToLot));
+          setBids(prev=>savedBids.length&&!snapshotHydrated?savedBids:prev);
+          applyGrowerStatuses(statuses);applyActionReceipts(receipts);applyRejectedSubmissions(rejected);setSnapshotHydrated(true);
         });
-      });
-    }, [dispatch, pushNotification])
+    }, [dispatch,applyGrowerStatuses,applyActionReceipts,applyRejectedSubmissions,snapshotHydrated])
   );
 
-  useEffect(() => {
-    void saveBuyerBidsSnapshot(bids);
-  }, [bids]);
+  useEffect(()=>{if(snapshotHydrated)void saveBuyerBidsSnapshot(bids);},[bids,snapshotHydrated]);
+  useEffect(()=>{for(const b of bids)if(!b.pendingAction)pendingActionIds.current.delete(b.id);
+    setSelectedDeal(old=>old?bids.find(b=>b.id===old.id)??old:null);
+  },[bids]);
 
   useEffect(() => {
-    if (journey.step === 'browse' && journey.businessVerified && pendingVerificationLotRef.current) {
+    if (rewardRouteFocused && !journey.showReward && journey.step === 'browse' && journey.businessVerified && pendingVerificationLotRef.current) {
       const lotToBid = pendingVerificationLotRef.current;
       pendingVerificationLotRef.current = null;
       setBidTargetLot(lotToBid);
     }
-  }, [journey.step, journey.businessVerified]);
+  }, [journey.step,journey.businessVerified,journey.showReward,rewardRouteFocused]);
 
   const allLots = useMemo(() => [...syncedLots, ...initialProduceLots], [syncedLots]);
 
@@ -587,6 +477,7 @@ export default function Marketplace() {
 
     const list = allLots.filter((lot) => {
       if (filters.category !== 'All' && lot.category !== filters.category) return false;
+      if(filters.unit!=='all' && (lot.unit??'kg')!==filters.unit)return false;
       if (lot.askingRate < minP || lot.askingRate > maxP) return false;
       if (lot.availableKg < minQ) return false;
       if (q && !lot.title.toLowerCase().includes(q) && !lot.growerCode.toLowerCase().includes(q)) {
@@ -596,6 +487,7 @@ export default function Marketplace() {
     });
 
     return [...list].sort((a, b) => {
+      if((a.unit??'kg')!==(b.unit??'kg'))return (a.unit??'kg')==='kg'?-1:1;
       if (filters.sortBy === 'price_desc') return b.askingRate - a.askingRate;
       if (filters.sortBy === 'stock_desc') return b.availableKg - a.availableKg;
       return a.askingRate - b.askingRate;
@@ -619,34 +511,32 @@ export default function Marketplace() {
     [bids]
   );
   const purchaseVolumeKg = useMemo(
-    () => acceptedDeals.reduce((sum, b) => sum + b.quantityKg, 0),
+    () => acceptedDeals.filter(b=>(b.unit??'kg')==='kg').reduce((sum, b) => sum + b.quantityKg, 0),
     [acceptedDeals]
   );
   const dealValue = useMemo(
     () =>
-      BASE_DEAL_VALUE_OFFSET +
-      acceptedDeals.reduce((sum, b) => sum + b.offerPrice * b.quantityKg, 0),
+      acceptedDeals.reduce((sum, b) => sum + agreedRate(b) * b.quantityKg, 0),
     [acceptedDeals]
   );
 
   const bidTabCounts = useMemo<Record<BidFilterTab, number>>(() => {
     let active = 0;
     let accepted = 0;
-    let withdrawn = 0;
+    let withdrawn = 0, closed=0;
     for (const b of bids) {
       if (b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder') {
         active += 1;
       } else if (b.status === 'accepted') {
         accepted += 1;
-      } else if (b.status === 'declined' || b.status === 'expired') {
-        withdrawn += 1;
-      }
+      } else if (b.status === 'withdrawn') { withdrawn+=1;
+      } else if(b.status==='declined'||b.status==='expired'){closed+=1;}
     }
     return {
       All: bids.length,
       Active: active,
       Accepted: accepted,
-      Withdrawn: withdrawn,
+      Withdrawn: withdrawn,Closed:closed,
     };
   }, [bids]);
 
@@ -658,19 +548,17 @@ export default function Marketplace() {
       );
     }
     if (bidFilter === 'Accepted') return bids.filter((b) => b.status === 'accepted');
-    return bids.filter((b) => b.status === 'declined' || b.status === 'expired');
+    return bidFilter==='Withdrawn'?bids.filter(b=>b.status==='withdrawn'):bids.filter(b=>b.status==='declined'||b.status==='expired');
   }, [bids, bidFilter]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (role === 'grower') return <Redirect href="/grower" />;
 
   function requestPlaceBid(lot: ProduceLot) {
+    const existing=bids.find(b=>b.lotId===lot.id&&!isTerminalBuyerStatus(b.status));
+    if(existing){setSelectedBidDetail(existing);return;}
     if (!journey.businessVerified) {
       setGateLot(lot);
-      return;
-    }
-    if ((voucherUsed || journey.reward === 'used') && !journey.subscribed) {
-      setSubscribePromptLot(lot);
       return;
     }
     setBidTargetLot(lot);
@@ -685,127 +573,52 @@ export default function Marketplace() {
     router.push('/setup/business');
   }
 
-  function handlePlaceBid(lot: ProduceLot, offerPrice: number, quantityKg: number) {
-    const unit = lot.unit ?? 'kg';
-    const unitStep = unit === 'box' ? 5 : 50;
-    const check = validateBidSubmission({
-      availableKg: lot.availableKg,
-      quantityRaw: String(quantityKg),
-      rateRaw: String(offerPrice),
-      step: unitStep,
-    });
-    if (!check.ok) {
-      pushNotification('rejected', 'Offer Invalid', check.error);
-      return;
-    }
-    const buyerName =
-      journey.accountName?.trim() || journey.businessProfile?.name?.trim() || 'SWABHIMAAN';
-    const buyerLocation =
-      journey.businessProfile?.location.address.city ||
-      journey.businessProfile?.market ||
-      '';
-    const expiresAtMs = Date.now() + TWELVE_HOURS_MS;
-    const newBid: BuyerBid = {
-      id: `bid-${Date.now()}`,
-      lotId: lot.id,
-      title: lot.title,
-      location: lot.location,
-      growerCode: lot.growerCode,
-      image: lot.image,
-      images: lot.images,
-      status: 'awaiting',
-      offerPrice: check.price,
-      quantityKg: check.quantityKg,
-      unit,
-      sellerContact: lot.sellerContact,
-      updatedAt: 'Just now',
-      expiresAtMs,
-    };
-    setBids((prev) => [newBid, ...prev]);
-    setDraftsByLot((prev) => {
-      const next = { ...prev };
-      delete next[lot.id];
-      return next;
-    });
-    setVoucherUsed(true);
-    void saveVoucherUsed(true);
-    if (lot.syncedListingId) {
-      void queueBuyerBid({
-        id: newBid.id,
-        listingId: lot.syncedListingId,
-        offeredPricePerKg: check.price,
-        requestedQtyKg: check.quantityKg,
-        buyerName,
-        buyerLocation,
-        expiresAtMs,
-      }).then(() => flushToGrowerBridge());
-    }
-    setBidTargetLot(null);
-    setSelectedLot(null);
-    setBidFilter('Active');
-    setActiveTab('bids');
+  async function handlePlaceBid(lot:ProduceLot,offerPrice:number,quantityKg:number){
+    if(submittingRef.current)return;
+    const latest=allLots.find(x=>x.id===lot.id);
+    const unit=lot.unit??'kg';
+    const check=validateBidSubmission({availableKg:latest?.availableKg??0,quantityRaw:String(quantityKg),rateRaw:String(offerPrice),unit});
+    if(!check.ok||!latest||latest.unit!==lot.unit){pushNotification('rejected','Offer invalid',check.ok?'The listing changed. Review your draft.':check.error);return;}
+    if(!lot.syncedListingId){pushNotification('rejected','Seller connection unavailable','This sample listing has no connected Grower. Your draft is retained.');return;}
+    submittingRef.current=true;
+    const id=`bid-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+    const expiresAtMs=Date.now()+TWELVE_HOURS_MS;
+    const buyerName=journey.accountName?.trim()||journey.businessProfile?.name?.trim()||'Buyer';
+    const buyerLocation=journey.businessProfile?.location.address.city||'';
+    const saved=await queueBuyerBid({id,listingId:lot.syncedListingId,unit,offeredPricePerKg:check.price,requestedQtyKg:check.quantityKg,buyerName,buyerLocation,expiresAtMs});
+    submittingRef.current=false;
+    if(!saved){pushNotification('rejected','Offer not sent','Try again. Your draft is preserved.');return;}
+    const newBid:BuyerBid={id,lotId:lot.id,bridgeListingId:lot.syncedListingId,title:lot.title,location:lot.location,growerCode:lot.growerCode,
+      image:lot.image,images:lot.images,status:'awaiting',offerPrice:check.price,quantityKg:check.quantityKg,unit,updatedAt:'Sending',expiresAtMs,submissionStatus:'pending'};
+    setBids(prev=>[newBid,...prev]);void flushToGrowerBridge();
+    setBidTargetLot(null);setSelectedLot(null);setBidFilter('Active');setActiveTab('bids');
   }
 
-  function handleAcceptCounteroffer(bid: BuyerBid) {
-    if (!canTransitionBuyerStatus(bid.status, 'accepted', bid.expiresAtMs) || isBidExpired(bid.expiresAtMs)) {
-      pushNotification('expired', 'Cannot Accept Bid', `${bid.title} is no longer active.`);
-      setCounterTargetBid(null);
-      return;
+  async function requestBidAction(bid:BuyerBid, action:'accept'|'decline'|'withdraw'){
+    if(bid.pendingAction||pendingActionIds.current.has(bid.id))return;
+    const to=action==='accept'?'accepted':action==='decline'?'declined':'withdrawn';
+    if(!canTransitionBuyerStatus(bid.status,to,bid.expiresAtMs)||isBidExpired(bid.expiresAtMs)){
+      pushNotification('expired','Offer no longer active',bid.title);return;
     }
-    const acceptedPrice = bid.counterPrice ?? bid.offerPrice;
-    const updated: BuyerBid = {
-      ...bid,
-      status: 'accepted',
-      offerPrice: acceptedPrice,
-      counterPrice: undefined,
-      updatedAt: 'Just now',
-    };
-    setBids((prev) => prev.map((item) => (item.id === bid.id ? updated : item)));
-    void queueBuyerBidAction({ id: bid.id, action: 'accept' }).then(() => flushToGrowerBridge());
-    pushNotification(
-      'accepted',
-      'Deal Accepted',
-      `${bid.title} · ${formatWeight(bid.quantityKg)} @ ${formatPricePerKg(acceptedPrice)}`
-    );
-    setVoucherUsed(true);
-    void saveVoucherUsed(true);
-    if (journey.reward === 'available') {
-      dispatch({ type: 'redeem' });
-    }
-    setCounterTargetBid(null);
-    setSelectedDeal(updated);
+    if(!bid.bridgeListingId){pushNotification('rejected','Seller connection unavailable','This sample offer cannot be confirmed by a Grower.');return;}
+    pendingActionIds.current.add(bid.id);
+    const requestId=`action-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+    const saved=await queueBuyerBidAction({id:bid.id,requestId,action,unit:bid.unit??'kg',quantity:bid.quantityKg,expectedRate:bid.counterPrice??bid.offerPrice});
+    if(!saved){pendingActionIds.current.delete(bid.id);pushNotification('rejected','Action not sent','Try again; your offer is unchanged.');return;}
+    setBids(prev=>prev.map(b=>b.id===bid.id?{...b,pendingAction:{id:requestId,action},updatedAt:'Confirmation pending'}:b));
+    void flushToGrowerBridge();
+    setCounterTargetBid(null);setWithdrawTargetBid(null);
   }
+  const handleAcceptCounteroffer=(bid:BuyerBid)=>void requestBidAction(bid,'accept');
+  const handleDeclineCounteroffer=(bid:BuyerBid)=>void requestBidAction(bid,'decline');
+  const handleConfirmWithdraw=(bid:BuyerBid)=>void requestBidAction(bid,'withdraw');
 
-  function handleDeclineCounteroffer(bid: BuyerBid) {
-    if (!canTransitionBuyerStatus(bid.status, 'declined', bid.expiresAtMs)) return;
-    setBids((prev) =>
-      prev.map((item) =>
-        item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Just now' } : item
-      )
-    );
-    void queueBuyerBidAction({ id: bid.id, action: 'decline' }).then(() => flushToGrowerBridge());
-    pushNotification(
-      'rejected',
-      'Counteroffer Declined',
-      `${bid.title} · ${formatWeight(bid.quantityKg)}`
-    );
-    setCounterTargetBid(null);
-  }
-
-  function handleConfirmWithdraw(bid: BuyerBid) {
-    if (!canTransitionBuyerStatus(bid.status, 'withdrawn', bid.expiresAtMs)) return;
-    setBids((prev) =>
-      prev.map((item) =>
-        item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Withdrawn' } : item
-      )
-    );
-    void queueBuyerBidAction({ id: bid.id, action: 'withdraw' }).then(() => flushToGrowerBridge());
-    pushNotification(
-      'withdrawn',
-      'Bid Withdrawn',
-      `${bid.title} · ${formatWeight(bid.quantityKg)}`
-    );
-    setWithdrawTargetBid(null);
+  function contactUnlocked(bid:BuyerBid){return bid.historicalDemoContact===true||journey.rewardUnlockedBidId===bid.id;}
+  function unlockSellerContact(bid:BuyerBid){
+    if(!canUnlockConfirmedContact(bid)){pushNotification('rejected','Seller contact unavailable','The deal or contact has not been confirmed.');return;}
+    if(journey.reward==='available'&&journey.businessVerified&&journey.aadhaarIdentityConfirmed){
+      dispatch({type:'confirmedContactUnlock',bidId:bid.id});
+    }else setBillingOpen(true);
   }
 
   const liveSeries = WEEKLY_BUYER_SERIES.map((pt, idx) =>
@@ -813,8 +626,8 @@ export default function Marketplace() {
       ? {
           ...pt,
           bids: Math.max(pt.bids, activeBids.length),
-          spend: Math.max(pt.spend, acceptedDeals[0] ? acceptedDeals[0].offerPrice * acceptedDeals[0].quantityKg : pt.spend),
-          kg: Math.max(pt.kg, acceptedDeals[0]?.quantityKg ?? pt.kg),
+          spend: Math.max(pt.spend, acceptedDeals[0] ? agreedRate(acceptedDeals[0]) * acceptedDeals[0].quantityKg : pt.spend),
+          kg: Math.max(pt.kg, (acceptedDeals[0]?.unit??'kg')==='kg'?(acceptedDeals[0]?.quantityKg??pt.kg):pt.kg),
         }
       : pt
   );
@@ -865,7 +678,6 @@ export default function Marketplace() {
             <View style={styles.profileContent}>
               <ProfileExperience
                 openAccountOnEntry={false}
-                showVoucher
                 fixture={benefits}
                 onVerify={() => {
                   setShowProfile(false);
@@ -895,7 +707,7 @@ export default function Marketplace() {
                 <View style={styles.narrowContainer}>
                   <View style={styles.unlockedBanner}>
                     <Text style={styles.unlockedBannerText}>
-                      Offer accepted · Contact unlocked (arrange payment & pickup directly)
+                      Offer accepted · Arrange payment & pickup directly
                     </Text>
                   </View>
 
@@ -926,32 +738,36 @@ export default function Marketplace() {
                       <View style={styles.dealHighlightBox}>
                         <Text style={styles.dealHighlightLabel}>Agreed Rate</Text>
                         <Text style={styles.dealHighlightValuePrimary}>
-                          {formatPricePerKg(selectedDeal.offerPrice, selectedDeal.unit ?? 'kg')}
+                          {formatPricePerKg(agreedRate(selectedDeal),selectedDeal.unit)}
                         </Text>
                       </View>
                     </View>
                     <View style={styles.dealHighlightBox}>
                       <Text style={styles.dealHighlightLabel}>Total Deal Value</Text>
                       <Text style={styles.dealTotalBigValue}>
-                        {formatCurrency(selectedDeal.offerPrice * selectedDeal.quantityKg)}
+                        {formatCurrency(agreedRate(selectedDeal) * selectedDeal.quantityKg)}
                       </Text>
                     </View>
                   </View>
 
                   <View style={styles.card}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.cardSectionTitle}>Unlocked Seller</Text>
+                      <Text style={styles.cardSectionTitle}>{contactUnlocked(selectedDeal)?'Seller contact':'Seller contact locked'}</Text>
                       <View style={[styles.badge, { backgroundColor: harvestTheme.softMint }]}>
                         <Text style={[styles.badgeText, { color: harvestTheme.onSoftMint }]}>
-                          Verified
+                          Confirmed deal
                         </Text>
                       </View>
                     </View>
                     <View style={styles.divider} />
                     <Text style={styles.sellerName}>
-                      {selectedDeal.sellerContact?.name || selectedDeal.growerCode}
+                      {contactUnlocked(selectedDeal)?selectedDeal.sellerContact?.name||selectedDeal.growerCode:selectedDeal.growerCode}
                     </Text>
-                    {selectedDeal.sellerContact?.address ? (
+                    {!contactUnlocked(selectedDeal)&&<View style={{gap:8}}>
+                      <Text style={styles.compactMeta}>Contact is available only after confirmed acceptance. Payment and pickup are arranged directly with the seller; no trade payment is collected here.</Text>
+                      {canUnlockConfirmedContact(selectedDeal)?<Pressable testID="unlock-confirmed-seller-contact" style={styles.primaryCta} onPress={()=>unlockSellerContact(selectedDeal)}><Text style={styles.primaryCtaText}>{journey.reward==='available'?'Unlock with 1 free contact voucher':'View plans & wallet'}</Text></Pressable>:<Text style={styles.compactMeta}>Seller contact has not been confirmed.</Text>}
+                    </View>}
+                    {contactUnlocked(selectedDeal) && selectedDeal.sellerContact?.address ? (
                       <Pressable
                         testID="deal-open-maps"
                         accessibilityRole="button"
@@ -974,7 +790,7 @@ export default function Marketplace() {
                         {selectedDeal.location || 'Address shared after seller confirmation'}
                       </Text>
                     )}
-                    {selectedDeal.sellerContact?.phone ? (
+                    {contactUnlocked(selectedDeal) && selectedDeal.sellerContact?.phone ? (
                       <Pressable
                         testID="deal-call-phone"
                         accessibilityRole="button"
@@ -987,13 +803,13 @@ export default function Marketplace() {
                         <Text style={styles.phoneText}>{selectedDeal.sellerContact.phone}</Text>
                       </Pressable>
                     ) : (
-                      <Text style={styles.mutedLine}>Phone unavailable</Text>
+                      <Text style={styles.mutedLine}>{contactUnlocked(selectedDeal)?'Phone unavailable':'Phone hidden until contact unlock'}</Text>
                     )}
                   </View>
                 </View>
               </ScrollView>
 
-              {selectedDeal.sellerContact?.phone && (
+              {contactUnlocked(selectedDeal) && selectedDeal.sellerContact?.phone && (
                 <View style={styles.stickyBar}>
                   <View style={styles.stickyInner}>
                     <Pressable
@@ -1103,7 +919,7 @@ export default function Marketplace() {
                       </View>
                     </View>
                     <Text style={styles.privacyNote}>
-                      Identity protected until bid acceptance
+                      Seller contact is shown only after confirmed acceptance and an approved contact unlock.
                     </Text>
                   </View>
                 </View>
@@ -1524,16 +1340,16 @@ export default function Marketplace() {
                                   </Text>
                                   <View style={styles.recentDealMetricsRow}>
                                     <Text style={styles.recentDealBigStat}>
-                                      {formatWeight(deal.quantityKg)}
+                                      {formatWeight(deal.quantityKg, deal.unit)}
                                     </Text>
                                     <Text style={styles.recentDealBigRate}>
-                                      {formatPricePerKg(deal.offerPrice)}
+                                      {formatPricePerKg(agreedRate(deal), deal.unit)}
                                     </Text>
                                   </View>
                                   <View style={styles.rowBetween}>
                                     <Text style={styles.metricLabel}>Total Value</Text>
                                     <Text style={styles.recentDealTotalValue}>
-                                      {formatCurrency(deal.offerPrice * deal.quantityKg)}
+                                      {formatCurrency(agreedRate(deal) * deal.quantityKg)}
                                     </Text>
                                   </View>
                                 </View>
@@ -1659,7 +1475,7 @@ export default function Marketplace() {
 
                       {/* Compact Curved Pill Filter Tabs */}
                       <View style={styles.filterTabRow}>
-                        {(['All', 'Active', 'Accepted', 'Withdrawn'] as BidFilterTab[]).map((tab) => {
+                        {(['All', 'Active', 'Accepted', 'Withdrawn', 'Closed'] as BidFilterTab[]).map((tab) => {
                           const active = bidFilter === tab;
                           return (
                             <Pressable
@@ -1694,7 +1510,7 @@ export default function Marketplace() {
                         <View style={styles.feedGrid}>
                           {visibleBids.map((bid) => {
                             const badge = getBadgeProps(bid);
-                            const effectivePrice = bid.counterPrice ?? bid.offerPrice;
+                            const effectivePrice=agreedRate(bid);
                             const total = effectivePrice * bid.quantityKg;
                             const isActiveBid =
                               bid.status === 'counteroffer' ||
@@ -1722,7 +1538,7 @@ export default function Marketplace() {
                                     {bid.title}
                                   </Text>
                                   <Text style={styles.compactMeta} numberOfLines={1}>
-                                    {bid.status === 'accepted'
+                                    {bid.status === 'accepted' && contactUnlocked(bid)
                                       ? bid.sellerContact?.name || bid.growerCode
                                       : bid.growerCode}
                                   </Text>
@@ -1752,7 +1568,7 @@ export default function Marketplace() {
                                     <View style={styles.rowBetween}>
                                       <Text style={styles.metricLabel}>Rate</Text>
                                       <Text style={styles.metricValuePrimary}>
-                                        {formatPricePerKg(bid.offerPrice, bid.unit ?? 'kg')}
+                                        {formatPricePerKg(agreedRate(bid),bid.unit)}
                                       </Text>
                                     </View>
                                     <View style={styles.rowBetween}>
@@ -1772,7 +1588,7 @@ export default function Marketplace() {
 
                                   {(isActiveBid || bid.status === 'accepted') && (
                                     <View style={styles.compactActionStack}>
-                                      {bid.status === 'counteroffer' && (
+                                      {bid.status === 'counteroffer' && !bid.pendingAction && (
                                         <Pressable
                                           style={styles.smallPrimaryBtn}
                                           onPress={(e) => {
@@ -1783,7 +1599,7 @@ export default function Marketplace() {
                                           <Text style={styles.smallPrimaryBtnText}>Review</Text>
                                         </Pressable>
                                       )}
-                                      {isActiveBid && (
+                                      {isActiveBid && !bid.pendingAction && (
                                         <Pressable
                                           style={styles.smallSecondaryBtn}
                                           onPress={(e) => {
@@ -1939,7 +1755,7 @@ export default function Marketplace() {
       >
         {selectedBidDetail && (() => {
           const detailBadge = getBadgeProps(selectedBidDetail);
-          const effectiveRate = selectedBidDetail.counterPrice ?? selectedBidDetail.offerPrice;
+          const effectiveRate=agreedRate(selectedBidDetail);
           const detailTotal = effectiveRate * selectedBidDetail.quantityKg;
           const isDetailActive =
             selectedBidDetail.status === 'counteroffer' ||
@@ -1948,7 +1764,7 @@ export default function Marketplace() {
           const detailCountdown = isDetailActive
             ? formatCountdown(selectedBidDetail.expiresAtMs, nowMs)
             : null;
-          const ranking = getTopBidRanking(selectedBidDetail);
+
           return (
             <Pressable
               style={styles.gateBackdrop}
@@ -1964,7 +1780,7 @@ export default function Marketplace() {
                       {selectedBidDetail.title}
                     </Text>
                     <Text style={styles.compactMeta}>
-                      {selectedBidDetail.status === 'accepted'
+                      {selectedBidDetail.status === 'accepted' && contactUnlocked(selectedBidDetail)
                         ? selectedBidDetail.sellerContact?.name || selectedBidDetail.growerCode
                         : selectedBidDetail.growerCode}
                     </Text>
@@ -1997,13 +1813,13 @@ export default function Marketplace() {
                   <View style={styles.flex1}>
                     <Text style={styles.metricLabel}>Your Rate</Text>
                     <Text style={styles.metricValuePrimary}>
-                      {formatPricePerKg(selectedBidDetail.offerPrice)}
+                      {formatPricePerKg(agreedRate(selectedBidDetail), selectedBidDetail.unit)}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
                     <Text style={styles.metricLabel}>Qty</Text>
                     <Text style={styles.metricValueDark}>
-                      {formatWeight(selectedBidDetail.quantityKg)}
+                      {formatWeight(selectedBidDetail.quantityKg, selectedBidDetail.unit)}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
@@ -2014,49 +1830,10 @@ export default function Marketplace() {
                   </View>
                 </View>
 
-                {/* Top 1-2-3 Bid Ranking */}
-                <View style={styles.rankSection}>
-                  <Text style={styles.rankHeading}>Top Bids Ranking</Text>
-                  {ranking.map((entry) => (
-                    <View
-                      key={`${entry.rank}-${entry.bidder}`}
-                      style={[
-                        styles.rankRow,
-                        entry.isYou && styles.rankRowYou,
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.rankBadge,
-                          entry.rank === 1 ? styles.rankBadgeTop : styles.rankBadgeOther,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.rankBadgeText,
-                            entry.rank === 1
-                              ? styles.rankBadgeTextTop
-                              : styles.rankBadgeTextOther,
-                          ]}
-                        >
-                          #{entry.rank}
-                        </Text>
-                      </View>
-                      <View style={styles.flex1}>
-                        <Text style={styles.rankBidderName}>
-                          {entry.bidder}
-                          {entry.rank === 1 ? ' · Top Bid' : ''}
-                        </Text>
-                        <Text style={styles.compactMeta}>{formatWeight(entry.qtyKg)}</Text>
-                      </View>
-                      <Text style={styles.rankRateText}>{formatPricePerKg(entry.rate)}</Text>
-                    </View>
-                  ))}
-                </View>
-
+                <Text style={styles.compactMeta}>Private negotiation · {selectedBidDetail.status==='accepted'?'Rate and quantity confirmed. Contact access is separate.':selectedBidDetail.pendingAction?'Waiting for Grower confirmation.':selectedBidDetail.status==='counteroffer'?'Your response is needed.':'Waiting for the Grower.'}</Text>
                 {/* Actions */}
                 <View style={styles.bidDetailActions}>
-                  {selectedBidDetail.status === 'counteroffer' && (
+                  {selectedBidDetail.status === 'counteroffer' && !selectedBidDetail.pendingAction && (
                     <Pressable
                       style={[styles.primaryCta, styles.flex1]}
                       onPress={() => {
@@ -2066,11 +1843,11 @@ export default function Marketplace() {
                       }}
                     >
                       <Text style={styles.primaryCtaText}>
-                        Accept {formatPricePerKg(effectiveRate)}
+                        Accept {formatPricePerKg(effectiveRate,selectedBidDetail.unit)}
                       </Text>
                     </Pressable>
                   )}
-                  {isDetailActive && (
+                  {isDetailActive && !selectedBidDetail.pendingAction && (
                     <Pressable
                       style={[styles.secondaryCta, styles.flex1]}
                       onPress={() => {
@@ -2208,15 +1985,15 @@ export default function Marketplace() {
         </Pressable>
       </Modal>
 
-      {/* Gift Box Animation on OTP Verification */}
+      {/* Post-login gift after both verifications */}
       <FirstBidReward
-        visible={journey.showReward}
+        visible={rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && journey.showReward}
         locale={locale}
         onDismiss={dismissReward}
         profileTarget={profileTarget}
       />
 
-      {Platform.OS === 'web' &&
+      {Platform.OS === 'web' && rewardRouteFocused &&
         createElement('iframe', {
           ref: bridgeIframeRef,
           src: GROWER_URL,

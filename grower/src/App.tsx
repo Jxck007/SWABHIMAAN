@@ -29,24 +29,13 @@ export default function App() {
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [freeBidUsed, setFreeBidUsed] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem('agriconnect_free_bid_used_v1') === '1';
-    } catch {
-      return false;
-    }
+  const [unlockedBidId, setUnlockedBidId] = useState<string | null>(() => {
+    try { return window.localStorage.getItem('agriconnect_sample_contact_unlock_v2'); } catch { return null; }
   });
+  const freeBidUsed = !!unlockedBidId;
   const [subscribed] = useState(false);
   const [subscribePromptOpen, setSubscribePromptOpen] = useState(false);
-
-  const markFreeBidUsed = useCallback(() => {
-    setFreeBidUsed(true);
-    try {
-      window.localStorage.setItem('agriconnect_free_bid_used_v1', '1');
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+  const [requestedAccept, setRequestedAccept] = useState<string | null>(null);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -69,6 +58,24 @@ export default function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!requestedAccept) return;
+    const confirmed = store.state.bids.find(b=>b.id===requestedAccept);
+    const order = store.state.orders.find(o=>o.bidId===requestedAccept);
+    showToast(confirmed?.status==='accepted' && order ? 'Deal confirmed' : 'Unable to confirm — check stock or expiry');
+    setRequestedAccept(null);
+  }, [requestedAccept, store.state.bids, store.state.orders, showToast]);
+
+  const unlockContact = (bid:BidRecord) => {
+    const confirmed=store.state.bids.find(b=>b.id===bid.id);
+    if(store.state.role!=='buyer'||confirmed?.status!=='accepted'||!confirmed.acceptedAtMs||
+       !confirmed.sellerPhone||!store.state.orders.some(o=>o.bidId===bid.id&&o.unit===confirmed.unit&&
+       o.confirmedQtyKg===confirmed.requestedQtyKg&&o.acceptedPricePerKg===confirmed.acceptedPricePerKg)) return;
+    if(unlockedBidId && unlockedBidId!==bid.id){setSubscribePromptOpen(true);return;}
+    try {window.localStorage.setItem('agriconnect_sample_contact_unlock_v2',bid.id);} catch { /* in-memory sample only */ }
+    setUnlockedBidId(bid.id);
+  };
 
   // Scroll to top when switching views
   useEffect(() => {
@@ -170,17 +177,9 @@ export default function App() {
                 listings={store.ownListings}
                 onClearListingFilter={() => setBidListingFilter(null)}
                 onRequestAccept={(bid) => {
-                  if (freeBidUsed && !subscribed) {
-                    setSubscribePromptOpen(true);
-                    return;
-                  }
                   setAcceptDialogBid(bid);
                 }}
                 onRequestCounter={(bid) => {
-                  if (freeBidUsed && !subscribed) {
-                    setSubscribePromptOpen(true);
-                    return;
-                  }
                   setCounterofferBid(bid);
                 }}
                 onRequestReject={(bid) => setRejectDialogBid(bid)}
@@ -210,21 +209,18 @@ export default function App() {
               <BuyerMarketplaceView
                 listings={store.marketplaceListings}
                 onPlaceBid={(listingId, qty, rate) => {
-                  if (freeBidUsed && !subscribed) {
-                    setSubscribePromptOpen(true);
-                    return;
-                  }
                   const placed = store.placeBuyerBid({
                     listingId,
                     requestedQtyKg: qty,
                     offeredPricePerKg: rate,
                   });
                   if (placed) {
-                    markFreeBidUsed();
                     showToast(`Bid #${placed.bidCode} submitted`);
                     setBuyerTab('my-bids');
+                    return true;
                   } else {
                     showToast('Unable to place bid — check stock and rate');
+                    return false;
                   }
                 }}
               />
@@ -234,6 +230,8 @@ export default function App() {
               <BuyerBidsView
                 bids={store.buyerPlacedBids}
                 onAcceptCounter={(bid) => setAcceptDialogBid(bid)}
+                unlockedBidId={unlockedBidId}
+                onUnlockContact={unlockContact}
                 onBrowseMarket={() => setBuyerTab('marketplace')}
                 onShowToast={showToast}
               />
@@ -313,13 +311,8 @@ export default function App() {
         role={store.state.role}
         onClose={() => setAcceptDialogBid(null)}
         onConfirm={(bidId) => {
-          const order = store.acceptBid(bidId);
-          if (order) {
-            markFreeBidUsed();
-            showToast('Deal accepted — contact unlocked');
-          } else {
-            showToast('Unable to accept bid — lot stock or expiry changed');
-          }
+          setRequestedAccept(bidId);
+          store.acceptBid(bidId);
         }}
       />
 

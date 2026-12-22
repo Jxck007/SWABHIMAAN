@@ -9,13 +9,17 @@ export type Journey = {
   accountName?: string;
   step: 'browse' | 'business';
   businessVerified: boolean;
+  registrationRewardEligible?: boolean;
   registrationRewardGranted?: boolean;
+  marketEntered?: boolean;
+  aadhaarIdentityConfirmed?: boolean;
   verificationFromProfile?: boolean;
   reward: 'none' | 'available' | 'used';
   showReward: boolean;
   rewardUnread: boolean;
   bids: Partial<Record<LotId, Bid>>;
   unlockedLot: LotId | null;
+  rewardUnlockedBidId?: string;
   subscriptionContacts?: Partial<Record<LotId, true>>;
   subscribed?: boolean;
 };
@@ -28,11 +32,14 @@ export type JourneyAction =
   | { type: 'beginProfileVerification' }
   | { type: 'cancel' }
   | { type: 'businessVerified'; profile: SavedBusiness }
-  | { type: 'registrationReward' }
+  | { type: 'registrationRewardEligible' }
+  | { type: 'marketEntered' }
+  | { type: 'aadhaarIdentityVerification'; confirmed: boolean }
   | { type: 'dismissReward' }
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
   | { type: 'redeem' }
+  | { type:'confirmedContactUnlock'; bidId:string }
   | { type: 'subscriptionContact' }
   | { type: 'subscribe' };
 
@@ -41,6 +48,12 @@ export const initialJourney: Journey = {
   bids: {}, lot: null, unlockedLot: null,
 };
 const isValidBid = (amount: number) => Number.isSafeInteger(amount) && amount >= 1 && amount <= 999999;
+// The voucher is awarded only once in an authenticated journey after both checks.
+function grantRegistrationReward(state: Journey): Journey {
+  if (!state.marketEntered || !state.registrationRewardEligible || state.registrationRewardGranted ||
+      !state.aadhaarIdentityConfirmed || !state.businessVerified || state.step !== 'browse') return state;
+  return { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true };
+}
 export function updateJourney(state: Journey, action: JourneyAction): Journey {
   switch (action.type) {
     case 'saveBusiness': {
@@ -61,19 +74,24 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false };
     case 'businessVerified': {
       if (state.step !== 'business' || !action.profile || state.businessVerified) return state;
-      return {...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true};
+      return grantRegistrationReward({...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true});
     }
-    case 'registrationReward': return state.registrationRewardGranted ? state :
-      { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true };
+    case 'registrationRewardEligible': return grantRegistrationReward({...state, registrationRewardEligible: true });
+    case 'marketEntered': return state.marketEntered ? state : grantRegistrationReward({...state, marketEntered: true });
+    case 'aadhaarIdentityVerification': return state.marketEntered
+      ? grantRegistrationReward({...state,aadhaarIdentityConfirmed:action.confirmed,showReward:action.confirmed&&state.showReward}) : state;
     case 'dismissReward': return { ...state, showReward: false };
     case 'readReward': return state.rewardUnread ? { ...state, rewardUnread: false } : state;
     case 'bid': return state.businessVerified && state.step === 'browse' && !state.showReward && state.lot && !state.bids[state.lot]
         && isValidBid(action.amount) ? { ...state, bids: { ...state.bids, [state.lot]: { lot: state.lot, amount: action.amount } } } : state;
     case 'subscriptionContact': return state.businessVerified && !state.showReward && state.lot && state.bids[state.lot]
       ? { ...state, subscriptionContacts: { ...state.subscriptionContacts, [state.lot]: true } } : state;
-    case 'redeem': return state.reward === 'available' && state.businessVerified &&
-      state.lot && state.bids[state.lot]
-      ? { ...state, reward: 'used', rewardUnread: false, unlockedLot: state.lot } : state;
+    case 'confirmedContactUnlock': return state.marketEntered && state.businessVerified && state.aadhaarIdentityConfirmed &&
+      state.reward==='available' && !state.rewardUnlockedBidId && action.bidId.trim()
+      ? {...state,reward:'used',rewardUnread:false,rewardUnlockedBidId:action.bidId}
+      : state;
+    // Legacy callers cannot redeem merely by placing an offer.
+    case 'redeem': return state;
     case 'subscribe': return { ...state, subscribed: true };
     default: return state;
   }

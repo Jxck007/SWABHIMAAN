@@ -2,7 +2,7 @@ import type { BidStatus } from '../types';
 
 export const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
-const TERMINAL_STATUSES = new Set<BidStatus>(['accepted', 'rejected', 'expired']);
+const TERMINAL_STATUSES = new Set<BidStatus>(['accepted', 'rejected', 'withdrawn', 'expired']);
 
 export function isTerminalBidStatus(status: BidStatus): boolean {
   return TERMINAL_STATUSES.has(status);
@@ -21,14 +21,14 @@ export function canTransitionBidStatus(
   if (isTerminalBidStatus(from)) {
     return false;
   }
-  if (to === 'accepted' && isBidExpired(expiresAtMs, nowMs)) {
+  if (to !== 'expired' && isBidExpired(expiresAtMs, nowMs)) {
     return false;
   }
   if (from === 'pending') {
-    return to === 'countered' || to === 'accepted' || to === 'rejected' || to === 'expired';
+    return to === 'countered' || to === 'accepted' || to === 'rejected' || to === 'withdrawn' || to === 'expired';
   }
   if (from === 'countered') {
-    return to === 'accepted' || to === 'rejected' || to === 'expired';
+    return to === 'countered' || to === 'accepted' || to === 'rejected' || to === 'withdrawn' || to === 'expired';
   }
   return false;
 }

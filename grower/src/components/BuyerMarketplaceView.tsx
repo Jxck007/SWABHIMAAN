@@ -23,7 +23,7 @@ import { ProduceImage } from './ProduceImage';
 
 interface BuyerMarketplaceViewProps {
   listings: ProduceListing[];
-  onPlaceBid: (listingId: string, requestedQtyKg: number, offeredPricePerKg: number) => void;
+  onPlaceBid: (listingId: string, requestedQtyKg: number, offeredPricePerKg: number) => boolean;
 }
 
 export function BuyerMarketplaceView({
@@ -126,7 +126,7 @@ export function BuyerMarketplaceView({
                 <p className="flex items-center gap-1 text-[12px] text-outline mt-1">
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
-                    Grower #{item.lotCode} · Verified Grower
+                    Grower #{item.lotCode}
                   </span>
                 </p>
               </div>
@@ -321,8 +321,7 @@ export function BuyerMarketplaceView({
               <button
                 type="button"
                 onClick={() => {
-                  onPlaceBid(selectedListing.id, qty, rate);
-                  setSelectedListing(null);
+                  if(onPlaceBid(selectedListing.id, qty, rate)) setSelectedListing(null);
                 }}
                 className="flex-[1.4] h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
               >
@@ -339,6 +338,8 @@ export function BuyerMarketplaceView({
 interface BuyerBidsViewProps {
   bids: BidRecord[];
   onAcceptCounter: (bid: BidRecord) => void;
+  unlockedBidId: string|null;
+  onUnlockContact: (bid:BidRecord)=>void;
   onBrowseMarket: () => void;
   onShowToast?: (message: string) => void;
 }
@@ -346,6 +347,8 @@ interface BuyerBidsViewProps {
 export function BuyerBidsView({
   bids,
   onAcceptCounter,
+  unlockedBidId,
+  onUnlockContact,
   onBrowseMarket,
   onShowToast,
 }: BuyerBidsViewProps) {
@@ -388,7 +391,9 @@ export function BuyerBidsView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           {bids.map((bid) => {
             const activeRate =
-              bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
+              bid.status === 'accepted' && typeof bid.acceptedPricePerKg === 'number'
+                ? bid.acceptedPricePerKg
+                : bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
                 ? bid.counterPricePerKg
                 : bid.offeredPricePerKg;
             return (
@@ -403,9 +408,9 @@ export function BuyerBidsView({
                         {bid.produceName} · {bid.grade}
                       </h2>
                       <p className="text-[12px] text-on-surface-variant mt-0.5">
-                        {bid.status === 'accepted'
+                        {bid.status === 'accepted' && unlockedBidId===bid.id
                           ? `${bid.sellerName} · ${bid.sellerLocation}`
-                          : `Verified Grower #${bid.bidCode.replace(/^BID-/i, '')} · Identity hidden until accepted`}
+                          : `Grower #${bid.bidCode.replace(/^BID-/i, '')} · Contact hidden`}
                       </p>
                     </div>
                     <span
@@ -446,7 +451,13 @@ export function BuyerBidsView({
                   )}
                 </div>
 
-                {bid.status === 'accepted' && (
+                {bid.status === 'accepted' && unlockedBidId!==bid.id && (
+                  <div className="p-4 border-t border-surface-container-high space-y-2">
+                    <p className="text-[13px] text-on-surface-variant">Confirmed terms. Use your free contact unlock to see seller details. Payment and pickup are arranged directly.</p>
+                    <button type="button" disabled={!bid.acceptedAtMs||!bid.sellerPhone} onClick={()=>onUnlockContact(bid)} className="w-full h-11 rounded-xl bg-primary-container text-on-primary font-semibold disabled:opacity-40">Unlock seller contact</button>
+                  </div>
+                )}
+                {bid.status === 'accepted' && unlockedBidId===bid.id && (
                   <div className="bg-surface-container-low/75 border-t border-surface-container-high p-4 space-y-2.5">
                     <div className="flex items-center gap-1.5 text-primary text-[12px] font-bold">
                       <LockOpen className="w-4 h-4" />

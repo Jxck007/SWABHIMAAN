@@ -39,8 +39,8 @@ function Row({label, subtitle, detail, onPress, chosen, testID, locale}: {label:
   </Pressable>;
 }
 
-export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,showVoucher=false}: {
-  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;showVoucher?:boolean;
+export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false}: {
+  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;
 }) {
   const router=useRouter();
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
@@ -138,7 +138,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         : account ? <BenefitCard locale={locale} account={account}/>
         : info(c.working)}
     </View>}
-    {(journey.reward!=='none'||showVoucher)&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
+    {(journey.reward!=='none')&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
     <View style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]} testID="profile-manage">
         {header(labels.manage)}
@@ -185,7 +185,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         :{state:'notEnabled'}}/>}
     {panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
-      onVerify={onVerify} restoreFocus={accountFocus.current}/>}
+      onVerify={onVerify} identityConfirmed={journey.aadhaarIdentityConfirmed===true}
+      onVerifyIdentity={()=>{setPanel(null);router.push('/setup/aadhaar');}} restoreFocus={accountFocus.current}/>}
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
       onSelectLanguage={value=>{setLocale(value);close();}} onSelectMode={value=>{setRole(value);close();}}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}

@@ -65,12 +65,12 @@ export function getMinimumLotQuantity(availableKg: number, step = 50): number {
   return availableKg < step ? Math.floor(availableKg) : step;
 }
 
-export function validateWholeRupeeRate(raw: string):
+export function validateWholeRupeeRate(raw: string, unit: 'kg'|'box'='kg'):
   | { ok: true; value: number }
   | { ok: false; error: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Enter an offer rate in ₹/kg.' };
+    return { ok: false, error: `Enter an offer rate in ₹/${unit}.` };
   }
   if (trimmed.includes('.')) {
     return { ok: false, error: 'Enter a whole ₹ amount (decimals are not supported).' };
@@ -90,6 +90,7 @@ export function validateBidSubmission(input: {
   quantityRaw: string;
   rateRaw: string;
   step?: number;
+  unit?: 'kg'|'box';
   isOwnListing?: boolean;
 }):
   | { ok: true; price: number; quantityKg: number }
@@ -100,22 +101,25 @@ export function validateBidSubmission(input: {
   if (!Number.isFinite(input.availableKg) || input.availableKg <= 0) {
     return { ok: false, error: 'This lot is currently out of stock.' };
   }
-  const rateCheck = validateWholeRupeeRate(input.rateRaw);
+  const unit=input.unit??'kg';
+  const rateCheck = validateWholeRupeeRate(input.rateRaw,unit);
   if (!rateCheck.ok) {
     return rateCheck;
   }
   const qtyTrimmed = input.quantityRaw.trim();
   if (!qtyTrimmed || !/^[0-9]+$/.test(qtyTrimmed)) {
-    return { ok: false, error: 'Enter a whole number quantity in Kg.' };
+    return { ok: false, error: `Enter a whole number quantity in ${unit}.` };
   }
   const quantityKg = Number(qtyTrimmed);
-  const step = input.step ?? 50;
+  const step = unit==='box'?5:(input.step??50);
   const minQty = getMinimumLotQuantity(input.availableKg, step);
   if (!Number.isSafeInteger(quantityKg) || quantityKg < minQty) {
-    return { ok: false, error: `Minimum bid quantity is ${minQty} Kg.` };
+    return { ok: false, error: `Minimum bid quantity is ${minQty} ${unit}.` };
   }
   if (quantityKg > input.availableKg) {
-    return { ok: false, error: `Quantity cannot exceed available stock (${input.availableKg} Kg).` };
+    return { ok: false, error: `Quantity cannot exceed available stock (${input.availableKg} ${unit}).` };
   }
+  if(quantityKg!==input.availableKg && quantityKg%step!==0) return {ok:false,error:`Use ${step} ${unit} increments, or the full available stock.`};
+  if(!Number.isSafeInteger(quantityKg*rateCheck.value))return {ok:false,error:'Offer total is too large.'};
   return { ok: true, price: rateCheck.value, quantityKg };
 }

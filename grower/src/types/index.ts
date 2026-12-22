@@ -4,7 +4,7 @@ export type SellerTab = 'dashboard' | 'stock' | 'bids' | 'account';
 export type BuyerTab = 'marketplace' | 'my-bids' | 'account';
 
 export type ListingStatus = 'active' | 'paused';
-export type BidStatus = 'pending' | 'countered' | 'accepted' | 'rejected' | 'expired';
+export type BidStatus = 'pending' | 'countered' | 'accepted' | 'rejected' | 'withdrawn' | 'expired';
 export type OrderStatus = 'active' | 'completed';
 
 export interface AppNotification {
@@ -65,6 +65,8 @@ export interface BidRecord {
   offeredPricePerKg: number;
   listedPricePerKg: number;
   counterPricePerKg?: number;
+  acceptedPricePerKg?: number;
+  acceptedAtMs?: number;
   status: BidStatus;
   rejectionReason?: string;
   originRole: 'incoming' | 'buyer-placed';

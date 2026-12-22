@@ -24,11 +24,10 @@ export function AcceptBidDialog({
   const totalValue = finalPrice * bid.requestedQtyKg;
   const counterpartyName =
     role === 'buyer'
-      ? bid.sellerName
+      ? `Grower #${bid.bidCode.replace(/^BID-/i, '')}`
       : bid.status === 'accepted'
         ? bid.buyerName
-        : `Verified Buyer #${bid.bidCode.replace(/^BID-/i, '')}`;
-  const unlockTarget = role === 'buyer' ? 'seller contact' : 'buyer contact';
+        : `Buyer #${bid.bidCode.replace(/^BID-/i, '')}`;
 
   return (
     <div
@@ -76,7 +75,7 @@ export function AcceptBidDialog({
         <div className="flex items-start gap-2.5 px-1">
           <LockOpen className="w-4 h-4 text-primary mt-0.5 shrink-0" />
           <p className="text-[13px] text-on-surface-variant leading-relaxed">
-            Locks the price and unlocks {unlockTarget}.
+            Confirms these terms. Contact access is separate; arrange payment and pickup directly.
           </p>
         </div>
 

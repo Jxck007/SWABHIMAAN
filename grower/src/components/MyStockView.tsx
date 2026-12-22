@@ -20,8 +20,10 @@ export function MyStockView({
   onToggleListInBids,
   onViewBids,
 }: MyStockViewProps) {
-  const totalAvailableKg = listings.reduce((sum, l) => sum + l.availableStockKg, 0);
-  const totalReservedKg = listings.reduce((sum, l) => sum + l.reservedStockKg, 0);
+  const totalAvailableKg = listings.filter(l=>l.unit==='kg').reduce((sum, l) => sum + Math.max(0,l.availableStockKg-l.reservedStockKg), 0);
+  const totalAvailableBoxes=listings.filter(l=>l.unit==='box').reduce((sum,l)=>sum+Math.max(0,l.availableStockKg-l.reservedStockKg),0);
+  const totalReservedBoxes=listings.filter(l=>l.unit==='box').reduce((sum,l)=>sum+l.reservedStockKg,0);
+  const totalReservedKg = listings.filter(l=>l.unit==='kg').reduce((sum, l) => sum + l.reservedStockKg, 0);
   const totalInventoryValue = listings.reduce(
     (sum, l) => sum + l.availableStockKg * l.pricePerUnit,
     0
@@ -36,7 +38,7 @@ export function MyStockView({
             Inventory & Stock
           </h1>
           <p className="text-[12px] text-on-surface-variant mt-0.5">
-            Updates in 50 kg steps · Buyers can bid custom qty (min 50 kg)
+            Quantity is tracked in each listing’s unit.
           </p>
         </div>
         <button
@@ -55,12 +57,14 @@ export function MyStockView({
           <p className="text-[11px] font-semibold text-on-surface-variant">Available Stock</p>
           <p className="font-display text-[17px] sm:text-[20px] font-bold text-on-surface mt-0.5 tabular-nums">
             {formatNumberIN(totalAvailableKg)} kg
+            {totalAvailableBoxes>0 && <span className="block text-[13px]">{formatNumberIN(totalAvailableBoxes)} boxes</span>}
           </p>
         </div>
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
           <p className="text-[11px] font-semibold text-on-surface-variant">Reserved in Bids</p>
           <p className="font-display text-[17px] sm:text-[20px] font-bold text-amber-700 mt-0.5 tabular-nums">
             {formatNumberIN(totalReservedKg)} kg
+            {totalReservedBoxes>0 && <span className="block text-[13px]">{formatNumberIN(totalReservedBoxes)} boxes</span>}
           </p>
         </div>
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">

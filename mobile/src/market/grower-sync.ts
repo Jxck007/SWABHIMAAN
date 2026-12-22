@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const LISTINGS_KEY = 'swabhimaan.grower.listings.v1';
-const BIDS_KEY = 'swabhimaan.grower.pending_bids.v1';
-const BID_ACTIONS_KEY = 'swabhimaan.grower.pending_bid_actions.v1';
-const GROWER_BID_STATUS_KEY = 'swabhimaan.grower.bid_statuses.v1';
-const BUYER_BIDS_KEY = 'swabhimaan.buyer.bids.v1';
+const BIDS_KEY = 'swabhimaan.grower.pending_bids.v2';
+const BID_ACTIONS_KEY = 'swabhimaan.grower.pending_bid_actions.v2';
+const GROWER_BID_STATUS_KEY = 'swabhimaan.grower.bid_statuses.v2';
+const BUYER_BIDS_KEY = 'swabhimaan.buyer.bids.v2';
+const ACTION_RECEIPTS_KEY = 'swabhimaan.buyer.action_receipts.v2';
+const SUBMISSION_REJECTED_KEY = 'swabhimaan.buyer.rejected_submissions.v2';
 const VOUCHER_USED_KEY = 'swabhimaan.voucher.used.v1';
 
 export const GROWER_URL = process.env.EXPO_PUBLIC_GROWER_URL ?? 'http://localhost:3000/';
@@ -20,9 +22,7 @@ export function isTrustedGrowerMessage(
   event: MessageEvent,
   expectedSource?: Window | null
 ): boolean {
-  if (GROWER_ORIGIN && event.origin !== GROWER_ORIGIN) return false;
-  if (expectedSource && event.source !== expectedSource) return false;
-  return true;
+  return !!GROWER_ORIGIN && !!expectedSource && event.origin===GROWER_ORIGIN && event.source===expectedSource;
 }
 
 export interface SyncedGrowerListing {
@@ -34,7 +34,7 @@ export interface SyncedGrowerListing {
   pricePerUnit: number;
   unit: string;
   availableStockKg: number;
-  status: 'active' | 'low_stock' | 'sold_out';
+  status: 'active' | 'paused' | 'low_stock' | 'sold_out';
   imageUrl: string;
   imageUrls?: string[];
   storageNote?: string;
@@ -47,7 +47,14 @@ export interface SyncedGrowerListing {
 
 export interface SyncedGrowerBidStatus {
   id: string;
-  status: 'pending' | 'countered' | 'accepted' | 'rejected' | 'expired';
+  listingId: string;
+  status: 'pending' | 'countered' | 'accepted' | 'rejected' | 'withdrawn' | 'expired';
+  unit: 'kg'|'box';
+  requestedQtyKg: number;
+  offeredPricePerKg: number;
+  acceptedPricePerKg?: number;
+  acceptedAtMs?: number;
+  sellerContact?: {name:string;address:string;phone?:string};
   counterPricePerKg?: number;
   expiresAtMs?: number;
 }
@@ -55,6 +62,7 @@ export interface SyncedGrowerBidStatus {
 export interface SyncedBuyerBid {
   id: string;
   listingId: string;
+  unit: 'kg'|'box';
   offeredPricePerKg: number;
   requestedQtyKg: number;
   buyerName: string;
@@ -64,14 +72,34 @@ export interface SyncedBuyerBid {
 
 export interface SyncedBuyerBidAction {
   id: string;
+  requestId: string;
   action: 'accept' | 'decline' | 'withdraw';
+  unit: 'kg'|'box';
+  quantity: number;
+  expectedRate: number;
 }
+
+export interface SyncedBuyerActionReceipt {id:string;requestId:string;ok:boolean;status:'accepted'|'rejected'|'withdrawn'|'expired'|'unknown'|'pending'|'countered';reason?:string;}
 
 export function resolveGrowerImageUrl(imageUrl: string): string {
   if (!imageUrl) return '';
   if (/^https?:\/\//i.test(imageUrl) || imageUrl.startsWith('data:')) return imageUrl;
-  const origin = GROWER_URL.replace(/\/$/, '');
-  return `${origin}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+  try {return new URL(imageUrl,GROWER_URL.endsWith('/')?GROWER_URL:GROWER_URL+'/').href;} catch {return '';}
+}
+
+export async function saveBuyerActionReceipts(receipts:SyncedBuyerActionReceipt[]):Promise<void>{
+  try{const previous=await loadBuyerActionReceipts();const values=new Map(previous.map(x=>[x.requestId,x]));
+    for(const x of receipts)if(x&&typeof x.id==='string'&&typeof x.requestId==='string'&&typeof x.ok==='boolean')values.set(x.requestId,x);
+    await AsyncStorage.setItem(ACTION_RECEIPTS_KEY,JSON.stringify(Array.from(values.values()).slice(-200)));}catch{}
+}
+export async function loadBuyerActionReceipts():Promise<SyncedBuyerActionReceipt[]>{
+  try{const values=JSON.parse(await AsyncStorage.getItem(ACTION_RECEIPTS_KEY)??'[]');return Array.isArray(values)?values:[];}catch{return [];}
+}
+export async function saveRejectedBuyerSubmissions(ids:string[]):Promise<void>{
+  try{const current=await loadRejectedBuyerSubmissions();await AsyncStorage.setItem(SUBMISSION_REJECTED_KEY,JSON.stringify(Array.from(new Set([...current,...ids.filter(x=>typeof x==='string')])).slice(-200)));}catch{}
+}
+export async function loadRejectedBuyerSubmissions():Promise<string[]>{
+  try{const values=JSON.parse(await AsyncStorage.getItem(SUBMISSION_REJECTED_KEY)??'[]');return Array.isArray(values)?values:[];}catch{return [];}
 }
 
 export async function saveGrowerListings(listings: SyncedGrowerListing[]): Promise<void> {
@@ -81,7 +109,8 @@ export async function saveGrowerListings(listings: SyncedGrowerListing[]): Promi
         item.isOwnListing !== false &&
         item.isOwnFarm !== false &&
         item.listedForBids !== false &&
-        item.status !== 'sold_out' &&
+        item.status === 'active' &&
+        (item.unit==='kg'||item.unit==='box') &&
         item.availableStockKg > 0
     );
     await AsyncStorage.setItem(LISTINGS_KEY, JSON.stringify(activeOwn));
@@ -139,14 +168,13 @@ export async function loadGrowerListings(): Promise<SyncedGrowerListing[]> {
   }
 }
 
-export async function queueBuyerBid(bid: SyncedBuyerBid): Promise<void> {
+export async function queueBuyerBid(bid: SyncedBuyerBid): Promise<boolean> {
   try {
     const existing = await loadPendingBuyerBids();
     const next = [bid, ...existing.filter((item) => item.id !== bid.id)];
     await AsyncStorage.setItem(BIDS_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage errors.
-  }
+    return true;
+  } catch { return false; }
 }
 
 export async function loadPendingBuyerBids(): Promise<SyncedBuyerBid[]> {
@@ -172,14 +200,13 @@ export async function clearPendingBuyerBids(ids: string[]): Promise<void> {
   }
 }
 
-export async function queueBuyerBidAction(entry: SyncedBuyerBidAction): Promise<void> {
+export async function queueBuyerBidAction(entry: SyncedBuyerBidAction): Promise<boolean> {
   try {
     const existing = await loadPendingBuyerBidActions();
     const next = [entry, ...existing.filter((item) => item.id !== entry.id)];
     await AsyncStorage.setItem(BID_ACTIONS_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage errors.
-  }
+    return true;
+  } catch { return false; }
 }
 
 export async function loadPendingBuyerBidActions(): Promise<SyncedBuyerBidAction[]> {
@@ -214,7 +241,7 @@ export async function clearPendingBuyerBidActions(ids: string[]): Promise<void> 
   try {
     const idSet = new Set(ids);
     const existing = await loadPendingBuyerBidActions();
-    const remaining = existing.filter((item) => !idSet.has(item.id));
+    const remaining = existing.filter((item) => !idSet.has(item.requestId));
     await AsyncStorage.setItem(BID_ACTIONS_KEY, JSON.stringify(remaining));
   } catch {
     // Ignore storage errors.
