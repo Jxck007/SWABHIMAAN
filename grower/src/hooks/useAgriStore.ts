@@ -866,7 +866,7 @@ export function useAgriStore() {
   );
 
   const totalSaleVolumeKg = useMemo(() => {
-    const ordersVolume = sellerOrders.reduce((sum, o) => sum + o.confirmedQtyKg, 0);
+    const ordersVolume = sellerOrders.reduce((sum, o) => sum + (o.unit==='kg'?o.confirmedQtyKg:0), 0);
     return state.historicalVolumeKg + ordersVolume;
   }, [sellerOrders, state.historicalVolumeKg]);
 

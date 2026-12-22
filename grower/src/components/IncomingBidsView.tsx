@@ -93,7 +93,9 @@ function BidDetailsModal({
   const [activeIdx, setActiveIdx] = useState(0);
 
   const activePrice =
-    bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
+    bid.status === 'accepted' && typeof bid.acceptedPricePerKg === 'number'
+      ? bid.acceptedPricePerKg
+      : bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
       ? bid.counterPricePerKg
       : bid.offeredPricePerKg;
   const totalValue = activePrice * bid.requestedQtyKg;
@@ -253,13 +255,13 @@ function BidDetailsModal({
                     <MapPin className="w-4 h-4" />
                   </span>
                 </a>
-                <a
+                {bid.buyerPhone ? <a
                   href={getTelUrl(bid.buyerPhone)}
                   className="text-[13px] font-semibold text-primary hover:underline flex items-center gap-1.5 tabular-nums w-fit"
                 >
                   <Phone className="w-3.5 h-3.5 shrink-0" />
                   <span>{bid.buyerPhone}</span>
-                </a>
+                </a> : <p className="text-[12px] text-on-surface-variant">Buyer phone unavailable</p>}
               </div>
             ) : (
               <div className="space-y-1">
@@ -287,11 +289,11 @@ function BidDetailsModal({
                 </p>
               </div>
             </div>
-            {bid.status === 'countered' && typeof bid.counterPricePerKg === 'number' && (
+            {(bid.status === 'countered' || bid.status === 'accepted') && typeof bid.counterPricePerKg === 'number' && (
               <div className="flex items-center justify-between pt-2 border-t border-surface-container-high text-[13px]">
-                <span className="font-semibold text-on-surface-variant">Your Counteroffer</span>
+                <span className="font-semibold text-on-surface-variant">{bid.status==='accepted'?'Agreed Rate':'Your Counteroffer'}</span>
                 <span className="font-bold text-primary tabular-nums">
-                  {formatINR(bid.counterPricePerKg)}/{bid.unit}
+                  {formatINR(activePrice)}/{bid.unit}
                 </span>
               </div>
             )}
@@ -364,7 +366,7 @@ function BidDetailsModal({
           </div>
         )}
 
-        {isAccepted && (
+        {isAccepted && !!bid.buyerPhone && (
           <div className="px-5 py-3.5 border-t border-surface-container-high bg-surface-container-lowest flex items-center gap-2.5">
             <a
               href={getTelUrl(bid.buyerPhone)}
@@ -535,7 +537,9 @@ export function IncomingBidsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           {scopedBids.map((bid) => {
             const activePrice =
-              bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
+              bid.status === 'accepted' && typeof bid.acceptedPricePerKg === 'number'
+                ? bid.acceptedPricePerKg
+                : bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
                 ? bid.counterPricePerKg
                 : bid.offeredPricePerKg;
             const totalValue = activePrice * bid.requestedQtyKg;
@@ -616,7 +620,7 @@ export function IncomingBidsView({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-[11px] font-semibold text-on-surface-variant">
-                        {bid.status === 'countered' ? 'Your Counter' : 'Offer Rate'}
+                        {bid.status === 'accepted' ? 'Agreed Rate' : bid.status === 'countered' ? 'Your Counter' : 'Offer Rate'}
                       </p>
                       <p className="font-display text-[17px] font-bold text-primary tabular-nums mt-0.5">
                         {formatINR(activePrice)}/{bid.unit}
@@ -703,7 +707,7 @@ export function IncomingBidsView({
                       <LockOpen className="w-3.5 h-3.5" />
                       <span>Deal Details</span>
                     </button>
-                    <a
+                    {!!bid.buyerPhone && <><a
                       href={getTelUrl(bid.buyerPhone)}
                       onClick={() => {
                         copyQuietly(bid.buyerPhone);
@@ -724,7 +728,7 @@ export function IncomingBidsView({
                       className="h-9 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-primary-container text-primary text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
-                    </a>
+                    </a></>}
                   </div>
                 )}
 
