@@ -3,8 +3,8 @@ import type { ImageSourcePropType } from 'react-native';
 export type ProduceCategory = 'All' | 'Fruits' | 'Vegetables' | 'Grains';
 export type SortOption = 'price_asc' | 'nearest' | 'stock_desc';
 export type BuyerTab = 'dashboard' | 'market' | 'bids';
-export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Declined';
-export type BidStatus = 'counteroffer' | 'awaiting' | 'top_bidder' | 'accepted' | 'declined';
+export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';
+export type BidStatus = 'counteroffer' | 'awaiting' | 'top_bidder' | 'accepted' | 'declined' | 'expired';
 
 export interface SellerContact {
   name: string;
@@ -22,6 +22,7 @@ export interface ProduceLot {
   availableKg: number;
   growerCode: string;
   image: ImageSourcePropType | { uri: string };
+  images?: (ImageSourcePropType | { uri: string })[];
   sellerContact: SellerContact;
   syncedListingId?: string;
 }
@@ -33,12 +34,14 @@ export interface BuyerBid {
   location: string;
   growerCode: string;
   image: ImageSourcePropType | { uri: string };
+  images?: (ImageSourcePropType | { uri: string })[];
   status: BidStatus;
   offerPrice: number;
   counterPrice?: number;
   quantityKg: number;
   sellerContact: SellerContact;
   updatedAt: string;
+  expiresAtMs?: number;
 }
 
 export interface FilterState {
@@ -84,9 +87,8 @@ export const harvestTheme = {
 } as const;
 
 export function formatPricePerKg(price: number): string {
-  const rounded = Math.round(price * 100) / 100;
-  const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-  return `₹${formatted}/kg`;
+  const rounded = Math.round(price);
+  return `₹${rounded}/kg`;
 }
 
 export function formatCurrency(amount: number): string {
@@ -109,6 +111,10 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 1500,
     growerCode: 'Grower #G-402',
     image: require('../../assets/market/stitch_tomatoes.png'),
+    images: [
+      require('../../assets/market/stitch_tomatoes.png'),
+      require('../../assets/market/tomato.webp'),
+    ],
     sellerContact: {
       name: 'Green Valley Farms',
       address: 'Plot 14, Nashik APMC, MH',
@@ -125,6 +131,10 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 800,
     growerCode: 'Grower #G-118',
     image: require('../../assets/market/stitch_mangoes.png'),
+    images: [
+      require('../../assets/market/stitch_mangoes.png'),
+      require('../../assets/market/alphonso_mangoes.jpg'),
+    ],
     sellerContact: {
       name: 'Konkan Mango Collective',
       address: 'Unit 8, Ratnagiri APMC Yard, MH',
@@ -141,6 +151,10 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 1200,
     growerCode: 'Grower #G-205',
     image: require('../../assets/market/stitch_apples.png'),
+    images: [
+      require('../../assets/market/stitch_apples.png'),
+      require('../../assets/market/shimla_apples.jpg'),
+    ],
     sellerContact: {
       name: 'Himalayan Orchards',
       address: 'Shed 5, Dhalli Fruit Market, Shimla, HP',
@@ -156,7 +170,11 @@ export const initialProduceLots: ProduceLot[] = [
     askingRate: 24,
     availableKg: 2400,
     growerCode: 'Grower #G-319',
-    image: require('../../assets/market/onion.webp'),
+    image: require('../../assets/market/red_onions.jpg'),
+    images: [
+      require('../../assets/market/red_onions.jpg'),
+      require('../../assets/market/onion.webp'),
+    ],
     sellerContact: {
       name: 'Sahyadri Onion Collective',
       address: 'Shop 22, Lasalgaon APMC Market, Nashik, MH',
@@ -191,7 +209,7 @@ export const initialBuyerBids: BuyerBid[] = [
     image: require('../../assets/market/stitch_tomatoes.png'),
     status: 'counteroffer',
     offerPrice: 27,
-    counterPrice: 27.5,
+    counterPrice: 28,
     quantityKg: 1000,
     sellerContact: {
       name: 'Green Valley Farms',
@@ -199,6 +217,7 @@ export const initialBuyerBids: BuyerBid[] = [
       phone: '+91 98230 11223',
     },
     updatedAt: '10m ago',
+    expiresAtMs: Date.now() + 11 * 3600 * 1000 + 50 * 60 * 1000,
   },
   {
     id: 'bid-2',
@@ -207,6 +226,10 @@ export const initialBuyerBids: BuyerBid[] = [
     location: 'Ratnagiri, MH',
     growerCode: 'Grower #G-118',
     image: require('../../assets/market/stitch_mangoes.png'),
+    images: [
+      require('../../assets/market/stitch_mangoes.png'),
+      require('../../assets/market/alphonso_mangoes.jpg'),
+    ],
     status: 'awaiting',
     offerPrice: 118,
     quantityKg: 500,
@@ -216,6 +239,7 @@ export const initialBuyerBids: BuyerBid[] = [
       phone: '+91 94230 19844',
     },
     updatedAt: '2h ago',
+    expiresAtMs: Date.now() + 10 * 3600 * 1000,
   },
   {
     id: 'bid-3',
@@ -233,6 +257,7 @@ export const initialBuyerBids: BuyerBid[] = [
       phone: '+91 94180 63142',
     },
     updatedAt: '4h ago',
+    expiresAtMs: Date.now() + 8 * 3600 * 1000,
   },
   {
     id: 'bid-4',
@@ -259,7 +284,7 @@ export const initialBuyerBids: BuyerBid[] = [
     growerCode: 'Grower #G-514',
     image: require('../../assets/market/basmati_paddy.jpg'),
     status: 'accepted',
-    offerPrice: 80.31,
+    offerPrice: 80,
     quantityKg: 3200,
     sellerContact: {
       name: 'Haryana Grain Producers',

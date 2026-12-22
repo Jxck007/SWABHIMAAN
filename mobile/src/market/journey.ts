@@ -17,6 +17,7 @@ export type Journey = {
   bids: Partial<Record<LotId, Bid>>;
   unlockedLot: LotId | null;
   subscriptionContacts?: Partial<Record<LotId, true>>;
+  subscribed?: boolean;
 };
 export type JourneyAction =
   | { type: 'saveBusiness'; profile: SavedBusiness }
@@ -32,7 +33,8 @@ export type JourneyAction =
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
   | { type: 'redeem' }
-  | { type: 'subscriptionContact' };
+  | { type: 'subscriptionContact' }
+  | { type: 'subscribe' };
 
 export const initialJourney: Journey = {
   step: 'browse', businessVerified: false, reward: 'none', showReward: false, rewardUnread: false,
@@ -72,6 +74,7 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'redeem': return state.reward === 'available' && state.businessVerified &&
       state.lot && state.bids[state.lot]
       ? { ...state, reward: 'used', rewardUnread: false, unlockedLot: state.lot } : state;
+    case 'subscribe': return { ...state, subscribed: true };
     default: return state;
   }
 }

@@ -77,7 +77,7 @@ export function SearchFiltersSheet({
                   placeholderTextColor={harvestTheme.muted}
                   keyboardType="numeric"
                   value={draft.minPrice}
-                  onChangeText={(v) => setDraft((prev) => ({ ...prev, minPrice: v.replace(/[^0-9.]/g, '') }))}
+                  onChangeText={(v) => setDraft((prev) => ({ ...prev, minPrice: v.replace(/[^0-9]/g, '') }))}
                 />
                 <Text style={styles.dash}>–</Text>
                 <TextInput
@@ -86,7 +86,7 @@ export function SearchFiltersSheet({
                   placeholderTextColor={harvestTheme.muted}
                   keyboardType="numeric"
                   value={draft.maxPrice}
-                  onChangeText={(v) => setDraft((prev) => ({ ...prev, maxPrice: v.replace(/[^0-9.]/g, '') }))}
+                  onChangeText={(v) => setDraft((prev) => ({ ...prev, maxPrice: v.replace(/[^0-9]/g, '') }))}
                 />
               </View>
             </View>
@@ -164,16 +164,27 @@ export function PlaceBidSheet({
   useEffect(() => {
     if (lot) {
       setPriceText(String(Math.max(1, lot.askingRate - 1)));
-      setQtyText(String(Math.min(1000, lot.availableKg)));
+      const initialQty = Math.min(lot.availableKg, Math.max(50, Math.round(1000 / 50) * 50));
+      setQtyText(String(initialQty));
     }
   }, [lot]);
 
   if (!lot) return null;
 
-  const price = Number(priceText) || 0;
-  const qty = Number(qtyText) || 0;
+  const price = Math.round(Number(priceText) || 0);
+  const qty = Math.round(Number(qtyText) || 0);
   const total = price * qty;
-  const canSubmit = price > 0 && qty > 0 && qty <= lot.availableKg;
+  const canSubmit = price > 0 && qty >= 50 && qty <= lot.availableKg;
+
+  const stepPrice = (delta: number) => {
+    const next = Math.max(1, (price || lot.askingRate) + delta);
+    setPriceText(String(next));
+  };
+
+  const stepQty = (delta: number) => {
+    const next = Math.max(50, Math.min(lot.availableKg, (Math.round(qty / 50) * 50 || 50) + delta));
+    setQtyText(String(next));
+  };
 
   return (
     <Modal visible={Boolean(lot)} transparent animationType="slide" onRequestClose={onClose}>
@@ -190,35 +201,64 @@ export function PlaceBidSheet({
 
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {lot.title} · Asking {formatPricePerKg(lot.askingRate)}
+              {lot.title} · Asking {formatPricePerKg(lot.askingRate)} · Min 50 Kg
             </Text>
           </View>
 
-          <View style={styles.rowGap}>
-            <View style={[styles.fieldGroup, styles.flex1]}>
-              <Text style={styles.label}>Offer Price (₹/kg)</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="decimal-pad"
-                value={priceText}
-                onChangeText={(v) => setPriceText(v.replace(/[^0-9.]/g, ''))}
-                placeholder="27"
-                placeholderTextColor={harvestTheme.muted}
-              />
-            </View>
-            <View style={[styles.fieldGroup, styles.flex1]}>
-              <Text style={styles.label}>Quantity (Kg)</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={qtyText}
-                onChangeText={(v) => setQtyText(v.replace(/[^0-9]/g, ''))}
-                placeholder="1000"
-                placeholderTextColor={harvestTheme.muted}
-              />
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Offer Price (₹/kg · integer steps)</Text>
+            <View style={styles.stepperRow}>
+              <Pressable style={styles.stepBtn} onPress={() => stepPrice(-1)}>
+                <Text style={styles.stepBtnText}>-₹1</Text>
+              </Pressable>
+              <View style={[styles.priceInputWrap, styles.flex1]}>
+                <Text style={styles.currencyPrefix}>₹</Text>
+                <TextInput
+                  style={styles.priceInput}
+                  keyboardType="numeric"
+                  value={priceText}
+                  onChangeText={(v) => setPriceText(v.replace(/[^0-9]/g, ''))}
+                  placeholder="27"
+                  placeholderTextColor={harvestTheme.muted}
+                />
+                <Text style={styles.unitSuffix}>/kg</Text>
+              </View>
+              <Pressable style={styles.stepBtn} onPress={() => stepPrice(1)}>
+                <Text style={styles.stepBtnText}>+₹1</Text>
+              </Pressable>
             </View>
           </View>
 
+          <View style={styles.fieldGroup}>
+            <View style={styles.rowBetweenInline}>
+              <Text style={styles.label}>Quantity (Kg · 50 Kg steps)</Text>
+              <Text style={styles.availHint}>Avail: {formatWeight(lot.availableKg)}</Text>
+            </View>
+            <View style={styles.stepperRow}>
+              <Pressable style={styles.stepBtn} onPress={() => stepQty(-50)}>
+                <Text style={styles.stepBtnText}>-50</Text>
+              </Pressable>
+              <TextInput
+                style={[styles.input, styles.stepperInput]}
+                keyboardType="numeric"
+                value={qtyText}
+                onChangeText={(v) => setQtyText(v.replace(/[^0-9]/g, ''))}
+                onBlur={() => {
+                  const snapped = Math.max(50, Math.min(lot.availableKg, Math.round((Number(qtyText) || 50) / 50) * 50));
+                  setQtyText(String(snapped));
+                }}
+                placeholder="1000"
+                placeholderTextColor={harvestTheme.muted}
+              />
+              <Pressable style={styles.stepBtn} onPress={() => stepQty(50)}>
+                <Text style={styles.stepBtnText}>+50</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {qty > 0 && qty < 50 && (
+            <Text style={styles.errorText}>Minimum bid quantity is 50 Kg</Text>
+          )}
           {qty > lot.availableKg && (
             <Text style={styles.errorText}>Max available: {formatWeight(lot.availableKg)}</Text>
           )}
@@ -243,11 +283,13 @@ export function PlaceBidSheet({
 
 export function ReviewCounterofferSheet({
   bid,
+  hasVoucher = false,
   onClose,
   onAccept,
   onDecline,
 }: {
   bid: BuyerBid | null;
+  hasVoucher?: boolean;
   onClose: () => void;
   onAccept: (bid: BuyerBid) => void;
   onDecline: (bid: BuyerBid) => void;
@@ -291,6 +333,14 @@ export function ReviewCounterofferSheet({
             <Text style={styles.totalLabel}>New Total</Text>
             <Text style={styles.totalValue}>{formatCurrency(newTotal)}</Text>
           </View>
+
+          {hasVoucher && (
+            <View style={styles.voucherHint}>
+              <Text style={styles.voucherHintText}>
+                1 free contact voucher applies on acceptance
+              </Text>
+            </View>
+          )}
 
           <View style={styles.sheetFooterRow}>
             <Pressable style={[styles.secondaryBtn, styles.flex1]} onPress={() => onDecline(bid)}>
@@ -425,6 +475,52 @@ const styles = StyleSheet.create({
     color: harvestTheme.primary,
   },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowBetweenInline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  availHint: { fontFamily: 'NotoSans600', fontSize: 12, color: harvestTheme.primary },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepBtn: {
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    backgroundColor: harvestTheme.surfaceLow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: { fontFamily: 'NotoSans600', fontSize: 13, color: harvestTheme.primary },
+  stepperInput: { flex: 1, textAlign: 'center', fontFamily: 'Manrope700' },
+  priceInputWrap: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  currencyPrefix: { fontFamily: 'Manrope700', fontSize: 16, color: harvestTheme.primary },
+  priceInput: {
+    flex: 1,
+    fontFamily: 'Manrope700',
+    fontSize: 16,
+    color: harvestTheme.text,
+  },
+  unitSuffix: { fontFamily: 'NotoSans600', fontSize: 13, color: harvestTheme.muted },
+  voucherHint: {
+    backgroundColor: harvestTheme.softMint,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  voucherHintText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 12,
+    color: harvestTheme.primary,
+    textAlign: 'center',
+  },
   dash: { fontFamily: 'NotoSans600', fontSize: 16, color: harvestTheme.muted },
   flexInput: { flex: 1, minWidth: 0 },
   input: {

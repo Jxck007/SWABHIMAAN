@@ -1,15 +1,15 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,10 +32,15 @@ import {
 import {
   AccountIcon,
   BackArrowIcon,
+  BellIcon,
   BidsIcon,
+  CheckCircleIcon,
   DashboardIcon,
   FilterIcon,
+  MapPinIcon,
   MarketIcon,
+  RupeeIcon,
+  ScaleIcon,
   SearchIcon,
   SproutIcon,
 } from '../../src/market/BuyerIcons';
@@ -46,11 +51,24 @@ import {
   WithdrawBidDialog,
 } from '../../src/market/BuyerModals';
 import {
+  clearPendingBuyerBidActions,
+  clearPendingBuyerBids,
+  GROWER_URL,
+  loadBuyerBidsSnapshot,
+  loadGrowerBidStatuses,
   loadGrowerListings,
+  loadPendingBuyerBidActions,
+  loadPendingBuyerBids,
   queueBuyerBid,
+  queueBuyerBidAction,
   resolveGrowerImageUrl,
+  saveBuyerBidsSnapshot,
+  saveGrowerBidStatuses,
+  saveGrowerListings,
+  type SyncedGrowerBidStatus,
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
+import { marketCopy } from '../../src/market/copy';
 import { useMarketJourney } from '../../src/market/state';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
@@ -60,8 +78,76 @@ import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { space } from '../../src/ui/tokens';
 
-const BASE_DEAL_VALUE_OFFSET = 285000 - (28 * 1000 + 80.31 * 3200);
+const BASE_DEAL_VALUE_OFFSET = 285000 - (28 * 1000 + 80 * 3200);
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 const fallbackImage = require('../../assets/market/stitch_tomatoes.png');
+
+type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
+
+interface BuyerNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  detail: string;
+  time: string;
+  read: boolean;
+}
+
+function formatCountdown(expiresAtMs: number | undefined, nowMs: number): string | null {
+  if (!expiresAtMs) return null;
+  const rem = Math.max(0, expiresAtMs - nowMs);
+  if (rem <= 0) return '00h 00m 00s';
+  const totalSec = Math.floor(rem / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+}
+
+interface RankedBidEntry {
+  rank: 1 | 2 | 3;
+  bidder: string;
+  rate: number;
+  qtyKg: number;
+  isYou: boolean;
+}
+
+function getTopBidRanking(bid: BuyerBid): RankedBidEntry[] {
+  const yourRate = Math.round(bid.offerPrice);
+  const isTop = bid.status === 'top_bidder' || bid.status === 'accepted';
+  const raw: Omit<RankedBidEntry, 'rank'>[] = isTop
+    ? [
+        { bidder: 'You', rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
+        { bidder: 'Buyer #B-904', rate: Math.max(1, yourRate - 1), qtyKg: 750, isYou: false },
+        { bidder: 'Buyer #B-618', rate: Math.max(1, yourRate - 2), qtyKg: 500, isYou: false },
+      ]
+    : [
+        {
+          bidder: 'Buyer #B-904',
+          rate: Math.round(bid.counterPrice ? bid.counterPrice : yourRate + 2),
+          qtyKg: Math.max(500, bid.quantityKg),
+          isYou: false,
+        },
+        { bidder: 'You', rate: yourRate, qtyKg: bid.quantityKg, isYou: true },
+        { bidder: 'Buyer #B-618', rate: Math.max(1, yourRate - 2), qtyKg: 500, isYou: false },
+      ];
+  return raw
+    .sort((a, b) => b.rate - a.rate)
+    .map((entry, idx) => ({ ...entry, rank: (idx + 1) as 1 | 2 | 3 }));
+}
+
+const WEEKLY_BUYER_SERIES = [
+  { day: 'Mon', spend: 28000, bids: 2, kg: 950 },
+  { day: 'Tue', spend: 54000, bids: 3, kg: 1400 },
+  { day: 'Wed', spend: 42000, bids: 2, kg: 1100 },
+  { day: 'Thu', spend: 76000, bids: 4, kg: 1950 },
+  { day: 'Fri', spend: 64000, bids: 3, kg: 1650 },
+  { day: 'Sat', spend: 92000, bids: 5, kg: 2400 },
+  { day: 'Today', spend: 59000, bids: 3, kg: 1500 },
+];
+
+type ChartMetric = 'spend' | 'bids';
+type MixKey = 'accepted' | 'counter' | 'awaiting';
 
 function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): ProduceLot {
   const catLower = item.category.toLowerCase();
@@ -71,6 +157,11 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
       ? 'Grains'
       : 'Vegetables';
   const resolvedUrl = resolveGrowerImageUrl(item.imageUrl);
+  const primaryImg = resolvedUrl ? { uri: resolvedUrl } : fallbackImage;
+  const gallery = (item.imageUrls ?? [])
+    .map((u) => resolveGrowerImageUrl(u))
+    .filter(Boolean)
+    .map((u) => ({ uri: u }));
   return {
     id: `synced-${item.id}`,
     title: item.name,
@@ -80,7 +171,8 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
     askingRate: item.pricePerUnit,
     availableKg: item.availableStockKg,
     growerCode: `Grower #${item.lotCode || `G-${700 + index}`}`,
-    image: resolvedUrl ? { uri: resolvedUrl } : fallbackImage,
+    image: primaryImg,
+    images: gallery.length > 0 ? gallery : [primaryImg],
     sellerContact: {
       name: item.sellerName || 'Verified Grower FPO',
       address: item.sellerLocation || 'APMC Market Yard',
@@ -104,6 +196,8 @@ function getBadgeProps(bid: BuyerBid): { label: string; bg: string; text: string
       return { label: 'Accepted', bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
     case 'declined':
       return { label: 'Declined', bg: harvestTheme.coralBg, text: harvestTheme.coralText };
+    case 'expired':
+      return { label: 'Expired', bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'awaiting':
     default:
       return { label: 'Awaiting Seller', bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
@@ -118,38 +212,295 @@ export default function Marketplace() {
   const { marketReady } = useAuthDraft();
   const { locale, role } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
+  const copy = marketCopy[locale];
   const reward = rewardCopy[locale];
-  const { width } = useWindowDimensions();
-  const isWide = width >= 768;
-  const isDesktop = width >= 1024;
 
   const [activeTab, setActiveTab] = useState<BuyerTab>('dashboard');
   const [showProfile, setShowProfile] = useState(false);
   const [selectedLot, setSelectedLot] = useState<ProduceLot | null>(null);
+  const [lotPhotoIdx, setLotPhotoIdx] = useState(0);
   const [selectedDeal, setSelectedDeal] = useState<BuyerBid | null>(null);
   const [bidTargetLot, setBidTargetLot] = useState<ProduceLot | null>(null);
+  const [gateLot, setGateLot] = useState<ProduceLot | null>(null);
+  const [subscribePromptLot, setSubscribePromptLot] = useState<ProduceLot | null>(null);
+  const [freeBidsUsedCount, setFreeBidsUsedCount] = useState(0);
+  const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
+  const [selectedBidDetail, setSelectedBidDetail] = useState<BuyerBid | null>(null);
   const [filtersVisible, setFiltersVisible] = useState(false);
+
+  const [chartMetric, setChartMetric] = useState<ChartMetric>('spend');
+  const [activeDayIdx, setActiveDayIdx] = useState<number>(6);
+  const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
+  const [activeMix, setActiveMix] = useState<MixKey | null>(null);
+  const [hoveredMix, setHoveredMix] = useState<MixKey | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
   const [bidFilter, setBidFilter] = useState<BidFilterTab>('All');
   const [bids, setBids] = useState<BuyerBid[]>(initialBuyerBids);
   const [syncedLots, setSyncedLots] = useState<ProduceLot[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<BuyerNotification[]>([
+    {
+      id: 'notif-init-1',
+      kind: 'counteroffer',
+      title: 'Counteroffer Received',
+      detail: 'Fresh Nashik Tomatoes · ₹27.50/kg',
+      time: '10m ago',
+      read: false,
+    },
+    {
+      id: 'notif-init-2',
+      kind: 'accepted',
+      title: 'Deal Accepted',
+      detail: 'Fresh Nashik Tomatoes · 1,000 Kg @ ₹28/kg',
+      time: '1d ago',
+      read: true,
+    },
+  ]);
   const [, setProfileOverlay] = useState(false);
 
   const profileTarget = useRef<View>(null);
+  const bridgeIframeRef = useRef<HTMLIFrameElement | null>(null);
   const dismissReward = useCallback(() => dispatch({ type: 'dismissReward' }), [dispatch]);
+
+  const pushNotification = useCallback(
+    (kind: NotificationKind, title: string, detail: string) => {
+      setNotifications((prev) => [
+        {
+          id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          kind,
+          title,
+          detail,
+          time: 'Just now',
+          read: false,
+        },
+        ...prev,
+      ]);
+    },
+    []
+  );
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
+  }, []);
+
+  const applyGrowerStatuses = useCallback(
+    (growerStatuses: SyncedGrowerBidStatus[]) => {
+      if (growerStatuses.length === 0) return;
+      const statusMap = new Map(growerStatuses.map((s) => [s.id, s]));
+      setBids((prev) =>
+        prev.map((b) => {
+          const match = statusMap.get(b.id);
+          if (!match) return b;
+          if (match.status === 'countered' && b.status !== 'counteroffer') {
+            pushNotification(
+              'counteroffer',
+              'Counteroffer Received',
+              `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+            );
+            return {
+              ...b,
+              status: 'counteroffer',
+              counterPrice: match.counterPricePerKg ?? b.counterPrice,
+              expiresAtMs: match.expiresAtMs ?? b.expiresAtMs ?? Date.now() + TWELVE_HOURS_MS,
+              updatedAt: 'Updated',
+            };
+          }
+          if (match.status === 'accepted' && b.status !== 'accepted') {
+            pushNotification(
+              'accepted',
+              'Deal Accepted',
+              `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+            );
+            return {
+              ...b,
+              status: 'accepted',
+              offerPrice: match.counterPricePerKg ?? b.offerPrice,
+              updatedAt: 'Accepted',
+            };
+          }
+          if (match.status === 'rejected' && b.status !== 'declined') {
+            pushNotification(
+              'rejected',
+              'Bid Rejected',
+              `${b.title} · ${formatWeight(b.quantityKg)}`
+            );
+            return { ...b, status: 'declined', updatedAt: 'Declined' };
+          }
+          if (match.status === 'expired' && b.status !== 'expired') {
+            pushNotification('expired', 'Bid Expired', `${b.title} · 12h window ended`);
+            return { ...b, status: 'expired', updatedAt: 'Expired' };
+          }
+          return b;
+        })
+      );
+    },
+    [pushNotification]
+  );
+
+  const flushToGrowerBridge = useCallback(async () => {
+    if (Platform.OS !== 'web' || !bridgeIframeRef.current?.contentWindow) return;
+    const [pendingBids, pendingActions] = await Promise.all([
+      loadPendingBuyerBids(),
+      loadPendingBuyerBidActions(),
+    ]);
+    if (pendingBids.length > 0) {
+      bridgeIframeRef.current.contentWindow.postMessage(
+        { type: 'agriconnect:buyer-bids', bids: pendingBids },
+        '*'
+      );
+    }
+    if (pendingActions.length > 0) {
+      bridgeIframeRef.current.contentWindow.postMessage(
+        { type: 'agriconnect:buyer-bid-actions', actions: pendingActions },
+        '*'
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'agriconnect:sync' && Array.isArray(event.data.listings)) {
+        const syncedListings = event.data.listings as SyncedGrowerListing[];
+        void saveGrowerListings(syncedListings);
+        setSyncedLots(syncedListings.map(mapSyncedListingToLot));
+        if (Array.isArray(event.data.bids)) {
+          const syncedBids = event.data.bids as SyncedGrowerBidStatus[];
+          void saveGrowerBidStatuses(syncedBids);
+          applyGrowerStatuses(syncedBids);
+        }
+      }
+      if (event.data?.type === 'agriconnect:buyer-bids-ack' && Array.isArray(event.data.ids)) {
+        void clearPendingBuyerBids(event.data.ids as string[]);
+      }
+      if (
+        event.data?.type === 'agriconnect:buyer-bid-actions-ack' &&
+        Array.isArray(event.data.ids)
+      ) {
+        void clearPendingBuyerBidActions(event.data.ids as string[]);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [applyGrowerStatuses]);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    setBids((prev) => {
+      const expiredNow: BuyerBid[] = [];
+      let changed = false;
+      const next = prev.map((b) => {
+        const isActive =
+          b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder';
+        if (isActive && b.expiresAtMs && b.expiresAtMs <= nowMs) {
+          changed = true;
+          expiredNow.push(b);
+          return { ...b, status: 'expired' as const, updatedAt: 'Expired' };
+        }
+        return b;
+      });
+      if (!changed) return prev;
+      expiredNow.forEach((b) => {
+        pushNotification(
+          'expired',
+          'Bid Expired',
+          `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(b.offerPrice)}`
+        );
+      });
+      return next;
+    });
+  }, [nowMs, pushNotification]);
 
   useFocusEffect(
     useCallback(() => {
       dispatch({ type: 'cancel' });
-      void loadGrowerListings().then((items) => {
+      void Promise.all([
+        loadGrowerListings(),
+        loadGrowerBidStatuses(),
+        loadBuyerBidsSnapshot<BuyerBid>(),
+      ]).then(([items, growerStatuses, savedBids]) => {
         setSyncedLots(items.map(mapSyncedListingToLot));
+        const statusMap = new Map(growerStatuses.map((s) => [s.id, s]));
+        setBids((prev) => {
+          const base = savedBids.length > 0 ? savedBids : prev;
+          return base.map((b) => {
+            const match = statusMap.get(b.id);
+            if (!match) return b;
+            if (match.status === 'countered' && b.status !== 'counteroffer') {
+              pushNotification(
+                'counteroffer',
+                'Counteroffer Received',
+                `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+              );
+              return {
+                ...b,
+                status: 'counteroffer',
+                counterPrice: match.counterPricePerKg ?? b.counterPrice,
+                expiresAtMs: match.expiresAtMs ?? b.expiresAtMs ?? Date.now() + TWELVE_HOURS_MS,
+                updatedAt: 'Updated',
+              };
+            }
+            if (match.status === 'accepted' && b.status !== 'accepted') {
+              pushNotification(
+                'accepted',
+                'Deal Accepted',
+                `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+              );
+              return {
+                ...b,
+                status: 'accepted',
+                offerPrice: match.counterPricePerKg ?? b.offerPrice,
+                updatedAt: 'Accepted',
+              };
+            }
+            if (match.status === 'rejected' && b.status !== 'declined') {
+              pushNotification(
+                'rejected',
+                'Bid Rejected',
+                `${b.title} · ${formatWeight(b.quantityKg)}`
+              );
+              return { ...b, status: 'declined', updatedAt: 'Declined' };
+            }
+            if (match.status === 'expired' && b.status !== 'expired') {
+              pushNotification(
+                'expired',
+                'Bid Expired',
+                `${b.title} · 12h window ended`
+              );
+              return { ...b, status: 'expired', updatedAt: 'Expired' };
+            }
+            return b;
+          });
+        });
       });
-    }, [dispatch])
+    }, [dispatch, pushNotification])
   );
+
+  useEffect(() => {
+    void saveBuyerBidsSnapshot(bids);
+  }, [bids]);
+
+  useEffect(() => {
+    if (journey.step === 'browse' && journey.businessVerified && pendingVerificationLotRef.current) {
+      const lotToBid = pendingVerificationLotRef.current;
+      pendingVerificationLotRef.current = null;
+      setBidTargetLot(lotToBid);
+    }
+  }, [journey.step, journey.businessVerified]);
 
   const allLots = useMemo(() => [...syncedLots, ...initialProduceLots], [syncedLots]);
 
@@ -163,7 +514,7 @@ export default function Marketplace() {
       if (filters.category !== 'All' && lot.category !== filters.category) return false;
       if (lot.askingRate < minP || lot.askingRate > maxP) return false;
       if (lot.availableKg < minQ) return false;
-      if (q && !lot.title.toLowerCase().includes(q) && !lot.location.toLowerCase().includes(q)) {
+      if (q && !lot.title.toLowerCase().includes(q) && !lot.growerCode.toLowerCase().includes(q)) {
         return false;
       }
       return true;
@@ -188,6 +539,10 @@ export default function Marketplace() {
     () => bids.filter((b) => b.status === 'counteroffer').length,
     [bids]
   );
+  const awaitingCount = useMemo(
+    () => bids.filter((b) => b.status === 'awaiting' || b.status === 'top_bidder').length,
+    [bids]
+  );
   const purchaseVolumeKg = useMemo(
     () => acceptedDeals.reduce((sum, b) => sum + b.quantityKg, 0),
     [acceptedDeals]
@@ -207,13 +562,40 @@ export default function Marketplace() {
       );
     }
     if (bidFilter === 'Accepted') return bids.filter((b) => b.status === 'accepted');
-    return bids.filter((b) => b.status === 'declined');
+    return bids.filter((b) => b.status === 'declined' || b.status === 'expired');
   }, [bids, bidFilter]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (role === 'grower') return <Redirect href="/grower" />;
 
+  function requestPlaceBid(lot: ProduceLot) {
+    if (!journey.businessVerified) {
+      setGateLot(lot);
+      return;
+    }
+    if (freeBidsUsedCount >= 1 && !journey.subscribed) {
+      setSubscribePromptLot(lot);
+      return;
+    }
+    setBidTargetLot(lot);
+  }
+
+  function startBusinessVerification() {
+    if (!gateLot) return;
+    pendingVerificationLotRef.current = gateLot;
+    setGateLot(null);
+    dispatch({ type: 'pick', lot: 'tomato' });
+    dispatch({ type: 'begin' });
+    router.push('/setup/business');
+  }
+
   function handlePlaceBid(lot: ProduceLot, offerPrice: number, quantityKg: number) {
+    const buyerName =
+      journey.accountName?.trim() || journey.businessProfile?.name?.trim() || 'SWABHIMAAN';
+    const buyerLocation =
+      journey.businessProfile?.location.address.city ||
+      journey.businessProfile?.market ||
+      'Delhi, DL';
     const newBid: BuyerBid = {
       id: `bid-${Date.now()}`,
       lotId: lot.id,
@@ -221,22 +603,25 @@ export default function Marketplace() {
       location: lot.location,
       growerCode: lot.growerCode,
       image: lot.image,
+      images: lot.images,
       status: 'awaiting',
       offerPrice,
       quantityKg,
       sellerContact: lot.sellerContact,
       updatedAt: 'Just now',
+      expiresAtMs: Date.now() + TWELVE_HOURS_MS,
     };
     setBids((prev) => [newBid, ...prev]);
+    setFreeBidsUsedCount((c) => c + 1);
     if (lot.syncedListingId) {
       void queueBuyerBid({
         id: newBid.id,
         listingId: lot.syncedListingId,
         offeredPricePerKg: offerPrice,
         requestedQtyKg: quantityKg,
-        buyerName: 'Valley Grain Co.',
-        buyerLocation: 'Delhi, DL',
-      });
+        buyerName,
+        buyerLocation,
+      }).then(() => flushToGrowerBridge());
     }
     setBidTargetLot(null);
     setSelectedLot(null);
@@ -254,6 +639,15 @@ export default function Marketplace() {
       updatedAt: 'Just now',
     };
     setBids((prev) => prev.map((item) => (item.id === bid.id ? updated : item)));
+    void queueBuyerBidAction({ id: bid.id, action: 'accept' }).then(() => flushToGrowerBridge());
+    pushNotification(
+      'accepted',
+      'Deal Accepted',
+      `${bid.title} · ${formatWeight(bid.quantityKg)} @ ${formatPricePerKg(acceptedPrice)}`
+    );
+    if (journey.reward === 'available') {
+      dispatch({ type: 'redeem' });
+    }
     setCounterTargetBid(null);
     setSelectedDeal(updated);
   }
@@ -264,6 +658,12 @@ export default function Marketplace() {
         item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Just now' } : item
       )
     );
+    void queueBuyerBidAction({ id: bid.id, action: 'decline' }).then(() => flushToGrowerBridge());
+    pushNotification(
+      'rejected',
+      'Counteroffer Declined',
+      `${bid.title} · ${formatWeight(bid.quantityKg)}`
+    );
     setCounterTargetBid(null);
   }
 
@@ -273,10 +673,50 @@ export default function Marketplace() {
         item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Withdrawn' } : item
       )
     );
+    void queueBuyerBidAction({ id: bid.id, action: 'withdraw' }).then(() => flushToGrowerBridge());
+    pushNotification(
+      'withdrawn',
+      'Bid Withdrawn',
+      `${bid.title} · ${formatWeight(bid.quantityKg)}`
+    );
     setWithdrawTargetBid(null);
   }
 
-  const recentDeal = acceptedDeals[0] ?? null;
+  const liveSeries = WEEKLY_BUYER_SERIES.map((pt, idx) =>
+    idx === WEEKLY_BUYER_SERIES.length - 1
+      ? {
+          ...pt,
+          bids: Math.max(pt.bids, activeBids.length),
+          spend: Math.max(pt.spend, acceptedDeals[0] ? acceptedDeals[0].offerPrice * acceptedDeals[0].quantityKg : pt.spend),
+          kg: Math.max(pt.kg, acceptedDeals[0]?.quantityKg ?? pt.kg),
+        }
+      : pt
+  );
+  const activeDay = liveSeries[activeDayIdx] ?? liveSeries[6];
+  const maxSeriesVal =
+    chartMetric === 'spend'
+      ? Math.max(...liveSeries.map((d) => d.spend))
+      : Math.max(...liveSeries.map((d) => d.bids));
+
+  const totalMixCount = Math.max(1, acceptedDeals.length + counterofferCount + awaitingCount);
+  const acceptedPct = Math.round((acceptedDeals.length / totalMixCount) * 100);
+  const counterPct = Math.round((counterofferCount / totalMixCount) * 100);
+  const awaitingPct = Math.max(0, 100 - acceptedPct - counterPct);
+
+  const mixItems: { key: MixKey; label: string; pct: number; count: number; color: string }[] = [
+    { key: 'accepted', label: 'Accepted', pct: acceptedPct, count: acceptedDeals.length, color: '#059669' },
+    { key: 'counter', label: 'Counter', pct: counterPct, count: counterofferCount, color: '#f59e0b' },
+    { key: 'awaiting', label: 'Awaiting', pct: awaitingPct, count: awaitingCount, color: '#0284c7' },
+  ];
+  const effectiveMixKey = hoveredMix ?? activeMix;
+  const selectedMix = mixItems.find((m) => m.key === effectiveMixKey) ?? null;
+
+  const recentDeals = acceptedDeals.slice(0, 4);
+  const lotPhotos = selectedLot?.images?.length
+    ? selectedLot.images
+    : selectedLot
+      ? [selectedLot.image]
+      : [];
 
   return (
     <View style={styles.root}>
@@ -314,7 +754,7 @@ export default function Marketplace() {
       ) : (
         <SafeAreaView style={styles.root} edges={['top', 'right', 'bottom', 'left']}>
           {selectedDeal ? (
-            /* Stack Screen: Accepted Deal & Contact Unlocked */
+            /* Stack Screen: Deal Confirmed & Contact Unlocked */
             <>
               <View style={styles.topBar}>
                 <View style={[styles.topInner, styles.stackInner]}>
@@ -341,14 +781,30 @@ export default function Marketplace() {
                       </View>
                     </View>
                     <View style={styles.divider} />
-                    <Text style={styles.dealProduceTitle}>{selectedDeal.title}</Text>
-                    <Text style={styles.mutedLine}>
-                      {formatWeight(selectedDeal.quantityKg)} @{' '}
-                      {formatPricePerKg(selectedDeal.offerPrice)}
-                    </Text>
-                    <View style={styles.totalRow}>
-                      <Text style={styles.totalRowLabel}>Total Deal Value</Text>
-                      <Text style={styles.totalRowValue}>
+                    <View style={styles.recentDealRow}>
+                      <Image source={selectedDeal.image} style={styles.recentDealThumb} resizeMode="cover" />
+                      <View style={styles.flex1}>
+                        <Text style={styles.dealProduceTitle}>{selectedDeal.title}</Text>
+                        <Text style={styles.mutedLine}>{selectedDeal.location}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.dealHighlightGrid}>
+                      <View style={styles.dealHighlightBox}>
+                        <Text style={styles.dealHighlightLabel}>Total Quantity</Text>
+                        <Text style={styles.dealHighlightValue}>
+                          {formatWeight(selectedDeal.quantityKg)}
+                        </Text>
+                      </View>
+                      <View style={styles.dealHighlightBox}>
+                        <Text style={styles.dealHighlightLabel}>Agreed Rate</Text>
+                        <Text style={styles.dealHighlightValuePrimary}>
+                          {formatPricePerKg(selectedDeal.offerPrice)}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.dealHighlightBox}>
+                      <Text style={styles.dealHighlightLabel}>Total Deal Value</Text>
+                      <Text style={styles.dealTotalBigValue}>
                         {formatCurrency(selectedDeal.offerPrice * selectedDeal.quantityKg)}
                       </Text>
                     </View>
@@ -365,8 +821,34 @@ export default function Marketplace() {
                     </View>
                     <View style={styles.divider} />
                     <Text style={styles.sellerName}>{selectedDeal.sellerContact.name}</Text>
-                    <Text style={styles.mutedLine}>{selectedDeal.sellerContact.address}</Text>
-                    <Text style={styles.phoneText}>{selectedDeal.sellerContact.phone}</Text>
+                    <Pressable
+                      testID="deal-open-maps"
+                      accessibilityRole="button"
+                      accessibilityLabel="Open address in Google Maps"
+                      onPress={() => {
+                        const query = encodeURIComponent(selectedDeal.sellerContact.address);
+                        void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+                      }}
+                      style={styles.addressMapRow}
+                    >
+                      <Text style={[styles.mutedLine, styles.flex1]}>
+                        {selectedDeal.sellerContact.address}
+                      </Text>
+                      <View style={styles.mapPinBtn}>
+                        <MapPinIcon color={harvestTheme.primary} />
+                      </View>
+                    </Pressable>
+                    <Pressable
+                      testID="deal-call-phone"
+                      accessibilityRole="button"
+                      accessibilityLabel="Call seller phone number"
+                      onPress={() => {
+                        const tel = selectedDeal.sellerContact.phone.replace(/\s+/g, '');
+                        void Linking.openURL(`tel:${tel}`);
+                      }}
+                    >
+                      <Text style={styles.phoneText}>{selectedDeal.sellerContact.phone}</Text>
+                    </Pressable>
                   </View>
                 </View>
               </ScrollView>
@@ -395,7 +877,7 @@ export default function Marketplace() {
               </View>
             </>
           ) : selectedLot ? (
-            /* Stack Screen: Lot Details */
+            /* Stack Screen: Lot Details with Multi-Photo Gallery */
             <>
               <View style={styles.topBar}>
                 <View style={[styles.topInner, styles.stackInner]}>
@@ -410,15 +892,42 @@ export default function Marketplace() {
                 <View style={styles.narrowContainer}>
                   <View style={styles.heroImageWrap}>
                     <Image
-                      source={selectedLot.image}
+                      source={lotPhotos[lotPhotoIdx] ?? selectedLot.image}
                       style={styles.lotHeroImage}
                       resizeMode="cover"
                     />
+                    {lotPhotos.length > 1 && (
+                      <>
+                        <View style={styles.photoCounterPill}>
+                          <Text style={styles.photoCounterText}>
+                            {lotPhotoIdx + 1} / {lotPhotos.length}
+                          </Text>
+                        </View>
+                        <View style={styles.photoNavRow}>
+                          <Pressable
+                            style={styles.photoNavBtn}
+                            onPress={() =>
+                              setLotPhotoIdx((i) => (i - 1 + lotPhotos.length) % lotPhotos.length)
+                            }
+                          >
+                            <Text style={styles.photoNavArrow}>‹</Text>
+                          </Pressable>
+                          <Pressable
+                            style={styles.photoNavBtn}
+                            onPress={() => setLotPhotoIdx((i) => (i + 1) % lotPhotos.length)}
+                          >
+                            <Text style={styles.photoNavArrow}>›</Text>
+                          </Pressable>
+                        </View>
+                      </>
+                    )}
                   </View>
 
                   <View style={styles.lotHeader}>
                     <Text style={styles.lotHeroTitle}>{selectedLot.title}</Text>
-                    <Text style={styles.lotHeroLocation}>{selectedLot.location}</Text>
+                    <Text style={styles.lotHeroLocation}>
+                      {selectedLot.growerCode} · Min 50 Kg · Custom Qty Allowed
+                    </Text>
                   </View>
 
                   <View style={styles.statGridRow}>
@@ -460,7 +969,7 @@ export default function Marketplace() {
                   </View>
                   <Pressable
                     style={[styles.primaryCta, styles.stickyBtn]}
-                    onPress={() => setBidTargetLot(selectedLot)}
+                    onPress={() => requestPlaceBid(selectedLot)}
                   >
                     <Text style={styles.primaryCtaText}>Place Bid</Text>
                   </Pressable>
@@ -473,29 +982,49 @@ export default function Marketplace() {
               {/* Top App Bar: Brand + Buyer pill on Left, Profile icon on Right */}
               <View style={styles.topBar}>
                 <View style={styles.topInner}>
-                  <Pressable
-                    style={styles.brandRow}
-                    onPress={() => setActiveTab('dashboard')}
-                  >
+                  <Pressable style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
                     <View style={styles.brandIconBadge}>
                       <SproutIcon color={harvestTheme.primary} size={18} />
                     </View>
-                    <Text style={styles.brandTitle}>Valley Grain Co.</Text>
+                    <Text style={styles.brandTitle}>
+                      {journey.accountName?.trim() ||
+                        journey.businessProfile?.name?.trim() ||
+                        'SWABHIMAAN'}
+                    </Text>
                     <View style={styles.rolePill}>
                       <Text style={styles.rolePillText}>Buyer</Text>
                     </View>
                   </Pressable>
 
-                  <Pressable
-                    ref={profileTarget}
-                    testID="market-profile"
-                    accessibilityRole="button"
-                    accessibilityLabel={reward.profile}
-                    onPress={() => setShowProfile(true)}
-                    style={styles.profileIconBtn}
-                  >
-                    <AccountIcon color={harvestTheme.primary} />
-                  </Pressable>
+                  <View style={styles.topRightRow}>
+                    <Pressable
+                      testID="market-notifications"
+                      accessibilityRole="button"
+                      accessibilityLabel="Notifications"
+                      onPress={() => setNotificationsOpen(true)}
+                      style={styles.bellIconBtn}
+                    >
+                      <BellIcon color={harvestTheme.primary} />
+                      {unreadNotificationCount > 0 && (
+                        <View style={styles.bellBadge}>
+                          <Text style={styles.bellBadgeText}>
+                            {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                          </Text>
+                        </View>
+                      )}
+                    </Pressable>
+
+                    <Pressable
+                      ref={profileTarget}
+                      testID="market-profile"
+                      accessibilityRole="button"
+                      accessibilityLabel={reward.profile}
+                      onPress={() => setShowProfile(true)}
+                      style={styles.profileIconBtn}
+                    >
+                      <AccountIcon color={harvestTheme.primary} />
+                    </Pressable>
+                  </View>
                 </View>
               </View>
 
@@ -508,31 +1037,65 @@ export default function Marketplace() {
                 <View style={styles.mainContainer}>
                   {activeTab === 'dashboard' && (
                     <>
-                      {/* KPI Grid (4 columns on website, 2x2 on phone) */}
+                      {/* 2x2 KPI Grid */}
                       <View style={styles.kpiGrid}>
-                        <View style={[styles.kpiCard, isWide && styles.kpiCardWide]}>
-                          <Text style={styles.kpiLabel}>Active Bids</Text>
+                        <Pressable
+                          style={[styles.kpiCard, styles.kpiAmberBorder]}
+                          onPress={() => {
+                            setBidFilter('Active');
+                            setActiveTab('bids');
+                          }}
+                        >
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.kpiLabel}>Active Bids</Text>
+                            <View style={[styles.kpiIconBadge, { backgroundColor: '#fef3c7' }]}>
+                              <BidsIcon color="#b45309" />
+                            </View>
+                          </View>
                           <Text style={styles.kpiValue}>{activeBids.length}</Text>
-                        </View>
-                        <View style={[styles.kpiCard, isWide && styles.kpiCardWide]}>
-                          <Text style={styles.kpiLabel}>Accepted Deals</Text>
+                        </Pressable>
+
+                        <Pressable
+                          style={[styles.kpiCard, styles.kpiEmeraldBorder]}
+                          onPress={() => {
+                            setBidFilter('Accepted');
+                            setActiveTab('bids');
+                          }}
+                        >
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.kpiLabel}>Accepted Deals</Text>
+                            <View style={[styles.kpiIconBadge, { backgroundColor: '#d1fae5' }]}>
+                              <CheckCircleIcon color="#087653" />
+                            </View>
+                          </View>
                           <Text style={styles.kpiValue}>{acceptedDeals.length}</Text>
-                        </View>
-                        <View style={[styles.kpiCard, isWide && styles.kpiCardWide]}>
-                          <Text style={styles.kpiLabel}>Purchase Volume</Text>
+                        </Pressable>
+
+                        <View style={[styles.kpiCard, styles.kpiSkyBorder]}>
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.kpiLabel}>Purchase Volume</Text>
+                            <View style={[styles.kpiIconBadge, { backgroundColor: '#e0f2fe' }]}>
+                              <ScaleIcon color="#0369a1" />
+                            </View>
+                          </View>
                           <Text style={styles.kpiValue}>{formatWeight(purchaseVolumeKg)}</Text>
                         </View>
-                        <View style={[styles.kpiCard, isWide && styles.kpiCardWide]}>
-                          <Text style={styles.kpiLabel}>Deal Value</Text>
-                          <Text style={styles.kpiValue}>{formatCurrency(dealValue)}</Text>
+
+                        <View style={[styles.kpiCard, styles.kpiTealBorder]}>
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.kpiLabel}>Deal Value</Text>
+                            <View style={[styles.kpiIconBadge, { backgroundColor: '#ccfbf1' }]}>
+                              <RupeeIcon color="#0f766e" />
+                            </View>
+                          </View>
+                          <Text style={[styles.kpiValue, { color: harvestTheme.primary }]}>
+                            {formatCurrency(dealValue)}
+                          </Text>
                         </View>
                       </View>
 
                       {/* Primary CTA */}
-                      <Pressable
-                        style={styles.primaryCta}
-                        onPress={() => setActiveTab('market')}
-                      >
+                      <Pressable style={styles.primaryCta} onPress={() => setActiveTab('market')}>
                         <Text style={styles.primaryCtaText}>Browse Marketplace</Text>
                       </Pressable>
 
@@ -551,49 +1114,278 @@ export default function Marketplace() {
                         </Pressable>
                       )}
 
-                      {/* Recent Deal Card */}
-                      {recentDeal && (
-                        <View style={styles.recentSection}>
-                          <Text style={styles.sectionHeading}>Recent Deal</Text>
-                          <Pressable
-                            style={styles.card}
-                            onPress={() => setSelectedDeal(recentDeal)}
-                          >
-                            <View style={styles.recentDealRow}>
-                              <Image
-                                source={recentDeal.image}
-                                style={styles.recentDealThumb}
-                                resizeMode="cover"
-                              />
-                              <View style={styles.flex1}>
-                                <View style={styles.rowBetween}>
-                                  <Text style={styles.dealProduceTitle} numberOfLines={1}>
-                                    {recentDeal.title}
-                                  </Text>
+                      {/* Horizontally Spacious Analytics Section */}
+                      <View style={styles.analyticsGrid}>
+                        {/* Weekly Purchasing Activity */}
+                        <View style={styles.card}>
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.sectionHeadingSmall}>
+                              Weekly Purchasing Activity
+                            </Text>
+                            <View style={styles.metricToggleWrap}>
+                              <Pressable
+                                onPress={() => setChartMetric('spend')}
+                                style={[
+                                  styles.metricToggleBtn,
+                                  chartMetric === 'spend' && styles.metricToggleActive,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.metricToggleText,
+                                    chartMetric === 'spend' && styles.metricToggleTextActive,
+                                  ]}
+                                >
+                                  Spend ₹
+                                </Text>
+                              </Pressable>
+                              <Pressable
+                                onPress={() => setChartMetric('bids')}
+                                style={[
+                                  styles.metricToggleBtn,
+                                  chartMetric === 'bids' && styles.metricToggleActive,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.metricToggleText,
+                                    chartMetric === 'bids' && styles.metricToggleTextActive,
+                                  ]}
+                                >
+                                  Bids
+                                </Text>
+                              </Pressable>
+                            </View>
+                          </View>
+
+                          <View style={styles.daySummaryPill}>
+                            <Text style={styles.daySummaryLeft}>
+                              {activeDay.day} · {activeDay.bids} bids · {formatWeight(activeDay.kg)}
+                            </Text>
+                            <Text style={styles.daySummaryRight}>
+                              {formatCurrency(activeDay.spend)}
+                            </Text>
+                          </View>
+
+                          <View style={styles.barChartRow}>
+                            {liveSeries.map((pt, idx) => {
+                              const val = chartMetric === 'spend' ? pt.spend : pt.bids;
+                              const pct = Math.max(
+                                18,
+                                Math.round((val / Math.max(1, maxSeriesVal)) * 100)
+                              );
+                              const isSelected = idx === activeDayIdx;
+                              const isHovered = idx === hoveredDayIdx;
+                              const topLabel =
+                                chartMetric === 'spend'
+                                  ? `₹${Math.round(pt.spend / 1000)}k`
+                                  : `${pt.bids}`;
+                              return (
+                                <Pressable
+                                  key={pt.day}
+                                  style={styles.barCol}
+                                  onPress={() => setActiveDayIdx(idx)}
+                                  onHoverIn={() => {
+                                    setHoveredDayIdx(idx);
+                                    setActiveDayIdx(idx);
+                                  }}
+                                  onHoverOut={() => setHoveredDayIdx(null)}
+                                >
                                   <View
-                                    style={[styles.badge, { backgroundColor: harvestTheme.softMint }]}
+                                    style={[
+                                      styles.barValuePill,
+                                      isHovered && styles.barValuePillHover,
+                                    ]}
                                   >
                                     <Text
-                                      style={[styles.badgeText, { color: harvestTheme.onSoftMint }]}
+                                      style={[
+                                        styles.barValueLabel,
+                                        (isSelected || isHovered) && styles.barDayLabelActive,
+                                      ]}
+                                    >
+                                      {topLabel}
+                                    </Text>
+                                  </View>
+                                  <View
+                                    style={[
+                                      styles.barTrack,
+                                      isHovered && styles.barTrackHover,
+                                    ]}
+                                  >
+                                    <View
+                                      style={[
+                                        styles.barFill,
+                                        {
+                                          height: `${pct}%`,
+                                          backgroundColor: isHovered
+                                            ? harvestTheme.primary
+                                            : isSelected
+                                              ? harvestTheme.primaryContainer
+                                              : '#6ee7b7',
+                                        },
+                                      ]}
+                                    />
+                                  </View>
+                                  <Text
+                                    style={[
+                                      styles.barDayLabel,
+                                      (isSelected || isHovered) && styles.barDayLabelActive,
+                                    ]}
+                                  >
+                                    {pt.day}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+
+                        {/* Bid Breakdown Pie Chart */}
+                        <View style={styles.card}>
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.sectionHeadingSmall}>Bid Breakdown</Text>
+                            <Text style={styles.kpiSub}>
+                              {selectedMix
+                                ? `${selectedMix.label}: ${selectedMix.count} (${selectedMix.pct}%)`
+                                : `${totalMixCount} bids`}
+                            </Text>
+                          </View>
+
+                          <View style={styles.pieRow}>
+                            <View style={styles.pieChartBox}>
+                              {Platform.OS === 'web' ? (
+                                createElement(
+                                  'svg',
+                                  { viewBox: '0 0 120 120', width: 124, height: 124 },
+                                  (() => {
+                                    const radius = 44;
+                                    const circumference = 2 * Math.PI * radius;
+                                    let offset = 0;
+                                    return mixItems.map((seg) => {
+                                      const dash = (seg.pct / 100) * circumference;
+                                      const currentOffset = offset;
+                                      offset += dash;
+                                      const isSelected = effectiveMixKey === seg.key;
+                                      return createElement('circle', {
+                                        key: seg.key,
+                                        cx: 60,
+                                        cy: 60,
+                                        r: radius,
+                                        fill: 'none',
+                                        stroke: seg.color,
+                                        strokeWidth: isSelected ? 22 : 16,
+                                        strokeDasharray: `${dash} ${circumference}`,
+                                        strokeDashoffset: -currentOffset,
+                                        transform: 'rotate(-90 60 60)',
+                                        onMouseEnter: () => setHoveredMix(seg.key),
+                                        onMouseLeave: () => setHoveredMix(null),
+                                        onClick: () =>
+                                          setActiveMix((prev) =>
+                                            prev === seg.key ? null : seg.key
+                                          ),
+                                        style: {
+                                          cursor: 'pointer',
+                                          opacity: effectiveMixKey && !isSelected ? 0.35 : 1,
+                                          transition: 'all 0.18s ease',
+                                        },
+                                      });
+                                    });
+                                  })()
+                                )
+                              ) : (
+                                <View style={styles.pieFallbackRing} />
+                              )}
+                              <View style={styles.pieCenterOverlay} pointerEvents="none">
+                                <Text style={styles.pieCenterValue}>
+                                  {selectedMix ? `${selectedMix.pct}%` : totalMixCount}
+                                </Text>
+                                <Text style={styles.pieCenterLabel}>
+                                  {selectedMix ? selectedMix.label : 'Total'}
+                                </Text>
+                              </View>
+                            </View>
+
+                            <View style={styles.pieLegendCol}>
+                              {mixItems.map((seg) => {
+                                const isActive = effectiveMixKey === seg.key;
+                                return (
+                                  <Pressable
+                                    key={seg.key}
+                                    onHoverIn={() => setHoveredMix(seg.key)}
+                                    onHoverOut={() => setHoveredMix(null)}
+                                    onPress={() =>
+                                      setActiveMix((prev) => (prev === seg.key ? null : seg.key))
+                                    }
+                                    style={[styles.mixCardRow, isActive && styles.mixCardActive]}
+                                  >
+                                    <View style={styles.mixDotRow}>
+                                      <View
+                                        style={[styles.mixDot, { backgroundColor: seg.color }]}
+                                      />
+                                      <Text style={styles.mixLabel}>{seg.label}</Text>
+                                    </View>
+                                    <Text style={styles.mixPct}>
+                                      {seg.count} ({seg.pct}%)
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Recent Deals (2x2 Compact Grid) */}
+                      {recentDeals.length > 0 && (
+                        <View style={styles.recentSection}>
+                          <Text style={styles.sectionHeading}>Recent Deal</Text>
+                          <View style={styles.feedGrid}>
+                            {recentDeals.map((deal) => (
+                              <Pressable
+                                key={deal.id}
+                                style={[styles.compactCard, styles.produceCardHalf]}
+                                onPress={() => setSelectedDeal(deal)}
+                              >
+                                <View style={styles.compactImgWrap}>
+                                  <Image
+                                    source={deal.image}
+                                    style={styles.compactCardImg}
+                                    resizeMode="cover"
+                                  />
+                                  <View style={styles.recentDealBadgeTopRight}>
+                                    <CheckCircleIcon color={harvestTheme.onSoftMint} />
+                                    <Text
+                                      style={[
+                                        styles.badgeText,
+                                        { color: harvestTheme.onSoftMint },
+                                      ]}
                                     >
                                       Accepted
                                     </Text>
                                   </View>
                                 </View>
-                                <Text style={styles.mutedLine}>
-                                  {formatWeight(recentDeal.quantityKg)} @{' '}
-                                  {formatPricePerKg(recentDeal.offerPrice)}
-                                </Text>
-                              </View>
-                            </View>
-                            <View style={styles.divider} />
-                            <View style={styles.rowBetween}>
-                              <Text style={styles.cardSectionTitle}>Total</Text>
-                              <Text style={styles.dealAmount}>
-                                {formatCurrency(recentDeal.offerPrice * recentDeal.quantityKg)}
-                              </Text>
-                            </View>
-                          </Pressable>
+                                <View style={styles.compactCardBody}>
+                                  <Text style={styles.compactTitle} numberOfLines={1}>
+                                    {deal.title}
+                                  </Text>
+                                  <View style={styles.recentDealMetricsRow}>
+                                    <Text style={styles.recentDealBigStat}>
+                                      {formatWeight(deal.quantityKg)}
+                                    </Text>
+                                    <Text style={styles.recentDealBigRate}>
+                                      {formatPricePerKg(deal.offerPrice)}
+                                    </Text>
+                                  </View>
+                                  <View style={styles.rowBetween}>
+                                    <Text style={styles.metricLabel}>Total Value</Text>
+                                    <Text style={styles.recentDealTotalValue}>
+                                      {formatCurrency(deal.offerPrice * deal.quantityKg)}
+                                    </Text>
+                                  </View>
+                                </View>
+                              </Pressable>
+                            ))}
+                          </View>
                         </View>
                       )}
                     </>
@@ -622,58 +1414,80 @@ export default function Marketplace() {
                         </Pressable>
                       </View>
 
-                      {/* Produce Feed (multi-column on website, 1-column on phone) */}
-                      <View style={[styles.feedGrid, isWide && styles.feedGridWide]}>
-                        {filteredLots.map((lot) => (
+                      {/* Produce Feed (2x2 Grid) */}
+                      {filteredLots.length === 0 ? (
+                        <View style={styles.emptyCard}>
+                          <Text style={styles.emptyTitle}>No produce found</Text>
                           <Pressable
-                            key={lot.id}
-                            style={[
-                              styles.produceCard,
-                              isDesktop
-                                ? styles.produceCardThird
-                                : isWide
-                                  ? styles.produceCardHalf
-                                  : undefined,
-                            ]}
-                            onPress={() => setSelectedLot(lot)}
+                            style={styles.smallPrimaryBtn}
+                            onPress={() => {
+                              setSearchQuery('');
+                              setFilters(defaultFilters);
+                            }}
                           >
-                            <View style={styles.produceImageWrap}>
-                              <Image
-                                source={lot.image}
-                                style={styles.produceImage}
-                                resizeMode="cover"
-                              />
-                            </View>
-                            <View style={styles.produceBody}>
-                              <View style={styles.rowBetween}>
-                                <View style={styles.flex1}>
-                                  <Text style={styles.produceTitle} numberOfLines={1}>
-                                    {lot.title}
-                                  </Text>
-                                  <Text style={styles.produceLocation}>{lot.location}</Text>
-                                </View>
-                                <Text style={styles.producePrice}>
-                                  {formatPricePerKg(lot.askingRate)}
-                                </Text>
+                            <Text style={styles.smallPrimaryBtnText}>Reset Filters</Text>
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <View style={styles.feedGrid}>
+                          {filteredLots.map((lot) => (
+                            <Pressable
+                              key={lot.id}
+                              style={[styles.compactCard, styles.produceCardHalf]}
+                              onPress={() => {
+                                setLotPhotoIdx(0);
+                                setSelectedLot(lot);
+                              }}
+                            >
+                              <View style={styles.compactImgWrap}>
+                                <Image
+                                  source={lot.image}
+                                  style={styles.compactCardImg}
+                                  resizeMode="cover"
+                                />
+                                {(lot.images?.length ?? 0) > 1 && (
+                                  <View style={styles.photoCounterPill}>
+                                    <Text style={styles.photoCounterText}>
+                                      1/{lot.images?.length}
+                                    </Text>
+                                  </View>
+                                )}
                               </View>
-                              <View style={styles.produceFooter}>
-                                <Text style={styles.stockText}>
-                                  {formatWeight(lot.availableKg)}
+                              <View style={styles.compactCardBody}>
+                                <Text style={styles.compactTitle} numberOfLines={1}>
+                                  {lot.title}
                                 </Text>
+                                <Text style={styles.compactMeta} numberOfLines={1}>
+                                  {lot.growerCode}
+                                </Text>
+                                <View style={styles.rowBetween}>
+                                  <Text style={styles.compactPrice}>
+                                    {formatPricePerKg(lot.askingRate)}
+                                  </Text>
+                                  <Text style={styles.compactStock}>
+                                    {formatWeight(lot.availableKg)}
+                                  </Text>
+                                </View>
+                                <View style={styles.rowBetween}>
+                                  <Text style={styles.metricLabel}>Total Value</Text>
+                                  <Text style={styles.compactPrice}>
+                                    {formatCurrency(lot.askingRate * lot.availableKg)}
+                                  </Text>
+                                </View>
                                 <Pressable
-                                  style={styles.smallPrimaryBtn}
+                                  style={styles.compactBidBtn}
                                   onPress={(e) => {
                                     e.stopPropagation();
-                                    setBidTargetLot(lot);
+                                    requestPlaceBid(lot);
                                   }}
                                 >
                                   <Text style={styles.smallPrimaryBtnText}>Place Bid</Text>
                                 </Pressable>
                               </View>
-                            </View>
-                          </Pressable>
-                        ))}
-                      </View>
+                            </Pressable>
+                          ))}
+                        </View>
+                      )}
                     </>
                   )}
 
@@ -688,9 +1502,9 @@ export default function Marketplace() {
                         </View>
                       </View>
 
-                      {/* Segmented Filter Tabs */}
+                      {/* Compact Curved Pill Filter Tabs */}
                       <View style={styles.filterTabRow}>
-                        {(['All', 'Active', 'Accepted', 'Declined'] as BidFilterTab[]).map((tab) => {
+                        {(['All', 'Active', 'Accepted', 'Withdrawn'] as BidFilterTab[]).map((tab) => {
                           const active = bidFilter === tab;
                           return (
                             <Pressable
@@ -708,98 +1522,142 @@ export default function Marketplace() {
                         })}
                       </View>
 
-                      {/* Bid Cards (2-column on website, 1-column on phone) */}
-                      <View style={[styles.feedGrid, isWide && styles.feedGridWide]}>
-                        {visibleBids.map((bid) => {
-                          const badge = getBadgeProps(bid);
-                          const effectivePrice = bid.counterPrice ?? bid.offerPrice;
-                          const total = effectivePrice * bid.quantityKg;
-                          return (
-                            <View
-                              key={bid.id}
-                              style={[styles.card, isWide && styles.produceCardHalf]}
-                            >
-                              <View style={styles.bidHeaderRow}>
-                                <Image
-                                  source={bid.image}
-                                  style={styles.bidThumb}
-                                  resizeMode="cover"
-                                />
-                                <View style={styles.bidMeta}>
-                                  <Text style={styles.produceTitle} numberOfLines={1}>
+                      {/* Bid Cards (2x2 Grid) */}
+                      {visibleBids.length === 0 ? (
+                        <View style={styles.emptyCard}>
+                          <Text style={styles.emptyTitle}>
+                            No {bidFilter === 'All' ? '' : `${bidFilter.toLowerCase()} `}bids yet
+                          </Text>
+                          <Pressable
+                            style={styles.smallPrimaryBtn}
+                            onPress={() => setActiveTab('market')}
+                          >
+                            <Text style={styles.smallPrimaryBtnText}>Browse Marketplace</Text>
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <View style={styles.feedGrid}>
+                          {visibleBids.map((bid) => {
+                            const badge = getBadgeProps(bid);
+                            const effectivePrice = bid.counterPrice ?? bid.offerPrice;
+                            const total = effectivePrice * bid.quantityKg;
+                            const isActiveBid =
+                              bid.status === 'counteroffer' ||
+                              bid.status === 'awaiting' ||
+                              bid.status === 'top_bidder';
+                            const countdown = isActiveBid
+                              ? formatCountdown(bid.expiresAtMs, nowMs)
+                              : null;
+                            return (
+                              <Pressable
+                                key={bid.id}
+                                style={[styles.compactCard, styles.produceCardHalf]}
+                                onPress={() => setSelectedBidDetail(bid)}
+                              >
+                                <View style={styles.compactImgWrap}>
+                                  <Image
+                                    source={bid.image}
+                                    style={styles.compactCardImg}
+                                    resizeMode="cover"
+                                  />
+                                </View>
+
+                                <View style={styles.compactCardBody}>
+                                  <Text style={styles.compactTitle} numberOfLines={1}>
                                     {bid.title}
                                   </Text>
-                                  <Text style={styles.produceLocation}>
+                                  <Text style={styles.compactMeta} numberOfLines={1}>
                                     {bid.status === 'accepted'
                                       ? bid.sellerContact.name
                                       : bid.growerCode}
                                   </Text>
+
                                   <View
                                     style={[
                                       styles.badge,
                                       styles.selfStart,
-                                      styles.badgeMt,
                                       { backgroundColor: badge.bg },
                                     ]}
                                   >
-                                    <Text style={[styles.badgeText, { color: badge.text }]}>
+                                    <Text
+                                      style={[styles.badgeText, { color: badge.text }]}
+                                      numberOfLines={1}
+                                    >
                                       {badge.label}
                                     </Text>
                                   </View>
-                                </View>
-                              </View>
 
-                              <View style={styles.divider} />
+                                  {countdown && (
+                                    <View style={styles.countdownPill}>
+                                      <Text style={styles.countdownText}>{countdown} left</Text>
+                                    </View>
+                                  )}
 
-                              <View style={styles.rowBetween}>
-                                <Text style={styles.mutedLine}>
-                                  {formatWeight(bid.quantityKg)} @ {formatPricePerKg(bid.offerPrice)}
-                                </Text>
-                                <Text style={styles.dealAmount}>Total: {formatCurrency(total)}</Text>
-                              </View>
-
-                              {(bid.status === 'counteroffer' ||
-                                bid.status === 'awaiting' ||
-                                bid.status === 'top_bidder' ||
-                                bid.status === 'accepted') && (
-                                <View style={styles.bidActionRow}>
-                                  {bid.status === 'counteroffer' && (
-                                    <Pressable
-                                      style={[styles.smallPrimaryBtn, styles.flex1]}
-                                      onPress={() => setCounterTargetBid(bid)}
-                                    >
-                                      <Text style={styles.smallPrimaryBtnText}>
-                                        Review Counteroffer
+                                  <View style={styles.compactMetricGrid}>
+                                    <View style={styles.flex1}>
+                                      <Text style={styles.metricLabel}>Rate</Text>
+                                      <Text style={styles.metricValuePrimary}>
+                                        {formatPricePerKg(bid.offerPrice)}
                                       </Text>
-                                    </Pressable>
-                                  )}
-                                  {(bid.status === 'counteroffer' ||
-                                    bid.status === 'awaiting' ||
-                                    bid.status === 'top_bidder') && (
-                                    <Pressable
-                                      style={[
-                                        styles.smallSecondaryBtn,
-                                        bid.status !== 'counteroffer' && styles.flex1,
-                                      ]}
-                                      onPress={() => setWithdrawTargetBid(bid)}
-                                    >
-                                      <Text style={styles.smallSecondaryBtnText}>Withdraw</Text>
-                                    </Pressable>
-                                  )}
-                                  {bid.status === 'accepted' && (
-                                    <Pressable
-                                      style={[styles.smallPrimaryBtn, styles.flex1]}
-                                      onPress={() => setSelectedDeal(bid)}
-                                    >
-                                      <Text style={styles.smallPrimaryBtnText}>View Deal</Text>
-                                    </Pressable>
+                                    </View>
+                                    <View style={styles.flex1}>
+                                      <Text style={styles.metricLabel}>Qty</Text>
+                                      <Text style={styles.metricValueDark}>
+                                        {formatWeight(bid.quantityKg)}
+                                      </Text>
+                                    </View>
+                                  </View>
+
+                                  <View style={styles.rowBetween}>
+                                    <Text style={styles.metricLabel}>Total</Text>
+                                    <Text style={styles.compactPrice}>
+                                      {formatCurrency(total)}
+                                    </Text>
+                                  </View>
+
+                                  {(isActiveBid || bid.status === 'accepted') && (
+                                    <View style={styles.compactActionStack}>
+                                      {bid.status === 'counteroffer' && (
+                                        <Pressable
+                                          style={styles.smallPrimaryBtn}
+                                          onPress={(e) => {
+                                            e.stopPropagation();
+                                            setCounterTargetBid(bid);
+                                          }}
+                                        >
+                                          <Text style={styles.smallPrimaryBtnText}>Review</Text>
+                                        </Pressable>
+                                      )}
+                                      {isActiveBid && (
+                                        <Pressable
+                                          style={styles.smallSecondaryBtn}
+                                          onPress={(e) => {
+                                            e.stopPropagation();
+                                            setWithdrawTargetBid(bid);
+                                          }}
+                                        >
+                                          <Text style={styles.smallSecondaryBtnText}>Withdraw</Text>
+                                        </Pressable>
+                                      )}
+                                      {bid.status === 'accepted' && (
+                                        <Pressable
+                                          style={styles.smallPrimaryBtn}
+                                          onPress={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedDeal(bid);
+                                          }}
+                                        >
+                                          <Text style={styles.smallPrimaryBtnText}>View Deal</Text>
+                                        </Pressable>
+                                      )}
+                                    </View>
                                   )}
                                 </View>
-                              )}
-                            </View>
-                          );
-                        })}
-                      </View>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      )}
                     </>
                   )}
                 </View>
@@ -877,6 +1735,7 @@ export default function Marketplace() {
       />
       <ReviewCounterofferSheet
         bid={counterTargetBid}
+        hasVoucher={journey.reward === 'available'}
         onClose={() => setCounterTargetBid(null)}
         onAccept={handleAcceptCounteroffer}
         onDecline={handleDeclineCounteroffer}
@@ -887,6 +1746,288 @@ export default function Marketplace() {
         onConfirm={handleConfirmWithdraw}
       />
 
+      {/* Business Verification Gate Modal */}
+      <Modal
+        visible={Boolean(gateLot)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGateLot(null)}
+      >
+        <View style={styles.gateBackdrop}>
+          <View testID="market-verification-gate" style={styles.gateCard}>
+            <Text style={styles.gateTitle}>{copy.verifyTitle}</Text>
+            <Text style={styles.gateBody}>{copy.verifyBody}</Text>
+            <Pressable style={styles.primaryCta} onPress={startBusinessVerification}>
+              <Text style={styles.primaryCtaText}>{copy.start}</Text>
+            </Pressable>
+            <Pressable style={styles.secondaryCta} onPress={() => setGateLot(null)}>
+              <Text style={styles.secondaryCtaText}>{copy.close}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bid Details & Top 1-2-3 Ranking Pop-Up */}
+      <Modal
+        visible={Boolean(selectedBidDetail)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedBidDetail(null)}
+      >
+        {selectedBidDetail && (() => {
+          const detailBadge = getBadgeProps(selectedBidDetail);
+          const effectiveRate = selectedBidDetail.counterPrice ?? selectedBidDetail.offerPrice;
+          const detailTotal = effectiveRate * selectedBidDetail.quantityKg;
+          const isDetailActive =
+            selectedBidDetail.status === 'counteroffer' ||
+            selectedBidDetail.status === 'awaiting' ||
+            selectedBidDetail.status === 'top_bidder';
+          const detailCountdown = isDetailActive
+            ? formatCountdown(selectedBidDetail.expiresAtMs, nowMs)
+            : null;
+          const ranking = getTopBidRanking(selectedBidDetail);
+          return (
+            <Pressable
+              style={styles.gateBackdrop}
+              onPress={() => setSelectedBidDetail(null)}
+            >
+              <Pressable
+                style={styles.bidDetailModalCard}
+                onPress={(e) => e.stopPropagation()}
+              >
+                <View style={styles.rowBetween}>
+                  <View style={styles.flex1}>
+                    <Text style={styles.gateTitle} numberOfLines={1}>
+                      {selectedBidDetail.title}
+                    </Text>
+                    <Text style={styles.compactMeta}>
+                      {selectedBidDetail.status === 'accepted'
+                        ? selectedBidDetail.sellerContact.name
+                        : selectedBidDetail.growerCode}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => setSelectedBidDetail(null)} hitSlop={8}>
+                    <Text style={styles.notifCloseText}>✕</Text>
+                  </Pressable>
+                </View>
+
+                <Image
+                  source={selectedBidDetail.image}
+                  style={styles.bidDetailBannerImg}
+                  resizeMode="cover"
+                />
+
+                <View style={styles.rowBetween}>
+                  <View style={[styles.badge, { backgroundColor: detailBadge.bg }]}>
+                    <Text style={[styles.badgeText, { color: detailBadge.text }]}>
+                      {detailBadge.label}
+                    </Text>
+                  </View>
+                  {detailCountdown && (
+                    <View style={styles.countdownPill}>
+                      <Text style={styles.countdownText}>{detailCountdown} left</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.bidDetailSummaryBox}>
+                  <View style={styles.flex1}>
+                    <Text style={styles.metricLabel}>Your Rate</Text>
+                    <Text style={styles.metricValuePrimary}>
+                      {formatPricePerKg(selectedBidDetail.offerPrice)}
+                    </Text>
+                  </View>
+                  <View style={styles.flex1}>
+                    <Text style={styles.metricLabel}>Qty</Text>
+                    <Text style={styles.metricValueDark}>
+                      {formatWeight(selectedBidDetail.quantityKg)}
+                    </Text>
+                  </View>
+                  <View style={styles.flex1}>
+                    <Text style={styles.metricLabel}>Total Value</Text>
+                    <Text style={styles.metricValuePrimary}>
+                      {formatCurrency(detailTotal)}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Top 1-2-3 Bid Ranking */}
+                <View style={styles.rankSection}>
+                  <Text style={styles.rankHeading}>Top Bids Ranking</Text>
+                  {ranking.map((entry) => (
+                    <View
+                      key={`${entry.rank}-${entry.bidder}`}
+                      style={[
+                        styles.rankRow,
+                        entry.isYou && styles.rankRowYou,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.rankBadge,
+                          entry.rank === 1 ? styles.rankBadgeTop : styles.rankBadgeOther,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.rankBadgeText,
+                            entry.rank === 1
+                              ? styles.rankBadgeTextTop
+                              : styles.rankBadgeTextOther,
+                          ]}
+                        >
+                          #{entry.rank}
+                        </Text>
+                      </View>
+                      <View style={styles.flex1}>
+                        <Text style={styles.rankBidderName}>
+                          {entry.bidder}
+                          {entry.rank === 1 ? ' · Top Bid' : ''}
+                        </Text>
+                        <Text style={styles.compactMeta}>{formatWeight(entry.qtyKg)}</Text>
+                      </View>
+                      <Text style={styles.rankRateText}>{formatPricePerKg(entry.rate)}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                {/* Actions */}
+                <View style={styles.bidDetailActions}>
+                  {selectedBidDetail.status === 'counteroffer' && (
+                    <Pressable
+                      style={[styles.primaryCta, styles.flex1]}
+                      onPress={() => {
+                        const target = selectedBidDetail;
+                        setSelectedBidDetail(null);
+                        handleAcceptCounteroffer(target);
+                      }}
+                    >
+                      <Text style={styles.primaryCtaText}>
+                        Accept {formatPricePerKg(effectiveRate)}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {isDetailActive && (
+                    <Pressable
+                      style={[styles.secondaryCta, styles.flex1]}
+                      onPress={() => {
+                        const target = selectedBidDetail;
+                        setSelectedBidDetail(null);
+                        setWithdrawTargetBid(target);
+                      }}
+                    >
+                      <Text style={styles.secondaryCtaText}>Withdraw</Text>
+                    </Pressable>
+                  )}
+                  {selectedBidDetail.status === 'accepted' && (
+                    <Pressable
+                      style={[styles.primaryCta, styles.flex1]}
+                      onPress={() => {
+                        const target = selectedBidDetail;
+                        setSelectedBidDetail(null);
+                        setSelectedDeal(target);
+                      }}
+                    >
+                      <Text style={styles.primaryCtaText}>View Contact</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </Pressable>
+            </Pressable>
+          );
+        })()}
+      </Modal>
+
+      {/* Subscription Required Modal (1 Free Bid Used) */}
+      <Modal
+        visible={Boolean(subscribePromptLot)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSubscribePromptLot(null)}
+      >
+        <Pressable
+          style={styles.gateBackdrop}
+          onPress={() => setSubscribePromptLot(null)}
+        >
+          <Pressable style={styles.gateCard} onPress={(e) => e.stopPropagation()}>
+            <Text style={styles.gateTitle}>Subscribe to Place More Bids</Text>
+            <Text style={styles.gateBody}>
+              Your 1 free bid has been used. Subscribe to continue placing bids and unlocking seller contacts.
+            </Text>
+            <Pressable
+              style={styles.primaryCta}
+              onPress={() => {
+                const lot = subscribePromptLot;
+                dispatch({ type: 'subscribe' });
+                setSubscribePromptLot(null);
+                if (lot) setBidTargetLot(lot);
+              }}
+            >
+              <Text style={styles.primaryCtaText}>Subscribe Now (₹299/mo)</Text>
+            </Pressable>
+            <Pressable
+              style={styles.secondaryCta}
+              onPress={() => {
+                setSubscribePromptLot(null);
+                setShowProfile(true);
+              }}
+            >
+              <Text style={styles.secondaryCtaText}>View Plans in Profile</Text>
+            </Pressable>
+            <Pressable onPress={() => setSubscribePromptLot(null)} style={styles.cancelLinkBtn}>
+              <Text style={styles.cancelLinkText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Notifications Modal */}
+      <Modal
+        visible={notificationsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setNotificationsOpen(false)}
+      >
+        <Pressable
+          style={styles.gateBackdrop}
+          onPress={() => setNotificationsOpen(false)}
+        >
+          <Pressable style={styles.notifCard} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.gateTitle}>Notifications</Text>
+              <View style={styles.notifHeaderActions}>
+                {unreadNotificationCount > 0 && (
+                  <Pressable onPress={markAllNotificationsRead}>
+                    <Text style={styles.markReadText}>Mark read</Text>
+                  </Pressable>
+                )}
+                <Pressable onPress={() => setNotificationsOpen(false)}>
+                  <Text style={styles.notifCloseText}>✕</Text>
+                </Pressable>
+              </View>
+            </View>
+            <ScrollView style={styles.notifScroll} contentContainerStyle={styles.notifList}>
+              {notifications.length === 0 ? (
+                <Text style={styles.mutedLine}>No notifications yet</Text>
+              ) : (
+                notifications.map((n) => (
+                  <View
+                    key={n.id}
+                    style={[styles.notifItem, !n.read && styles.notifItemUnread]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.notifItemTitle}>{n.title}</Text>
+                      <Text style={styles.notifItemTime}>{n.time}</Text>
+                    </View>
+                    <Text style={styles.notifItemDetail}>{n.detail}</Text>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Gift Box Animation on OTP Verification */}
       <FirstBidReward
         visible={journey.showReward}
@@ -894,6 +2035,24 @@ export default function Marketplace() {
         onDismiss={dismissReward}
         profileTarget={profileTarget}
       />
+
+      {Platform.OS === 'web' &&
+        createElement('iframe', {
+          ref: bridgeIframeRef,
+          src: GROWER_URL,
+          title: 'SWABHIMAAN Grower Sync Bridge',
+          onLoad: () => {
+            void flushToGrowerBridge();
+          },
+          style: {
+            position: 'absolute',
+            width: 0,
+            height: 0,
+            border: 'none',
+            opacity: 0,
+            pointerEvents: 'none',
+          },
+        })}
     </View>
   );
 }
@@ -945,6 +2104,39 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: harvestTheme.onSoftMint,
   },
+  topRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  bellIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: harvestTheme.surfaceLow,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#dc2626',
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 9,
+    color: '#ffffff',
+  },
   profileIconBtn: {
     width: 36,
     height: 36,
@@ -989,8 +2181,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: harvestTheme.border,
-    padding: 16,
-    gap: 6,
+    padding: 15,
+    gap: 5,
     shadowColor: '#142b22',
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -1000,6 +2192,18 @@ const styles = StyleSheet.create({
   kpiCardWide: {
     flexBasis: '23%',
   },
+  kpiAmberBorder: { borderColor: '#fde68a' },
+  kpiEmeraldBorder: { borderColor: '#a7f3d0' },
+  kpiSkyBorder: { borderColor: '#bae6fd' },
+  kpiTealBorder: { borderColor: '#99f6e4' },
+  kpiDot: { width: 22, height: 22, borderRadius: 7 },
+  kpiIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   kpiLabel: {
     fontFamily: 'NotoSans600',
     fontSize: 12,
@@ -1007,8 +2211,13 @@ const styles = StyleSheet.create({
   },
   kpiValue: {
     fontFamily: 'Manrope700',
-    fontSize: 22,
+    fontSize: 23,
     color: harvestTheme.text,
+  },
+  kpiSub: {
+    fontFamily: 'NotoSans400',
+    fontSize: 11,
+    color: harvestTheme.muted,
   },
   primaryCta: {
     height: 48,
@@ -1051,6 +2260,191 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: harvestTheme.coralText,
   },
+  analyticsGrid: { gap: 14 },
+  analyticsGridWide: { flexDirection: 'row', alignItems: 'stretch' },
+  analyticsMain: { flex: 7 },
+  analyticsSide: { flex: 5, justifyContent: 'space-between' },
+  sectionHeadingSmall: {
+    fontFamily: 'Manrope700',
+    fontSize: 15,
+    color: harvestTheme.text,
+  },
+  metricToggleWrap: {
+    flexDirection: 'row',
+    backgroundColor: harvestTheme.surfaceLow,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    borderRadius: 10,
+    padding: 3,
+    gap: 2,
+  },
+  metricToggleBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 7,
+  },
+  metricToggleActive: {
+    backgroundColor: harvestTheme.primaryContainer,
+  },
+  metricToggleText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  metricToggleTextActive: {
+    color: '#ffffff',
+  },
+  daySummaryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: harvestTheme.surfaceLow,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  daySummaryLeft: {
+    fontFamily: 'NotoSans600',
+    fontSize: 12,
+    color: harvestTheme.text,
+  },
+  daySummaryRight: {
+    fontFamily: 'Manrope700',
+    fontSize: 14,
+    color: harvestTheme.primary,
+  },
+  barChartRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 146,
+    gap: 10,
+    paddingTop: 6,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+    height: '100%',
+    justifyContent: 'flex-end',
+  },
+  barValuePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  barValuePillHover: {
+    backgroundColor: harvestTheme.softMint,
+  },
+  barValueLabel: {
+    fontFamily: 'NotoSans600',
+    fontSize: 10,
+    color: harvestTheme.muted,
+  },
+  barTrack: {
+    width: '100%',
+    maxWidth: 44,
+    height: 98,
+    borderRadius: 10,
+    backgroundColor: harvestTheme.surfaceLow,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  barTrackHover: {
+    transform: [{ scaleY: 1.04 }],
+  },
+  pieRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingTop: 4,
+  },
+  pieChartBox: {
+    width: 124,
+    height: 124,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  pieFallbackRing: {
+    width: 106,
+    height: 106,
+    borderRadius: 53,
+    borderWidth: 16,
+    borderColor: '#059669',
+  },
+  pieCenterOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pieCenterValue: {
+    fontFamily: 'Manrope700',
+    fontSize: 18,
+    color: harvestTheme.text,
+  },
+  pieCenterLabel: {
+    fontFamily: 'NotoSans400',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  pieLegendCol: {
+    flex: 1,
+    gap: 8,
+  },
+  mixCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 10,
+    backgroundColor: harvestTheme.surfaceLow,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  barFill: {
+    width: '100%',
+    borderRadius: 8,
+  },
+  barDayLabel: {
+    fontFamily: 'NotoSans400',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  barDayLabelActive: {
+    fontFamily: 'NotoSans600',
+    color: harvestTheme.primary,
+  },
+  stackedBar: {
+    height: 14,
+    borderRadius: 999,
+    backgroundColor: harvestTheme.surfaceLow,
+    flexDirection: 'row',
+    overflow: 'hidden',
+  },
+  mixLegendRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  mixCard: {
+    flex: 1,
+    borderRadius: 10,
+    backgroundColor: harvestTheme.surfaceLow,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    padding: 8,
+    gap: 3,
+  },
+  mixCardActive: {
+    borderColor: harvestTheme.primary,
+  },
+  mixDotRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  mixDot: { width: 8, height: 8, borderRadius: 4 },
+  mixLabel: { fontFamily: 'NotoSans600', fontSize: 11, color: harvestTheme.text },
+  mixPct: { fontFamily: 'Manrope700', fontSize: 14, color: harvestTheme.text },
   recentSection: { gap: 10 },
   recentDealRow: {
     flexDirection: 'row',
@@ -1153,16 +2547,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   feedGrid: {
-    gap: 14,
-  },
-  feedGridWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'stretch',
+    gap: 10,
   },
-  produceCard: {
+  produceCardHalf: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    maxWidth: '49.2%',
+  },
+  compactCard: {
     backgroundColor: harvestTheme.surface,
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: harvestTheme.border,
     overflow: 'hidden',
@@ -1172,9 +2569,274 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-  produceCardHalf: {
-    flexBasis: '48.5%',
-    flexGrow: 1,
+  compactImgWrap: {
+    width: '100%',
+    height: 106,
+    backgroundColor: harvestTheme.surfaceContainer,
+    position: 'relative',
+  },
+  compactCardImg: {
+    width: '100%',
+    height: 106,
+    backgroundColor: harvestTheme.surfaceContainer,
+  },
+  compactBadgeOverlay: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    right: 8,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  compactCardBody: {
+    padding: 10,
+    gap: 6,
+  },
+  compactTitle: {
+    fontFamily: 'Manrope700',
+    fontSize: 13,
+    color: harvestTheme.text,
+    flex: 1,
+  },
+  compactMeta: {
+    fontFamily: 'NotoSans400',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  compactPrice: {
+    fontFamily: 'Manrope700',
+    fontSize: 14,
+    color: harvestTheme.primary,
+  },
+  recentDealBadgeTopRight: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: harvestTheme.softMint,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  recentDealMetricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: harvestTheme.surfaceLow,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  recentDealBigStat: {
+    fontFamily: 'Manrope700',
+    fontSize: 14,
+    color: harvestTheme.text,
+  },
+  recentDealBigRate: {
+    fontFamily: 'Manrope700',
+    fontSize: 14,
+    color: harvestTheme.primary,
+  },
+  recentDealTotalValue: {
+    fontFamily: 'Manrope700',
+    fontSize: 16,
+    color: harvestTheme.primary,
+  },
+  compactStock: {
+    fontFamily: 'NotoSans600',
+    fontSize: 11,
+    color: harvestTheme.text,
+  },
+  compactBidBtn: {
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: harvestTheme.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  countdownPill: {
+    backgroundColor: '#fffbeb',
+    borderWidth: 1,
+    borderColor: '#fde68a',
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    alignSelf: 'flex-start',
+  },
+  countdownText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 10,
+    color: '#92400e',
+  },
+  compactActionStack: {
+    gap: 6,
+    marginTop: 2,
+  },
+  cancelLinkBtn: {
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  cancelLinkText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 13,
+    color: harvestTheme.muted,
+  },
+  bidDetailModalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: harvestTheme.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 18,
+    gap: 12,
+  },
+  bidDetailBannerImg: {
+    width: '100%',
+    height: 124,
+    borderRadius: 12,
+    backgroundColor: harvestTheme.surfaceContainer,
+  },
+  bidDetailSummaryBox: {
+    flexDirection: 'row',
+    backgroundColor: harvestTheme.surfaceLow,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 11,
+    gap: 8,
+  },
+  rankSection: {
+    gap: 7,
+  },
+  rankHeading: {
+    fontFamily: 'Manrope700',
+    fontSize: 13,
+    color: harvestTheme.text,
+  },
+  rankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: harvestTheme.surfaceLow,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  rankRowYou: {
+    borderColor: harvestTheme.primary,
+    backgroundColor: '#f0fdf4',
+  },
+  rankBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rankBadgeTop: {
+    backgroundColor: harvestTheme.softMint,
+  },
+  rankBadgeOther: {
+    backgroundColor: harvestTheme.surfaceHigh,
+  },
+  rankBadgeText: {
+    fontFamily: 'Manrope700',
+    fontSize: 12,
+  },
+  rankBadgeTextTop: {
+    color: harvestTheme.onSoftMint,
+  },
+  rankBadgeTextOther: {
+    color: harvestTheme.muted,
+  },
+  rankBidderName: {
+    fontFamily: 'NotoSans600',
+    fontSize: 13,
+    color: harvestTheme.text,
+  },
+  rankRateText: {
+    fontFamily: 'Manrope700',
+    fontSize: 14,
+    color: harvestTheme.primary,
+  },
+  bidDetailActions: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: 2,
+  },
+  compactMetricGrid: {
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: harvestTheme.surfaceLow,
+    borderRadius: 8,
+    padding: 7,
+  },
+  notifCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '75%',
+    backgroundColor: harvestTheme.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 18,
+    gap: 12,
+  },
+  notifHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  markReadText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 12,
+    color: harvestTheme.primary,
+  },
+  notifCloseText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 16,
+    color: harvestTheme.muted,
+  },
+  notifScroll: {
+    maxHeight: 340,
+  },
+  notifList: {
+    gap: 8,
+  },
+  notifItem: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    backgroundColor: harvestTheme.surfaceLow,
+    padding: 11,
+    gap: 3,
+  },
+  notifItemUnread: {
+    borderColor: harvestTheme.primary,
+    backgroundColor: '#f0fdf4',
+  },
+  notifItemTitle: {
+    fontFamily: 'Manrope700',
+    fontSize: 13,
+    color: harvestTheme.text,
+  },
+  notifItemTime: {
+    fontFamily: 'NotoSans400',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  notifItemDetail: {
+    fontFamily: 'NotoSans400',
+    fontSize: 12,
+    color: harvestTheme.muted,
   },
   produceCardThird: {
     flexBasis: '31.5%',
@@ -1185,10 +2847,47 @@ const styles = StyleSheet.create({
     height: 180,
     backgroundColor: harvestTheme.surfaceContainer,
     overflow: 'hidden',
+    position: 'relative',
   },
   produceImage: {
     width: '100%',
     height: '100%',
+  },
+  photoCounterPill: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(17, 30, 24, 0.72)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  photoCounterText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 11,
+    color: '#ffffff',
+  },
+  photoNavRow: {
+    position: 'absolute',
+    left: 10,
+    right: 10,
+    top: '50%',
+    marginTop: -16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  photoNavBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoNavArrow: {
+    fontFamily: 'Manrope700',
+    fontSize: 18,
+    color: harvestTheme.text,
   },
   produceBody: {
     padding: 14,
@@ -1257,16 +2956,16 @@ const styles = StyleSheet.create({
   },
   filterTabRow: {
     flexDirection: 'row',
+    alignSelf: 'flex-start',
     gap: 4,
     backgroundColor: harvestTheme.surfaceHigh,
     padding: 4,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   filterTab: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 9,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 999,
     alignItems: 'center',
   },
   filterTabActive: {
@@ -1291,12 +2990,47 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   bidThumb: {
-    width: 68,
-    height: 68,
+    width: 64,
+    height: 64,
     borderRadius: 10,
     backgroundColor: harvestTheme.surfaceContainer,
   },
   bidMeta: { flex: 1, gap: 2 },
+  metricStrip: {
+    backgroundColor: harvestTheme.surfaceLow,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 12,
+    gap: 8,
+  },
+  metricRow2Col: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  metricLabel: {
+    fontFamily: 'NotoSans600',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  metricValuePrimary: {
+    fontFamily: 'Manrope700',
+    fontSize: 17,
+    color: harvestTheme.primary,
+  },
+  metricValueDark: {
+    fontFamily: 'Manrope700',
+    fontSize: 17,
+    color: harvestTheme.text,
+  },
+  metricTotalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: harvestTheme.divider,
+    paddingTop: 8,
+  },
   bidActionRow: {
     flexDirection: 'row',
     gap: 8,
@@ -1323,6 +3057,7 @@ const styles = StyleSheet.create({
     backgroundColor: harvestTheme.surfaceContainer,
     borderWidth: 1,
     borderColor: harvestTheme.border,
+    position: 'relative',
   },
   lotHeroImage: {
     width: '100%',
@@ -1428,6 +3163,56 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: harvestTheme.primary,
   },
+  dealHighlightGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  dealHighlightBox: {
+    flex: 1,
+    backgroundColor: harvestTheme.surfaceLow,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 12,
+    gap: 3,
+  },
+  dealHighlightLabel: {
+    fontFamily: 'NotoSans600',
+    fontSize: 11,
+    color: harvestTheme.muted,
+  },
+  dealHighlightValue: {
+    fontFamily: 'Manrope700',
+    fontSize: 20,
+    color: harvestTheme.text,
+  },
+  dealHighlightValuePrimary: {
+    fontFamily: 'Manrope700',
+    fontSize: 20,
+    color: harvestTheme.primary,
+  },
+  dealTotalBigValue: {
+    fontFamily: 'Manrope700',
+    fontSize: 22,
+    color: harvestTheme.primary,
+  },
+  addressMapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  mapPinBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: harvestTheme.softMint,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   phoneText: {
     fontFamily: 'NotoSans600',
     fontSize: 14,
@@ -1510,5 +3295,49 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: space.base,
     paddingTop: space.lg,
+  },
+  gateBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 30, 24, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  gateCard: {
+    width: '100%',
+    maxWidth: 390,
+    backgroundColor: harvestTheme.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 22,
+    gap: 12,
+  },
+  gateTitle: {
+    fontFamily: 'Manrope700',
+    fontSize: 20,
+    color: harvestTheme.text,
+  },
+  gateBody: {
+    fontFamily: 'NotoSans400',
+    fontSize: 14,
+    lineHeight: 21,
+    color: harvestTheme.muted,
+    marginBottom: 4,
+  },
+  emptyCard: {
+    backgroundColor: harvestTheme.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 28,
+    alignItems: 'center',
+    gap: 10,
+  },
+  emptyTitle: {
+    fontFamily: 'Manrope700',
+    fontSize: 16,
+    color: harvestTheme.text,
+    textAlign: 'center',
   },
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { INITIAL_STATE } from '../data/seedData';
 import type {
+  AppNotification,
   AppState,
   BidRecord,
   FarmProfile,
@@ -10,19 +11,51 @@ import type {
 } from '../types';
 
 const STORAGE_KEY = 'agriconnect_state_v1';
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+
+function ensureBidExpiry(bids: BidRecord[]): BidRecord[] {
+  const now = Date.now();
+  return bids.map((b, i) => {
+    if ((b.status === 'pending' || b.status === 'countered') && !b.expiresAtMs) {
+      return { ...b, expiresAtMs: now + TWELVE_HOURS_MS - i * 45 * 60 * 1000 };
+    }
+    return b;
+  });
+}
+
+function makeInitialNotifications(): AppNotification[] {
+  return [
+    {
+      id: 'notif-seed-1',
+      kind: 'accepted',
+      title: 'Deal Accepted',
+      detail: 'Fresh Nashik Tomatoes · 500 kg @ ₹28/kg accepted.',
+      timestamp: 'Yesterday',
+      read: false,
+    },
+    {
+      id: 'notif-seed-2',
+      kind: 'countered',
+      title: 'Counteroffer Active',
+      detail: 'Fresh Nashik Tomatoes · Waiting on buyer response.',
+      timestamp: '2h ago',
+      read: true,
+    },
+  ];
+}
 
 function loadInitialState(): AppState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_STATE;
+    if (!raw) return { ...INITIAL_STATE, bids: ensureBidExpiry(INITIAL_STATE.bids) };
     const parsed = JSON.parse(raw) as Partial<AppState>;
     if (!parsed || !Array.isArray(parsed.listings) || !Array.isArray(parsed.bids)) {
-      return INITIAL_STATE;
+      return { ...INITIAL_STATE, bids: ensureBidExpiry(INITIAL_STATE.bids) };
     }
     return {
       role: parsed.role === 'buyer' ? 'buyer' : 'seller',
       listings: parsed.listings,
-      bids: parsed.bids,
+      bids: ensureBidExpiry(parsed.bids),
       orders: Array.isArray(parsed.orders) ? parsed.orders : INITIAL_STATE.orders,
       profile: { ...INITIAL_STATE.profile, ...(parsed.profile ?? {}) },
       historicalVolumeKg:
@@ -59,6 +92,66 @@ export interface PlaceBuyerBidInput {
 
 export function useAgriStore() {
   const [state, setState] = useState<AppState>(loadInitialState);
+  const [notifications, setNotifications] = useState<AppNotification[]>(makeInitialNotifications);
+
+  const pushNotification = useCallback(
+    (kind: AppNotification['kind'], title: string, detail: string) => {
+      setNotifications((prev) => [
+        {
+          id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          kind,
+          title,
+          detail,
+          timestamp: 'Just now',
+          read: false,
+        },
+        ...prev,
+      ]);
+    },
+    []
+  );
+
+  const markNotificationsRead = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setState((prev) => {
+        const expiredBids = prev.bids.filter(
+          (b) =>
+            (b.status === 'pending' || b.status === 'countered') &&
+            typeof b.expiresAtMs === 'number' &&
+            b.expiresAtMs <= now
+        );
+        if (expiredBids.length === 0) return prev;
+        const expiredIds = new Set(expiredBids.map((b) => b.id));
+        const updatedBids = prev.bids.map((b) =>
+          expiredIds.has(b.id) ? { ...b, status: 'expired' as const } : b
+        );
+        const updatedListings = prev.listings.map((item) => {
+          const releasedQty = expiredBids
+            .filter((b) => b.listingId === item.id)
+            .reduce((sum, b) => sum + b.requestedQtyKg, 0);
+          if (releasedQty === 0) return item;
+          return {
+            ...item,
+            reservedStockKg: Math.max(0, item.reservedStockKg - releasedQty),
+          };
+        });
+        for (const eb of expiredBids) {
+          pushNotification(
+            'expired',
+            'Bid Expired',
+            `${eb.produceName} · ${eb.requestedQtyKg} ${eb.unit} 12h timer ended.`
+          );
+        }
+        return { ...prev, bids: updatedBids, listings: updatedListings };
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [pushNotification]);
 
   useEffect(() => {
     try {
@@ -68,7 +161,7 @@ export function useAgriStore() {
     }
     if (window.parent !== window) {
       window.parent.postMessage(
-        { type: 'agriconnect:sync', listings: state.listings },
+        { type: 'agriconnect:sync', listings: state.listings, bids: state.bids },
         '*'
       );
     }
@@ -111,6 +204,7 @@ export function useAgriStore() {
             sellerPhone: listing.sellerPhone,
             timestamp: 'Just now',
             expiresIn: '12h 00m',
+            expiresAtMs: Date.now() + TWELVE_HOURS_MS,
             requestedQtyKg: item.requestedQtyKg || Math.min(50, listing.availableStockKg),
             unit: listing.unit,
             offeredPricePerKg: item.offeredPricePerKg,
@@ -131,6 +225,42 @@ export function useAgriStore() {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
+    const onProfileSync = (event: MessageEvent) => {
+      if (event.data?.type !== 'agriconnect:profile-sync') return;
+      const farmName = typeof event.data.farmName === 'string' ? event.data.farmName.trim() : '';
+      const location = typeof event.data.location === 'string' ? event.data.location.trim() : '';
+      if (!farmName && !location) return;
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...(farmName ? { farmName } : {}),
+          ...(location ? { location } : {}),
+        },
+      }));
+    };
+    window.addEventListener('message', onProfileSync);
+    return () => window.removeEventListener('message', onProfileSync);
+  }, []);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY && event.newValue) {
+        try {
+          const parsed = JSON.parse(event.newValue) as AppState;
+          if (parsed && Array.isArray(parsed.listings) && Array.isArray(parsed.bids)) {
+            setState(parsed);
+          }
+        } catch {
+          // Ignore malformed cross-tab state.
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const setRole = useCallback((role: UserRole) => {
@@ -312,71 +442,98 @@ export function useAgriStore() {
         orders: [order, ...prev.orders],
       };
     });
+    if (createdOrder) {
+      const accepted = createdOrder as OrderRecord;
+      pushNotification(
+        'accepted',
+        'Deal Accepted',
+        `${accepted.produceName} · ${accepted.confirmedQtyKg} ${accepted.unit} @ ₹${accepted.acceptedPricePerKg}/${accepted.unit}`
+      );
+    }
     return createdOrder;
-  }, []);
+  }, [pushNotification]);
 
-  const sendCounteroffer = useCallback((bidId: string, counterRatePerKg: number) => {
-    setState((prev) => ({
-      ...prev,
-      bids: prev.bids.map((b) =>
-        b.id === bidId
-          ? {
-              ...b,
-              counterPricePerKg: counterRatePerKg,
-              status: 'countered' as const,
-            }
-          : b
-      ),
-    }));
-  }, []);
-
-  const rejectBid = useCallback((bidId: string, reason?: string) => {
-    setState((prev) => {
-      const target = prev.bids.find((b) => b.id === bidId);
-      const updatedBids = prev.bids.map((b) =>
-        b.id === bidId
-          ? {
-              ...b,
-              status: 'rejected' as const,
-              rejectionReason: reason?.trim() || undefined,
-            }
-          : b
-      );
-      if (!target) return { ...prev, bids: updatedBids };
-      const stillHasLiveBid = updatedBids.some(
-        (b) =>
-          b.listingId === target.listingId &&
-          (b.status === 'pending' || b.status === 'countered')
-      );
-
-      const updatedListings = prev.listings.map((item) => {
-        if (item.id !== target.listingId) return item;
-        const nextReserved = Math.max(0, item.reservedStockKg - target.requestedQtyKg);
-        if (!stillHasLiveBid && item.pendingStockUpdate) {
-          const queuedAvailable = Math.max(
-            nextReserved,
-            item.pendingStockUpdate.availableStockKg
-          );
-          return {
-            ...item,
-            availableStockKg: queuedAvailable,
-            reservedStockKg: Math.min(queuedAvailable, nextReserved),
-            pricePerUnit: item.pendingStockUpdate.pricePerUnit,
-            pendingStockUpdate: undefined,
-          };
-        }
+  const sendCounteroffer = useCallback(
+    (bidId: string, counterRatePerKg: number) => {
+      let produceLabel = '';
+      setState((prev) => {
+        const target = prev.bids.find((b) => b.id === bidId);
+        if (target) produceLabel = `${target.produceName} · ₹${counterRatePerKg}/${target.unit}`;
         return {
-          ...item,
-          reservedStockKg: nextReserved,
+          ...prev,
+          bids: prev.bids.map((b) =>
+            b.id === bidId
+              ? {
+                  ...b,
+                  counterPricePerKg: counterRatePerKg,
+                  status: 'countered' as const,
+                }
+              : b
+          ),
         };
       });
-      return {
-        ...prev,
-        bids: updatedBids,
-        listings: updatedListings,
-      };
-    });
-  }, []);
+      if (produceLabel) {
+        pushNotification('countered', 'Counteroffer Sent', produceLabel);
+      }
+    },
+    [pushNotification]
+  );
+
+  const rejectBid = useCallback(
+    (bidId: string, reason?: string) => {
+      let rejectedLabel = '';
+      setState((prev) => {
+        const target = prev.bids.find((b) => b.id === bidId);
+        if (target) rejectedLabel = `${target.produceName} · ${target.requestedQtyKg} ${target.unit}`;
+        const updatedBids = prev.bids.map((b) =>
+          b.id === bidId
+            ? {
+                ...b,
+                status: 'rejected' as const,
+                rejectionReason: reason?.trim() || undefined,
+              }
+            : b
+        );
+        if (!target) return { ...prev, bids: updatedBids };
+        const stillHasLiveBid = updatedBids.some(
+          (b) =>
+            b.listingId === target.listingId &&
+            (b.status === 'pending' || b.status === 'countered')
+        );
+
+        const updatedListings = prev.listings.map((item) => {
+          if (item.id !== target.listingId) return item;
+          const nextReserved = Math.max(0, item.reservedStockKg - target.requestedQtyKg);
+          if (!stillHasLiveBid && item.pendingStockUpdate) {
+            const queuedAvailable = Math.max(
+              nextReserved,
+              item.pendingStockUpdate.availableStockKg
+            );
+            return {
+              ...item,
+              availableStockKg: queuedAvailable,
+              reservedStockKg: Math.min(queuedAvailable, nextReserved),
+              pricePerUnit: item.pendingStockUpdate.pricePerUnit,
+              pendingStockUpdate: undefined,
+            };
+          }
+          return {
+            ...item,
+            reservedStockKg: nextReserved,
+          };
+        });
+        return {
+          ...prev,
+          bids: updatedBids,
+          listings: updatedListings,
+        };
+      });
+      if (rejectedLabel) {
+        pushNotification('rejected', 'Bid Rejected', rejectedLabel);
+      }
+    },
+    [pushNotification]
+  );
 
   const placeBuyerBid = useCallback((input: PlaceBuyerBidInput): BidRecord | null => {
     let created: BidRecord | null = null;
@@ -414,6 +571,38 @@ export function useAgriStore() {
     });
     return created;
   }, []);
+
+  useEffect(() => {
+    const onActionMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'agriconnect:buyer-bid-actions') return;
+      const actions = event.data.actions as Array<{
+        id: string;
+        action: 'accept' | 'decline' | 'withdraw';
+      }>;
+      if (!Array.isArray(actions) || actions.length === 0) return;
+      const ackIds: string[] = [];
+      for (const item of actions) {
+        if (!item?.id) continue;
+        ackIds.push(item.id);
+        if (item.action === 'accept') {
+          acceptBid(item.id);
+        } else {
+          rejectBid(
+            item.id,
+            item.action === 'withdraw' ? 'Withdrawn by buyer' : 'Declined by buyer'
+          );
+        }
+      }
+      if (window.parent !== window && ackIds.length > 0) {
+        window.parent.postMessage(
+          { type: 'agriconnect:buyer-bid-actions-ack', ids: ackIds },
+          '*'
+        );
+      }
+    };
+    window.addEventListener('message', onActionMessage);
+    return () => window.removeEventListener('message', onActionMessage);
+  }, [acceptBid, rejectBid]);
 
   const toggleOrderStatus = useCallback((orderId: string) => {
     setState((prev) => ({
@@ -536,8 +725,16 @@ export function useAgriStore() {
     [incomingBids]
   );
 
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
   return {
     state,
+    notifications,
+    unreadNotificationCount,
+    markNotificationsRead,
     ownListings,
     marketplaceListings,
     incomingBids,

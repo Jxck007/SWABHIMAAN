@@ -7,10 +7,14 @@ import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { useMarketJourney } from '../../src/market/state';
 import {
+  clearPendingBuyerBidActions,
   clearPendingBuyerBids,
   GROWER_URL,
+  loadPendingBuyerBidActions,
   loadPendingBuyerBids,
+  saveGrowerBidStatuses,
   saveGrowerListings,
+  type SyncedGrowerBidStatus,
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
@@ -41,14 +45,39 @@ export default function GrowerDashboardRoute() {
 
   const flushBuyerBids = useCallback(async () => {
     if (Platform.OS !== 'web' || !iframeRef.current?.contentWindow) return;
-    const pending = await loadPendingBuyerBids();
+    const savedName = journey.accountName?.trim() || journey.businessProfile?.name?.trim();
+    const savedCity = journey.businessProfile?.location.address.city?.trim();
+    if (savedName || savedCity) {
+      iframeRef.current.contentWindow.postMessage(
+        {
+          type: 'agriconnect:profile-sync',
+          farmName: savedName,
+          location: savedCity,
+        },
+        '*'
+      );
+    }
+    const [pending, pendingActions] = await Promise.all([
+      loadPendingBuyerBids(),
+      loadPendingBuyerBidActions(),
+    ]);
     if (pending.length > 0) {
       iframeRef.current.contentWindow.postMessage(
         { type: 'agriconnect:buyer-bids', bids: pending },
         '*'
       );
     }
-  }, []);
+    if (pendingActions.length > 0) {
+      iframeRef.current.contentWindow.postMessage(
+        { type: 'agriconnect:buyer-bid-actions', actions: pendingActions },
+        '*'
+      );
+    }
+  }, [journey.accountName, journey.businessProfile]);
+
+  useEffect(() => {
+    void flushBuyerBids();
+  }, [flushBuyerBids]);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -59,9 +88,15 @@ export default function GrowerDashboardRoute() {
       }
       if (event.data?.type === 'agriconnect:sync' && Array.isArray(event.data.listings)) {
         void saveGrowerListings(event.data.listings as SyncedGrowerListing[]);
+        if (Array.isArray(event.data.bids)) {
+          void saveGrowerBidStatuses(event.data.bids as SyncedGrowerBidStatus[]);
+        }
       }
       if (event.data?.type === 'agriconnect:buyer-bids-ack' && Array.isArray(event.data.ids)) {
         void clearPendingBuyerBids(event.data.ids as string[]);
+      }
+      if (event.data?.type === 'agriconnect:buyer-bid-actions-ack' && Array.isArray(event.data.ids)) {
+        void clearPendingBuyerBidActions(event.data.ids as string[]);
       }
     };
     window.addEventListener('message', onMessage);

@@ -51,7 +51,7 @@ export const INITIAL_LISTINGS: ProduceListing[] = [
     reservedStockKg: 250,
     status: 'active',
     imageUrl: PRODUCE_IMAGES.apples,
-    imageUrls: [PRODUCE_IMAGES.apples, PRODUCE_IMAGES.pears],
+    imageUrls: [PRODUCE_IMAGES.apples],
     storageNote: 'Cold Storage Bay #GV-402',
     sellerName: 'Green Valley Farms',
     sellerLocation: 'Ghaziabad, UP',
@@ -71,7 +71,7 @@ export const INITIAL_LISTINGS: ProduceListing[] = [
     reservedStockKg: 400,
     status: 'active',
     imageUrl: PRODUCE_IMAGES.tomatoes,
-    imageUrls: [PRODUCE_IMAGES.tomatoes, PRODUCE_IMAGES.onions],
+    imageUrls: [PRODUCE_IMAGES.tomatoes],
     storageNote: 'Crate Shed #B-12',
     sellerName: 'Green Valley Farms',
     sellerLocation: 'Ghaziabad, UP',
@@ -361,13 +361,14 @@ export const INITIAL_STATE: AppState = {
   historicalDealValue: 798200,
 };
 
-export function formatINR(amount: number, showDecimals = true): string {
+export function formatINR(amount: number, showDecimals = false): string {
+  const value = showDecimals ? amount : Math.round(amount);
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
     minimumFractionDigits: showDecimals ? 2 : 0,
     maximumFractionDigits: showDecimals ? 2 : 0,
-  }).format(amount);
+  }).format(value);
 }
 
 export function formatNumberIN(value: number): string {

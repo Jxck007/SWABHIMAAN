@@ -28,7 +28,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Fruit');
   const [grade, setGrade] = useState('Grade A');
-  const [priceRaw, setPriceRaw] = useState('80.00');
+  const [priceRaw, setPriceRaw] = useState('80');
   const [unit, setUnit] = useState('kg');
   const [stockQty, setStockQty] = useState<number>(500);
   const [selectedImages, setSelectedImages] = useState<string[]>([PRESET_IMAGE_OPTIONS[0].url]);
@@ -38,7 +38,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
 
   if (!isOpen) return null;
 
-  const parsedPrice = parseFloat(priceRaw.replace(/[^0-9.]/g, '')) || 0;
+  const parsedPrice = parseInt(priceRaw.replace(/[^0-9]/g, ''), 10) || 0;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -84,7 +84,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       imageUrls: photos,
     });
     setName('');
-    setPriceRaw('80.00');
+    setPriceRaw('80');
     setStockQty(500);
     setSelectedImages([PRESET_IMAGE_OPTIONS[0].url]);
     setError(null);

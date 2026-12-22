@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 export function SproutIcon({ color, size = 18 }: { color: string; size?: number }) {
   return (
@@ -81,6 +81,54 @@ export function BackArrowIcon({ color }: { color: string }) {
   );
 }
 
+export function BellIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.box}>
+      <View style={[styles.bellDome, { borderColor: color }]} />
+      <View style={[styles.bellBase, { backgroundColor: color }]} />
+      <View style={[styles.bellClapper, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+export function CheckCircleIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.box}>
+      <View style={[styles.circleRing, { borderColor: color }]}>
+        <View style={[styles.checkTick, { borderColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+export function ScaleIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.box}>
+      <View style={[styles.scaleHandle, { borderColor: color }]} />
+      <View style={[styles.scaleBody, { borderColor: color }]} />
+    </View>
+  );
+}
+
+export function RupeeIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.box}>
+      <Text style={[styles.rupeeGlyph, { color }]}>₹</Text>
+    </View>
+  );
+}
+
+export function MapPinIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.box}>
+      <View style={[styles.pinHead, { borderColor: color }]}>
+        <View style={[styles.pinDot, { backgroundColor: color }]} />
+      </View>
+      <View style={[styles.pinTip, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   box: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   leafLeft: { position: 'absolute', width: 8, height: 5, borderTopLeftRadius: 6, borderBottomRightRadius: 6, top: 4, left: 3, transform: [{ rotate: '-20deg' }] },
@@ -102,4 +150,15 @@ const styles = StyleSheet.create({
   backShaft: { position: 'absolute', width: 14, height: 2, borderRadius: 1 },
   backTop: { position: 'absolute', width: 7, height: 2, borderRadius: 1, left: 2, top: 6.5, transform: [{ rotate: '-45deg' }] },
   backBottom: { position: 'absolute', width: 7, height: 2, borderRadius: 1, left: 2, bottom: 6.5, transform: [{ rotate: '45deg' }] },
+  bellDome: { width: 11, height: 10, borderWidth: 1.8, borderBottomWidth: 0, borderTopLeftRadius: 6, borderTopRightRadius: 6, marginTop: 1 },
+  bellBase: { width: 15, height: 2, borderRadius: 1 },
+  bellClapper: { width: 4, height: 2.5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, marginTop: 1 },
+  circleRing: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.8, alignItems: 'center', justifyContent: 'center' },
+  checkTick: { width: 5, height: 8, borderRightWidth: 1.8, borderBottomWidth: 1.8, transform: [{ translateY: -1 }, { rotate: '45deg' }] },
+  scaleHandle: { width: 8, height: 4, borderWidth: 1.8, borderBottomWidth: 0, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  scaleBody: { width: 14, height: 10, borderWidth: 1.8, borderRadius: 3 },
+  rupeeGlyph: { fontSize: 16, fontWeight: '700', lineHeight: 20 },
+  pinHead: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.8, alignItems: 'center', justifyContent: 'center', marginTop: -2 },
+  pinDot: { width: 4, height: 4, borderRadius: 2 },
+  pinTip: { width: 2, height: 5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, marginTop: -1 },
 });

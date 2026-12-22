@@ -122,11 +122,12 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
                   id="counter-rate-input"
                   type="number"
                   min="1"
-                  step="0.5"
-                  inputMode="decimal"
+                  step="1"
+                  inputMode="numeric"
                   value={rate}
                   onChange={(e) => {
-                    const next = parseFloat(e.target.value);
+                    const digits = e.target.value.replace(/[^0-9]/g, '');
+                    const next = parseInt(digits, 10);
                     setRate(Number.isNaN(next) ? 0 : next);
                   }}
                   className="w-full h-12 pl-9 pr-4 rounded-xl bg-surface-container-lowest border border-surface-container-high focus:border-2 focus:border-primary-container font-display text-[22px] font-bold text-on-surface text-center outline-none tabular-nums"
@@ -135,7 +136,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
               <button
                 type="button"
                 aria-label="Increase rate"
-                onClick={() => setRate((r) => Math.round((r + 1) * 100) / 100)}
+                onClick={() => setRate((r) => Math.round(r) + 1)}
                 className="w-12 h-12 flex items-center justify-center rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface hover:bg-surface-container-low active:scale-95 transition-transform shrink-0"
               >
                 <Plus className="w-5 h-5" />

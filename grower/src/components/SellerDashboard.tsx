@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Banknote,
   BarChart3,
+  CheckCircle2,
   Gavel,
   MapPin,
   MessageCircle,
@@ -406,16 +407,25 @@ export function SellerDashboard({
                     onClick={() => setActiveDayIdx(i)}
                   >
                     {isSelected && (
-                      <line
-                        x1={pt.x}
-                        x2={pt.x}
-                        y1={padTop}
-                        y2={padTop + plotH}
-                        stroke="#087653"
-                        strokeOpacity="0.25"
-                        strokeDasharray="2 2"
-                        strokeWidth="1.5"
-                      />
+                      <>
+                        <line
+                          x1={pt.x}
+                          x2={pt.x}
+                          y1={padTop}
+                          y2={padTop + plotH}
+                          stroke="#087653"
+                          strokeOpacity="0.3"
+                          strokeDasharray="2 2"
+                          strokeWidth="1.5"
+                        />
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={10}
+                          fill="#087653"
+                          fillOpacity="0.16"
+                        />
+                      </>
                     )}
                     <rect
                       x={pt.x - 18}
@@ -427,11 +437,36 @@ export function SellerDashboard({
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={isSelected ? 5.5 : 3.5}
+                      r={isSelected ? 6 : 3.5}
                       fill={isSelected ? '#087653' : '#ffffff'}
                       stroke="#087653"
                       strokeWidth={isSelected ? 2.5 : 2}
+                      className="transition-all duration-150"
                     />
+                    {isSelected && (
+                      <g className="pointer-events-none">
+                        <rect
+                          x={Math.min(Math.max(pt.x - 34, 4), svgW - 72)}
+                          y={Math.max(2, pt.y - 28)}
+                          width={68}
+                          height={18}
+                          rx={6}
+                          fill="#005b3f"
+                        />
+                        <text
+                          x={Math.min(Math.max(pt.x, 38), svgW - 38)}
+                          y={Math.max(14, pt.y - 16)}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontWeight="700"
+                          fill="#ffffff"
+                        >
+                          {chartMetric === 'revenue'
+                            ? `₹${Math.round(pt.revenue / 1000)}k`
+                            : `${pt.bids} bids`}
+                        </text>
+                      </g>
+                    )}
                     <text
                       x={pt.x}
                       y={svgH - 1}
@@ -491,10 +526,10 @@ export function SellerDashboard({
                       r={donutR}
                       fill="none"
                       stroke={seg.color}
-                      strokeWidth={isActive ? 17 : 14}
+                      strokeWidth={isActive ? 20 : 14}
                       strokeDasharray={`${dashLen} ${donutC}`}
                       strokeDashoffset={dashOffset}
-                      strokeOpacity={dimmed ? 0.4 : 1}
+                      strokeOpacity={dimmed ? 0.35 : 1}
                       className="cursor-pointer transition-all duration-150"
                       onMouseEnter={() => setActiveMix(seg.key)}
                       onMouseLeave={() => setActiveMix(null)}
@@ -531,10 +566,10 @@ export function SellerDashboard({
                   onClick={() =>
                     setActiveMix((prev) => (prev === seg.key ? null : seg.key))
                   }
-                  className={`text-left rounded-lg p-2 border transition-all ${
+                  className={`text-left rounded-lg p-2 border transition-all duration-150 cursor-pointer ${
                     isActive
-                      ? 'bg-surface-container-low border-primary'
-                      : 'bg-surface-container-low/70 border-transparent hover:border-surface-container-high'
+                      ? 'bg-surface-container-low border-primary -translate-y-0.5 shadow-xs'
+                      : 'bg-surface-container-low/70 border-transparent hover:border-surface-container-high hover:-translate-y-0.5'
                   }`}
                 >
                   <div className="flex items-center gap-1.5 font-semibold text-on-surface">
@@ -581,13 +616,16 @@ export function SellerDashboard({
                         <h3 className="font-display text-[16px] font-bold text-on-surface leading-snug truncate">
                           {order.produceName}
                         </h3>
-                        <span className="text-[11px] font-semibold text-on-secondary-container bg-secondary-container px-2.5 h-6 inline-flex items-center rounded-full shrink-0">
-                          Accepted
+                        <span className="text-[11px] font-semibold text-on-secondary-container bg-secondary-container px-2.5 h-6 inline-flex items-center gap-1 rounded-full shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Accepted</span>
                         </span>
                       </div>
-                      <p className="text-[12px] text-on-surface-variant mt-0.5 tabular-nums">
-                        {formatNumberIN(order.confirmedQtyKg)} {order.unit} @{' '}
-                        {formatINR(order.acceptedPricePerKg)}/{order.unit}
+                      <p className="text-[15px] font-bold text-on-surface mt-1 tabular-nums">
+                        {formatNumberIN(order.confirmedQtyKg)} {order.unit} ·{' '}
+                        <span className="text-primary">
+                          {formatINR(order.acceptedPricePerKg)}/{order.unit}
+                        </span>
                       </p>
                       <p className="text-[12px] text-outline mt-0.5 truncate">
                         {order.buyerName}
@@ -596,7 +634,7 @@ export function SellerDashboard({
                   </div>
                   <div className="pt-2.5 border-t border-surface-container-high flex items-center justify-between">
                     <span className="text-[12px] font-semibold text-on-surface-variant">
-                      Settlement Total
+                      Total Value
                     </span>
                     <span className="font-display text-[20px] font-bold text-primary tabular-nums">
                       {formatINR(order.totalValue)}
@@ -672,40 +710,53 @@ export function SellerDashboard({
                     Buyer Contact
                   </p>
                   <p className="text-[15px] font-bold text-on-surface">{selectedDeal.buyerName}</p>
-                  <p className="text-[13px] text-on-surface-variant flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span>{selectedDeal.buyerLocation}</span>
-                  </p>
-                  <p className="text-[13px] font-semibold text-primary flex items-center gap-1.5 tabular-nums">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedDeal.buyerLocation)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[13px] text-on-surface-variant hover:text-primary flex items-center justify-between gap-2 group"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0 group-hover:underline">
+                      <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span className="truncate">{selectedDeal.buyerLocation}</span>
+                    </span>
+                    <span className="w-7 h-7 rounded-lg bg-emerald-100 group-hover:bg-emerald-200 text-primary flex items-center justify-center shrink-0 transition-colors">
+                      <MapPin className="w-3.5 h-3.5" />
+                    </span>
+                  </a>
+                  <a
+                    href={getTelUrl(selectedDeal.buyerPhone)}
+                    className="text-[13px] font-semibold text-primary hover:underline flex items-center gap-1.5 tabular-nums w-fit"
+                  >
                     <Phone className="w-3.5 h-3.5 shrink-0" />
                     <span>{selectedDeal.buyerPhone}</span>
-                  </p>
+                  </a>
                 </div>
 
-                <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3 space-y-2">
+                <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3.5 space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-[11px] font-semibold text-on-surface-variant">
                         Accepted Rate
                       </p>
-                      <p className="font-display text-[17px] font-bold text-primary tabular-nums">
+                      <p className="font-display text-[17px] font-bold text-primary tabular-nums mt-0.5">
                         {formatINR(selectedDeal.acceptedPricePerKg)}/{selectedDeal.unit}
                       </p>
                     </div>
                     <div>
                       <p className="text-[11px] font-semibold text-on-surface-variant">Quantity</p>
-                      <p className="font-display text-[17px] font-bold text-on-surface tabular-nums">
+                      <p className="font-display text-[17px] font-bold text-on-surface tabular-nums mt-0.5">
                         {formatNumberIN(selectedDeal.confirmedQtyKg)} {selectedDeal.unit}
                       </p>
                     </div>
                   </div>
-                  <div className="pt-2 border-t border-surface-container-high flex items-center justify-between">
-                    <span className="text-[12px] font-semibold text-on-surface-variant">
-                      Settlement Total
-                    </span>
-                    <span className="font-display text-[20px] font-bold text-primary tabular-nums">
+                  <div className="pt-2.5 border-t border-surface-container-high">
+                    <p className="text-[11px] font-semibold text-on-surface-variant">
+                      Total Value
+                    </p>
+                    <p className="font-display text-[22px] font-bold text-primary tabular-nums mt-0.5">
                       {formatINR(selectedDeal.totalValue)}
-                    </span>
+                    </p>
                   </div>
                 </div>
               </div>

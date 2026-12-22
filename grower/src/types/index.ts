@@ -4,8 +4,17 @@ export type SellerTab = 'dashboard' | 'stock' | 'bids' | 'account';
 export type BuyerTab = 'marketplace' | 'my-bids' | 'account';
 
 export type ListingStatus = 'active' | 'paused';
-export type BidStatus = 'pending' | 'countered' | 'accepted' | 'rejected';
+export type BidStatus = 'pending' | 'countered' | 'accepted' | 'rejected' | 'expired';
 export type OrderStatus = 'active' | 'completed';
+
+export interface AppNotification {
+  id: string;
+  kind: 'accepted' | 'rejected' | 'countered' | 'withdrawn' | 'expired';
+  title: string;
+  detail: string;
+  timestamp: string;
+  read: boolean;
+}
 
 export interface ProduceListing {
   id: string;
@@ -48,6 +57,7 @@ export interface BidRecord {
   sellerPhone: string;
   timestamp: string;
   expiresIn?: string;
+  expiresAtMs?: number;
   requestedQtyKg: number;
   unit: string;
   offeredPricePerKg: number;

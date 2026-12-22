@@ -13,6 +13,9 @@ interface AccountViewProps {
   onUpdateProfile: (patch: Partial<FarmProfile>) => void;
   onResetDemoData: () => void;
   onShowToast: (message: string) => void;
+  subscribed?: boolean;
+  freeBidUsed?: boolean;
+  onSubscribe?: () => void;
 }
 
 type ActivePanel =
@@ -49,6 +52,9 @@ export function AccountView({
   onUpdateProfile,
   onResetDemoData,
   onShowToast,
+  subscribed: externalSubscribed,
+  freeBidUsed = false,
+  onSubscribe,
 }: AccountViewProps) {
   const [panel, setPanel] = useState<ActivePanel>(null);
   const [nameDraft, setNameDraft] = useState(profile.farmName);
@@ -62,7 +68,8 @@ export function AccountView({
     storageCapacity: profile.storageCapacity,
   });
 
-  const [subscribed, setSubscribed] = useState(false);
+  const [localSubscribed, setLocalSubscribed] = useState(false);
+  const subscribed = externalSubscribed ?? localSubscribed;
   const [walletBalance, setWalletBalance] = useState(1250);
   const [compareOpen, setCompareOpen] = useState(false);
   const [language, setLanguage] = useState('English');
@@ -125,12 +132,30 @@ export function AccountView({
       </div>
 
       {/* 1 Free Contact Voucher Ticket */}
-      <div className="w-full max-w-[360px] mx-auto">
-        <img
-          src={voucherEnImg}
-          alt="1 free contact. Use it on one bid."
-          className="w-full h-auto rounded-xl object-contain block"
-        />
+      <div className="w-full max-w-[360px] mx-auto space-y-1.5">
+        <div className="relative">
+          <img
+            src={voucherEnImg}
+            alt="1 free contact. Use it on one bid."
+            className={`w-full h-auto rounded-xl object-contain block transition-all ${
+              freeBidUsed && !subscribed ? 'opacity-60 grayscale' : ''
+            }`}
+          />
+          {subscribed ? (
+            <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#005b3f] text-white text-[11px] font-semibold shadow-xs">
+              Trade Pass Active
+            </span>
+          ) : freeBidUsed ? (
+            <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#111e18]/80 text-white text-[11px] font-semibold">
+              Used
+            </span>
+          ) : null}
+        </div>
+        {freeBidUsed && !subscribed && (
+          <p className="text-[12px] text-center font-medium text-[#3e4943]">
+            1 free bid used · Subscribe for unlimited bids
+          </p>
+        )}
       </div>
 
       {/* 2-Column Section Cards Grid */}
@@ -544,7 +569,8 @@ export function AccountView({
                       <button
                         type="button"
                         onClick={() => {
-                          setSubscribed(true);
+                          setLocalSubscribed(true);
+                          onSubscribe?.();
                           onShowToast('Monthly Trade Pass activated');
                           setPanel('membership');
                         }}

@@ -46,8 +46,7 @@ export function BuyerMarketplaceView({
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
-        item.sellerName.toLowerCase().includes(q) ||
-        item.sellerLocation.toLowerCase().includes(q)
+        item.category.toLowerCase().includes(q)
       );
     });
   }, [listings, search, category]);
@@ -122,7 +121,7 @@ export function BuyerMarketplaceView({
                 <p className="flex items-center gap-1 text-[12px] text-outline mt-1">
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
-                    {item.sellerName} · {item.sellerLocation}
+                    Grower #{item.lotCode} · Verified Grower
                   </span>
                 </p>
               </div>
@@ -151,6 +150,15 @@ export function BuyerMarketplaceView({
                   </span>
                 </p>
               </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-surface-container-high">
+              <span className="text-[12px] font-semibold text-on-surface-variant">
+                Total Value
+              </span>
+              <span className="font-display text-[17px] font-bold text-primary tabular-nums">
+                {formatINR(item.pricePerUnit * item.availableStockKg)}
+              </span>
             </div>
 
             <button
@@ -206,7 +214,7 @@ export function BuyerMarketplaceView({
                     {selectedListing.name}
                   </p>
                   <p className="text-[12px] text-on-surface-variant">
-                    {selectedListing.sellerName} · Listed{' '}
+                    Grower #{selectedListing.lotCode} · Listed{' '}
                     {formatINR(selectedListing.pricePerUnit)}/{selectedListing.unit}
                   </p>
                 </div>
@@ -266,17 +274,19 @@ export function BuyerMarketplaceView({
                   <input
                     type="number"
                     min={1}
-                    step={0.5}
+                    step={1}
+                    inputMode="numeric"
                     value={rate}
                     onChange={(e) => {
-                      const next = parseFloat(e.target.value);
+                      const digits = e.target.value.replace(/[^0-9]/g, '');
+                      const next = parseInt(digits, 10);
                       setRate(Number.isNaN(next) ? 1 : Math.max(1, next));
                     }}
                     className="flex-1 h-11 rounded-xl border border-outline-variant text-center font-display text-[20px] font-bold tabular-nums focus:border-2 focus:border-primary-container focus:outline-none"
                   />
                   <button
                     type="button"
-                    onClick={() => setRate((r) => Math.round((r + 1) * 100) / 100)}
+                    onClick={() => setRate((r) => Math.round(r) + 1)}
                     className="w-11 h-11 rounded-xl border border-outline-variant flex items-center justify-center hover:bg-surface-container-low"
                   >
                     <Plus className="w-4 h-4" />
@@ -387,7 +397,9 @@ export function BuyerBidsView({
                         {bid.produceName} · {bid.grade}
                       </h2>
                       <p className="text-[12px] text-on-surface-variant mt-0.5">
-                        {bid.sellerName} · {bid.sellerLocation}
+                        {bid.status === 'accepted'
+                          ? `${bid.sellerName} · ${bid.sellerLocation}`
+                          : `Verified Grower #${bid.bidCode.replace(/^BID-/i, '')} · Identity hidden until accepted`}
                       </p>
                     </div>
                     <span

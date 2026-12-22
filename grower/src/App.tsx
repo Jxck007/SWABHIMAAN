@@ -28,6 +28,10 @@ export default function App() {
   const [counterofferBid, setCounterofferBid] = useState<BidRecord | null>(null);
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [freeBidUsed, setFreeBidUsed] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+  const [subscribePromptOpen, setSubscribePromptOpen] = useState(false);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -89,6 +93,10 @@ export default function App() {
         farmName={store.state.profile.farmName}
         location={store.state.profile.location}
         role={store.state.role}
+        unreadNotifications={store.unreadNotificationCount}
+        onOpenNotifications={() => {
+          setNotificationsOpen(true);
+        }}
         onSelectSellerTab={(tab) => {
           if (tab === 'bids') setBidListingFilter(null);
           setSellerTab(tab);
@@ -134,8 +142,20 @@ export default function App() {
                 listingFilterId={bidListingFilter}
                 listings={store.ownListings}
                 onClearListingFilter={() => setBidListingFilter(null)}
-                onRequestAccept={(bid) => setAcceptDialogBid(bid)}
-                onRequestCounter={(bid) => setCounterofferBid(bid)}
+                onRequestAccept={(bid) => {
+                  if (freeBidUsed && !subscribed) {
+                    setSubscribePromptOpen(true);
+                    return;
+                  }
+                  setAcceptDialogBid(bid);
+                }}
+                onRequestCounter={(bid) => {
+                  if (freeBidUsed && !subscribed) {
+                    setSubscribePromptOpen(true);
+                    return;
+                  }
+                  setCounterofferBid(bid);
+                }}
                 onRequestReject={(bid) => setRejectDialogBid(bid)}
                 onShowToast={showToast}
               />
@@ -152,6 +172,9 @@ export default function App() {
                 onUpdateProfile={store.updateProfile}
                 onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
+                subscribed={subscribed}
+                freeBidUsed={freeBidUsed}
+                onSubscribe={() => setSubscribed(true)}
               />
             )}
           </>
@@ -161,12 +184,17 @@ export default function App() {
               <BuyerMarketplaceView
                 listings={store.marketplaceListings}
                 onPlaceBid={(listingId, qty, rate) => {
+                  if (freeBidUsed && !subscribed) {
+                    setSubscribePromptOpen(true);
+                    return;
+                  }
                   const placed = store.placeBuyerBid({
                     listingId,
                     requestedQtyKg: qty,
                     offeredPricePerKg: rate,
                   });
                   if (placed) {
+                    setFreeBidUsed(true);
                     showToast(`Bid #${placed.bidCode} submitted`);
                     setBuyerTab('my-bids');
                   }
@@ -194,6 +222,9 @@ export default function App() {
                 onUpdateProfile={store.updateProfile}
                 onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
+                subscribed={subscribed}
+                freeBidUsed={freeBidUsed}
+                onSubscribe={() => setSubscribed(true)}
               />
             )}
           </>
@@ -246,7 +277,8 @@ export default function App() {
         onClose={() => setCounterofferBid(null)}
         onSubmit={(bidId, counterRate) => {
           store.sendCounteroffer(bidId, counterRate);
-          showToast(`Counteroffer sent at ₹${counterRate.toFixed(2)}`);
+          setFreeBidUsed(true);
+          showToast(`Counteroffer sent at ₹${Math.round(counterRate)}`);
         }}
       />
 
@@ -256,6 +288,7 @@ export default function App() {
         onClose={() => setAcceptDialogBid(null)}
         onConfirm={(bidId) => {
           store.acceptBid(bidId);
+          setFreeBidUsed(true);
           showToast('Deal accepted — contact unlocked');
         }}
       />
@@ -270,6 +303,109 @@ export default function App() {
       />
 
       <Toast message={toastMsg} />
+
+      {subscribePromptOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-on-surface/55 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setSubscribePromptOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[380px] bg-surface-container-lowest rounded-2xl border border-surface-container-high p-5 modal-elevation space-y-4 animate-dialog-pop"
+          >
+            <h2 className="font-display text-[20px] font-bold text-on-surface">
+              Subscribe to Continue
+            </h2>
+            <p className="text-[13px] text-on-surface-variant leading-relaxed">
+              Your 1 free bid has been used. Subscribe to accept, counter, or place unlimited bids.
+            </p>
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubscribed(true);
+                  setSubscribePromptOpen(false);
+                  showToast('Monthly Trade Pass activated');
+                }}
+                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
+              >
+                Subscribe Now (₹499/mo)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubscribePromptOpen(false);
+                  if (store.state.role === 'seller') setSellerTab('account');
+                  else setBuyerTab('account');
+                }}
+                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-all"
+              >
+                View Plans in Profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {notificationsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
+          onClick={() => setNotificationsOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full md:max-w-md bg-surface-container-lowest rounded-t-3xl md:rounded-2xl border border-surface-container-high p-5 space-y-3 shadow-2xl max-h-[80vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-[18px] font-bold text-on-surface">
+                Notifications
+              </h3>
+              <div className="flex items-center gap-3">
+                {store.unreadNotificationCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={store.markNotificationsRead}
+                    className="text-[12px] font-semibold text-primary hover:underline"
+                  >
+                    Mark read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setNotificationsOpen(false)}
+                  className="text-[13px] font-semibold text-on-surface-variant hover:text-on-surface"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            {store.notifications.length === 0 ? (
+              <p className="text-[13px] text-on-surface-variant py-6 text-center">
+                No notifications yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {store.notifications.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-surface-container-high bg-surface-container-low/60 p-3 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-on-surface">{item.title}</span>
+                      <span className="text-[11px] text-on-surface-variant">{item.timestamp}</span>
+                    </div>
+                    <p className="text-[12px] text-on-surface-variant">{item.detail}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

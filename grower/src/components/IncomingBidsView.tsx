@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -40,7 +40,19 @@ const STATUS_PRIORITY: Record<BidStatus, number> = {
   countered: 1,
   accepted: 2,
   rejected: 3,
+  expired: 4,
 };
+
+function formatCountdown(expiresAtMs: number | undefined, nowMs: number): string | null {
+  if (!expiresAtMs) return null;
+  const diff = Math.max(0, expiresAtMs - nowMs);
+  if (diff === 0) return 'Expired';
+  const totalSec = Math.floor(diff / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s left`;
+}
 
 function copyQuietly(text: string) {
   try {
@@ -59,6 +71,7 @@ function BidDetailsModal({
   bid,
   listing,
   photos,
+  nowMs,
   onClose,
   onAccept,
   onCounter,
@@ -68,6 +81,7 @@ function BidDetailsModal({
   bid: BidRecord;
   listing?: ProduceListing;
   photos: string[];
+  nowMs: number;
   onClose: () => void;
   onAccept: (bid: BidRecord) => void;
   onCounter: (bid: BidRecord) => void;
@@ -83,6 +97,10 @@ function BidDetailsModal({
       : bid.offeredPricePerKg;
   const totalValue = activePrice * bid.requestedQtyKg;
   const isAccepted = bid.status === 'accepted';
+  const countdown =
+    bid.status === 'pending' || bid.status === 'countered'
+      ? formatCountdown(bid.expiresAtMs, nowMs)
+      : null;
 
   const scrollTo = (idx: number) => {
     const el = scrollerRef.current;
@@ -108,9 +126,17 @@ function BidDetailsModal({
             <h3 className="font-display text-[17px] font-bold text-on-surface truncate">
               {bid.produceName}
             </h3>
-            <p className="text-[12px] text-on-surface-variant">
-              {bid.bidCode} · {bid.timestamp}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+              <p className="text-[12px] text-on-surface-variant">
+                {bid.bidCode} · {bid.timestamp}
+              </p>
+              {countdown && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold tabular-nums">
+                  <Clock className="w-3 h-3" />
+                  <span>{countdown}</span>
+                </span>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -211,14 +237,28 @@ function BidDetailsModal({
             {isAccepted ? (
               <div className="space-y-1.5">
                 <p className="text-[15px] font-bold text-on-surface">{bid.buyerName}</p>
-                <p className="text-[13px] text-on-surface-variant flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                  <span>{bid.buyerLocation}</span>
-                </p>
-                <p className="text-[13px] font-semibold text-primary flex items-center gap-1.5 tabular-nums">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(bid.buyerLocation)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open address in Google Maps"
+                  className="flex items-center justify-between gap-2 group"
+                >
+                  <span className="text-[13px] text-on-surface-variant group-hover:text-primary flex items-center gap-1.5 min-w-0 underline-offset-2 group-hover:underline">
+                    <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="truncate">{bid.buyerLocation}</span>
+                  </span>
+                  <span className="w-8 h-8 rounded-lg bg-emerald-100 group-hover:bg-emerald-200 text-primary flex items-center justify-center shrink-0 transition-colors">
+                    <MapPin className="w-4 h-4" />
+                  </span>
+                </a>
+                <a
+                  href={getTelUrl(bid.buyerPhone)}
+                  className="text-[13px] font-semibold text-primary hover:underline flex items-center gap-1.5 tabular-nums w-fit"
+                >
                   <Phone className="w-3.5 h-3.5 shrink-0" />
                   <span>{bid.buyerPhone}</span>
-                </p>
+                </a>
               </div>
             ) : (
               <div className="space-y-1">
@@ -254,11 +294,11 @@ function BidDetailsModal({
                 </span>
               </div>
             )}
-            <div className="flex items-center justify-between pt-2 border-t border-surface-container-high">
-              <span className="text-[12px] font-semibold text-on-surface-variant">Total Value</span>
-              <span className="font-display text-[20px] font-bold text-primary tabular-nums">
+            <div className="pt-2.5 border-t border-surface-container-high">
+              <p className="text-[11px] font-semibold text-on-surface-variant">Total Value</p>
+              <p className="font-display text-[22px] font-bold text-primary tabular-nums mt-0.5">
                 {formatINR(totalValue)}
-              </span>
+              </p>
             </div>
             {bid.status === 'rejected' && bid.rejectionReason && (
               <div className="pt-2 border-t border-surface-container-high text-[12px] text-error">
@@ -367,6 +407,12 @@ export function IncomingBidsView({
 }: IncomingBidsViewProps) {
   const [statusFilter, setStatusFilter] = useState<FilterOption>('active');
   const [selectedBid, setSelectedBid] = useState<BidRecord | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
 
   const listingFilterObj = useMemo(
     () => (listingFilterId ? listings.find((l) => l.id === listingFilterId) : undefined),
@@ -517,15 +563,15 @@ export function IncomingBidsView({
                     </div>
                   )}
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-display text-[16px] font-bold text-on-surface leading-snug truncate">
-                        {bid.produceName}
-                      </h2>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <h2 className="font-display text-[16px] font-bold text-on-surface leading-snug">
+                      {bid.produceName}
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {bid.status === 'pending' && (
-                        <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0">
+                        <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold tabular-nums shrink-0">
                           <Clock className="w-3 h-3" />
-                          <span>Pending</span>
+                          <span>{formatCountdown(bid.expiresAtMs, nowMs) ?? 'Pending'}</span>
                         </span>
                       )}
                       {bid.status === 'countered' && (
@@ -545,12 +591,18 @@ export function IncomingBidsView({
                           <span>Rejected</span>
                         </span>
                       )}
+                      {bid.status === 'expired' && (
+                        <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-bold shrink-0">
+                          <Clock className="w-3 h-3" />
+                          <span>Expired</span>
+                        </span>
+                      )}
                     </div>
 
-                    <p className="text-[12px] text-on-surface-variant mt-0.5 truncate">
+                    <p className="text-[12px] text-on-surface-variant truncate">
                       {isAccepted
                         ? `${bid.buyerName} · ${bid.buyerLocation}`
-                        : `${maskedBuyerLabel(bid)} · ${bid.timestamp}`}
+                        : maskedBuyerLabel(bid)}
                     </p>
                   </div>
                 </div>
@@ -688,6 +740,7 @@ export function IncomingBidsView({
           bid={selectedBid}
           listing={listings.find((l) => l.id === selectedBid.listingId)}
           photos={getPhotosForBid(selectedBid)}
+          nowMs={nowMs}
           onClose={() => setSelectedBid(null)}
           onAccept={onRequestAccept}
           onCounter={onRequestCounter}
