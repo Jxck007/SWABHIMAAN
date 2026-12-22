@@ -33,6 +33,8 @@ try {
   await pose('selection');
   await button(names.ta.go).tap();
   await pose('decide');
+  await page.getByRole('radio',{name:'வாங்குபவர்',exact:true}).tap();
+  await pose('selection');
   await button(names.ta.go).tap();
   await pose('phone');
   const input=page.getByTestId('phone-number').filter({visible:true});
