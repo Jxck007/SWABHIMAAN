@@ -65,7 +65,7 @@ export default function OtpRoute() {
   useEffect(() => {
     if (!verified || !previewAuth) return;
     // Backend sends the next step. Phone verification lets both signup and sign-in
-    // browse; business and identity checks are deferred to a bid.
+    // browse; the registration voucher separately requires both post-login checks.
     const timeout = setTimeout(() => { openMarketRef.current(); }, OTP_SYMBOL_MS + 850);
     return () => clearTimeout(timeout);
   }, [verified]);
@@ -94,8 +94,10 @@ export default function OtpRoute() {
         if (result.ok) {
           Keyboard.dismiss();
           setOtp('');
+          // Clear any abandoned registration state before binding this authenticated journey.
+          dispatch({ type: 'reset' });
           if (result.data.newlyRegistered && reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
-            dispatch({ type: 'registrationReward' });
+            dispatch({ type: 'registrationRewardEligible' });
           }
           setNext(result.data.next);
         } else {

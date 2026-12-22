@@ -16,3 +16,9 @@
 - Connect live subscription/wallet data and agree supported payment actions. Plans & pricing is informational in release builds. Recharge and payment simulation require an explicit development preview; live payment is disabled. See [billing integration](BILLING-INTEGRATION.md).
 - Verify notification delivery and OS permission behavior on physical devices. Map data attribution must remain visible.
 - Keep account deletion out of this layout until placement and the real deletion flow are agreed.
+
+## Registration verification and motion
+
+After an eligible, new registration, the marketplace opens without a gift. Confirming business details then opens a dedicated identity step; either verification order is also available through Account. Both independent confirmations and authenticated marketplace entry are required before the gift can be granted. The in-memory journey never grants a second voucher or replays after dismissing it; server-side idempotent issuance and reconciliation are required before production. The profile shows only actual journey vouchers, not a hardcoded available card.
+
+For local review only: opt in to `EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1`, `EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE=approved`, and `EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE=approved` and use the documented sample phone/OTP and fictional business/address. The identity step accepts no Aadhaar numbers or documents; tap Verify sample identity to exercise the transition. Both providers remain unavailable in production. The gift timeline preserves the approved 3D choreography and runs 1.15× faster; OTP panel feedback is refined without changing the approved success/rejection hold or input behavior.
