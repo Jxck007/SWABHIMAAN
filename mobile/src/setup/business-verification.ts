@@ -6,6 +6,9 @@ export interface BusinessVerificationService {
   verify(profile: SavedBusiness, signal: AbortSignal): Promise<VerificationResult>;
 }
 
+export const businessReviewEnabled = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1' &&
+  (process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE === 'approved' || process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE === 'not-confirmed');
+
 export const businessVerification: BusinessVerificationService = {
   async verify(_profile, signal) {
     const fixture=process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE;

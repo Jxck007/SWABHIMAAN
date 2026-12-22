@@ -75,6 +75,8 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
+import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
+import { useIsFocused } from '@react-navigation/native';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { space } from '../../src/ui/tokens';
 
@@ -212,6 +214,8 @@ export default function Marketplace() {
   const { marketReady } = useAuthDraft();
   const { locale, role } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
+  const rewardRouteFocused = useIsFocused();
+  useRegistrationRewardGate(previewAuth && marketReady && role !== 'grower');
   const copy = marketCopy[locale];
   const reward = rewardCopy[locale];
 
@@ -739,7 +743,6 @@ export default function Marketplace() {
             <View style={styles.profileContent}>
               <ProfileExperience
                 openAccountOnEntry={false}
-                showVoucher
                 fixture={benefits}
                 onVerify={() => {
                   setShowProfile(false);
@@ -2030,7 +2033,7 @@ export default function Marketplace() {
 
       {/* Gift Box Animation on OTP Verification */}
       <FirstBidReward
-        visible={journey.showReward}
+        visible={rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && journey.showReward}
         locale={locale}
         onDismiss={dismissReward}
         profileTarget={profileTarget}

@@ -6,6 +6,7 @@ import { useMotionPreference } from '../ui/useReducedMotion';
 import GiftBox from './engine/GiftBox';
 import { giftArt, voucherArt } from './reward-art';
 import { rewardCopy } from './reward-copy';
+import { rewardDuration } from './reward-motion';
 import type { RewardProps } from './reward-props';
 
 const srOnly = { position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)' } as const;
@@ -46,7 +47,7 @@ function RewardView({locale, onDismiss, profileTarget}: Omit<RewardProps,'visibl
       {transform:'translate3d(0,0,0) scale(1)',opacity:1},
       {transform:`translate3d(${dx*.33}px,${dy*.48-26}px,0) rotate(-7deg) scale(.62)`,opacity:1,offset:.55},
       {transform:`translate3d(${dx}px,${dy}px,0) rotate(-11deg) scale(.09)`,opacity:0},
-    ],{duration:500,easing:'cubic-bezier(.3,0,.3,1)',fill:'forwards'});
+    ],{duration:rewardDuration(500),easing:'cubic-bezier(.3,0,.3,1)',fill:'forwards'});
     void animation.current.finished.then(() => dismissRef.current(), () => {});
   },[phase,profileTarget,reduced]);
   useEffect(()=>()=>animation.current?.cancel(),[]);

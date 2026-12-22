@@ -1,3 +1,6 @@
+export const REWARD_PLAYBACK_RATE = 1.15;
+export const rewardDuration = (ms: number) => Math.round(ms / REWARD_PLAYBACK_RATE);
+
 // GiftBox.tsx's owner-supplied reveal curves, retained for the native-compatible renderer.
 export function rise(k: number) {
   const v = Math.min(1, Math.max(0, k));

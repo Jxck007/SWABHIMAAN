@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const base=process.env.GIFT_REVIEW_URL??'http://127.0.0.1:19179';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+ for(const [role,phone,reduced] of [['Buyer','9000000005','reduce'],['Grower','9000000006','no-preference']]){
+   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:reduced});
+   const page=await context.newPage();
+   const errors=[];page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(30000);
+   const by=id=>page.getByTestId(id).filter({visible:true});
+   const button=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
+   await page.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
+   await button('Get Started').waitFor({timeout:60000});await button('Get Started').tap();await button('Continue').tap();
+   await page.getByRole('radio',{name:role,exact:true}).tap();await button('Continue').tap();
+   assert.equal(await by('first-bid-reward').count(),0);
+   await by('phone-number').fill(phone);await button('Send OTP').tap();await by('otp-code').fill('024681');
+   await button('Verify').tap();await by('otp-success-tick').waitFor();assert.equal(await by('first-bid-reward').count(),0);
+   const profile=by(role==='Buyer'?'market-profile':'grower-profile');
+   await profile.waitFor({timeout:45000});assert.equal(await by('first-bid-reward').count(),0);
+   await profile.tap();await by('profile-security').tap();await by('profile-business-verification-action').tap();
+   await by('business-review-notice').waitFor();
+   await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
+   await by('business-location-manual').tap();
+   for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']]) await by('business-location-'+id).fill(value);
+   await button('Save address').tap();assert.equal(await by('first-bid-reward').count(),0);
+   await button('Verify business').tap();await by('aadhaar-verification').waitFor();
+   assert.equal(await by('first-bid-reward').count(),0,'Business approval cannot unlock the gift alone');
+   assert.equal(await page.locator('input[type=file]').count(),0,'Preview accepts no identity document');
+   await by('verify-sample-identity').tap();await by('first-bid-reward').waitFor({timeout:45000});
+   await by('reward-box-touch').tap({timeout:45000});await by('reward-voucher-save').tap({timeout:45000});
+   await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
+   if(process.env.GIFT_EVIDENCE) await page.screenshot({path:process.env.GIFT_EVIDENCE+'-'+role+'.png'});
+   assert.deepEqual(errors,[]);
+   console.log('PASS',role,reduced,'OTP → business-only → explicit sample Aadhaar → gift once');
+   await context.close();
+ }
+} finally {await browser.close();}
