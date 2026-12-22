@@ -33,9 +33,8 @@ try{
  } else await btn('Sign In').tap();
  await by('phone-number').fill('9000000005');
  await btn('Send OTP').tap();await by('otp-code').fill('024681');await btn('Verify').tap();
- if(fixture==='none'){
-   await by('reward-box-touch').tap();await by('reward-voucher-save').tap();
- }
+ await by('market-home').waitFor();
+ assert.equal(await by('first-bid-reward').count(),0,'No gift after phone OTP alone');
  await by('market-profile').tap();await by('profile-identity').waitFor();
  const tape=[];
  const cdp=process.env.PROFILE_VIDEO==='1'?await context.newCDPSession(page):null;
@@ -66,6 +65,9 @@ try{
    await by('profile-business-verification-action').tap();await by('business-full-name').waitFor();
  }
  await verifyInputs();
+ if(fixture==='none'){
+   await by('reward-box-touch').tap();await by('reward-voucher-save').tap();
+ }
  await by('profile-business-verified').waitFor();
  await page.evaluate(()=>window.scrollTo(0,0));
  const proof=await by('profile-business-verified').textContent();

@@ -220,7 +220,8 @@ for(const [w,h,locale] of (process.env.LOCATION_LOCALES ? [[360,800,"ta"],[430,9
   await shot('18-saved-address');
   await btn(complete).waitFor(); await shot('19-business-verification');
   if(main){
-    await btn(complete).tap();await by('first-bid-reward').waitFor();
+    await btn(complete).tap();await by('market-home').waitFor();
+    assert.equal(await by('first-bid-reward').count(),0,'Location approval does not confirm Aadhaar identity');
   }
   assert.deepEqual(errors,[]);
   results.push({viewport:[w,h],locale,manual:true,draftRecovery:true,businessReview:true});

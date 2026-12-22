@@ -18,6 +18,7 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
+import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { colors, radius, space } from '../../src/ui/tokens';
 
@@ -27,6 +28,7 @@ export default function GrowerDashboardRoute() {
   const benefits = reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
   const { marketReady } = useAuthDraft();
   const { locale, role } = useOnboardingPreferences();
+  useRegistrationRewardGate(previewAuth && marketReady && role === 'grower');
   const { journey, dispatch } = useMarketJourney();
   const [loaded, setLoaded] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -134,7 +136,7 @@ export default function GrowerDashboardRoute() {
         </>
       )}
       <FirstBidReward
-        visible={journey.showReward}
+        visible={marketReady && journey.aadhaarIdentityConfirmed === true && journey.businessVerified && journey.showReward}
         locale={locale}
         onDismiss={dismissReward}
         profileTarget={profileTarget}
