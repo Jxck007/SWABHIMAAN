@@ -114,12 +114,7 @@ for(const [width,height] of (process.env.PROFILE_DEBUG_SINGLE ? [[390,844]] : [[
   await btn('Verify').tap();
   await by('otp-success-tick').waitFor();
   await by('market-home').waitFor();
-  if (!layoutOnly) {
-  await by('first-bid-reward').waitFor({timeout:24000});
-  await by('reward-box-touch').tap({timeout:26000});
-  await by('reward-voucher-save').waitFor({timeout:26000});
-  await save('12-voucher');await hold();await by('reward-voucher-save').tap();
-  }
+  assert.equal(await by('first-bid-reward').count(),0,'No gift after phone OTP alone');
   if(layoutOnly){
     await btn('Profile').tap();
     const edit=btn('Edit profile');
@@ -214,6 +209,12 @@ for(const [width,height] of (process.env.PROFILE_DEBUG_SINGLE ? [[390,844]] : [[
   assert.match(await by('business-location-summary').textContent(),/Chennai, Tamil Nadu, 600001/);
   await save('11-business-verification');await hold();
   await btn('Verify business').tap();
+  if (!layoutOnly) {
+  await by('first-bid-reward').waitFor({timeout:24000});
+  await by('reward-box-touch').tap({timeout:26000});
+  await by('reward-voucher-save').waitFor({timeout:26000});
+  await save('12-voucher');await hold();await by('reward-voucher-save').tap();
+  }
   await by('market-lot-detail').waitFor();
   assert.equal(await by('market-bid-confirmed').count(),0,'Verification cannot place a bid');
   await btn('Place a bid').tap();

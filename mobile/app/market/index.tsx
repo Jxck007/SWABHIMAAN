@@ -19,6 +19,7 @@ import { languageFonts } from '../../src/onboarding/copy';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
+import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { previewBenefitsService, reviewVariant } from '../../src/profile/benefits';
 import { profileCopy } from '../../src/profile/copy';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
@@ -44,6 +45,7 @@ export default function Marketplace() {
   const activePlan = benefits === 'both' || benefits === 'membership';
   const { marketReady } = useAuthDraft();
   const { locale, role } = useOnboardingPreferences();
+  useRegistrationRewardGate(previewAuth && marketReady && role !== 'grower');
   const { journey, dispatch } = useMarketJourney();
   const [showProfile, setShowProfile] = useState(false);
   const [openAccountOnEntry,setOpenAccountOnEntry]=useState(false);
@@ -351,7 +353,7 @@ export default function Marketplace() {
         <SecondaryButton {...localeButton} label={copy.close} onPress={() => setIntent('none')} />
       </View>
     </View>}
-    <FirstBidReward visible={journey.showReward} locale={locale} onDismiss={dismissReward} profileTarget={profileTarget} />
+    <FirstBidReward visible={marketReady && journey.aadhaarIdentityConfirmed === true && journey.businessVerified && journey.showReward} locale={locale} onDismiss={dismissReward} profileTarget={profileTarget} />
   </>;
 }
 

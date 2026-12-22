@@ -109,28 +109,7 @@ async function toBusiness({page, by, btn, heading}) {
   assert.equal(await btn('Continue').count(),0);
   await by('otp-verified-status').waitFor();
   await by('market-home').waitFor();
-  await capture(page,'gift-reveal',async () => {
-    await by('first-bid-reward').waitFor();
-    assert.equal(await by('reward-voucher-title').count(),0);
-    if (process.env.MARKET_CHECK_3D === '1') {
-      await page.waitForFunction(()=>document.querySelector('[data-gift-state="entering"] canvas')?.style.opacity==='1',{},{timeout:18000});
-      await page.waitForFunction(()=>!!document.querySelector('[data-gift-state="idle"]'),{},{timeout:20000});
-    }
-    await by('reward-box-touch').waitFor({timeout:25000});
-    assert.match(await by('reward-backdrop-blur').evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
-    await page.screenshot({path:resolve(out, 'reward-sealed.png')});
-    await by('reward-box-touch').tap();
-    if (process.env.MARKET_CHECK_3D === '1') await page.waitForFunction(()=>!!document.querySelector('[data-gift-state="opening"]'));
-    await page.getByTestId('reward-voucher-title').waitFor({state:'attached',timeout:25000});
-    assert.match(await page.getByTestId('reward-voucher-title').textContent(),/1 free contact/);
-    await by('reward-voucher-save').waitFor();
-    assert.equal(await page.locator('canvas[data-testid="reward-gift-3d"]').evaluate(canvas=>Number(getComputedStyle(canvas).opacity)),0,"No second 3D card behind the UI during collection");
-    page.revealedVoucherArt = await by('reward-voucher-save').locator('img').evaluate(img=>img.src);
-    await page.screenshot({path:resolve(out, 'voucher-open.png')});
-    if (process.env.MARKET_DISMISS_VOUCHER === '1') await by('reward-voucher-save').tap();
-    else await page.getByTestId('reward-backdrop-dismiss').tap({position:{x:12,y:12}});
-    await by('first-bid-reward').waitFor({state:'hidden'});
-  });
+  assert.equal(await by('first-bid-reward').count(),0,'OTP must not create a registration gift');
 
   assert.equal(await page.getByText(/development preview|use sample details/i).filter({visible:true}).count(),0);
   await capture(page,'lot-drawer',async () => {
@@ -169,6 +148,28 @@ async function finishFlow({page,by,btn,heading}) {
   assert.equal(await page.locator('input[type=file]').count(),0);
   await page.screenshot({path:resolve(out,'business-verification.png'),fullPage:true});
   await btn('Verify business').tap();
+  await capture(page,'gift-reveal',async () => {
+    await by('first-bid-reward').waitFor();
+    assert.equal(await by('reward-voucher-title').count(),0);
+    if (process.env.MARKET_CHECK_3D === '1') {
+      await page.waitForFunction(()=>document.querySelector('[data-gift-state="entering"] canvas')?.style.opacity==='1',{},{timeout:18000});
+      await page.waitForFunction(()=>!!document.querySelector('[data-gift-state="idle"]'),{},{timeout:20000});
+    }
+    await by('reward-box-touch').waitFor({timeout:25000});
+    assert.match(await by('reward-backdrop-blur').evaluate(el => getComputedStyle(el).backdropFilter), /blur/);
+    await page.screenshot({path:resolve(out, 'reward-sealed.png')});
+    await by('reward-box-touch').tap();
+    if (process.env.MARKET_CHECK_3D === '1') await page.waitForFunction(()=>!!document.querySelector('[data-gift-state="opening"]'));
+    await page.getByTestId('reward-voucher-title').waitFor({state:'attached',timeout:25000});
+    assert.match(await page.getByTestId('reward-voucher-title').textContent(),/1 free contact/);
+    await by('reward-voucher-save').waitFor();
+    assert.equal(await page.locator('canvas[data-testid="reward-gift-3d"]').evaluate(canvas=>Number(getComputedStyle(canvas).opacity)),0,"No second 3D card behind the UI during collection");
+    page.revealedVoucherArt = await by('reward-voucher-save').locator('img').evaluate(img=>img.src);
+    await page.screenshot({path:resolve(out, 'voucher-open.png')});
+    if (process.env.MARKET_DISMISS_VOUCHER === '1') await by('reward-voucher-save').tap();
+    else await page.getByTestId('reward-backdrop-dismiss').tap({position:{x:12,y:12}});
+    await by('first-bid-reward').waitFor({state:'hidden'});
+  });
   await by('market-lot-detail').getByRole('heading',{name:'Country tomatoes'}).waitFor();
   assert.equal(await by('market-bid-confirmed').count(),0,'Verification must never submit a bid');
   await by('market-close-lot').tap();

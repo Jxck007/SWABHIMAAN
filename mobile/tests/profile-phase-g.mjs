@@ -34,8 +34,7 @@ try{
  await shot('03b-phone');await tap('Send OTP');
  await by('otp-code').fill('024681');await shot('03c-otp');
  assert.equal(await by('market-home').count(),0);await tap('Verify');await by('market-home').waitFor();
- await by('reward-box-touch').waitFor({timeout:35000});await shot('10-gift');await by('reward-box-touch').tap();
- await by('reward-voucher-save').waitFor({timeout:35000});await shot('11-voucher');await by('reward-voucher-save').tap();
+ assert.equal(await by('first-bid-reward').count(),0,'No gift after phone OTP alone');
  await shot('04-marketplace');
  await by('market-lot-tomato').tap();await shot('05-lot');await tap('Place a bid');await shot('06-business-gate');
  await tap('Not now');await by('market-lot-detail').waitFor();
@@ -51,7 +50,8 @@ try{
  assert.equal(await page.locator('input[type=file]').count(),0);
  assert.equal(await by('market-bid-form').count(),0);
  await tap('Verify business');
- assert.equal(await by('first-bid-reward').count(),0,'Business verification must not issue a new voucher');
+ await by('reward-box-touch').waitFor({timeout:35000});await shot('10-gift');await by('reward-box-touch').tap();
+ await by('reward-voucher-save').waitFor({timeout:35000});await shot('11-voucher');await by('reward-voucher-save').tap();
  await by('market-lot-detail').waitFor();
  assert.equal(await by('market-bid-confirmed').count(),0);
  assert.match(await by('market-lot-detail').textContent(),/tomato/i);

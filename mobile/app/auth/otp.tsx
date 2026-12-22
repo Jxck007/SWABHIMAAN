@@ -95,7 +95,7 @@ export default function OtpRoute() {
           Keyboard.dismiss();
           setOtp('');
           if (result.data.newlyRegistered && reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
-            dispatch({ type: 'registrationReward' });
+            dispatch({ type: 'registrationRewardEligible' });
           }
           setNext(result.data.next);
         } else {
