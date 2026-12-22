@@ -2,6 +2,7 @@ import type { ImageSourcePropType } from 'react-native';
 
 export type ProduceCategory = 'All' | 'Fruits' | 'Vegetables' | 'Grains';
 export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
+export type TradeUnit = 'kg' | 'box';
 export type BuyerTab = 'dashboard' | 'market' | 'bids';
 export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';
 export type BidStatus =
@@ -26,6 +27,7 @@ export interface ProduceLot {
   location?: string;
   askingRate: number;
   availableKg: number;
+  unit?: TradeUnit;
   growerCode: string;
   sellerVerified?: boolean;
   image: ImageSourcePropType | { uri: string };
@@ -46,6 +48,7 @@ export interface BuyerBid {
   offerPrice: number;
   counterPrice?: number;
   quantityKg: number;
+  unit?: TradeUnit;
   sellerContact?: SellerContact;
   updatedAt: string;
   expiresAtMs?: number;
@@ -93,9 +96,9 @@ export const harvestTheme = {
   neutralText: '#3a4a43',
 } as const;
 
-export function formatPricePerKg(price: number): string {
+export function formatPricePerKg(price: number, unit: TradeUnit = 'kg'): string {
   const rounded = Math.round(price);
-  return `₹${rounded}/kg`;
+  return `₹${rounded}/${unit}`;
 }
 
 export function formatCurrency(amount: number): string {
@@ -103,8 +106,9 @@ export function formatCurrency(amount: number): string {
   return `₹${rounded.toLocaleString('en-IN')}`;
 }
 
-export function formatWeight(kg: number): string {
-  return `${Math.round(kg).toLocaleString('en-IN')} Kg`;
+export function formatWeight(qty: number, unit: TradeUnit = 'kg'): string {
+  const label = unit === 'box' ? 'box' : 'Kg';
+  return `${Math.round(qty).toLocaleString('en-IN')} ${label}`;
 }
 
 export const initialProduceLots: ProduceLot[] = [

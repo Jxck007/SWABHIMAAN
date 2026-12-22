@@ -180,6 +180,7 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
     category,
     askingRate: item.pricePerUnit,
     availableKg: item.availableStockKg,
+    unit: item.unit?.toLowerCase() === 'box' ? 'box' : 'kg',
     growerCode: `Grower #${item.lotCode || `G-${700 + index}`}`,
     sellerVerified: false,
     image: primaryImg,
@@ -192,7 +193,7 @@ function getBadgeProps(bid: BuyerBid): { label: string; bg: string; text: string
   switch (bid.status) {
     case 'counteroffer':
       return {
-        label: `Counteroffer: ${formatPricePerKg(bid.counterPrice ?? bid.offerPrice)}`,
+        label: `Counter: ${formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}`,
         bg: harvestTheme.coralBg,
         text: harvestTheme.coralText,
       };
@@ -234,6 +235,9 @@ export default function Marketplace() {
   const [voucherUsed, setVoucherUsed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [preservedLotForBilling, setPreservedLotForBilling] = useState<ProduceLot | null>(null);
+  const [draftsByLot, setDraftsByLot] = useState<
+    Record<string, { priceText: string; qtyText: string }>
+  >({});
   const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
@@ -625,6 +629,27 @@ export default function Marketplace() {
     [acceptedDeals]
   );
 
+  const bidTabCounts = useMemo<Record<BidFilterTab, number>>(() => {
+    let active = 0;
+    let accepted = 0;
+    let withdrawn = 0;
+    for (const b of bids) {
+      if (b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder') {
+        active += 1;
+      } else if (b.status === 'accepted') {
+        accepted += 1;
+      } else if (b.status === 'declined' || b.status === 'expired') {
+        withdrawn += 1;
+      }
+    }
+    return {
+      All: bids.length,
+      Active: active,
+      Accepted: accepted,
+      Withdrawn: withdrawn,
+    };
+  }, [bids]);
+
   const visibleBids = useMemo(() => {
     if (bidFilter === 'All') return bids;
     if (bidFilter === 'Active') {
@@ -661,14 +686,16 @@ export default function Marketplace() {
   }
 
   function handlePlaceBid(lot: ProduceLot, offerPrice: number, quantityKg: number) {
+    const unit = lot.unit ?? 'kg';
+    const unitStep = unit === 'box' ? 5 : 50;
     const check = validateBidSubmission({
       availableKg: lot.availableKg,
       quantityRaw: String(quantityKg),
       rateRaw: String(offerPrice),
-      step: 50,
+      step: unitStep,
     });
     if (!check.ok) {
-      pushNotification('rejected', 'Bid Invalid', check.error);
+      pushNotification('rejected', 'Offer Invalid', check.error);
       return;
     }
     const buyerName =
@@ -689,11 +716,17 @@ export default function Marketplace() {
       status: 'awaiting',
       offerPrice: check.price,
       quantityKg: check.quantityKg,
+      unit,
       sellerContact: lot.sellerContact,
       updatedAt: 'Just now',
       expiresAtMs,
     };
     setBids((prev) => [newBid, ...prev]);
+    setDraftsByLot((prev) => {
+      const next = { ...prev };
+      delete next[lot.id];
+      return next;
+    });
     setVoucherUsed(true);
     void saveVoucherUsed(true);
     if (lot.syncedListingId) {
@@ -861,7 +894,9 @@ export default function Marketplace() {
               <ScrollView style={styles.flex1} contentContainerStyle={styles.stackScrollContent}>
                 <View style={styles.narrowContainer}>
                   <View style={styles.unlockedBanner}>
-                    <Text style={styles.unlockedBannerText}>Deal Accepted · Contact Unlocked</Text>
+                    <Text style={styles.unlockedBannerText}>
+                      Offer accepted · Contact unlocked (arrange payment & pickup directly)
+                    </Text>
                   </View>
 
                   <View style={styles.card}>
@@ -885,13 +920,13 @@ export default function Marketplace() {
                       <View style={styles.dealHighlightBox}>
                         <Text style={styles.dealHighlightLabel}>Total Quantity</Text>
                         <Text style={styles.dealHighlightValue}>
-                          {formatWeight(selectedDeal.quantityKg)}
+                          {formatWeight(selectedDeal.quantityKg, selectedDeal.unit ?? 'kg')}
                         </Text>
                       </View>
                       <View style={styles.dealHighlightBox}>
                         <Text style={styles.dealHighlightLabel}>Agreed Rate</Text>
                         <Text style={styles.dealHighlightValuePrimary}>
-                          {formatPricePerKg(selectedDeal.offerPrice)}
+                          {formatPricePerKg(selectedDeal.offerPrice, selectedDeal.unit ?? 'kg')}
                         </Text>
                       </View>
                     </View>
@@ -1033,7 +1068,13 @@ export default function Marketplace() {
                   <View style={styles.lotHeader}>
                     <Text style={styles.lotHeroTitle}>{selectedLot.title}</Text>
                     <Text style={styles.lotHeroLocation}>
-                      {selectedLot.growerCode} · Min 50 Kg · Custom Qty Allowed
+                      {selectedLot.growerCode} · Min{' '}
+                      {selectedLot.availableKg < (selectedLot.unit === 'box' ? 5 : 50)
+                        ? selectedLot.availableKg
+                        : selectedLot.unit === 'box'
+                          ? 5
+                          : 50}{' '}
+                      {selectedLot.unit ?? 'kg'}
                     </Text>
                   </View>
 
@@ -1041,12 +1082,14 @@ export default function Marketplace() {
                     <View style={[styles.card, styles.flex1, styles.statCard]}>
                       <Text style={styles.statLabel}>Asking Rate</Text>
                       <Text style={styles.statValuePrimary}>
-                        {formatPricePerKg(selectedLot.askingRate)}
+                        {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
                       </Text>
                     </View>
                     <View style={[styles.card, styles.flex1, styles.statCard]}>
                       <Text style={styles.statLabel}>Available Stock</Text>
-                      <Text style={styles.statValue}>{formatWeight(selectedLot.availableKg)}</Text>
+                      <Text style={styles.statValue}>
+                        {formatWeight(selectedLot.availableKg, selectedLot.unit ?? 'kg')}
+                      </Text>
                     </View>
                   </View>
 
@@ -1071,14 +1114,14 @@ export default function Marketplace() {
                   <View style={styles.stickyPriceWrap}>
                     <Text style={styles.stickyPriceLabel}>Asking Rate</Text>
                     <Text style={styles.stickyPriceValue}>
-                      {formatPricePerKg(selectedLot.askingRate)}
+                      {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
                     </Text>
                   </View>
                   <Pressable
                     style={[styles.primaryCta, styles.stickyBtn]}
                     onPress={() => requestPlaceBid(selectedLot)}
                   >
-                    <Text style={styles.primaryCtaText}>Place Bid</Text>
+                    <Text style={styles.primaryCtaText}>{copy.makeOffer}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1093,7 +1136,7 @@ export default function Marketplace() {
                     <View style={styles.brandIconBadge}>
                       <SproutIcon color={harvestTheme.primary} size={18} />
                     </View>
-                    <Text style={styles.brandTitle}>
+                    <Text style={styles.brandTitle} numberOfLines={1}>
                       {journey.accountName?.trim() ||
                         journey.businessProfile?.name?.trim() ||
                         'SWABHIMAAN'}
@@ -1195,7 +1238,11 @@ export default function Marketplace() {
                               <RupeeIcon color="#0f766e" />
                             </View>
                           </View>
-                          <Text style={[styles.kpiValue, { color: harvestTheme.primary }]}>
+                          <Text
+                            style={[styles.kpiValue, { color: harvestTheme.primary }]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                          >
                             {formatCurrency(dealValue)}
                           </Text>
                         </View>
@@ -1506,7 +1553,7 @@ export default function Marketplace() {
                           <SearchIcon color={harvestTheme.muted} />
                           <TextInput
                             style={styles.searchInput}
-                            placeholder="Search produce or grower ID..."
+                            placeholder="Search crop or ID..."
                             placeholderTextColor={harvestTheme.muted}
                             accessibilityLabel="Search produce or grower ID"
                             value={searchQuery}
@@ -1570,10 +1617,10 @@ export default function Marketplace() {
                                 </Text>
                                 <View style={styles.rowBetween}>
                                   <Text style={styles.compactPrice}>
-                                    {formatPricePerKg(lot.askingRate)}
+                                    {formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}
                                   </Text>
                                   <Text style={styles.compactStock}>
-                                    {formatWeight(lot.availableKg)}
+                                    {formatWeight(lot.availableKg, lot.unit ?? 'kg')}
                                   </Text>
                                 </View>
                                 <View style={styles.rowBetween}>
@@ -1589,7 +1636,7 @@ export default function Marketplace() {
                                     requestPlaceBid(lot);
                                   }}
                                 >
-                                  <Text style={styles.smallPrimaryBtnText}>Place Bid</Text>
+                                  <Text style={styles.smallPrimaryBtnText}>{copy.makeOffer}</Text>
                                 </Pressable>
                               </View>
                             </Pressable>
@@ -1623,7 +1670,7 @@ export default function Marketplace() {
                               <Text
                                 style={[styles.filterTabText, active && styles.filterTabTextActive]}
                               >
-                                {tab}
+                                {tab} ({bidTabCounts[tab]})
                               </Text>
                             </Pressable>
                           );
@@ -1702,16 +1749,16 @@ export default function Marketplace() {
                                   )}
 
                                   <View style={styles.compactMetricGrid}>
-                                    <View style={styles.flex1}>
+                                    <View style={styles.rowBetween}>
                                       <Text style={styles.metricLabel}>Rate</Text>
                                       <Text style={styles.metricValuePrimary}>
-                                        {formatPricePerKg(bid.offerPrice)}
+                                        {formatPricePerKg(bid.offerPrice, bid.unit ?? 'kg')}
                                       </Text>
                                     </View>
-                                    <View style={styles.flex1}>
+                                    <View style={styles.rowBetween}>
                                       <Text style={styles.metricLabel}>Qty</Text>
                                       <Text style={styles.metricValueDark}>
-                                        {formatWeight(bid.quantityKg)}
+                                        {formatWeight(bid.quantityKg, bid.unit ?? 'kg')}
                                       </Text>
                                     </View>
                                   </View>
@@ -1786,7 +1833,7 @@ export default function Marketplace() {
                     <Text
                       style={[styles.navLabel, activeTab === 'dashboard' && styles.navLabelActive]}
                     >
-                      Dashboard
+                      {copy.dashboardTab}
                     </Text>
                   </Pressable>
 
@@ -1800,7 +1847,7 @@ export default function Marketplace() {
                     <Text
                       style={[styles.navLabel, activeTab === 'market' && styles.navLabelActive]}
                     >
-                      Market
+                      {copy.marketTab}
                     </Text>
                   </Pressable>
 
@@ -1819,7 +1866,7 @@ export default function Marketplace() {
                       )}
                     </View>
                     <Text style={[styles.navLabel, activeTab === 'bids' && styles.navLabelActive]}>
-                      My Bids
+                      {copy.offersTab}
                     </Text>
                   </Pressable>
                 </View>
@@ -1833,23 +1880,31 @@ export default function Marketplace() {
       <SearchFiltersSheet
         visible={filtersVisible}
         initial={filters}
+        reduceMotion={reduceMotion}
         onClose={() => setFiltersVisible(false)}
         onApply={setFilters}
       />
       <PlaceBidSheet
         lot={bidTargetLot}
+        draft={bidTargetLot ? draftsByLot[bidTargetLot.id] : undefined}
+        reduceMotion={reduceMotion}
+        onDraftChange={(lotId, nextDraft) =>
+          setDraftsByLot((prev) => ({ ...prev, [lotId]: nextDraft }))
+        }
         onClose={() => setBidTargetLot(null)}
         onSubmit={handlePlaceBid}
       />
       <ReviewCounterofferSheet
         bid={counterTargetBid}
         hasVoucher={journey.reward === 'available'}
+        reduceMotion={reduceMotion}
         onClose={() => setCounterTargetBid(null)}
         onAccept={handleAcceptCounteroffer}
         onDecline={handleDeclineCounteroffer}
       />
       <WithdrawBidDialog
         bid={withdrawTargetBid}
+        reduceMotion={reduceMotion}
         onCancel={() => setWithdrawTargetBid(null)}
         onConfirm={handleConfirmWithdraw}
       />
@@ -2203,26 +2258,28 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   stackInner: { maxWidth: 768 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
   brandIconBadge: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 10,
     backgroundColor: harvestTheme.softMint,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   brandTitle: {
     fontFamily: 'Manrope700',
-    fontSize: 17,
+    fontSize: 15,
     color: harvestTheme.text,
     flexShrink: 1,
   },
   rolePill: {
     backgroundColor: harvestTheme.softMint,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 999,
+    flexShrink: 0,
   },
   rolePillText: {
     fontFamily: 'NotoSans600',
@@ -2232,7 +2289,8 @@ const styles = StyleSheet.create({
   topRightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
+    flexShrink: 0,
   },
   bellIconBtn: {
     width: 44,
@@ -2898,11 +2956,10 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   compactMetricGrid: {
-    flexDirection: 'row',
-    gap: 6,
+    gap: 4,
     backgroundColor: harvestTheme.surfaceLow,
     borderRadius: 8,
-    padding: 7,
+    padding: 8,
   },
   notifCard: {
     width: '100%',
@@ -3081,15 +3138,17 @@ const styles = StyleSheet.create({
   },
   filterTabRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     gap: 4,
     backgroundColor: harvestTheme.surfaceHigh,
     padding: 4,
-    borderRadius: 999,
+    borderRadius: 20,
   },
   filterTab: {
     paddingVertical: 7,
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
     borderRadius: 999,
     alignItems: 'center',
   },

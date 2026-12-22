@@ -31,14 +31,14 @@ export function TopBar({
               ? onSelectSellerTab('dashboard')
               : onSelectBuyerTab('marketplace')
           }
-          className="flex items-center gap-2.5 text-left shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+          className="flex items-center gap-2.5 text-left min-w-0 flex-1 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
         >
           <div className="w-9 h-9 rounded-lg bg-secondary-container flex items-center justify-center text-primary shrink-0 transition-transform duration-150 group-active:scale-95">
             <Sprout className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="block font-display text-[17px] font-extrabold tracking-tight text-on-surface leading-tight whitespace-nowrap">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="block font-display text-[16px] sm:text-[17px] font-extrabold tracking-tight text-on-surface leading-tight truncate">
                 {farmName}
               </span>
               {role === 'seller' && (

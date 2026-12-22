@@ -28,11 +28,13 @@ const sortOptions: { id: SortOption; label: string }[] = [
 export function SearchFiltersSheet({
   visible,
   initial,
+  reduceMotion = false,
   onClose,
   onApply,
 }: {
   visible: boolean;
   initial: FilterState;
+  reduceMotion?: boolean;
   onClose: () => void;
   onApply: (next: FilterState) => void;
 }) {
@@ -42,7 +44,7 @@ export function SearchFiltersSheet({
   }, [visible, initial]);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.dismissArea} onPress={onClose} />
         <View style={styles.sheet}>
@@ -156,10 +158,16 @@ export function SearchFiltersSheet({
 
 export function PlaceBidSheet({
   lot,
+  draft,
+  reduceMotion = false,
+  onDraftChange,
   onClose,
   onSubmit,
 }: {
   lot: ProduceLot | null;
+  draft?: { priceText: string; qtyText: string };
+  reduceMotion?: boolean;
+  onDraftChange?: (lotId: string, next: { priceText: string; qtyText: string }) => void;
   onClose: () => void;
   onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
 }) {
@@ -167,28 +175,33 @@ export function PlaceBidSheet({
   const [qtyText, setQtyText] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const unit = lot?.unit ?? 'kg';
+  const unitStep = unit === 'box' ? 5 : 50;
+
   useEffect(() => {
     if (lot) {
-      setPriceText(String(Math.max(1, Math.round(lot.askingRate - 1))));
-      const minQty = getMinimumLotQuantity(lot.availableKg, 50);
-      const initialQty =
-        lot.availableKg < 50
-          ? minQty
-          : Math.min(lot.availableKg, Math.max(minQty, Math.round(1000 / 50) * 50));
-      setQtyText(String(initialQty));
+      if (draft) {
+        setPriceText(draft.priceText);
+        setQtyText(draft.qtyText);
+      } else {
+        setPriceText(String(Math.max(1, Math.round(lot.askingRate - 1))));
+        const minQty = getMinimumLotQuantity(lot.availableKg, unitStep);
+        const defaultQty = unit === 'box' ? Math.min(lot.availableKg, Math.max(minQty, 20)) : Math.min(lot.availableKg, Math.max(minQty, 100));
+        setQtyText(String(lot.availableKg < unitStep ? minQty : defaultQty));
+      }
       setSubmitError(null);
     }
-  }, [lot]);
+  }, [lot, draft, unitStep, unit]);
 
   if (!lot) return null;
 
-  const minQty = getMinimumLotQuantity(lot.availableKg, 50);
+  const minQty = getMinimumLotQuantity(lot.availableKg, unitStep);
   const rateValidation = validateWholeRupeeRate(priceText);
   const validation = validateBidSubmission({
     availableKg: lot.availableKg,
     quantityRaw: qtyText,
     rateRaw: priceText,
-    step: 50,
+    step: unitStep,
     isOwnListing: false,
   });
   const price = rateValidation.ok ? rateValidation.value : 0;
@@ -196,43 +209,57 @@ export function PlaceBidSheet({
   const total = price * qty;
   const canSubmit = validation.ok;
 
+  const updatePrice = (nextPrice: string) => {
+    setPriceText(nextPrice);
+    onDraftChange?.(lot.id, { priceText: nextPrice, qtyText });
+    setSubmitError(null);
+  };
+
+  const updateQty = (nextQty: string) => {
+    setQtyText(nextQty);
+    onDraftChange?.(lot.id, { priceText, qtyText: nextQty });
+    setSubmitError(null);
+  };
+
   const stepPrice = (delta: number) => {
     const base = rateValidation.ok ? rateValidation.value : Math.max(1, Math.round(lot.askingRate));
     const next = Math.max(1, base + delta);
-    setPriceText(String(next));
-    setSubmitError(null);
+    updatePrice(String(next));
   };
 
   const stepQty = (delta: number) => {
     const snapped =
-      lot.availableKg < 50
+      lot.availableKg < unitStep
         ? lot.availableKg
-        : Math.max(minQty, Math.min(lot.availableKg, (Math.round(qty / 50) * 50 || minQty) + delta));
-    setQtyText(String(snapped));
-    setSubmitError(null);
+        : Math.max(
+            minQty,
+            Math.min(lot.availableKg, (Math.round(qty / unitStep) * unitStep || minQty) + delta)
+          );
+    updateQty(String(snapped));
   };
 
   return (
-    <Modal visible={Boolean(lot)} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={Boolean(lot)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.dismissArea} onPress={onClose} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Place Bid</Text>
-            <Pressable onPress={onClose} hitSlop={10}>
+            <Text style={styles.sheetTitle}>Make an offer</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close offer drawer">
               <Text style={styles.closeText}>Close</Text>
             </Pressable>
           </View>
 
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {lot.title} · Asking {formatPricePerKg(lot.askingRate)} · Min {minQty} Kg
+              {lot.title} · Asking {formatPricePerKg(lot.askingRate, unit)} ·{' '}
+              {formatWeight(lot.availableKg, unit)} available
             </Text>
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Offer Price (₹/kg · whole rupees)</Text>
+            <Text style={styles.label}>Your offer (₹/{unit})</Text>
             <View style={styles.stepperRow}>
               <Pressable
                 style={styles.stepBtn}
@@ -247,16 +274,13 @@ export function PlaceBidSheet({
                 <TextInput
                   style={styles.priceInput}
                   keyboardType="decimal-pad"
-                  accessibilityLabel="Offer price per kilogram in rupees"
+                  accessibilityLabel={`Offer price per ${unit} in rupees`}
                   value={priceText}
-                  onChangeText={(v) => {
-                    setPriceText(v.replace(/[^0-9.]/g, ''));
-                    setSubmitError(null);
-                  }}
+                  onChangeText={(v) => updatePrice(v.replace(/[^0-9.]/g, ''))}
                   placeholder="27"
                   placeholderTextColor={harvestTheme.muted}
                 />
-                <Text style={styles.unitSuffix}>/kg</Text>
+                <Text style={styles.unitSuffix}>/{unit}</Text>
               </View>
               <Pressable
                 style={styles.stepBtn}
@@ -272,47 +296,44 @@ export function PlaceBidSheet({
           <View style={styles.fieldGroup}>
             <View style={styles.rowBetweenInline}>
               <Text style={styles.label}>
-                Quantity ({lot.availableKg < 50 ? `${minQty} Kg lot` : 'Kg · 50 Kg steps'})
+                Quantity ({lot.availableKg < unitStep ? `${minQty} ${unit} lot` : `${unit} · ${unitStep} ${unit} steps`})
               </Text>
-              <Text style={styles.availHint}>Avail: {formatWeight(lot.availableKg)}</Text>
+              <Text style={styles.availHint}>Avail: {formatWeight(lot.availableKg, unit)}</Text>
             </View>
             <View style={styles.stepperRow}>
               <Pressable
                 style={styles.stepBtn}
-                onPress={() => stepQty(-50)}
+                onPress={() => stepQty(-unitStep)}
                 accessibilityRole="button"
-                accessibilityLabel="Decrease quantity by 50 kilograms"
+                accessibilityLabel={`Decrease quantity by ${unitStep} ${unit}`}
               >
-                <Text style={styles.stepBtnText}>-50</Text>
+                <Text style={styles.stepBtnText}>-{unitStep}</Text>
               </Pressable>
               <TextInput
                 style={[styles.input, styles.stepperInput]}
                 keyboardType="numeric"
-                accessibilityLabel="Bid quantity in kilograms"
+                accessibilityLabel={`Offer quantity in ${unit}`}
                 value={qtyText}
-                onChangeText={(v) => {
-                  setQtyText(v.replace(/[^0-9]/g, ''));
-                  setSubmitError(null);
-                }}
+                onChangeText={(v) => updateQty(v.replace(/[^0-9]/g, ''))}
                 onBlur={() => {
                   if (lot.availableKg <= 0) return;
                   const parsed = Number(qtyText) || minQty;
                   const snapped =
-                    lot.availableKg < 50
+                    lot.availableKg < unitStep
                       ? lot.availableKg
-                      : Math.max(minQty, Math.min(lot.availableKg, Math.round(parsed / 50) * 50));
-                  setQtyText(String(snapped));
+                      : Math.max(minQty, Math.min(lot.availableKg, Math.round(parsed / unitStep) * unitStep));
+                  updateQty(String(snapped));
                 }}
-                placeholder={String(minQty || 50)}
+                placeholder={String(minQty || unitStep)}
                 placeholderTextColor={harvestTheme.muted}
               />
               <Pressable
                 style={styles.stepBtn}
-                onPress={() => stepQty(50)}
+                onPress={() => stepQty(unitStep)}
                 accessibilityRole="button"
-                accessibilityLabel="Increase quantity by 50 kilograms"
+                accessibilityLabel={`Increase quantity by ${unitStep} ${unit}`}
               >
-                <Text style={styles.stepBtnText}>+50</Text>
+                <Text style={styles.stepBtnText}>+{unitStep}</Text>
               </Pressable>
             </View>
           </View>
@@ -322,7 +343,7 @@ export function PlaceBidSheet({
           )}
 
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Total Offer Value</Text>
+            <Text style={styles.totalLabel}>Total</Text>
             <Text style={styles.totalValue}>{formatCurrency(total)}</Text>
           </View>
 
@@ -337,7 +358,7 @@ export function PlaceBidSheet({
             }}
             style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
           >
-            <Text style={styles.primaryBtnText}>Submit Bid</Text>
+            <Text style={styles.primaryBtnText}>Send offer · {formatCurrency(total)}</Text>
           </Pressable>
         </View>
       </View>
@@ -348,27 +369,30 @@ export function PlaceBidSheet({
 export function ReviewCounterofferSheet({
   bid,
   hasVoucher = false,
+  reduceMotion = false,
   onClose,
   onAccept,
   onDecline,
 }: {
   bid: BuyerBid | null;
   hasVoucher?: boolean;
+  reduceMotion?: boolean;
   onClose: () => void;
   onAccept: (bid: BuyerBid) => void;
   onDecline: (bid: BuyerBid) => void;
 }) {
   if (!bid || !bid.counterPrice) return null;
+  const unit = bid.unit ?? 'kg';
   const newTotal = bid.counterPrice * bid.quantityKg;
 
   return (
-    <Modal visible={Boolean(bid)} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={Boolean(bid)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Pressable style={styles.dismissArea} onPress={onClose} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Review Counteroffer</Text>
+            <Text style={styles.sheetTitle}>Price changed</Text>
             <Pressable onPress={onClose} hitSlop={10}>
               <Text style={styles.closeText}>Close</Text>
             </Pressable>
@@ -376,32 +400,32 @@ export function ReviewCounterofferSheet({
 
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {bid.title} · {formatWeight(bid.quantityKg)}
+              {bid.title} · {formatWeight(bid.quantityKg, unit)} · Your response needed
             </Text>
           </View>
 
           <View style={styles.compareRow}>
             <View style={styles.compareCard}>
-              <Text style={styles.compareLabel}>Your Offer</Text>
-              <Text style={styles.compareValue}>{formatPricePerKg(bid.offerPrice)}</Text>
+              <Text style={styles.compareLabel}>Your offer</Text>
+              <Text style={styles.compareValue}>{formatPricePerKg(bid.offerPrice, unit)}</Text>
             </View>
             <View style={[styles.compareCard, styles.compareCardHighlight]}>
-              <Text style={styles.compareLabel}>Seller Counter</Text>
+              <Text style={styles.compareLabel}>Grower counter</Text>
               <Text style={[styles.compareValue, { color: harvestTheme.primary }]}>
-                {formatPricePerKg(bid.counterPrice)}
+                {formatPricePerKg(bid.counterPrice, unit)}
               </Text>
             </View>
           </View>
 
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>New Total</Text>
+            <Text style={styles.totalLabel}>Total</Text>
             <Text style={styles.totalValue}>{formatCurrency(newTotal)}</Text>
           </View>
 
           {hasVoucher && (
             <View style={styles.voucherHint}>
               <Text style={styles.voucherHintText}>
-                1 free contact voucher applies on acceptance
+                1 free contact unlock applies on acceptance
               </Text>
             </View>
           )}
@@ -411,7 +435,9 @@ export function ReviewCounterofferSheet({
               <Text style={styles.secondaryBtnText}>Decline</Text>
             </Pressable>
             <Pressable style={[styles.primaryBtn, styles.flex1]} onPress={() => onAccept(bid)}>
-              <Text style={styles.primaryBtnText}>Accept {formatPricePerKg(bid.counterPrice)}</Text>
+              <Text style={styles.primaryBtnText}>
+                Accept offer · {formatPricePerKg(bid.counterPrice, unit)}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -422,10 +448,12 @@ export function ReviewCounterofferSheet({
 
 export function WithdrawBidDialog({
   bid,
+  reduceMotion = false,
   onCancel,
   onConfirm,
 }: {
   bid: BuyerBid | null;
+  reduceMotion?: boolean;
   onCancel: () => void;
   onConfirm: (bid: BuyerBid, reason: string) => void;
 }) {
@@ -437,7 +465,7 @@ export function WithdrawBidDialog({
   if (!bid) return null;
 
   return (
-    <Modal visible={Boolean(bid)} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={Boolean(bid)} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
       <View style={styles.dialogBackdrop}>
         <View style={styles.dialogCard}>
           <Text style={styles.dialogTitle}>Withdraw Bid?</Text>

@@ -9,6 +9,7 @@ const en = {
   badBid: 'Enter a whole amount between ₹1 and ₹999,999.', unlock: 'Use free contact unlock',
   unlocked: 'Contact unlocked', unlockedHelp: 'Your voucher was used on this bid.',
   rewardAvailable: '1 free contact available', lotStatus: 'Available', quantity: 'Quantity',
+  dashboardTab: 'Home', marketTab: 'Market', offersTab: 'My Offers', makeOffer: 'Make an offer',
   lots: {
     tomato: ['Country tomatoes', 'Krishnagiri', 'Freshly harvested country tomatoes, packed in crates.'],
     banana: ['Nendran bananas', 'Coimbatore', 'Firm Nendran bananas, sorted and ready for pickup.'],
@@ -27,6 +28,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     badBid: '₹1 முதல் ₹999,999 வரை முழு எண்ணை உள்ளிடவும்.', unlock: 'இலவச தொடர்பைப் பயன்படுத்து',
     unlocked: 'தொடர்பு திறக்கப்பட்டது', unlockedHelp: 'இந்த விலைக்கு உங்கள் வவுச்சர் பயன்படுத்தப்பட்டது.',
     rewardAvailable: '1 இலவச தொடர்பு உள்ளது', lotStatus: 'கிடைக்கிறது', quantity: 'அளவு',
+    dashboardTab: 'முகப்பு', marketTab: 'சந்தை', offersTab: 'என் விலைகள்', makeOffer: 'விலை முன்வை',
     lots: {
       tomato: ['நாட்டுத் தக்காளி', 'கிருஷ்ணகிரி', 'புதிய நாட்டுத் தக்காளி, பெட்டிகளில் அடுக்கப்பட்டுள்ளது.'],
       banana: ['நேந்திரன் வாழை', 'கோயம்புத்தூர்', 'தரம் பிரிக்கப்பட்ட நேந்திரன் வாழை, எடுத்துச் செல்லத் தயார்.'],
@@ -42,6 +44,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     badBid: '₹1 से ₹999,999 के बीच पूर्ण राशि डालें।', unlock: 'मुफ़्त संपर्क अनलॉक इस्तेमाल करें',
     unlocked: 'संपर्क अनलॉक हुआ', unlockedHelp: 'आपका वाउचर इस बोली पर इस्तेमाल हो गया।',
     rewardAvailable: '1 मुफ़्त संपर्क उपलब्ध', lotStatus: 'उपलब्ध', quantity: 'मात्रा',
+    dashboardTab: 'होम', marketTab: 'बाज़ार', offersTab: 'मेरे प्रस्ताव', makeOffer: 'प्रस्ताव भेजें',
     lots: {
       tomato: ['देसी टमाटर', 'कृष्णगिरि', 'ताज़े देसी टमाटर, क्रेट में पैक किए गए हैं।'],
       banana: ['नेंद्रन केले', 'कोयंबटूर', 'छाँटे हुए नेंद्रन केले, लेने के लिए तैयार।'],

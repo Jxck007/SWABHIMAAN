@@ -494,7 +494,7 @@ export function IncomingBidsView({
       )}
 
       {/* Compact Pill Filter Tabs */}
-      <div className="inline-flex w-fit max-w-full items-center gap-1 bg-surface-container-high p-1 rounded-full overflow-x-auto no-scrollbar">
+      <div className="inline-flex flex-wrap w-full sm:w-fit max-w-full items-center gap-1 bg-surface-container-high p-1 rounded-2xl sm:rounded-full">
         {(
           [
             { id: 'active', label: `Active (${activeCount})` },
