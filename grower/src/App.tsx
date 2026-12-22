@@ -108,6 +108,7 @@ export default function App() {
                 totalSaleVolumeKg={store.totalSaleVolumeKg}
                 totalDealValue={store.totalDealValue}
                 recentOrder={recentSellerOrder}
+                recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => setIsAddProduceOpen(true)}
@@ -136,6 +137,20 @@ export default function App() {
                 onRequestAccept={(bid) => setAcceptDialogBid(bid)}
                 onRequestCounter={(bid) => setCounterofferBid(bid)}
                 onRequestReject={(bid) => setRejectDialogBid(bid)}
+                onShowToast={showToast}
+              />
+            )}
+
+            {sellerTab === 'account' && (
+              <AccountView
+                profile={store.state.profile}
+                role={store.state.role}
+                orders={store.sellerOrders}
+                totalVolumeKg={store.totalSaleVolumeKg}
+                totalDealValue={store.totalDealValue}
+                onToggleRole={store.setRole}
+                onUpdateProfile={store.updateProfile}
+                onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
               />
             )}
@@ -211,10 +226,18 @@ export default function App() {
 
       <UpdateStockSheet
         listing={stockSheetListing}
+        hasActiveBids={
+          stockSheetListing ? store.getActiveBidCountForListing(stockSheetListing.id) > 0 : false
+        }
         onClose={() => setStockSheetListing(null)}
-        onSave={(listingId, newStockKg) => {
-          store.updateStock(listingId, newStockKg);
-          showToast('Available stock updated');
+        onSave={(listingId, newStockKg, newPricePerUnit) => {
+          const isLive = store.getActiveBidCountForListing(listingId) > 0;
+          store.updateStock(listingId, newStockKg, newPricePerUnit);
+          showToast(
+            isLive
+              ? 'Update queued — will apply once active bid closes'
+              : 'Inventory & rate updated'
+          );
         }}
       />
 

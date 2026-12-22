@@ -22,7 +22,12 @@ export function AcceptBidDialog({
       ? bid.counterPricePerKg
       : bid.offeredPricePerKg;
   const totalValue = finalPrice * bid.requestedQtyKg;
-  const counterpartyName = role === 'buyer' ? bid.sellerName : bid.buyerName;
+  const counterpartyName =
+    role === 'buyer'
+      ? bid.sellerName
+      : bid.status === 'accepted'
+        ? bid.buyerName
+        : `Verified Buyer #${bid.bidCode.replace(/^BID-/i, '')}`;
   const unlockTarget = role === 'buyer' ? 'seller contact' : 'buyer contact';
 
   return (

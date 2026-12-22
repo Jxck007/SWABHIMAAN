@@ -39,8 +39,8 @@ function Row({label, subtitle, detail, onPress, chosen, testID, locale}: {label:
   </Pressable>;
 }
 
-export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false}: {
-  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;
+export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,showVoucher=false}: {
+  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;showVoucher?:boolean;
 }) {
   const router=useRouter();
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
@@ -138,7 +138,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         : account ? <BenefitCard locale={locale} account={account}/>
         : info(c.working)}
     </View>}
-    {journey.reward!=='none'&&<ProfileRewards locale={locale} reward={journey.reward} />}
+    {(journey.reward!=='none'||showVoucher)&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
     <View style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]} testID="profile-manage">
         {header(labels.manage)}

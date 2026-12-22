@@ -47,6 +47,7 @@ export interface AddProduceInput {
   unit: string;
   availableStockKg: number;
   imageUrl: string;
+  imageUrls?: string[];
   storageNote?: string;
 }
 
@@ -100,6 +101,7 @@ export function useAgriStore() {
             listingId: listing.id,
             produceName: listing.name,
             grade: listing.grade,
+            imageUrls: listing.imageUrls ?? [listing.imageUrl],
             buyerName: item.buyerName || 'SWABHIMAAN Buyer',
             buyerVerified: true,
             buyerLocation: item.buyerLocation || 'Local Market',
@@ -150,6 +152,7 @@ export function useAgriStore() {
       reservedStockKg: 0,
       status: 'active',
       imageUrl: input.imageUrl,
+      imageUrls: input.imageUrls?.length ? input.imageUrls : [input.imageUrl],
       storageNote: input.storageNote || `Cold Storage Bay #GV-${num}`,
       sellerName: state.profile.farmName,
       sellerLocation: state.profile.location,
@@ -168,15 +171,40 @@ export function useAgriStore() {
     return created;
   }, [state.profile.farmName, state.profile.location, state.profile.phone]);
 
-  const updateStock = useCallback((listingId: string, newStockKg: number) => {
-    setState((prev) => ({
-      ...prev,
-      listings: prev.listings.map((item) => {
-        if (item.id !== listingId) return item;
-        const safeStock = Math.max(item.reservedStockKg, newStockKg);
-        return { ...item, availableStockKg: safeStock };
-      }),
-    }));
+  const updateStock = useCallback((listingId: string, newStockKg: number, newPricePerUnit?: number) => {
+    setState((prev) => {
+      const hasLiveBid = prev.bids.some(
+        (b) => b.listingId === listingId && (b.status === 'pending' || b.status === 'countered')
+      );
+      return {
+        ...prev,
+        listings: prev.listings.map((item) => {
+          if (item.id !== listingId) return item;
+          const step = item.unit === 'box' ? 5 : 50;
+          const snapped = Math.round(newStockKg / step) * step;
+          const safeStock = Math.max(item.reservedStockKg, snapped);
+          const safePrice =
+            typeof newPricePerUnit === 'number' && newPricePerUnit > 0
+              ? Math.round(newPricePerUnit * 100) / 100
+              : item.pricePerUnit;
+          if (hasLiveBid) {
+            return {
+              ...item,
+              pendingStockUpdate: {
+                availableStockKg: safeStock,
+                pricePerUnit: safePrice,
+              },
+            };
+          }
+          return {
+            ...item,
+            availableStockKg: safeStock,
+            pricePerUnit: safePrice,
+            pendingStockUpdate: undefined,
+          };
+        }),
+      };
+    });
   }, []);
 
   const toggleListingStatus = useCallback((listingId: string) => {
@@ -194,6 +222,10 @@ export function useAgriStore() {
     setState((prev) => {
       const target = prev.bids.find((b) => b.id === bidId);
       if (!target || target.status === 'accepted' || target.status === 'rejected') {
+        return prev;
+      }
+      const targetListing = prev.listings.find((l) => l.id === target.listingId);
+      if (targetListing && targetListing.availableStockKg < target.requestedQtyKg) {
         return prev;
       }
 
@@ -243,15 +275,33 @@ export function useAgriStore() {
       const updatedBids = prev.bids.map((b) =>
         b.id === bidId ? { ...b, status: 'accepted' as const } : b
       );
+      const stillHasLiveBid = updatedBids.some(
+        (b) =>
+          b.listingId === target.listingId &&
+          (b.status === 'pending' || b.status === 'countered')
+      );
 
       const updatedListings = prev.listings.map((item) => {
         if (item.id !== target.listingId) return item;
         const nextAvailable = Math.max(0, item.availableStockKg - target.requestedQtyKg);
-        const nextReserved = Math.max(0, item.reservedStockKg - target.requestedQtyKg);
+        const nextReserved = Math.min(
+          nextAvailable,
+          Math.max(0, item.reservedStockKg - target.requestedQtyKg)
+        );
+        if (!stillHasLiveBid && item.pendingStockUpdate) {
+          const queuedAvailable = Math.max(nextReserved, item.pendingStockUpdate.availableStockKg);
+          return {
+            ...item,
+            availableStockKg: queuedAvailable,
+            reservedStockKg: Math.min(queuedAvailable, nextReserved),
+            pricePerUnit: item.pendingStockUpdate.pricePerUnit,
+            pendingStockUpdate: undefined,
+          };
+        }
         return {
           ...item,
           availableStockKg: nextAvailable,
-          reservedStockKg: Math.min(nextAvailable, nextReserved),
+          reservedStockKg: nextReserved,
         };
       });
 
@@ -281,9 +331,9 @@ export function useAgriStore() {
   }, []);
 
   const rejectBid = useCallback((bidId: string, reason?: string) => {
-    setState((prev) => ({
-      ...prev,
-      bids: prev.bids.map((b) =>
+    setState((prev) => {
+      const target = prev.bids.find((b) => b.id === bidId);
+      const updatedBids = prev.bids.map((b) =>
         b.id === bidId
           ? {
               ...b,
@@ -291,8 +341,41 @@ export function useAgriStore() {
               rejectionReason: reason?.trim() || undefined,
             }
           : b
-      ),
-    }));
+      );
+      if (!target) return { ...prev, bids: updatedBids };
+      const stillHasLiveBid = updatedBids.some(
+        (b) =>
+          b.listingId === target.listingId &&
+          (b.status === 'pending' || b.status === 'countered')
+      );
+
+      const updatedListings = prev.listings.map((item) => {
+        if (item.id !== target.listingId) return item;
+        const nextReserved = Math.max(0, item.reservedStockKg - target.requestedQtyKg);
+        if (!stillHasLiveBid && item.pendingStockUpdate) {
+          const queuedAvailable = Math.max(
+            nextReserved,
+            item.pendingStockUpdate.availableStockKg
+          );
+          return {
+            ...item,
+            availableStockKg: queuedAvailable,
+            reservedStockKg: Math.min(queuedAvailable, nextReserved),
+            pricePerUnit: item.pendingStockUpdate.pricePerUnit,
+            pendingStockUpdate: undefined,
+          };
+        }
+        return {
+          ...item,
+          reservedStockKg: nextReserved,
+        };
+      });
+      return {
+        ...prev,
+        bids: updatedBids,
+        listings: updatedListings,
+      };
+    });
   }, []);
 
   const placeBuyerBid = useCallback((input: PlaceBuyerBidInput): BidRecord | null => {

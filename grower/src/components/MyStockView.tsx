@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import { Gavel, Package, Plus } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../data/seedData';
 import type { ProduceListing } from '../types';
@@ -12,8 +11,6 @@ interface MyStockViewProps {
   onViewBids: (listingId: string) => void;
 }
 
-type StockFilter = 'all' | 'active' | 'paused';
-
 export function MyStockView({
   listings,
   getActiveBidCountForListing,
@@ -21,23 +18,25 @@ export function MyStockView({
   onUpdateStock,
   onViewBids,
 }: MyStockViewProps) {
-  const [filter, setFilter] = useState<StockFilter>('all');
-
-  const filtered = useMemo(() => {
-    if (filter === 'all') return listings;
-    return listings.filter((l) => l.status === filter);
-  }, [listings, filter]);
-
-  const activeCount = listings.filter((l) => l.status === 'active').length;
-  const pausedCount = listings.filter((l) => l.status === 'paused').length;
+  const totalAvailableKg = listings.reduce((sum, l) => sum + l.availableStockKg, 0);
+  const totalReservedKg = listings.reduce((sum, l) => sum + l.reservedStockKg, 0);
+  const totalInventoryValue = listings.reduce(
+    (sum, l) => sum + l.availableStockKg * l.pricePerUnit,
+    0
+  );
 
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header Row */}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-tight">
-          My Stock
-        </h1>
+        <div>
+          <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-tight">
+            Inventory & Stock
+          </h1>
+          <p className="text-[12px] text-on-surface-variant mt-0.5">
+            Updates in 50 kg steps · Buyers can bid custom qty (min 50 kg)
+          </p>
+        </div>
         <button
           type="button"
           onClick={onAddProduce}
@@ -48,39 +47,34 @@ export function MyStockView({
         </button>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-        {(
-          [
-            { id: 'all', label: `All (${listings.length})` },
-            { id: 'active', label: `Active (${activeCount})` },
-            { id: 'paused', label: `Paused (${pausedCount})` },
-          ] as Array<{ id: StockFilter; label: string }>
-        ).map((tab) => {
-          const isSelected = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`h-9 px-4 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
-                isSelected
-                  ? 'bg-primary-container text-on-primary shadow-xs'
-                  : 'bg-surface-container-lowest text-on-surface-variant border border-surface-container-high hover:bg-surface-container-low'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Inventory Summary Strip */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
+          <p className="text-[11px] font-semibold text-on-surface-variant">Available Stock</p>
+          <p className="font-display text-[17px] sm:text-[20px] font-bold text-on-surface mt-0.5 tabular-nums">
+            {formatNumberIN(totalAvailableKg)} kg
+          </p>
+        </div>
+        <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
+          <p className="text-[11px] font-semibold text-on-surface-variant">Reserved in Bids</p>
+          <p className="font-display text-[17px] sm:text-[20px] font-bold text-amber-700 mt-0.5 tabular-nums">
+            {formatNumberIN(totalReservedKg)} kg
+          </p>
+        </div>
+        <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
+          <p className="text-[11px] font-semibold text-on-surface-variant">Stock Value</p>
+          <p className="font-display text-[17px] sm:text-[20px] font-bold text-primary mt-0.5 tabular-nums">
+            {formatINR(totalInventoryValue)}
+          </p>
+        </div>
       </div>
 
       {/* Produce Listing Cards */}
-      {filtered.length === 0 ? (
+      {listings.length === 0 ? (
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-10 text-center space-y-3">
           <Package className="w-8 h-8 text-outline mx-auto" />
           <p className="text-[14px] text-on-surface-variant">
-            No {filter === 'all' ? '' : `${filter} `}lots.
+            No lots yet.
           </p>
           <button
             type="button"
@@ -93,11 +87,10 @@ export function MyStockView({
       ) : (
         <section
           aria-label="Produce Inventory"
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-4"
         >
-          {filtered.map((item) => {
+          {listings.map((item) => {
             const activeBids = getActiveBidCountForListing(item.id);
-            const isPaused = item.status === 'paused';
             return (
               <article
                 key={item.id}
@@ -107,21 +100,15 @@ export function MyStockView({
                   <ProduceImage
                     src={item.imageUrl}
                     alt={item.name}
-                    className={`w-20 h-20 rounded-lg shrink-0 ${isPaused ? 'opacity-80' : ''}`}
+                    className="w-20 h-20 rounded-lg shrink-0"
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-display text-[17px] font-bold text-on-surface leading-snug line-clamp-2">
                         {item.name}
                       </h2>
-                      <span
-                        className={`inline-flex items-center h-7 px-3 rounded-full text-[11px] font-semibold shrink-0 ${
-                          isPaused
-                            ? 'bg-surface-container-low text-on-surface-variant border border-surface-container-high'
-                            : 'bg-secondary-container text-on-secondary-container'
-                        }`}
-                      >
-                        {isPaused ? 'Paused' : 'Active'}
+                      <span className="inline-flex items-center h-7 px-3 rounded-full text-[11px] font-semibold shrink-0 bg-secondary-container text-on-secondary-container">
+                        Active
                       </span>
                     </div>
                     <p className="mt-1 text-[12px] text-on-surface-variant">
@@ -137,6 +124,13 @@ export function MyStockView({
                         {activeBids} Active {activeBids === 1 ? 'Bid' : 'Bids'}
                       </span>
                     </p>
+                    {item.pendingStockUpdate && (
+                      <p className="mt-1.5 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full inline-block">
+                        Queued: {formatNumberIN(item.pendingStockUpdate.availableStockKg)}{' '}
+                        {item.unit} @ {formatINR(item.pendingStockUpdate.pricePerUnit)} (after bid
+                        closes)
+                      </p>
+                    )}
                   </div>
                 </div>
 

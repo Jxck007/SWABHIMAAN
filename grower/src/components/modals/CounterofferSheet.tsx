@@ -72,8 +72,10 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
           {/* Reference Box */}
           <div className="bg-surface-container-low border border-surface-container-high rounded-2xl p-4 space-y-3">
             <p className="text-[14px] font-semibold text-on-surface leading-snug">
-              {bid.buyerName} · {bid.produceName} ({bid.grade}) ·{' '}
-              {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
+              {bid.status === 'accepted'
+                ? bid.buyerName
+                : `Verified Buyer #${bid.bidCode.replace(/^BID-/i, '')}`}{' '}
+              · {bid.produceName} · {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
             </p>
             <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-surface-container-high">
               <div>

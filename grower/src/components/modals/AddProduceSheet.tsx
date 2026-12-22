@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import {
-  AlertCircle,
   Camera,
   Check,
   ChevronDown,
+  Minus,
+  Plus,
   X,
 } from 'lucide-react';
 import { PRESET_IMAGE_OPTIONS } from '../../data/seedData';
@@ -20,9 +21,7 @@ const CATEGORIES = ['Fruit', 'Vegetable', 'Grain', 'Spices', 'Pulses'];
 const GRADES = ['Grade A', 'Grade A+', 'Grade B', 'Organic Certified'];
 const UNITS = [
   { value: 'kg', label: 'kg' },
-  { value: 'quintal', label: 'quintal' },
-  { value: 'box', label: 'box (10 kg)' },
-  { value: 'tonne', label: 'tonne' },
+  { value: 'box', label: 'box' },
 ];
 
 export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetProps) {
@@ -31,28 +30,33 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const [grade, setGrade] = useState('Grade A');
   const [priceRaw, setPriceRaw] = useState('80.00');
   const [unit, setUnit] = useState('kg');
-  const [stockRaw, setStockRaw] = useState('500');
-  const [selectedImage, setSelectedImage] = useState<string>(PRESET_IMAGE_OPTIONS[0].url);
+  const [stockQty, setStockQty] = useState<number>(500);
+  const [selectedImages, setSelectedImages] = useState<string[]>([PRESET_IMAGE_OPTIONS[0].url]);
   const [showPresetPicker, setShowPresetPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
-  const parsedStock = parseFloat(stockRaw.replace(/[^0-9.]/g, '')) || 0;
   const parsedPrice = parseFloat(priceRaw.replace(/[^0-9.]/g, '')) || 0;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setSelectedImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          const dataUrl = reader.result;
+          setSelectedImages((prev) => (prev.includes(dataUrl) ? prev : [...prev, dataUrl]));
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
   };
+
+  const stockStep = unit === 'box' ? 5 : 50;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,22 +68,25 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       setError('Enter a valid price per unit.');
       return;
     }
-    if (parsedStock <= 0) {
-      setError('Enter available stock quantity.');
+    if (stockQty < stockStep) {
+      setError(`Stock must be at least ${stockStep} ${unit}.`);
       return;
     }
+    const photos = selectedImages.length > 0 ? selectedImages : [PRESET_IMAGE_OPTIONS[0].url];
     onPublish({
       name: name.trim(),
       category,
       grade,
       pricePerUnit: parsedPrice,
       unit,
-      availableStockKg: Math.round(parsedStock),
-      imageUrl: selectedImage,
+      availableStockKg: Math.max(stockStep, Math.round(stockQty / stockStep) * stockStep),
+      imageUrl: photos[0],
+      imageUrls: photos,
     });
     setName('');
     setPriceRaw('80.00');
-    setStockRaw('500');
+    setStockQty(500);
+    setSelectedImages([PRESET_IMAGE_OPTIONS[0].url]);
     setError(null);
     setShowPresetPicker(false);
     onClose();
@@ -157,30 +164,58 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              multiple
               className="hidden"
               onChange={handleFileChange}
             />
-            <div className="w-full rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3.5 py-2.5 flex items-center gap-3">
-              <ProduceImage
-                src={selectedImage}
-                alt="Selected produce preview"
-                className="w-12 h-12 rounded-lg shrink-0"
-              />
-              <div className="flex-1 min-w-0 flex items-center gap-4">
+            <div className="w-full rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3.5 py-2.5 space-y-2.5">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+                {selectedImages.map((imgSrc, idx) => (
+                  <div key={`${imgSrc}-${idx}`} className="relative w-12 h-12 shrink-0">
+                    <ProduceImage
+                      src={imgSrc}
+                      alt={`Selected produce ${idx + 1}`}
+                      className="w-12 h-12 rounded-lg"
+                    />
+                    {selectedImages.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Remove photo ${idx + 1}`}
+                        onClick={() =>
+                          setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-error text-white flex items-center justify-center text-[10px]"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  aria-label="Add photo"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-12 h-12 rounded-lg border-2 border-dashed border-primary/50 bg-white/80 hover:bg-white text-primary flex items-center justify-center shrink-0 transition-colors"
+                  title="Add photo"
+                >
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>Upload</span>
+                  <span>Upload Photos ({selectedImages.length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowPresetPicker((prev) => !prev)}
                   className="text-[13px] font-semibold text-on-surface-variant hover:text-on-surface hover:underline"
                 >
-                  {showPresetPicker ? 'Hide' : 'Presets'}
+                  {showPresetPicker ? 'Hide Presets' : 'Presets'}
                 </button>
               </div>
             </div>
@@ -188,15 +223,20 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             {showPresetPicker && (
               <div className="mt-2 grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {PRESET_IMAGE_OPTIONS.map((opt) => {
-                  const selected = selectedImage === opt.url;
+                  const selected = selectedImages.includes(opt.url);
                   return (
                     <button
                       key={opt.url}
                       type="button"
                       onClick={() => {
-                        setSelectedImage(opt.url);
+                        setSelectedImages((prev) =>
+                          prev.includes(opt.url)
+                            ? prev.length > 1
+                              ? prev.filter((u) => u !== opt.url)
+                              : prev
+                            : [...prev, opt.url]
+                        );
                         setCategory(opt.category);
-                        setShowPresetPicker(false);
                       }}
                       className={`relative rounded-lg overflow-hidden border-2 transition-all ${
                         selected
@@ -306,7 +346,11 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 <select
                   id="unit-select"
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
+                  onChange={(e) => {
+                    const nextUnit = e.target.value;
+                    setUnit(nextUnit);
+                    setStockQty(nextUnit === 'box' ? 50 : 500);
+                  }}
                   className="appearance-none w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
                 >
                   {UNITS.map((u) => (
@@ -320,31 +364,46 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             </div>
           </div>
 
-          {/* Available Stock with Inline Validation Helper */}
+          {/* Available Stock in unit steps (50 kg or 5 box) */}
           <div>
-            <label
-              htmlFor="available-stock"
-              className="block text-[12px] font-semibold text-on-surface mb-1.5"
-            >
-              Available stock ({unit})
-            </label>
-            <input
-              id="available-stock"
-              type="number"
-              min="1"
-              step="10"
-              value={stockRaw}
-              onChange={(e) => setStockRaw(e.target.value)}
-              placeholder="e.g. 500"
-              required
-              className="w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 text-[14px] text-on-surface tabular-nums placeholder:text-outline focus:border-2 focus:border-primary-container focus:outline-none"
-            />
-            {parsedStock <= 0 && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-error">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>Enter stock quantity</span>
-              </p>
-            )}
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="available-stock"
+                className="block text-[12px] font-semibold text-on-surface"
+              >
+                Available stock ({unit})
+              </label>
+              <span className="text-[11px] text-on-surface-variant font-medium">
+                {stockStep} {unit} steps
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                aria-label={`Decrease stock by ${stockStep}`}
+                onClick={() => setStockQty((q) => Math.max(stockStep, q - stockStep))}
+                className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
+              >
+                <Minus className="w-3.5 h-3.5" />
+                <span>{stockStep}</span>
+              </button>
+              <input
+                id="available-stock"
+                type="number"
+                readOnly
+                value={stockQty}
+                className="flex-1 h-12 rounded-xl bg-surface-container-low/60 border border-outline-variant px-3.5 text-[18px] font-bold text-on-surface tabular-nums text-center cursor-default"
+              />
+              <button
+                type="button"
+                aria-label={`Increase stock by ${stockStep}`}
+                onClick={() => setStockQty((q) => q + stockStep)}
+                className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{stockStep}</span>
+              </button>
+            </div>
           </div>
 
           {error && (

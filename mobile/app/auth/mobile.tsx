@@ -12,7 +12,7 @@ import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
-import { colors, type } from '../../src/ui/tokens';
+import { type } from '../../src/ui/tokens';
 
 export default function MobileAuthRoute() {
   const router = useRouter();
@@ -79,4 +79,4 @@ export default function MobileAuthRoute() {
     </AuthLayout>
   );
 }
-const styles = StyleSheet.create({ notice: { ...type.caption, color: colors.secondary } });
+const styles = StyleSheet.create({ notice: { ...type.caption, color: '#3e4943' } });

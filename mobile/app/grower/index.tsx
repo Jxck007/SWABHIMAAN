@@ -26,7 +26,7 @@ export default function GrowerDashboardRoute() {
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits = reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
   const { marketReady } = useAuthDraft();
-  const { locale, role } = useOnboardingPreferences();
+  const { locale, role, setRole } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
   const [loaded, setLoaded] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -54,6 +54,9 @@ export default function GrowerDashboardRoute() {
     if (Platform.OS !== 'web') return;
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === 'open-profile') setShowProfile(true);
+      if (event.data?.type === 'switch-role' && event.data?.role === 'buyer') {
+        setRole('buyer');
+      }
       if (event.data?.type === 'agriconnect:sync' && Array.isArray(event.data.listings)) {
         void saveGrowerListings(event.data.listings as SyncedGrowerListing[]);
       }
@@ -63,7 +66,7 @@ export default function GrowerDashboardRoute() {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [setRole]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (role !== 'grower') return <Redirect href="/market" />;
@@ -81,6 +84,7 @@ export default function GrowerDashboardRoute() {
             <View style={styles.profileContent} testID="grower-profile-content">
               <ProfileExperience
                 openAccountOnEntry={false}
+                showVoucher
                 fixture={benefits}
                 onVerify={() => {
                   setShowProfile(false);
@@ -103,7 +107,7 @@ export default function GrowerDashboardRoute() {
             <iframe
               ref={iframeRef}
               src={GROWER_URL}
-              title="AgriConnect Grower Dashboard"
+              title="SWABHIMAAN Grower Dashboard"
               onLoad={() => {
                 setLoaded(true);
                 void flushBuyerBids();

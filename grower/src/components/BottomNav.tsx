@@ -74,7 +74,7 @@ export function BottomNav({
 
   const items: Array<{ id: SellerTab; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'stock', label: 'My Stock', icon: Package },
+    { id: 'stock', label: 'Inventory', icon: Package },
     {
       id: 'bids',
       label: 'Incoming Bids',

@@ -207,10 +207,22 @@ function TextAction({ label, font, onPress, disabled = false, countdown = false 
   </Pressable>;
 }
 const styles = StyleSheet.create({
-  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: space.md },
-  number: { ...type.body, color: colors.text },
+  meta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: space.md,
+    backgroundColor: '#e7f7ed',
+    borderWidth: 1,
+    borderColor: '#dcece2',
+    borderRadius: radius.control,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
+  number: { ...type.body, color: '#111e18' },
   action: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
-  actionText: { ...type.caption, color: colors.primary, textDecorationLine: 'underline' },
-  disabled: { color: colors.secondary, textDecorationLine: 'none' },
+  actionText: { ...type.caption, color: '#005b3f', textDecorationLine: 'underline' },
+  disabled: { color: '#3e4943', textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
 });

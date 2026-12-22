@@ -1,0 +1,564 @@
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  type BuyerBid,
+  defaultFilters,
+  type FilterState,
+  formatCurrency,
+  formatPricePerKg,
+  formatWeight,
+  harvestTheme,
+  type ProduceCategory,
+  type ProduceLot,
+  type SortOption,
+} from './buyer-data';
+
+const categories: ProduceCategory[] = ['All', 'Fruits', 'Vegetables', 'Grains'];
+const sortOptions: { id: SortOption; label: string }[] = [
+  { id: 'price_asc', label: 'Price: Low to High' },
+  { id: 'nearest', label: 'Nearest' },
+  { id: 'stock_desc', label: 'Highest Stock' },
+];
+
+export function SearchFiltersSheet({
+  visible,
+  initial,
+  onClose,
+  onApply,
+}: {
+  visible: boolean;
+  initial: FilterState;
+  onClose: () => void;
+  onApply: (next: FilterState) => void;
+}) {
+  const [draft, setDraft] = useState<FilterState>(initial);
+  useEffect(() => {
+    if (visible) setDraft(initial);
+  }, [visible, initial]);
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <Pressable style={styles.dismissArea} onPress={onClose} />
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Search & Filters</Text>
+            <Pressable onPress={onClose} hitSlop={10}>
+              <Text style={styles.closeText}>Close</Text>
+            </Pressable>
+          </View>
+
+          <ScrollView style={styles.sheetBody} contentContainerStyle={styles.sheetBodyContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Category</Text>
+              <View style={styles.pillRow}>
+                {categories.map((cat) => {
+                  const active = draft.category === cat;
+                  return (
+                    <Pressable
+                      key={cat}
+                      onPress={() => setDraft((prev) => ({ ...prev, category: cat }))}
+                      style={[styles.pill, active && styles.pillActive]}
+                    >
+                      <Text style={[styles.pillText, active && styles.pillTextActive]}>{cat}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Price Range (₹/kg)</Text>
+              <View style={styles.rowGap}>
+                <TextInput
+                  style={[styles.input, styles.flexInput]}
+                  placeholder="₹ min"
+                  placeholderTextColor={harvestTheme.muted}
+                  keyboardType="numeric"
+                  value={draft.minPrice}
+                  onChangeText={(v) => setDraft((prev) => ({ ...prev, minPrice: v.replace(/[^0-9.]/g, '') }))}
+                />
+                <Text style={styles.dash}>–</Text>
+                <TextInput
+                  style={[styles.input, styles.flexInput]}
+                  placeholder="₹ max"
+                  placeholderTextColor={harvestTheme.muted}
+                  keyboardType="numeric"
+                  value={draft.maxPrice}
+                  onChangeText={(v) => setDraft((prev) => ({ ...prev, maxPrice: v.replace(/[^0-9.]/g, '') }))}
+                />
+              </View>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Min Quantity (Kg)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 500"
+                placeholderTextColor={harvestTheme.muted}
+                keyboardType="numeric"
+                value={draft.minQuantity}
+                onChangeText={(v) => setDraft((prev) => ({ ...prev, minQuantity: v.replace(/[^0-9]/g, '') }))}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Sort By</Text>
+              <View style={styles.pillRow}>
+                {sortOptions.map((opt) => {
+                  const active = draft.sortBy === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() => setDraft((prev) => ({ ...prev, sortBy: opt.id }))}
+                      style={[styles.pill, active && styles.pillActive]}
+                    >
+                      <Text style={[styles.pillText, active && styles.pillTextActive]}>{opt.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </ScrollView>
+
+          <View style={styles.sheetFooterRow}>
+            <Pressable
+              style={[styles.secondaryBtn, styles.flex1]}
+              onPress={() => {
+                setDraft(defaultFilters);
+                onApply(defaultFilters);
+                onClose();
+              }}
+            >
+              <Text style={styles.secondaryBtnText}>Reset</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.primaryBtn, styles.flex1]}
+              onPress={() => {
+                onApply(draft);
+                onClose();
+              }}
+            >
+              <Text style={styles.primaryBtnText}>Apply Filters</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function PlaceBidSheet({
+  lot,
+  onClose,
+  onSubmit,
+}: {
+  lot: ProduceLot | null;
+  onClose: () => void;
+  onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
+}) {
+  const [priceText, setPriceText] = useState('');
+  const [qtyText, setQtyText] = useState('');
+
+  useEffect(() => {
+    if (lot) {
+      setPriceText(String(Math.max(1, lot.askingRate - 1)));
+      setQtyText(String(Math.min(1000, lot.availableKg)));
+    }
+  }, [lot]);
+
+  if (!lot) return null;
+
+  const price = Number(priceText) || 0;
+  const qty = Number(qtyText) || 0;
+  const total = price * qty;
+  const canSubmit = price > 0 && qty > 0 && qty <= lot.availableKg;
+
+  return (
+    <Modal visible={Boolean(lot)} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <Pressable style={styles.dismissArea} onPress={onClose} />
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Place Bid</Text>
+            <Pressable onPress={onClose} hitSlop={10}>
+              <Text style={styles.closeText}>Close</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.summaryPill}>
+            <Text style={styles.summaryPillText}>
+              {lot.title} · Asking {formatPricePerKg(lot.askingRate)}
+            </Text>
+          </View>
+
+          <View style={styles.rowGap}>
+            <View style={[styles.fieldGroup, styles.flex1]}>
+              <Text style={styles.label}>Offer Price (₹/kg)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="decimal-pad"
+                value={priceText}
+                onChangeText={(v) => setPriceText(v.replace(/[^0-9.]/g, ''))}
+                placeholder="27"
+                placeholderTextColor={harvestTheme.muted}
+              />
+            </View>
+            <View style={[styles.fieldGroup, styles.flex1]}>
+              <Text style={styles.label}>Quantity (Kg)</Text>
+              <TextInput
+                style={styles.input}
+                keyboardType="numeric"
+                value={qtyText}
+                onChangeText={(v) => setQtyText(v.replace(/[^0-9]/g, ''))}
+                placeholder="1000"
+                placeholderTextColor={harvestTheme.muted}
+              />
+            </View>
+          </View>
+
+          {qty > lot.availableKg && (
+            <Text style={styles.errorText}>Max available: {formatWeight(lot.availableKg)}</Text>
+          )}
+
+          <View style={styles.totalBox}>
+            <Text style={styles.totalLabel}>Total Offer Value</Text>
+            <Text style={styles.totalValue}>{formatCurrency(total)}</Text>
+          </View>
+
+          <Pressable
+            disabled={!canSubmit}
+            onPress={() => onSubmit(lot, price, qty)}
+            style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
+          >
+            <Text style={styles.primaryBtnText}>Submit Bid</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function ReviewCounterofferSheet({
+  bid,
+  onClose,
+  onAccept,
+  onDecline,
+}: {
+  bid: BuyerBid | null;
+  onClose: () => void;
+  onAccept: (bid: BuyerBid) => void;
+  onDecline: (bid: BuyerBid) => void;
+}) {
+  if (!bid || !bid.counterPrice) return null;
+  const newTotal = bid.counterPrice * bid.quantityKg;
+
+  return (
+    <Modal visible={Boolean(bid)} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <Pressable style={styles.dismissArea} onPress={onClose} />
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Review Counteroffer</Text>
+            <Pressable onPress={onClose} hitSlop={10}>
+              <Text style={styles.closeText}>Close</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.summaryPill}>
+            <Text style={styles.summaryPillText}>
+              {bid.title} · {formatWeight(bid.quantityKg)}
+            </Text>
+          </View>
+
+          <View style={styles.compareRow}>
+            <View style={styles.compareCard}>
+              <Text style={styles.compareLabel}>Your Offer</Text>
+              <Text style={styles.compareValue}>{formatPricePerKg(bid.offerPrice)}</Text>
+            </View>
+            <View style={[styles.compareCard, styles.compareCardHighlight]}>
+              <Text style={styles.compareLabel}>Seller Counter</Text>
+              <Text style={[styles.compareValue, { color: harvestTheme.primary }]}>
+                {formatPricePerKg(bid.counterPrice)}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.totalBox}>
+            <Text style={styles.totalLabel}>New Total</Text>
+            <Text style={styles.totalValue}>{formatCurrency(newTotal)}</Text>
+          </View>
+
+          <View style={styles.sheetFooterRow}>
+            <Pressable style={[styles.secondaryBtn, styles.flex1]} onPress={() => onDecline(bid)}>
+              <Text style={styles.secondaryBtnText}>Decline</Text>
+            </Pressable>
+            <Pressable style={[styles.primaryBtn, styles.flex1]} onPress={() => onAccept(bid)}>
+              <Text style={styles.primaryBtnText}>Accept {formatPricePerKg(bid.counterPrice)}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function WithdrawBidDialog({
+  bid,
+  onCancel,
+  onConfirm,
+}: {
+  bid: BuyerBid | null;
+  onCancel: () => void;
+  onConfirm: (bid: BuyerBid, reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  useEffect(() => {
+    if (bid) setReason('');
+  }, [bid]);
+
+  if (!bid) return null;
+
+  return (
+    <Modal visible={Boolean(bid)} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.dialogBackdrop}>
+        <View style={styles.dialogCard}>
+          <Text style={styles.dialogTitle}>Withdraw Bid?</Text>
+          <View style={styles.summaryPill}>
+            <Text style={styles.summaryPillText}>
+              {bid.title} · {formatWeight(bid.quantityKg)} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice)}
+            </Text>
+          </View>
+          <TextInput
+            style={styles.input}
+            placeholder="Reason (optional)"
+            placeholderTextColor={harvestTheme.muted}
+            value={reason}
+            onChangeText={setReason}
+          />
+          <View style={styles.sheetFooterRow}>
+            <Pressable style={[styles.secondaryBtn, styles.flex1]} onPress={onCancel}>
+              <Text style={styles.secondaryBtnText}>Cancel</Text>
+            </Pressable>
+            <Pressable style={[styles.dangerBtn, styles.flex1]} onPress={() => onConfirm(bid, reason)}>
+              <Text style={styles.primaryBtnText}>Confirm Withdraw</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 30, 24, 0.45)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  dismissArea: { flex: 1, width: '100%' },
+  sheet: {
+    width: '100%',
+    maxWidth: 430,
+    backgroundColor: harvestTheme.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 24,
+    gap: 16,
+    maxHeight: '85%',
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#cbd5e1',
+    alignSelf: 'center',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sheetTitle: {
+    fontFamily: 'Manrope700',
+    fontSize: 18,
+    color: harvestTheme.text,
+  },
+  closeText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 14,
+    color: harvestTheme.primary,
+  },
+  sheetBody: { maxHeight: 380 },
+  sheetBodyContent: { gap: 16, paddingBottom: 8 },
+  fieldGroup: { gap: 6 },
+  label: {
+    fontFamily: 'NotoSans600',
+    fontSize: 13,
+    color: harvestTheme.text,
+  },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: harvestTheme.borderSubtle,
+  },
+  pillActive: {
+    backgroundColor: harvestTheme.softMint,
+    borderColor: harvestTheme.primary,
+  },
+  pillText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 13,
+    color: harvestTheme.muted,
+  },
+  pillTextActive: {
+    color: harvestTheme.primary,
+  },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dash: { fontFamily: 'NotoSans600', fontSize: 16, color: harvestTheme.muted },
+  flexInput: { flex: 1, minWidth: 0 },
+  input: {
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 12,
+    fontFamily: 'NotoSans400',
+    fontSize: 15,
+    color: harvestTheme.text,
+  },
+  summaryPill: {
+    backgroundColor: harvestTheme.tabPillSoft,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  summaryPillText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 13,
+    color: harvestTheme.primary,
+  },
+  totalBox: {
+    backgroundColor: harvestTheme.bg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  totalLabel: {
+    fontFamily: 'NotoSans600',
+    fontSize: 14,
+    color: harvestTheme.muted,
+  },
+  totalValue: {
+    fontFamily: 'Manrope700',
+    fontSize: 20,
+    color: harvestTheme.primary,
+  },
+  compareRow: { flexDirection: 'row', gap: 10 },
+  compareCard: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: harvestTheme.borderSubtle,
+    backgroundColor: '#f8fafc',
+    padding: 12,
+    gap: 4,
+  },
+  compareCardHighlight: {
+    backgroundColor: harvestTheme.bg,
+    borderColor: harvestTheme.primary,
+  },
+  compareLabel: {
+    fontFamily: 'NotoSans400',
+    fontSize: 12,
+    color: harvestTheme.muted,
+  },
+  compareValue: {
+    fontFamily: 'Manrope700',
+    fontSize: 18,
+    color: harvestTheme.text,
+  },
+  errorText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 12,
+    color: harvestTheme.coralText,
+  },
+  sheetFooterRow: { flexDirection: 'row', gap: 10 },
+  flex1: { flex: 1 },
+  primaryBtn: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: harvestTheme.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  primaryBtnText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 15,
+    color: '#ffffff',
+  },
+  secondaryBtn: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  secondaryBtnText: {
+    fontFamily: 'NotoSans600',
+    fontSize: 15,
+    color: harvestTheme.text,
+  },
+  dangerBtn: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: harvestTheme.coralText,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  btnDisabled: { opacity: 0.5 },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 30, 24, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  dialogCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: harvestTheme.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: harvestTheme.border,
+    padding: 20,
+    gap: 14,
+  },
+  dialogTitle: {
+    fontFamily: 'Manrope700',
+    fontSize: 18,
+    color: harvestTheme.text,
+  },
+});

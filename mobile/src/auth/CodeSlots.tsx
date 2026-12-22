@@ -212,10 +212,10 @@ function CodeSlot({ digit, index, cascade, rejected, active, reduced }: {
   const frame = useAnimatedStyle(() => ({
     borderColor: rejected
       ? interpolateColor(invalid.value, [0, 1], [colors.controlBorder, danger])
-      : interpolateColor(focus.value, [0, 1], [colors.controlBorder, colors.primary]),
+      : interpolateColor(focus.value, [0, 1], [colors.controlBorder, '#005b3f']),
     backgroundColor: rejected
       ? interpolateColor(invalid.value, [0, 1], [colors.surface, dangerSoft])
-      : interpolateColor(focus.value, [0, 1], [colors.surface, colors.primarySoft]),
+      : interpolateColor(focus.value, [0, 1], [colors.surface, '#e7f7ed']),
   }));
   const ink = useAnimatedStyle(() => ({
     opacity: Math.min(1, movement.value),
@@ -233,25 +233,25 @@ function CodeSlot({ digit, index, cascade, rejected, active, reduced }: {
 
 const styles = StyleSheet.create({
   group: { gap: space.sm },
-  label: { ...type.button, color: colors.text },
-  field: { position: 'relative', width: '100%', maxWidth: 344 },
+  label: { ...type.button, color: '#111e18' },
+  field: { position: 'relative', width: '100%', maxWidth: 380 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, width: '100%' },
   slot: { flex: 1, minWidth: 0, minHeight: 56, borderRadius: radius.control, borderWidth: 1,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
   active: { borderWidth: 2 },
-  digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
-  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: colors.primary },
+  digit: { ...type.button, color: '#111e18', fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
+  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: '#005b3f' },
   input: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%', color: 'transparent', backgroundColor: 'transparent',
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', borderWidth: 0, padding: 0, margin: 0, fontSize: 19 },
   caretFailure: { backgroundColor: danger },
   outcome: { ...StyleSheet.absoluteFillObject, zIndex: 1, borderRadius: radius.control,
-    borderColor: colors.primary, backgroundColor: colors.primarySoft, borderWidth: 1,
+    borderColor: '#005b3f', backgroundColor: '#e7f7ed', borderWidth: 1,
     alignItems: 'center', justifyContent: 'center', flexDirection: 'row', columnGap: space.sm, paddingHorizontal: space.sm },
   verifiedOutcome: { position: 'relative', minHeight: 56, paddingVertical: space.sm },
-  status: { ...type.button, color: colors.primary, flexShrink: 1, textAlign: 'center' },
+  status: { ...type.button, color: '#005b3f', flexShrink: 1, textAlign: 'center' },
   warning: { color: danger },
   outcomeFailure: { borderColor: danger, backgroundColor: dangerSoft },
-  glyph: { color: colors.primary, fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  glyph: { color: '#005b3f', fontSize: 28, lineHeight: 34, fontWeight: '700' },
   glyphFailure: { color: danger, fontSize: 34, lineHeight: 38 },
   error: { ...type.caption, color: danger },
 });

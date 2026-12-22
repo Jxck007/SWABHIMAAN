@@ -449,7 +449,7 @@ export function BuyerBidsView({
                       <a
                         href={getWhatsAppUrl(
                           bid.sellerPhone,
-                          `Hello ${bid.sellerName}, regarding our accepted AgriConnect deal for ${bid.produceName}.`
+                          `Hello ${bid.sellerName}, regarding our accepted SWABHIMAAN deal for ${bid.produceName}.`
                         )}
                         target="_blank"
                         rel="noopener noreferrer"

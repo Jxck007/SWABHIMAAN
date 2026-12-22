@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Images,
+  Lock,
   LockOpen,
   MapPin,
   MessageCircle,
@@ -16,6 +20,7 @@ import {
   getWhatsAppUrl,
 } from '../data/seedData';
 import type { BidRecord, BidStatus, ProduceListing } from '../types';
+import { ProduceImage } from './ProduceImage';
 
 interface IncomingBidsViewProps {
   bids: BidRecord[];
@@ -28,7 +33,14 @@ interface IncomingBidsViewProps {
   onShowToast?: (message: string) => void;
 }
 
-type FilterOption = 'all' | BidStatus;
+type FilterOption = 'active' | 'accepted' | 'rejected' | 'all';
+
+const STATUS_PRIORITY: Record<BidStatus, number> = {
+  pending: 0,
+  countered: 1,
+  accepted: 2,
+  rejected: 3,
+};
 
 function copyQuietly(text: string) {
   try {
@@ -36,6 +48,311 @@ function copyQuietly(text: string) {
   } catch {
     // Ignore clipboard unavailability
   }
+}
+
+function maskedBuyerLabel(bid: BidRecord): string {
+  const code = bid.bidCode.replace(/^BID-/i, '');
+  return `Verified Buyer #${code}`;
+}
+
+function BidDetailsModal({
+  bid,
+  listing,
+  photos,
+  onClose,
+  onAccept,
+  onCounter,
+  onReject,
+  onShowToast,
+}: {
+  bid: BidRecord;
+  listing?: ProduceListing;
+  photos: string[];
+  onClose: () => void;
+  onAccept: (bid: BidRecord) => void;
+  onCounter: (bid: BidRecord) => void;
+  onReject: (bid: BidRecord) => void;
+  onShowToast?: (message: string) => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const activePrice =
+    bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
+      ? bid.counterPricePerKg
+      : bid.offeredPricePerKg;
+  const totalValue = activePrice * bid.requestedQtyKg;
+  const isAccepted = bid.status === 'accepted';
+
+  const scrollTo = (idx: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(photos.length - 1, idx));
+    el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+    setActiveIdx(clamped);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-inverse-surface/65 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
+      onClick={onClose}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full md:max-w-lg bg-surface-container-lowest rounded-t-3xl md:rounded-2xl overflow-hidden shadow-xl border border-surface-container-high max-h-[90vh] flex flex-col"
+      >
+        <div className="px-5 py-3.5 flex items-center justify-between border-b border-surface-container-high">
+          <div className="min-w-0">
+            <h3 className="font-display text-[17px] font-bold text-on-surface truncate">
+              {bid.produceName}
+            </h3>
+            <p className="text-[12px] text-on-surface-variant">
+              {bid.bidCode} · {bid.timestamp}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-5 space-y-4">
+          {photos.length > 0 && (
+            <div className="relative rounded-xl overflow-hidden border border-surface-container-high bg-surface-container-low">
+              <div
+                ref={scrollerRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (!el.clientWidth) return;
+                  const idx = Math.round(el.scrollLeft / el.clientWidth);
+                  if (idx !== activeIdx) setActiveIdx(idx);
+                }}
+                className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
+              >
+                {photos.map((src, idx) => (
+                  <div key={`${src}-${idx}`} className="w-full shrink-0 snap-start">
+                    <ProduceImage
+                      src={src}
+                      alt={`${bid.produceName} ${idx + 1}`}
+                      className="w-full h-48"
+                    />
+                  </div>
+                ))}
+              </div>
+              {photos.length > 1 && (
+                <>
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-inverse-surface/75 text-white text-[11px] font-semibold tabular-nums">
+                    {activeIdx + 1} / {photos.length}
+                  </span>
+                  {activeIdx > 0 && (
+                    <button
+                      type="button"
+                      aria-label="Previous photo"
+                      onClick={() => scrollTo(activeIdx - 1)}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 text-on-surface flex items-center justify-center shadow-sm"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                  )}
+                  {activeIdx < photos.length - 1 && (
+                    <button
+                      type="button"
+                      aria-label="Next photo"
+                      onClick={() => scrollTo(activeIdx + 1)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 text-on-surface flex items-center justify-center shadow-sm"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Small Item Description */}
+          <div className="bg-surface-container-low/70 border border-surface-container-high rounded-xl p-3.5 space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
+              Item Details
+            </p>
+            <p className="text-[13px] font-semibold text-on-surface">
+              {bid.produceName} · {listing?.category ?? 'Produce'} · {bid.grade}
+            </p>
+            <p className="text-[12px] text-on-surface-variant">
+              {listing?.storageNote || `${formatNumberIN(listing?.availableStockKg ?? bid.requestedQtyKg)} ${bid.unit} available in lot`}
+              {' · '}Listed at {formatINR(bid.listedPricePerKg)}/{bid.unit}
+            </p>
+          </div>
+
+          {/* Buyer Identity (Anonymous before acceptance, Unlocked once accepted) */}
+          <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
+                Buyer Information
+              </p>
+              {isAccepted ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                  <LockOpen className="w-3.5 h-3.5" />
+                  Unlocked
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant">
+                  <Lock className="w-3.5 h-3.5" />
+                  Anonymous
+                </span>
+              )}
+            </div>
+
+            {isAccepted ? (
+              <div className="space-y-1.5">
+                <p className="text-[15px] font-bold text-on-surface">{bid.buyerName}</p>
+                <p className="text-[13px] text-on-surface-variant flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span>{bid.buyerLocation}</span>
+                </p>
+                <p className="text-[13px] font-semibold text-primary flex items-center gap-1.5 tabular-nums">
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  <span>{bid.buyerPhone}</span>
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <p className="text-[14px] font-bold text-on-surface">{maskedBuyerLabel(bid)}</p>
+                <p className="text-[12px] text-on-surface-variant">
+                  Buyer name & address remain hidden until you accept the bid.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Offer Breakdown */}
+          <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3.5 space-y-2.5">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[11px] font-semibold text-on-surface-variant">Buyer Offer</p>
+                <p className="font-display text-[17px] font-bold text-on-surface tabular-nums">
+                  {formatINR(bid.offeredPricePerKg)}/{bid.unit}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold text-on-surface-variant">Requested Qty</p>
+                <p className="font-display text-[17px] font-bold text-on-surface tabular-nums">
+                  {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
+                </p>
+              </div>
+            </div>
+            {bid.status === 'countered' && typeof bid.counterPricePerKg === 'number' && (
+              <div className="flex items-center justify-between pt-2 border-t border-surface-container-high text-[13px]">
+                <span className="font-semibold text-on-surface-variant">Your Counteroffer</span>
+                <span className="font-bold text-primary tabular-nums">
+                  {formatINR(bid.counterPricePerKg)}/{bid.unit}
+                </span>
+              </div>
+            )}
+            <div className="flex items-center justify-between pt-2 border-t border-surface-container-high">
+              <span className="text-[12px] font-semibold text-on-surface-variant">Total Value</span>
+              <span className="font-display text-[20px] font-bold text-primary tabular-nums">
+                {formatINR(totalValue)}
+              </span>
+            </div>
+            {bid.status === 'rejected' && bid.rejectionReason && (
+              <div className="pt-2 border-t border-surface-container-high text-[12px] text-error">
+                <span className="font-semibold">Reason:</span> {bid.rejectionReason}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Modal Footer Actions */}
+        {bid.status === 'pending' && (
+          <div className="px-5 py-3.5 border-t border-surface-container-high bg-surface-container-lowest grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onAccept(bid);
+              }}
+              className="h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold active:scale-[0.98] transition-all"
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onCounter(bid);
+              }}
+              className="h-11 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface text-[13px] font-semibold active:scale-[0.98] transition-all"
+            >
+              Counter
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onReject(bid);
+              }}
+              className="h-11 rounded-xl bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
+            >
+              Reject
+            </button>
+          </div>
+        )}
+
+        {bid.status === 'countered' && (
+          <div className="px-5 py-3.5 border-t border-surface-container-high bg-surface-container-low/70 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-primary">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>Awaiting buyer response</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onReject(bid);
+              }}
+              className="h-10 px-4 rounded-xl bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
+            >
+              Reject
+            </button>
+          </div>
+        )}
+
+        {isAccepted && (
+          <div className="px-5 py-3.5 border-t border-surface-container-high bg-surface-container-lowest flex items-center gap-2.5">
+            <a
+              href={getTelUrl(bid.buyerPhone)}
+              onClick={() => {
+                copyQuietly(bid.buyerPhone);
+                onShowToast?.(`Copied ${bid.buyerPhone}`);
+              }}
+              className="flex-1 h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+            >
+              <Phone className="w-4 h-4" />
+              <span>Call Buyer</span>
+            </a>
+            <a
+              href={getWhatsAppUrl(
+                bid.buyerPhone,
+                `Hello ${bid.buyerName}, regarding our accepted SWABHIMAAN deal for ${bid.requestedQtyKg} ${bid.unit} of ${bid.produceName} at ${formatINR(activePrice)}/${bid.unit}.`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 h-11 rounded-xl bg-surface-container-low hover:bg-surface-container border border-primary-container text-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </a>
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
 
 export function IncomingBidsView({
@@ -48,7 +365,8 @@ export function IncomingBidsView({
   onRequestReject,
   onShowToast,
 }: IncomingBidsViewProps) {
-  const [statusFilter, setStatusFilter] = useState<FilterOption>('all');
+  const [statusFilter, setStatusFilter] = useState<FilterOption>('active');
+  const [selectedBid, setSelectedBid] = useState<BidRecord | null>(null);
 
   const listingFilterObj = useMemo(
     () => (listingFilterId ? listings.find((l) => l.id === listingFilterId) : undefined),
@@ -59,14 +377,46 @@ export function IncomingBidsView({
     const byListing = listingFilterId
       ? bids.filter((b) => b.listingId === listingFilterId)
       : bids;
-    if (statusFilter === 'all') return byListing;
-    return byListing.filter((b) => b.status === statusFilter);
+
+    const filtered = byListing.filter((b) => {
+      if (statusFilter === 'active') return b.status === 'pending' || b.status === 'countered';
+      if (statusFilter === 'accepted') return b.status === 'accepted';
+      if (statusFilter === 'rejected') return b.status === 'rejected';
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
   }, [bids, listingFilterId, statusFilter]);
 
+  const activeCount = useMemo(
+    () => bids.filter((b) => b.status === 'pending' || b.status === 'countered').length,
+    [bids]
+  );
+  const acceptedCount = useMemo(
+    () => bids.filter((b) => b.status === 'accepted').length,
+    [bids]
+  );
+  const rejectedCount = useMemo(
+    () => bids.filter((b) => b.status === 'rejected').length,
+    [bids]
+  );
   const pendingCount = useMemo(
     () => bids.filter((b) => b.status === 'pending').length,
     [bids]
   );
+
+  const getPhotosForBid = (bid: BidRecord) => {
+    const matchedListing = listings.find((l) => l.id === bid.listingId);
+    return (
+      bid.imageUrls?.length
+        ? bid.imageUrls
+        : matchedListing?.imageUrls?.length
+          ? matchedListing.imageUrls
+          : matchedListing?.imageUrl
+            ? [matchedListing.imageUrl]
+            : []
+    ).filter(Boolean);
+  };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -97,15 +447,14 @@ export function IncomingBidsView({
         </div>
       )}
 
-      {/* Interactive Filter Controls */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      {/* Compact Pill Filter Tabs */}
+      <div className="inline-flex w-fit max-w-full items-center gap-1 bg-surface-container-high p-1 rounded-full overflow-x-auto no-scrollbar">
         {(
           [
-            { id: 'all', label: 'All' },
-            { id: 'pending', label: 'Pending' },
-            { id: 'countered', label: 'Countered' },
-            { id: 'accepted', label: 'Accepted' },
-            { id: 'rejected', label: 'Rejected' },
+            { id: 'active', label: `Active (${activeCount})` },
+            { id: 'accepted', label: `Accepted (${acceptedCount})` },
+            { id: 'rejected', label: `Rejected (${rejectedCount})` },
+            { id: 'all', label: `All (${bids.length})` },
           ] as Array<{ id: FilterOption; label: string }>
         ).map((opt) => {
           const isSelected = statusFilter === opt.id;
@@ -114,10 +463,10 @@ export function IncomingBidsView({
               key={opt.id}
               type="button"
               onClick={() => setStatusFilter(opt.id)}
-              className={`h-9 px-4 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
+              className={`h-8 px-3.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all ${
                 isSelected
-                  ? 'bg-primary-container text-on-primary shadow-xs'
-                  : 'bg-surface-container-lowest text-on-surface-variant border border-surface-container-high hover:bg-surface-container-low'
+                  ? 'bg-surface-container-lowest text-on-surface shadow-xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               {opt.label}
@@ -126,230 +475,140 @@ export function IncomingBidsView({
         })}
       </div>
 
-      {/* Bid Cards Grid */}
+      {/* 2x2 Bid Cards Grid */}
       {scopedBids.length === 0 ? (
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-10 text-center">
           <p className="font-display text-[16px] font-semibold text-on-surface">
-            No matching bids
+            No {statusFilter === 'all' ? '' : `${statusFilter} `}bids
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           {scopedBids.map((bid) => {
             const activePrice =
               bid.status === 'countered' && typeof bid.counterPricePerKg === 'number'
                 ? bid.counterPricePerKg
                 : bid.offeredPricePerKg;
             const totalValue = activePrice * bid.requestedQtyKg;
+            const bidPhotos = getPhotosForBid(bid);
+            const isAccepted = bid.status === 'accepted';
 
-            // Accepted Deal / Contact Unlocked Card (faithful to Accepted_Deal___Contact_Unlocked.html)
-            if (bid.status === 'accepted') {
-              return (
-                <section
-                  key={bid.id}
-                  className="bg-surface-container-lowest rounded-xl border border-surface-container-high tactile-card overflow-hidden"
-                >
-                  <div className="p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-bold">
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>Accepted</span>
-                      </span>
-                      <span className="text-[12px] text-on-surface-variant tabular-nums">
-                        {bid.timestamp}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h2 className="font-display text-[18px] font-bold text-on-surface">
-                        {bid.produceName} · {bid.grade}
-                      </h2>
-                      <p className="text-[14px] text-on-surface-variant mt-0.5 tabular-nums">
-                        {formatNumberIN(bid.requestedQtyKg)} {bid.unit} @{' '}
-                        {formatINR(activePrice)}/{bid.unit}
-                      </p>
-                    </div>
-
-                    <div className="flex items-baseline justify-between pt-2.5 border-t border-surface-container-high">
-                      <span className="text-[12px] font-semibold text-on-surface-variant">
-                        Total Deal Value
-                      </span>
-                      <span className="font-display text-[22px] font-bold text-primary tabular-nums">
-                        {formatINR(totalValue)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Integrated Buyer Contact Unlocked Section */}
-                  <div className="bg-surface-container-low/75 border-t border-surface-container-high p-4 space-y-3">
-                    <div className="flex items-center gap-1.5 text-primary">
-                      <LockOpen className="w-4 h-4" />
-                      <span className="text-[13px] font-bold">Buyer Contact Unlocked</span>
-                    </div>
-
-                    <div className="bg-surface-container-lowest rounded-lg border border-surface-container-high p-3 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[14px] font-semibold text-on-surface">
-                          {bid.buyerName}
-                        </p>
-                        {bid.buyerVerified && (
-                          <span className="text-[11px] font-semibold text-on-secondary-container">
-                            Verified
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-on-surface-variant text-[12px]">
-                        <MapPin className="w-3.5 h-3.5 text-outline shrink-0" />
-                        <span>{bid.buyerLocation}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-on-surface pt-1">
-                        <Phone className="w-4 h-4 text-primary shrink-0" />
-                        <span className="text-[14px] font-semibold tabular-nums">
-                          {bid.buyerPhone}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <a
-                        href={getTelUrl(bid.buyerPhone)}
-                        onClick={() => {
-                          copyQuietly(bid.buyerPhone);
-                          onShowToast?.(`Copied ${bid.buyerPhone} — opening dialer`);
-                        }}
-                        className="h-11 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-                      >
-                        <Phone className="w-4 h-4" />
-                        <span>Call</span>
-                      </a>
-                      <a
-                        href={getWhatsAppUrl(
-                          bid.buyerPhone,
-                          `Hello ${bid.buyerName}, regarding our accepted AgriConnect deal for ${bid.requestedQtyKg} ${bid.unit} of ${bid.produceName} at ${formatINR(activePrice)}/${bid.unit}.`
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => {
-                          copyQuietly(bid.buyerPhone);
-                          onShowToast?.(`Opening WhatsApp for ${bid.buyerName}`);
-                        }}
-                        className="h-11 rounded-lg bg-surface-container-lowest hover:bg-surface-container-low border border-primary-container text-primary text-[14px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>WhatsApp</span>
-                      </a>
-                    </div>
-                  </div>
-                </section>
-              );
-            }
-
-            // Pending, Countered, or Rejected Card
             return (
               <article
                 key={bid.id}
-                className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 tactile-card space-y-3"
+                onClick={() => setSelectedBid(bid)}
+                className="bg-surface-container-lowest border border-surface-container-high hover:border-primary/40 rounded-xl p-4 tactile-card space-y-3 cursor-pointer transition-colors"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="font-display text-[18px] font-bold text-on-surface leading-snug">
-                      {bid.buyerName}
-                    </h2>
-                    <div className="flex items-center gap-1 text-on-surface-variant text-[12px] mt-0.5">
-                      <MapPin className="w-3.5 h-3.5 shrink-0 text-outline" />
-                      <span className="truncate">{bid.buyerLocation}</span>
+                {/* Header with Thumbnail & Anonymous/Unlocked Buyer */}
+                <div className="flex items-start gap-3">
+                  {bidPhotos.length > 0 && (
+                    <div className="relative w-14 h-14 rounded-lg overflow-hidden shrink-0 border border-surface-container-high">
+                      <ProduceImage
+                        src={bidPhotos[0]}
+                        alt={bid.produceName}
+                        className="w-full h-full"
+                      />
+                      {bidPhotos.length > 1 && (
+                        <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-inverse-surface/80 text-white text-[9px] font-bold">
+                          <Images className="w-2.5 h-2.5" />
+                          {bidPhotos.length}
+                        </span>
+                      )}
                     </div>
-                    <p className="text-[12px] text-outline mt-0.5 tabular-nums">
-                      {bid.timestamp}
+                  )}
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-display text-[16px] font-bold text-on-surface leading-snug truncate">
+                        {bid.produceName}
+                      </h2>
+                      {bid.status === 'pending' && (
+                        <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0">
+                          <Clock className="w-3 h-3" />
+                          <span>Pending</span>
+                        </span>
+                      )}
+                      {bid.status === 'countered' && (
+                        <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold shrink-0">
+                          Countered
+                        </span>
+                      )}
+                      {bid.status === 'accepted' && (
+                        <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Accepted</span>
+                        </span>
+                      )}
+                      {bid.status === 'rejected' && (
+                        <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold shrink-0">
+                          <XCircle className="w-3 h-3" />
+                          <span>Rejected</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-[12px] text-on-surface-variant mt-0.5 truncate">
+                      {isAccepted
+                        ? `${bid.buyerName} · ${bid.buyerLocation}`
+                        : `${maskedBuyerLabel(bid)} · ${bid.timestamp}`}
                     </p>
                   </div>
-
-                  {bid.status === 'pending' && (
-                    <span className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant border border-outline-variant text-[11px] font-bold shrink-0">
-                      <Clock className="w-3 h-3" />
-                      <span>Pending</span>
-                    </span>
-                  )}
-                  {bid.status === 'countered' && (
-                    <span className="inline-flex items-center h-7 px-3 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold shrink-0">
-                      Countered
-                    </span>
-                  )}
-                  {bid.status === 'rejected' && (
-                    <span className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-error-container text-on-error-container text-[11px] font-bold shrink-0">
-                      <XCircle className="w-3 h-3" />
-                      <span>Rejected</span>
-                    </span>
-                  )}
                 </div>
 
-                {/* Produce & Quantity Box */}
-                <div className="bg-surface-container-low rounded-lg p-3 space-y-2 border border-surface-container-high">
-                  <span className="block text-[14px] font-semibold text-on-surface">
-                    {bid.produceName} · {bid.grade}
-                  </span>
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-surface-container-high">
+                {/* Uncongested 2-Row Metrics (Offer + Qty on row 1, Total on row 2) */}
+                <div className="bg-surface-container-low rounded-lg p-3 border border-surface-container-high space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <p className="text-[10px] font-bold tracking-[0.04em] text-on-surface-variant">
-                        Requested Qty
+                      <p className="text-[11px] font-semibold text-on-surface-variant">
+                        {bid.status === 'countered' ? 'Your Counter' : 'Offer Rate'}
                       </p>
-                      <p className="font-display text-[22px] font-bold text-on-surface mt-0.5 tabular-nums leading-tight">
+                      <p className="font-display text-[17px] font-bold text-primary tabular-nums mt-0.5">
+                        {formatINR(activePrice)}/{bid.unit}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-on-surface-variant">
+                        Quantity
+                      </p>
+                      <p className="font-display text-[17px] font-bold text-on-surface tabular-nums mt-0.5">
                         {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
                       </p>
                     </div>
-                    <div>
-                      <p className="text-[10px] font-bold tracking-[0.04em] text-on-surface-variant">
-                        {bid.status === 'countered' ? 'Your Counter' : 'Offered Price'}
-                      </p>
-                      <p className="font-display text-[22px] font-bold text-primary mt-0.5 tabular-nums leading-tight">
-                        {formatINR(activePrice)}/{bid.unit}
-                      </p>
-                      <p className="text-[12px] text-on-surface-variant tabular-nums">
-                        {bid.status === 'countered'
-                          ? `Buyer bid: ${formatINR(bid.offeredPricePerKg)}/${bid.unit}`
-                          : `Listed: ${formatINR(bid.listedPricePerKg)}/${bid.unit}`}
-                      </p>
-                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-surface-container-high flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-on-surface-variant">
+                      Total Value
+                    </span>
+                    <span className="font-display text-[17px] font-bold text-on-surface tabular-nums">
+                      {formatINR(totalValue)}
+                    </span>
                   </div>
                 </div>
 
-                {/* Total Offer Value */}
-                <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-[12px] font-semibold text-on-surface-variant">
-                    Total
-                  </span>
-                  <span className="font-display text-[22px] font-bold text-on-surface tabular-nums">
-                    {formatINR(totalValue)}
-                  </span>
-                </div>
-
-                {bid.status === 'rejected' && bid.rejectionReason && (
-                  <p className="text-[12px] text-on-error-container bg-error-container/50 rounded-lg px-3 py-2">
-                    Reason: {bid.rejectionReason}
-                  </p>
-                )}
-
-                {/* Inline 3-Button Row for Pending / Revised Actions for Countered */}
+                {/* Contextual Actions */}
                 {bid.status === 'pending' && (
-                  <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div
+                    className="grid grid-cols-3 gap-2 pt-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button
                       type="button"
                       onClick={() => onRequestAccept(bid)}
-                      className="btn-primary-depress h-11 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[12px] sm:text-[13px] font-semibold flex items-center justify-center transition-colors whitespace-nowrap px-2"
+                      className="h-10 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold active:scale-[0.98] transition-all"
                     >
-                      Accept Bid
+                      Accept
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestCounter(bid)}
-                      className="h-11 rounded-lg bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low text-on-surface text-[12px] sm:text-[13px] font-semibold flex items-center justify-center transition-colors whitespace-nowrap px-2"
+                      className="h-10 rounded-lg bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface text-[13px] font-semibold active:scale-[0.98] transition-all"
                     >
-                      Counteroffer
+                      Counter
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestReject(bid)}
-                      className="h-11 rounded-lg bg-surface-container-lowest border border-error hover:bg-error-container/60 text-error text-[12px] sm:text-[13px] font-semibold flex items-center justify-center transition-colors whitespace-nowrap px-2"
+                      className="h-10 rounded-lg bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
                     >
                       Reject
                     </button>
@@ -357,27 +616,84 @@ export function IncomingBidsView({
                 )}
 
                 {bid.status === 'countered' && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div
+                    className="flex items-center gap-2 pt-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex-1 h-10 rounded-lg bg-surface-container-low border border-surface-container-high px-3 flex items-center gap-2 text-[12px] font-semibold text-primary min-w-0">
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Awaiting buyer response</span>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => onRequestCounter(bid)}
-                      className="h-10 rounded-lg bg-surface-container-lowest border border-outline-variant hover:bg-surface-container-low text-on-surface text-[13px] font-semibold transition-colors"
+                      onClick={() => onRequestReject(bid)}
+                      className="h-10 px-4 rounded-lg bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
                     >
-                      Revise Counter
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRequestAccept(bid)}
-                      className="h-10 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold transition-colors"
-                    >
-                      Accept Counter
+                      Reject
                     </button>
                   </div>
+                )}
+
+                {isAccepted && (
+                  <div
+                    className="flex items-center gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBid(bid)}
+                      className="flex-1 h-9 rounded-lg bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-primary text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <LockOpen className="w-3.5 h-3.5" />
+                      <span>Deal Details</span>
+                    </button>
+                    <a
+                      href={getTelUrl(bid.buyerPhone)}
+                      onClick={() => {
+                        copyQuietly(bid.buyerPhone);
+                        onShowToast?.(`Copied ${bid.buyerPhone}`);
+                      }}
+                      className="h-9 px-3 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Call</span>
+                    </a>
+                    <a
+                      href={getWhatsAppUrl(
+                        bid.buyerPhone,
+                        `Hello ${bid.buyerName}, regarding our accepted SWABHIMAAN deal for ${bid.requestedQtyKg} ${bid.unit} of ${bid.produceName} at ${formatINR(activePrice)}/${bid.unit}.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-9 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-primary-container text-primary text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
+
+                {bid.status === 'rejected' && bid.rejectionReason && (
+                  <p className="text-[12px] text-error bg-error-container/30 rounded-lg px-3 py-2">
+                    Reason: {bid.rejectionReason}
+                  </p>
                 )}
               </article>
             );
           })}
         </div>
+      )}
+
+      {selectedBid && (
+        <BidDetailsModal
+          bid={selectedBid}
+          listing={listings.find((l) => l.id === selectedBid.listingId)}
+          photos={getPhotosForBid(selectedBid)}
+          onClose={() => setSelectedBid(null)}
+          onAccept={onRequestAccept}
+          onCounter={onRequestCounter}
+          onReject={onRequestReject}
+          onShowToast={onShowToast}
+        />
       )}
     </div>
   );

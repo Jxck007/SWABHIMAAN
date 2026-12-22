@@ -50,8 +50,10 @@ export function RejectBidDialog({ bid, onClose, onConfirm }: RejectBidDialogProp
         {/* Clear Identification */}
         <div className="bg-surface-container-low rounded-xl p-3.5 border border-surface-container-high">
           <p className="text-[14px] font-semibold text-on-surface leading-relaxed">
-            {bid.buyerName} · {bid.produceName} ({bid.grade}) ·{' '}
-            {formatNumberIN(bid.requestedQtyKg)} {bid.unit} @{' '}
+            {bid.status === 'accepted'
+              ? bid.buyerName
+              : `Verified Buyer #${bid.bidCode.replace(/^BID-/i, '')}`}{' '}
+            · {bid.produceName} · {formatNumberIN(bid.requestedQtyKg)} {bid.unit} @{' '}
             {formatINR(bid.offeredPricePerKg)}/{bid.unit} ({formatINR(totalValue)})
           </p>
         </div>

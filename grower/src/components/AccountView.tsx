@@ -1,22 +1,6 @@
-import { useEffect, useState } from 'react';
-import {
-  ArrowLeftRight,
-  BadgeCheck,
-  Bell,
-  ChevronRight,
-  Copy,
-  Globe,
-  HelpCircle,
-  History,
-  Landmark,
-  LogOut,
-  MapPin,
-  RotateCcw,
-  ShieldCheck,
-  Store,
-  X,
-} from 'lucide-react';
-import { formatINR, formatNumberIN } from '../data/seedData';
+import { useState } from 'react';
+import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Receipt, X } from 'lucide-react';
+import voucherEnImg from '../assets/images/voucher-en.webp';
 import type { FarmProfile, OrderRecord, UserRole } from '../types';
 
 interface AccountViewProps {
@@ -33,776 +17,763 @@ interface AccountViewProps {
 
 type ActivePanel =
   | null
-  | 'farm'
-  | 'bank'
-  | 'kyc'
-  | 'history'
-  | 'notifications'
+  | 'edit'
+  | 'security'
+  | 'membership'
+  | 'plans'
+  | 'wallet'
   | 'language'
-  | 'help'
+  | 'mode'
+  | 'notifications'
+  | 'permissions'
+  | 'about'
   | 'signout';
+
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  const tail = digits.slice(-4) || '0000';
+  return `+91 ••• ••• ${tail}`;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '·';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
 
 export function AccountView({
   profile,
   role,
-  orders,
-  totalVolumeKg,
-  totalDealValue,
   onToggleRole,
   onUpdateProfile,
   onResetDemoData,
   onShowToast,
 }: AccountViewProps) {
   const [panel, setPanel] = useState<ActivePanel>(null);
-  const [farmDraft, setFarmDraft] = useState({
+  const [nameDraft, setNameDraft] = useState(profile.farmName);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState(profile.phone);
+  const [editingBusiness, setEditingBusiness] = useState(false);
+  const [businessDraft, setBusinessDraft] = useState({
     farmName: profile.farmName,
     location: profile.location,
     acreage: profile.acreage,
     storageCapacity: profile.storageCapacity,
-    gstin: profile.gstin,
-  });
-  const [bankDraft, setBankDraft] = useState({
-    bankName: profile.bankName,
-    ifsc: profile.ifsc,
-    upiId: profile.upiId,
   });
 
+  const [subscribed, setSubscribed] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(1250);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [language, setLanguage] = useState('English');
+  const [notifPrefs, setNotifPrefs] = useState({
+    trading: true,
+    deals: true,
+    renewals: true,
+  });
+
+  const initials = getInitials(profile.farmName);
   const isBuyerMode = role === 'buyer';
 
-  useEffect(() => {
-    if (!panel) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPanel(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [panel]);
+  const rowClass =
+    'w-full min-h-[52px] flex items-center justify-between gap-3 py-2.5 border-t border-[#e2f2e8] hover:bg-[#e7f7ed] px-1 -mx-1 rounded-lg transition-colors text-left';
 
-  const copyContact = (value: string, label: string) => {
-    try {
-      navigator.clipboard?.writeText(value).catch(() => {});
-    } catch {
-      // Ignore clipboard unavailability
-    }
-    onShowToast(`${label} copied: ${value}`);
-  };
-
-  const openPanel = (next: ActivePanel) => {
-    if (next === 'farm') {
-      setFarmDraft({
-        farmName: profile.farmName,
-        location: profile.location,
-        acreage: profile.acreage,
-        storageCapacity: profile.storageCapacity,
-        gstin: profile.gstin,
-      });
-    }
-    if (next === 'bank') {
-      setBankDraft({
-        bankName: profile.bankName,
-        ifsc: profile.ifsc,
-        upiId: profile.upiId,
-      });
-    }
-    setPanel(next);
+  const openAccountPanel = () => {
+    setEditingPhone(false);
+    setEditingBusiness(false);
+    setPhoneDraft(profile.phone);
+    setBusinessDraft({
+      farmName: profile.farmName,
+      location: profile.location,
+      acreage: profile.acreage,
+      storageCapacity: profile.storageCapacity,
+    });
+    setPanel('security');
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Farm / Seller Profile Card */}
-        <section className="lg:col-span-5 bg-surface-container-lowest rounded-2xl border border-surface-container-high p-5 tactile-card">
-          <div className="flex items-start gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-primary-container text-on-primary flex items-center justify-center shrink-0">
-              <span className="font-display text-[22px] font-bold tracking-tight">
-                {profile.initials}
-              </span>
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h1 className="font-display text-[20px] font-bold text-on-surface leading-tight truncate">
-                {profile.farmName}
-              </h1>
-              <div className="flex items-center gap-1.5 text-on-surface-variant text-[14px]">
-                <MapPin className="w-4 h-4 text-outline shrink-0" />
-                <span>{profile.location}</span>
-              </div>
-              <div className="pt-1">
-                <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-semibold">
-                  <BadgeCheck className="w-4 h-4" />
-                  <span>Verified Grower</span>
-                </span>
-              </div>
-            </div>
-          </div>
+    <div className="space-y-4 pb-8">
+      <div className="px-1">
+        <h1 className="font-display text-[24px] leading-8 font-bold text-[#111e18]">Profile</h1>
+      </div>
 
-          {/* Switch to Buyer Mode Toggle */}
-          <div className="mt-5 pt-4 border-t border-surface-container-high flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <ArrowLeftRight className="w-5 h-5 text-primary shrink-0" />
-              <div>
-                <p className="text-[14px] font-semibold text-on-surface">
-                  Switch to Buyer Mode
-                </p>
-                <p className="text-[12px] text-on-surface-variant">
-                  Browse &amp; place bids
-                </p>
+      {/* Identity Card */}
+      <div className="bg-white rounded-2xl border border-[#dcece2] p-4 flex items-center gap-3 shadow-[0_2px_6px_rgba(20,43,34,0.05)]">
+        <div className="relative w-14 h-14 rounded-full bg-[#a8f2d1] border border-[#dcece2] flex items-center justify-center shrink-0">
+          <span className="font-display text-[22px] font-bold text-[#005b3f]">{initials}</span>
+          <span className="absolute -right-0.5 -bottom-0.5 w-[18px] h-[18px] rounded-full border-2 border-white bg-[#005b3f] flex items-center justify-center">
+            <span className="w-[5px] h-[8px] border-r-[1.5px] border-b-[1.5px] border-white rotate-45 -translate-y-[0.5px]" />
+          </span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <h2 className="font-display text-[20px] leading-7 font-bold text-[#111e18] truncate">
+            {profile.farmName || 'Your account'}
+          </h2>
+          <p className="text-[14px] text-[#3e4943]">{maskPhone(profile.phone)}</p>
+        </div>
+        <button
+          type="button"
+          aria-label="Edit name"
+          onClick={() => {
+            setNameDraft(profile.farmName);
+            setPanel('edit');
+          }}
+          className="w-11 h-11 rounded-full bg-[#e7f7ed] hover:bg-[#dcece2] text-[#005b3f] flex items-center justify-center shrink-0 transition-colors"
+        >
+          <Pencil className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* 1 Free Contact Voucher Ticket */}
+      <div className="w-full max-w-[360px] mx-auto">
+        <img
+          src={voucherEnImg}
+          alt="1 free contact. Use it on one bid."
+          className="w-full h-auto rounded-xl object-contain block"
+        />
+      </div>
+
+      {/* 2-Column Section Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+        {/* Manage */}
+        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
+            Manage
+          </h3>
+          <div>
+            <button type="button" onClick={openAccountPanel} className={rowClass}>
+              <div className="min-w-0">
+                <p className="text-[15px] text-[#111e18]">Account</p>
+                <p className="text-[13px] text-[#3e4943]">Mobile number and business details</p>
               </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isBuyerMode}
-              aria-label="Switch to Buyer Mode"
-              onClick={() => {
-                const next = isBuyerMode ? 'seller' : 'buyer';
-                onToggleRole(next);
-                onShowToast(
-                  next === 'buyer' ? 'Switched to Buyer Mode' : 'Seller Mode active'
-                );
-              }}
-              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-                isBuyerMode ? 'bg-primary-container' : 'bg-surface-container-highest'
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-surface-container-lowest shadow-sm transition-transform duration-200 ${
-                  isBuyerMode ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
+              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+            </button>
+            <button type="button" onClick={() => setPanel('membership')} className={rowClass}>
+              <div className="min-w-0">
+                <p className="text-[15px] text-[#111e18]">Subscription</p>
+                <p className="text-[13px] text-[#3e4943]">Plan and payment history</p>
+              </div>
+              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+            </button>
+            <button type="button" onClick={() => setPanel('wallet')} className={rowClass}>
+              <div className="min-w-0">
+                <p className="text-[15px] text-[#111e18]">Wallet</p>
+                <p className="text-[13px] text-[#3e4943]">Balance and transactions</p>
+              </div>
+              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
           </div>
         </section>
 
-        {/* Right Column: Account & Business + App & Support */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Account & Business */}
-          <section className="space-y-2.5">
-            <h2 className="px-1 text-[12px] font-semibold tracking-wider text-on-surface-variant">
-              Account &amp; Business
-            </h2>
-            <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high divide-y divide-surface-container-high overflow-hidden tactile-card">
-              <button
-                type="button"
-                onClick={() => openPanel('farm')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <Store className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-on-surface">
-                      Farm &amp; Business Details
-                    </p>
-                    <p className="text-[12px] text-on-surface-variant truncate">
-                      {profile.acreage} · {profile.storageCapacity}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-outline shrink-0" />
-              </button>
+        {/* Preferences */}
+        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
+            Preferences
+          </h3>
+          <div>
+            <button type="button" onClick={() => setPanel('language')} className={rowClass}>
+              <p className="text-[15px] text-[#111e18]">Language</p>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[13px] text-[#005b3f]">{language}</span>
+                <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+              </div>
+            </button>
+            <button type="button" onClick={() => setPanel('mode')} className={rowClass}>
+              <p className="text-[15px] text-[#111e18]">Default trading mode</p>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[13px] text-[#005b3f]">
+                  {isBuyerMode ? 'Buyer' : 'Grower'}
+                </span>
+                <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+              </div>
+            </button>
+            <button type="button" onClick={() => setPanel('notifications')} className={rowClass}>
+              <p className="text-[15px] text-[#111e18]">Notifications</p>
+              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+            </button>
+          </div>
+        </section>
 
-              <button
-                type="button"
-                onClick={() => openPanel('bank')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <Landmark className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-on-surface">
-                      Bank &amp; Payout Details
-                    </p>
-                    <p className="text-[12px] text-on-surface-variant truncate">
-                      {profile.bankName}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-outline shrink-0" />
-              </button>
+        {/* Privacy and security */}
+        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
+            Privacy and security
+          </h3>
+          <div>
+            <button type="button" onClick={() => setPanel('permissions')} className={rowClass}>
+              <p className="text-[15px] text-[#111e18]">App permissions</p>
+              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+            </button>
+          </div>
+        </section>
 
-              <button
-                type="button"
-                onClick={() => openPanel('kyc')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[15px] font-semibold text-on-surface">
-                      KYC Verification
-                    </p>
-                    <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-semibold">
-                      {profile.kycStatus}
-                    </span>
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-outline shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openPanel('history')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <History className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-semibold text-on-surface">
-                      Trade History
-                    </p>
-                    <p className="text-[12px] text-on-surface-variant tabular-nums">
-                      {formatNumberIN(totalVolumeKg)} kg traded · {formatINR(totalDealValue, false)}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-5 h-5 text-outline shrink-0" />
-              </button>
-            </div>
-          </section>
-
-          {/* App & Support */}
-          <section className="space-y-2.5">
-            <h2 className="px-1 text-[12px] font-semibold tracking-wider text-on-surface-variant">
-              App &amp; Support
-            </h2>
-            <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high divide-y divide-surface-container-high overflow-hidden tactile-card">
-              <button
-                type="button"
-                onClick={() => openPanel('notifications')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <Bell className="w-5 h-5" />
-                  </div>
-                  <p className="text-[15px] font-semibold text-on-surface">
-                    Notifications
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] text-on-surface-variant">
-                    {profile.notificationsEnabled ? 'On' : 'Off'}
-                  </span>
-                  <ChevronRight className="w-5 h-5 text-outline" />
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openPanel('language')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <Globe className="w-5 h-5" />
-                  </div>
-                  <p className="text-[15px] font-semibold text-on-surface">Language</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] text-on-surface-variant">
-                    {profile.language}
-                  </span>
-                  <ChevronRight className="w-5 h-5 text-outline" />
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openPanel('help')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <HelpCircle className="w-5 h-5" />
-                  </div>
-                  <p className="text-[15px] font-semibold text-on-surface">
-                    Help &amp; Support
-                  </p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-outline" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onResetDemoData();
-                  onShowToast('Sample trade data restored');
-                }}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-surface-container-low/60 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
-                    <RotateCcw className="w-5 h-5" />
-                  </div>
-                  <p className="text-[15px] font-semibold text-on-surface">
-                    Reset Sample Data
-                  </p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-outline" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => openPanel('signout')}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-error-container/30 active:scale-[0.99] transition-all text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-error-container/60 text-error flex items-center justify-center shrink-0">
-                    <LogOut className="w-5 h-5" />
-                  </div>
-                  <p className="text-[15px] font-semibold text-error">Sign Out</p>
-                </div>
-                <ChevronRight className="w-5 h-5 text-error" />
-              </button>
-            </div>
-          </section>
-        </div>
+        {/* Support */}
+        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
+            Support
+          </h3>
+          <div>
+            <button type="button" onClick={() => setPanel('about')} className={rowClass}>
+              <p className="text-[15px] text-[#111e18]">About SWABHIMAAN</p>
+              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
+            </button>
+          </div>
+        </section>
       </div>
 
-      {/* Inline Detail Modal / Bottom Sheet */}
+      {/* Sign out */}
+      <div className="pt-1">
+        <button
+          type="button"
+          onClick={() => setPanel('signout')}
+          className="w-full h-14 rounded-xl bg-white hover:bg-[#e7f7ed] border-2 border-[#dcece2] text-[#005b3f] font-semibold text-[16px] transition-colors"
+        >
+          Sign out
+        </button>
+      </div>
+
+      {/* Larger, Clearer Modal Sheets */}
       {panel && (
         <div
-          className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
+          className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
           onClick={() => setPanel(null)}
         >
-          <div
+          <section
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full md:max-w-lg bg-surface-container-lowest rounded-t-3xl md:rounded-2xl sheet-elevation md:modal-elevation max-h-[88vh] flex flex-col animate-sheet-up"
+            className="w-full md:max-w-xl bg-white rounded-t-3xl md:rounded-2xl border border-[#dcece2] p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
-            <div className="w-full flex justify-center pt-3 pb-1 md:hidden">
-              <div className="w-10 h-1 rounded-full bg-outline-variant" />
-            </div>
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-surface-container-high">
-              <h3 className="font-display text-[18px] font-bold text-on-surface">
-                {panel === 'farm' && 'Farm & Business Details'}
-                {panel === 'bank' && 'Bank & Payout Details'}
-                {panel === 'kyc' && 'KYC Verification'}
-                {panel === 'history' && 'Trade History'}
-                {panel === 'notifications' && 'Notifications'}
-                {panel === 'language' && 'Language Preference'}
-                {panel === 'help' && 'Help & Support'}
-                {panel === 'signout' && 'Sign Out?'}
-              </h3>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                {panel === 'plans' && (
+                  <button
+                    type="button"
+                    aria-label="Back to Subscription"
+                    onClick={() => setPanel('membership')}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#005b3f] hover:bg-[#e7f7ed]"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                )}
+                <h3 className="font-display text-[20px] font-bold text-[#111e18]">
+                  {panel === 'edit'
+                    ? 'Edit name'
+                    : panel === 'signout'
+                      ? 'Sign out?'
+                      : panel === 'security'
+                        ? 'Account'
+                        : panel === 'membership'
+                          ? 'Subscription'
+                          : panel === 'plans'
+                            ? 'Plans & pricing'
+                            : panel === 'wallet'
+                              ? 'Wallet'
+                              : panel === 'language'
+                                ? 'Language'
+                                : panel === 'mode'
+                                  ? 'Default trading mode'
+                                  : panel === 'notifications'
+                                    ? 'Notifications'
+                                    : panel === 'permissions'
+                                      ? 'App permissions'
+                                      : 'About SWABHIMAAN'}
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setPanel(null)}
                 aria-label="Close"
-                className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[#3e4943] hover:bg-[#e7f7ed]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4">
-              {panel === 'farm' && (
-                <>
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                        Farm Name
-                      </label>
-                      <input
-                        type="text"
-                        value={farmDraft.farmName}
-                        onChange={(e) =>
-                          setFarmDraft((d) => ({ ...d, farmName: e.target.value }))
-                        }
-                        className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] focus:border-2 focus:border-primary-container focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                        Location
-                      </label>
-                      <input
-                        type="text"
-                        value={farmDraft.location}
-                        onChange={(e) =>
-                          setFarmDraft((d) => ({ ...d, location: e.target.value }))
-                        }
-                        className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] focus:border-2 focus:border-primary-container focus:outline-none"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                          Acreage
-                        </label>
-                        <input
-                          type="text"
-                          value={farmDraft.acreage}
-                          onChange={(e) =>
-                            setFarmDraft((d) => ({ ...d, acreage: e.target.value }))
-                          }
-                          className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] focus:border-2 focus:border-primary-container focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                          Storage Capacity
-                        </label>
-                        <input
-                          type="text"
-                          value={farmDraft.storageCapacity}
-                          onChange={(e) =>
-                            setFarmDraft((d) => ({
-                              ...d,
-                              storageCapacity: e.target.value,
-                            }))
-                          }
-                          className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] focus:border-2 focus:border-primary-container focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                        GSTIN
-                      </label>
-                      <input
-                        type="text"
-                        value={farmDraft.gstin}
-                        onChange={(e) =>
-                          setFarmDraft((d) => ({ ...d, gstin: e.target.value }))
-                        }
-                        className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] tabular-nums focus:border-2 focus:border-primary-container focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateProfile(farmDraft);
-                      setPanel(null);
-                      onShowToast('Farm details saved');
-                    }}
-                    className="w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
-                  >
-                    Save Details
-                  </button>
-                </>
-              )}
+            {panel === 'edit' && (
+              <div className="space-y-4">
+                <input
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  className="w-full h-12 px-4 rounded-xl border border-[#dcece2] text-[15px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (nameDraft.trim()) {
+                      onUpdateProfile({ farmName: nameDraft.trim() });
+                      onShowToast('Name updated');
+                    }
+                    setPanel(null);
+                  }}
+                  className="w-full h-12 rounded-xl bg-[#005b3f] text-white font-semibold text-[15px]"
+                >
+                  Save
+                </button>
+              </div>
+            )}
 
-              {panel === 'bank' && (
-                <>
-                  <div className="space-y-3">
-                    <div className="bg-surface-container-low rounded-xl p-3.5 border border-surface-container-high">
-                      <p className="text-[11px] font-semibold text-on-surface-variant">
-                        Settlement Account
-                      </p>
-                      <p className="font-display text-[17px] font-bold text-on-surface mt-0.5 tabular-nums">
-                        {profile.accountMasked}
-                      </p>
-                    </div>
-                    <div>
-                      <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                        Bank &amp; Branch
-                      </label>
-                      <input
-                        type="text"
-                        value={bankDraft.bankName}
-                        onChange={(e) =>
-                          setBankDraft((d) => ({ ...d, bankName: e.target.value }))
-                        }
-                        className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] focus:border-2 focus:border-primary-container focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                        IFSC Code
-                      </label>
-                      <input
-                        type="text"
-                        value={bankDraft.ifsc}
-                        onChange={(e) =>
-                          setBankDraft((d) => ({ ...d, ifsc: e.target.value }))
-                        }
-                        className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] tabular-nums focus:border-2 focus:border-primary-container focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[12px] font-semibold text-on-surface mb-1">
-                        UPI Mandate ID
-                      </label>
-                      <input
-                        type="text"
-                        value={bankDraft.upiId}
-                        onChange={(e) =>
-                          setBankDraft((d) => ({ ...d, upiId: e.target.value }))
-                        }
-                        className="w-full h-11 rounded-xl border border-outline-variant px-3.5 text-[14px] focus:border-2 focus:border-primary-container focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateProfile(bankDraft);
-                      setPanel(null);
-                      onShowToast('Bank details updated');
-                    }}
-                    className="w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
-                  >
-                    Save Payout Details
-                  </button>
-                </>
-              )}
-
-              {panel === 'kyc' && (
-                <div className="space-y-3">
-                  <div className="bg-secondary-container/50 border border-secondary-fixed-dim rounded-xl p-4 flex items-center gap-3">
-                    <BadgeCheck className="w-7 h-7 text-primary shrink-0" />
-                    <div>
-                      <p className="font-display text-[16px] font-bold text-on-surface">
-                        Verified Grower Account
-                      </p>
-                      <p className="text-[12px] text-on-surface-variant">
-                        Mandi License &amp; GSTIN verified
-                      </p>
-                    </div>
-                  </div>
-                  <div className="divide-y divide-surface-container-high border border-surface-container-high rounded-xl px-4">
-                    <div className="py-3 flex justify-between text-[13px]">
-                      <span className="text-on-surface-variant">Authorized Signatory</span>
-                      <span className="font-semibold text-on-surface">{profile.ownerName}</span>
-                    </div>
-                    <div className="py-3 flex justify-between text-[13px]">
-                      <span className="text-on-surface-variant">GSTIN</span>
-                      <span className="font-semibold text-on-surface tabular-nums">
-                        {profile.gstin}
+            {/* Account Panel with Pencil Edit for Mobile Number & Business Details */}
+            {panel === 'security' && (
+              <div className="space-y-4">
+                {/* Mobile Number Card */}
+                <div className="rounded-2xl border border-[#dcece2] bg-[#edfdf3]/50 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[#3e4943]">Mobile number</span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
+                        Number verified
                       </span>
-                    </div>
-                    <div className="py-3 flex justify-between text-[13px]">
-                      <span className="text-on-surface-variant">Contact Phone</span>
-                      <span className="font-semibold text-on-surface tabular-nums">
-                        {profile.phone}
-                      </span>
+                      <button
+                        type="button"
+                        aria-label="Edit mobile number"
+                        onClick={() => {
+                          setPhoneDraft(profile.phone);
+                          setEditingPhone((v) => !v);
+                        }}
+                        className="w-8 h-8 rounded-full bg-white border border-[#dcece2] text-[#005b3f] flex items-center justify-center hover:bg-[#e7f7ed]"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setPanel(null)}
-                    className="w-full h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
-                  >
-                    Done
-                  </button>
-                </div>
-              )}
 
-              {panel === 'history' && (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-surface-container-low rounded-xl p-3 border border-surface-container-high">
-                      <p className="text-[11px] font-semibold text-on-surface-variant">
-                        Lifetime Volume
-                      </p>
-                      <p className="font-display text-[20px] font-bold text-on-surface tabular-nums mt-0.5">
-                        {formatNumberIN(totalVolumeKg)} kg
-                      </p>
+                  {editingPhone ? (
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="tel"
+                        value={phoneDraft}
+                        onChange={(e) => setPhoneDraft(e.target.value)}
+                        placeholder="+91 98765 43210"
+                        className="flex-1 h-11 px-3 rounded-xl border border-[#dcece2] bg-white text-[15px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (phoneDraft.trim()) {
+                            onUpdateProfile({ phone: phoneDraft.trim() });
+                            onShowToast('Mobile number updated');
+                          }
+                          setEditingPhone(false);
+                        }}
+                        className="h-11 px-4 rounded-xl bg-[#005b3f] text-white text-[13px] font-semibold"
+                      >
+                        Save
+                      </button>
                     </div>
-                    <div className="bg-surface-container-low rounded-xl p-3 border border-surface-container-high">
-                      <p className="text-[11px] font-semibold text-on-surface-variant">
-                        Lifetime Value
+                  ) : (
+                    <>
+                      <p className="text-[18px] font-bold text-[#111e18] tracking-wide">
+                        {maskPhone(profile.phone)}
                       </p>
-                      <p className="font-display text-[20px] font-bold text-primary tabular-nums mt-0.5">
-                        {formatINR(totalDealValue, false)}
+                      <p className="text-[12px] text-[#3e4943]">
+                        Used for login verification and buyer/grower deal alerts.
                       </p>
-                    </div>
-                  </div>
-                  <div className="divide-y divide-surface-container-high border border-surface-container-high rounded-xl overflow-hidden">
-                    {orders.map((o) => (
-                      <div key={o.id} className="p-3 flex items-center justify-between gap-2 text-[13px]">
-                        <div>
-                          <p className="font-semibold text-on-surface">{o.produceName}</p>
-                          <p className="text-[12px] text-on-surface-variant">
-                            {o.buyerName} · {o.acceptedDate}
-                          </p>
-                        </div>
-                        <span className="font-display font-bold text-primary tabular-nums">
-                          {formatINR(o.totalValue)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPanel(null)}
-                    className="w-full h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
-                  >
-                    Done
-                  </button>
+                    </>
+                  )}
                 </div>
-              )}
 
-              {panel === 'notifications' && (
-                <div className="divide-y divide-surface-container-high">
-                  <div className="py-3 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-[14px] font-semibold text-on-surface">
-                        Incoming Bid Alerts
-                      </p>
-                      <p className="text-[12px] text-on-surface-variant">
-                        New &amp; accepted offers
-                      </p>
-                    </div>
+                {/* Business Details Card */}
+                <div className="rounded-2xl border border-[#dcece2] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[14px] font-bold text-[#111e18]">Business details</span>
                     <button
                       type="button"
-                      role="switch"
-                      aria-checked={profile.notificationsEnabled}
+                      aria-label="Edit business details"
                       onClick={() => {
-                        onUpdateProfile({
-                          notificationsEnabled: !profile.notificationsEnabled,
+                        setBusinessDraft({
+                          farmName: profile.farmName,
+                          location: profile.location,
+                          acreage: profile.acreage,
+                          storageCapacity: profile.storageCapacity,
                         });
-                        onShowToast('Notification preference updated');
+                        setEditingBusiness((v) => !v);
                       }}
-                      className={`relative inline-flex h-7 w-12 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-                        profile.notificationsEnabled
-                          ? 'bg-primary-container'
-                          : 'bg-surface-container-highest'
-                      }`}
+                      className="w-8 h-8 rounded-full bg-[#e7f7ed] text-[#005b3f] flex items-center justify-center hover:bg-[#dcece2]"
                     >
-                      <span
-                        className={`inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-                          profile.notificationsEnabled ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <div className="py-3 flex items-center justify-between gap-3">
+
+                  {editingBusiness ? (
+                    <div className="space-y-2.5 pt-1">
+                      <input
+                        type="text"
+                        value={businessDraft.farmName}
+                        onChange={(e) =>
+                          setBusinessDraft((d) => ({ ...d, farmName: e.target.value }))
+                        }
+                        placeholder="Farm / Business Name"
+                        className="w-full h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={businessDraft.location}
+                        onChange={(e) =>
+                          setBusinessDraft((d) => ({ ...d, location: e.target.value }))
+                        }
+                        placeholder="City, State"
+                        className="w-full h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={businessDraft.acreage}
+                          onChange={(e) =>
+                            setBusinessDraft((d) => ({ ...d, acreage: e.target.value }))
+                          }
+                          placeholder="Acreage"
+                          className="h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={businessDraft.storageCapacity}
+                          onChange={(e) =>
+                            setBusinessDraft((d) => ({ ...d, storageCapacity: e.target.value }))
+                          }
+                          placeholder="Storage Capacity"
+                          className="h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateProfile(businessDraft);
+                          setEditingBusiness(false);
+                          onShowToast('Business details updated');
+                        }}
+                        className="w-full h-11 rounded-xl bg-[#005b3f] text-white text-[14px] font-semibold"
+                      >
+                        Save business details
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1 text-[14px] text-[#3e4943]">
+                      <p className="font-semibold text-[#111e18]">{profile.farmName}</p>
+                      <p>{profile.location}</p>
+                      <p className="text-[12px]">
+                        {profile.acreage} · {profile.storageCapacity}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Subscription Modal */}
+            {panel === 'membership' && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#dcece2] p-4 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[17px] font-bold text-[#111e18]">
+                      {subscribed ? 'Monthly Trade Pass' : 'No membership yet'}
+                    </p>
+                    {subscribed && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[13px] text-[#3e4943]">
+                    {subscribed
+                      ? '₹499/month · Unlimited buyer & seller contact unlocks included.'
+                      : 'Unlock unlimited buyer & seller contacts with a monthly plan.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPanel('plans')}
+                  className="w-full h-12 rounded-xl border-2 border-[#005b3f] text-[#005b3f] font-semibold text-[15px] hover:bg-[#e7f7ed] transition-colors"
+                >
+                  Plans &amp; pricing
+                </button>
+
+                <div className="space-y-2.5 pt-1">
+                  <p className="text-[14px] font-semibold text-[#111e18]">Transaction history</p>
+                  {subscribed ? (
+                    <div className="rounded-2xl border border-[#dcece2] p-3.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span className="w-10 h-10 rounded-xl bg-[#e7f7ed] text-[#005b3f] flex items-center justify-center">
+                          <Receipt className="w-4 h-4" />
+                        </span>
+                        <div>
+                          <p className="text-[14px] font-semibold text-[#111e18]">
+                            Monthly Trade Pass
+                          </p>
+                          <p className="text-[12px] text-[#3e4943]">Today · UPI</p>
+                        </div>
+                      </div>
+                      <span className="font-display text-[15px] font-bold text-[#005b3f]">₹499</span>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-[#dcece2] p-4 flex items-center gap-3">
+                      <span className="w-10 h-10 rounded-xl bg-[#e7f7ed] text-[#005b3f] flex items-center justify-center shrink-0">
+                        <Receipt className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <p className="text-[14px] font-semibold text-[#111e18]">
+                          No transactions yet.
+                        </p>
+                        <p className="text-[12px] text-[#3e4943]">
+                          Membership payments will appear here.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Plans & Pricing View */}
+            {panel === 'plans' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="rounded-2xl bg-[#0b4f36] text-white p-5 flex flex-col justify-between gap-4">
                     <div>
-                      <p className="text-[14px] font-semibold text-on-surface">
-                        WhatsApp Deal Summaries
+                      <p className="text-[12px] font-semibold text-[#a8f2d1]">
+                        Monthly subscription
                       </p>
-                      <p className="text-[12px] text-on-surface-variant">
-                        Tickets &amp; contact cards
+                      <p className="font-display text-[26px] font-bold mt-1">₹499 / mo</p>
+                      <p className="text-[13px] text-white/85 mt-1">
+                        Unlimited contacts included
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={profile.whatsappAlerts}
-                      onClick={() => {
-                        onUpdateProfile({ whatsappAlerts: !profile.whatsappAlerts });
-                        onShowToast('WhatsApp preference updated');
-                      }}
-                      className={`relative inline-flex h-7 w-12 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-                        profile.whatsappAlerts
-                          ? 'bg-primary-container'
-                          : 'bg-surface-container-highest'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-                          profile.whatsappAlerts ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubscribed(true);
+                          onShowToast('Monthly Trade Pass activated');
+                          setPanel('membership');
+                        }}
+                        className="w-full h-11 rounded-xl bg-white text-[#005b3f] font-semibold text-[14px] hover:bg-[#e7f7ed]"
+                      >
+                        {subscribed ? 'Active Plan' : 'Subscribe'}
+                      </button>
+                      <p className="text-[11px] text-center underline text-white/80">
+                        Terms of Service
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#e7f7ed] border border-[#dcece2] text-[#111e18] p-5 flex flex-col justify-between gap-4">
+                    <div>
+                      <p className="text-[12px] font-semibold text-[#3e4943]">Wallet</p>
+                      <p className="font-display text-[24px] font-bold text-[#005b3f] mt-1">
+                        Pay from balance
+                      </p>
+                      <p className="text-[13px] text-[#3e4943] mt-1">
+                        Pay per unlocked contact
+                      </p>
+                    </div>
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWalletBalance((b) => b + 500);
+                          onShowToast('₹500 added to wallet');
+                          setPanel('wallet');
+                        }}
+                        className="w-full h-11 rounded-xl bg-white border border-[#005b3f] text-[#005b3f] font-semibold text-[14px] hover:bg-[#edfdf3]"
+                      >
+                        Recharge
+                      </button>
+                      <p className="text-[11px] text-center underline text-[#3e4943]">
+                        Terms of Service
+                      </p>
+                    </div>
                   </div>
                 </div>
-              )}
 
-              {panel === 'language' && (
-                <div className="space-y-2.5">
-                  {(['English', 'हिन्दी'] as const).map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => {
-                        onUpdateProfile({ language: lang });
-                        onShowToast(`Language set to ${lang}`);
-                        setPanel(null);
-                      }}
-                      className={`w-full h-12 px-4 rounded-xl border text-left font-semibold text-[14px] flex items-center justify-between transition-colors ${
-                        profile.language === lang
-                          ? 'border-primary-container bg-secondary-container/40 text-primary'
-                          : 'border-surface-container-high hover:bg-surface-container-low text-on-surface'
-                      }`}
-                    >
-                      <span>{lang}</span>
-                      {profile.language === lang && <BadgeCheck className="w-4 h-4" />}
-                    </button>
-                  ))}
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen((v) => !v)}
+                  className="w-full py-2 flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#3e4943] hover:text-[#005b3f]"
+                >
+                  {compareOpen ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                  <span>Compare plans</span>
+                </button>
 
-              {panel === 'help' && (
-                <div className="space-y-3 text-[14px] text-on-surface-variant">
-                  <div className="bg-surface-container-low rounded-xl p-4 border border-surface-container-high space-y-2.5 text-on-surface">
-                    <p className="font-semibold">Trade Desk Helpline</p>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="tabular-nums text-[13px]">
-                        +91 1800 120 4480 (6 AM – 9 PM IST)
+                {compareOpen && (
+                  <div className="rounded-xl border border-[#dcece2] p-3.5 text-[13px] space-y-2 bg-[#edfdf3]/50">
+                    <div className="flex justify-between">
+                      <span className="text-[#3e4943]">Contact unlocks</span>
+                      <span className="font-semibold text-[#111e18]">
+                        Unlimited (Monthly) vs Pay per unlock (Wallet)
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => copyContact('+91 1800 120 4480', 'Helpline')}
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline shrink-0"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </button>
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-surface-container-high">
-                      <span className="text-[13px] text-on-surface-variant">
-                        support@agriconnect.trade
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => copyContact('support@agriconnect.trade', 'Email')}
-                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline shrink-0"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </button>
+                    <div className="flex justify-between">
+                      <span className="text-[#3e4943]">First bid voucher</span>
+                      <span className="font-semibold text-[#005b3f]">Included free</span>
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Wallet Modal */}
+            {panel === 'wallet' && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#dcece2] bg-[#edfdf3]/60 p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[12px] font-semibold text-[#3e4943]">Available balance</p>
+                    <p className="font-display text-[26px] font-bold text-[#005b3f]">
+                      ₹{walletBalance.toLocaleString('en-IN')}
+                    </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setPanel(null)}
-                    className="w-full h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
+                    onClick={() => {
+                      setWalletBalance((b) => b + 500);
+                      onShowToast('₹500 added to wallet');
+                    }}
+                    className="h-10 px-4 rounded-xl bg-[#005b3f] text-white text-[13px] font-semibold"
                   >
-                    Done
+                    + Add ₹500
                   </button>
                 </div>
-              )}
 
-              {panel === 'signout' && (
-                <div className="space-y-4">
-                  <p className="text-[14px] text-on-surface-variant leading-relaxed">
-                    Sign out of <span className="font-semibold text-on-surface">{profile.farmName}</span>?
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setPanel(null)}
-                      className="h-12 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface text-[14px] font-semibold hover:bg-surface-container-low"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPanel(null);
-                        onToggleRole('seller');
-                        onShowToast(`Signed out of ${profile.farmName}`);
-                      }}
-                      className="h-12 rounded-xl bg-error text-on-error text-[14px] font-semibold hover:opacity-95"
-                    >
-                      Sign Out
-                    </button>
+                <div className="space-y-2">
+                  <p className="text-[14px] font-semibold text-[#111e18]">Transaction history</p>
+                  <div className="rounded-2xl border border-[#dcece2] p-3.5 flex items-center justify-between">
+                    <div>
+                      <p className="text-[14px] font-semibold text-[#111e18]">
+                        1 Free Contact Voucher
+                      </p>
+                      <p className="text-[12px] text-[#3e4943]">Welcome reward · Ready to use</p>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
+                      Available
+                    </span>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            )}
+
+            {panel === 'language' && (
+              <div className="space-y-2">
+                {['English', 'தமிழ்', 'हिन्दी'].map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => {
+                      setLanguage(lang);
+                      setPanel(null);
+                    }}
+                    className={`w-full h-12 px-4 rounded-xl border text-left font-semibold text-[15px] ${
+                      language === lang
+                        ? 'border-[#005b3f] bg-[#e7f7ed] text-[#005b3f]'
+                        : 'border-[#dcece2] text-[#111e18]'
+                    }`}
+                  >
+                    {lang}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {panel === 'mode' && (
+              <div className="space-y-2">
+                {(['seller', 'buyer'] as UserRole[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      if (m === 'buyer' && window.parent !== window) {
+                        window.parent.postMessage({ type: 'switch-role', role: 'buyer' }, '*');
+                      } else {
+                        onToggleRole(m);
+                      }
+                      setPanel(null);
+                    }}
+                    className={`w-full h-12 px-4 rounded-xl border text-left font-semibold text-[15px] ${
+                      role === m
+                        ? 'border-[#005b3f] bg-[#e7f7ed] text-[#005b3f]'
+                        : 'border-[#dcece2] text-[#111e18]'
+                    }`}
+                  >
+                    {m === 'seller' ? 'Grower' : 'Buyer'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {panel === 'notifications' && (
+              <div className="space-y-3 text-[15px]">
+                {(
+                  [
+                    ['trading', 'Bid & counteroffer alerts'],
+                    ['deals', 'Accepted deal updates'],
+                    ['renewals', 'Membership reminders'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="flex items-center justify-between py-1">
+                    <span className="text-[#111e18]">{label}</span>
+                    <input
+                      type="checkbox"
+                      checked={notifPrefs[key]}
+                      onChange={(e) =>
+                        setNotifPrefs((prev) => ({ ...prev, [key]: e.target.checked }))
+                      }
+                      className="w-4 h-4 accent-[#005b3f]"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+
+            {panel === 'permissions' && (
+              <div className="space-y-3 text-[14px] text-[#3e4943]">
+                <div className="flex items-center justify-between py-1.5 border-b border-[#e2f2e8]">
+                  <span className="text-[#111e18] font-medium">Location</span>
+                  <span>Not requested</span>
+                </div>
+                <div className="flex items-center justify-between py-1.5 border-b border-[#e2f2e8]">
+                  <span className="text-[#111e18] font-medium">Device notifications</span>
+                  <span>Not used by this version</span>
+                </div>
+                <div className="flex items-center justify-between py-1.5">
+                  <span className="text-[#111e18] font-medium">Photos</span>
+                  <span>Not used by this version</span>
+                </div>
+              </div>
+            )}
+
+            {panel === 'about' && (
+              <p className="text-[14px] text-[#3e4943]">
+                SWABHIMAAN · Grower &amp; Buyer Marketplace
+              </p>
+            )}
+
+            {panel === 'signout' && (
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPanel(null)}
+                  className="flex-1 h-12 rounded-xl border border-[#dcece2] font-semibold text-[#111e18]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetDemoData();
+                    setPanel(null);
+                    onShowToast('Demo data reset');
+                  }}
+                  className="flex-1 h-12 rounded-xl bg-[#9D2F26] text-white font-semibold"
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>

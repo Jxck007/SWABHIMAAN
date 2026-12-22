@@ -58,7 +58,7 @@ export function TopBar({
               if (window.parent !== window) {
                 window.parent.postMessage({ type: 'open-profile' }, '*');
               } else {
-                onSelectSellerTab('dashboard');
+                onSelectSellerTab('account');
               }
             } else {
               onSelectBuyerTab('account');

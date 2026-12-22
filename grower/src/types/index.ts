@@ -17,8 +17,13 @@ export interface ProduceListing {
   unit: string;
   availableStockKg: number;
   reservedStockKg: number;
+  pendingStockUpdate?: {
+    availableStockKg: number;
+    pricePerUnit: number;
+  };
   status: ListingStatus;
   imageUrl: string;
+  imageUrls?: string[];
   storageNote?: string;
   sellerName: string;
   sellerLocation: string;
@@ -33,6 +38,7 @@ export interface BidRecord {
   listingId: string;
   produceName: string;
   grade: string;
+  imageUrls?: string[];
   buyerName: string;
   buyerLocation: string;
   buyerPhone: string;
@@ -59,6 +65,7 @@ export interface OrderRecord {
   listingId: string;
   produceName: string;
   grade: string;
+  imageUrls?: string[];
   buyerName: string;
   buyerLocation: string;
   buyerPhone: string;
