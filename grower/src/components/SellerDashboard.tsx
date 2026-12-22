@@ -72,8 +72,8 @@ export function SellerDashboard({
   const [activeMix, setActiveMix] = useState<MixKey | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<OrderRecord | null>(null);
 
-  const totalAvailableKg = ownListings.reduce((sum, l) => sum + l.availableStockKg, 0);
-  const totalReservedKg = ownListings.reduce((sum, l) => sum + l.reservedStockKg, 0);
+  const totalAvailableKg = ownListings.filter(l=>l.unit==='kg').reduce((sum, l) => sum + Math.max(0,l.availableStockKg-l.reservedStockKg), 0);
+  const totalReservedKg = ownListings.filter(l=>l.unit==='kg').reduce((sum, l) => sum + l.reservedStockKg, 0);
   const totalMixKg = Math.max(1, totalAvailableKg + totalReservedKg + totalSaleVolumeKg);
   const availPct = Math.round((totalAvailableKg / totalMixKg) * 100);
   const reservedPct = Math.round((totalReservedKg / totalMixKg) * 100);

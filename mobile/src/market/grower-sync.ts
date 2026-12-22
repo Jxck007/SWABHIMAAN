@@ -84,8 +84,7 @@ export interface SyncedBuyerActionReceipt {id:string;requestId:string;ok:boolean
 export function resolveGrowerImageUrl(imageUrl: string): string {
   if (!imageUrl) return '';
   if (/^https?:\/\//i.test(imageUrl) || imageUrl.startsWith('data:')) return imageUrl;
-  const origin = GROWER_URL.replace(/\/$/, '');
-  return `${origin}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+  try {return new URL(imageUrl,GROWER_URL.endsWith('/')?GROWER_URL:GROWER_URL+'/').href;} catch {return '';}
 }
 
 export async function saveBuyerActionReceipts(receipts:SyncedBuyerActionReceipt[]):Promise<void>{

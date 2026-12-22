@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { INITIAL_STATE } from '../data/seedData';
+import { INITIAL_STATE, migrateProduceImage } from '../data/seedData';
 import {
   canTransitionBidStatus,
   TWELVE_HOURS_MS,
@@ -89,8 +89,8 @@ function loadInitialState(): AppState {
     }
     return {
       role: parsed.role === 'buyer' ? 'buyer' : 'seller',
-      listings: parsed.listings,
-      bids: ensureBidExpiry(parsed.bids),
+      listings: parsed.listings.map(l=>({...l,imageUrl:migrateProduceImage(l.imageUrl),imageUrls:l.imageUrls?.map(migrateProduceImage)})),
+      bids: ensureBidExpiry(parsed.bids.map(b=>({...b,imageUrls:b.imageUrls?.map(migrateProduceImage)}))),
       orders: Array.isArray(parsed.orders) ? parsed.orders : INITIAL_STATE.orders,
       profile: { ...INITIAL_STATE.profile, ...(parsed.profile ?? {}) },
       historicalVolumeKg:
@@ -775,8 +775,8 @@ export function useAgriStore() {
           status: nextStatus,
           paymentNote:
             nextStatus === 'completed'
-              ? 'Settled via NEFT'
-              : 'Contact unlocked · Pending settlement',
+              ? 'Marked complete · payment arranged outside this app'
+              : 'Payment arranged directly · not collected here',
           deliveryNote:
             nextStatus === 'completed'
               ? 'Dispatched · Delivered'
