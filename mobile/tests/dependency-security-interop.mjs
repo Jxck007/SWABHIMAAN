@@ -45,5 +45,21 @@ try{
   await tar.create({cwd:dir,file:resolve(dir,'test.tar')},['sample.txt']);
   await tar.extract({cwd:resolve(dir,'restore'),file:resolve(dir,'test.tar')});
   assert.equal(await readFile(resolve(dir,'restore','sample.txt'),'utf8'),'fixture-only');
+  // Exercise Expo's actual prebuild template extraction boundary, including
+  // npm package stripping, entry selection, rename and checksum.
+  const expoTar=require(resolve(mobile,'node_modules/@expo/cli/build/src/utils/npm.js'));
+  const packageDir=resolve(dir,'package');
+  await mkdir(resolve(packageDir,'android'),{recursive:true});
+  await writeFile(resolve(packageDir,'android','HelloWorld.java'),'template class');
+  await writeFile(resolve(packageDir,'gitignore'),'fixture-ignore');
+  await writeFile(resolve(packageDir,'excluded.txt'),'not selected');
+  const archive=resolve(dir,'template.tgz');
+  await tar.create({cwd:dir,file:archive,gzip:true},['package']);
+  const restored=resolve(dir,'template-restore');
+  const checksum=await expoTar.extractLocalNpmTarballAsync(archive,{cwd:restored,name:'SwabReview',strip:1,checksumAlgorithm:'sha256',filter:path=>!path.endsWith('excluded.txt')});
+  assert.equal(checksum,createHash('sha256').update(await readFile(archive)).digest('hex'));
+  assert.equal(await readFile(resolve(restored,'android','swabreview.java'),'utf8'),'template class');
+  assert.equal(await readFile(resolve(restored,'.gitignore'),'utf8'),'fixture-ignore');
+  await assert.rejects(readFile(resolve(restored,'excluded.txt')),{code:'ENOENT'});
 }finally{await rm(dir,{recursive:true,force:true});}
 console.log('PASS patched dependency identity, Intl URL decoding, real image metadata, CSS parser and tar local round trip');
