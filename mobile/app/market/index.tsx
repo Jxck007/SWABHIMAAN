@@ -1,4 +1,3 @@
-import {localizeBuyerSystemText} from '../../src/market/system-copy';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -87,6 +86,7 @@ import {
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
 import { marketCopy } from '../../src/market/copy';
+import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
 import { useMarketJourney } from '../../src/market/state';
 import { languageFonts } from '../../src/onboarding/copy';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
@@ -253,6 +253,12 @@ export default function Marketplace() {
   const [syncedLots, setSyncedLots] = useState<ProduceLot[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsClosing, setNotificationsClosing] = useState(false);
+  const requestCloseNotifications = useCallback(() => setNotificationsClosing(true), []);
+  const finishCloseNotifications = useCallback(() => {
+    setNotificationsOpen(false);
+    setNotificationsClosing(false);
+  }, []);
   const [notifications, setNotifications] = useState<BuyerNotification[]>([
     {
       id: 'notif-init-1',
@@ -295,7 +301,7 @@ export default function Marketplace() {
         return true;
       }
       if (notificationsOpen) {
-        setNotificationsOpen(false);
+        requestCloseNotifications();
         return true;
       }
       if (subscribePromptLot) {
@@ -362,6 +368,7 @@ export default function Marketplace() {
     billingOpen,
     selectedBidDetail,
     notificationsOpen,
+    requestCloseNotifications,
     subscribePromptLot,
     gateLot,
     withdrawTargetBid,
@@ -1487,7 +1494,7 @@ export default function Marketplace() {
                       </View>
 
                       {/* Compact Curved Pill Filter Tabs */}
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll">
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll" accessibilityRole="tablist">
                         {(['All', 'Active', 'Accepted', 'Withdrawn'] as BidFilterTab[]).map((tab) => {
                           const active = bidFilter === tab;
                           const tabLabel =
@@ -1502,7 +1509,7 @@ export default function Marketplace() {
                             <Pressable
                               key={tab}
                               testID={`bid-filter-${tab.toLowerCase()}`}
-                              accessibilityRole="button" accessibilityState={{ selected: active }}
+                              accessibilityRole="tab" accessibilityState={{ selected: active }} aria-selected={active}
                               onPress={() => setBidFilter(tab)}
                               style={[styles.filterTab, active && styles.filterTabActive]}
                             >
@@ -2013,52 +2020,16 @@ export default function Marketplace() {
         />
       )}
 
-      {/* Notifications Modal */}
-      <Modal
-        visible={notificationsOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNotificationsOpen(false)}
-      >
-        <Pressable
-          style={styles.gateBackdrop}
-          onPress={() => setNotificationsOpen(false)}
-        >
-          <Pressable style={styles.notifCard} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.rowBetween}>
-              <Text style={[styles.gateTitle, strongFont]}>{copy.notifications}</Text>
-              <View style={styles.notifHeaderActions}>
-                {unreadNotificationCount > 0 && (
-                  <Pressable onPress={markAllNotificationsRead}>
-                    <Text style={[styles.markReadText, strongFont]}>{copy.markRead}</Text>
-                  </Pressable>
-                )}
-                <Pressable onPress={() => setNotificationsOpen(false)}>
-                  <Text style={styles.notifCloseText}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView style={styles.notifScroll} contentContainerStyle={styles.notifList}>
-              {notifications.length === 0 ? (
-                <Text style={[styles.mutedLine, regularFont]}>{copy.noNotifications}</Text>
-              ) : (
-                notifications.map((n) => (
-                  <View
-                    key={n.id}
-                    style={[styles.notifItem, !n.read && styles.notifItemUnread]}
-                  >
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.notifItemTitle}>{localizeBuyerSystemText(n.title,locale)}</Text>
-                      <Text style={styles.notifItemTime}>{localizeBuyerSystemText(n.time,locale)}</Text>
-                    </View>
-                    <Text style={styles.notifItemDetail}>{localizeBuyerSystemText(n.detail,locale)}</Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {notificationsOpen && (
+        <BuyerNotificationsSheet
+          locale={locale}
+          notifications={notifications}
+          closing={notificationsClosing}
+          onClose={requestCloseNotifications}
+          onClosed={finishCloseNotifications}
+          onMarkRead={markAllNotificationsRead}
+        />
+      )}
 
       {/* Gift only after authenticated identity and business confirmation */}
       <FirstBidReward
@@ -2861,63 +2832,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 8,
   },
-  notifCard: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '75%',
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 18,
-    gap: 12,
-  },
-  notifHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  markReadText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.primary,
-  },
   notifCloseText: {
     fontFamily: 'NotoSans600',
     fontSize: 16,
-    color: harvestTheme.muted,
-  },
-  notifScroll: {
-    maxHeight: 340,
-  },
-  notifList: {
-    gap: 8,
-  },
-  notifItem: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    backgroundColor: harvestTheme.surfaceLow,
-    padding: 11,
-    gap: 3,
-  },
-  notifItemUnread: {
-    borderColor: harvestTheme.primary,
-    backgroundColor: '#f0fdf4',
-  },
-  notifItemTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 13,
-    color: harvestTheme.text,
-  },
-  notifItemTime: {
-    fontFamily: 'NotoSans400',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  notifItemDetail: {
-    fontFamily: 'NotoSans400',
-    fontSize: 12,
     color: harvestTheme.muted,
   },
   produceCardThird: {

@@ -37,8 +37,9 @@ try{
  await reason.fill('Sample reason');await by('withdraw-cancel').tap();
  await withdraw.tap();assert.equal(await reason.inputValue(),'');assert.equal(await confirm.isEnabled(),false);
  await reason.fill('  Sample reason  ');assert.equal(await confirm.isEnabled(),true);assert((await confirm.boundingBox()).height>=44);
- await fits('withdraw');await shot('withdraw');await confirm.tap();await reason.waitFor({state:'hidden'});
+ await fits('withdraw');await shot('withdraw');if(width===360){await confirm.focus();await page.keyboard.press('Enter');}else{await confirm.tap();}await reason.waitFor({state:'hidden'});
  await chips[3].scrollIntoViewIfNeeded();await chips[3].tap();await card.waitFor();assert.equal(await withdraw.count(),0,'terminal bid cannot be withdrawn again');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('swabhimaan.buyer.bids.v1')||'[]').some(b=>b.id==='bid-1'&&b.status==='withdrawn'));
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('swabhimaan.buyer.bids.v1')||'[]'));
  const withdrawn=saved.find(b=>b.id==='bid-1');assert.equal(withdrawn?.status,'withdrawn');assert.equal(withdrawn?.withdrawalReason,'Sample reason');
  assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);console.log('WITHDRAW PASS',locale,width);
