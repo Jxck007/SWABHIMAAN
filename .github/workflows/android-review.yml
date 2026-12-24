@@ -75,7 +75,14 @@ jobs:
           "$aapt" dump permissions android-review-evidence/SWABHIMAAN-review.apk | tee android-review-evidence/permissions.txt
           grep -q "package: name='dev.jxcks.swabhimaan.review'" android-review-evidence/manifest.txt
           grep -q 'SWABHIMAAN Review' android-review-evidence/manifest.txt
-          if grep -Eq 'android.permission.(INTERNET|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|ACCESS_BACKGROUND_LOCATION|CAMERA|RECORD_AUDIO|READ_CONTACTS|CALL_PHONE|SEND_SMS|READ_SMS)' android-review-evidence/permissions.txt; then exit 1; fi
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          perms=set(re.findall(r"uses-permission: name='([^']+)'",Path('android-review-evidence/permissions.txt').read_text()))
+          allowed={'android.permission.VIBRATE','dev.jxcks.swabhimaan.review.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'}
+          if perms-allowed: raise SystemExit(f'Unexpected permissions: {sorted(perms-allowed)}')
+          print('Permission allowlist verified',sorted(perms))
+          PY
           "$apksigner" verify --verbose --print-certs android-review-evidence/SWABHIMAAN-review.apk | tee android-review-evidence/signature.txt
           sha256sum android-review-evidence/SWABHIMAAN-review.apk | tee android-review-evidence/sha256.txt
           stat -c '%s bytes' android-review-evidence/SWABHIMAAN-review.apk | tee android-review-evidence/size.txt
@@ -86,6 +93,10 @@ jobs:
           sudo chmod 666 /dev/kvm
           sdkmanager --sdk_root="$ANDROID_HOME" 'system-images;android-35;google_apis;x86_64'
           echo no | avdmanager create avd --force --name swab-review --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee /tmp/emulator-deps.txt
+          if grep -q 'not found' /tmp/emulator-deps.txt; then echo "Unresolved emulator runtime dependencies"; exit 1; fi
           "$ANDROID_HOME/emulator/emulator" -version
           "$ANDROID_HOME/emulator/emulator" -accel-check
           df -h "$ANDROID_HOME" "$HOME"

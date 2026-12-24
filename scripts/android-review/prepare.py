@@ -7,7 +7,7 @@ def edit(name, old, new):
  p.write_text(data.replace(old,new,1))
 p=root/'mobile/app.json'
 d=json.loads(p.read_text()); expo=d['expo']; expo.update(name='SWABHIMAAN Review',slug='swabhimaan-review',scheme='swabhimaan-review')
-expo['android'].update(package='dev.jxcks.swabhimaan.review',blockedPermissions=['android.permission.INTERNET','android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.ACCESS_BACKGROUND_LOCATION','android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.READ_CONTACTS','android.permission.CALL_PHONE','android.permission.SEND_SMS','android.permission.READ_SMS'])
+expo['android'].update(package='dev.jxcks.swabhimaan.review',blockedPermissions=['android.permission.INTERNET','android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.ACCESS_BACKGROUND_LOCATION','android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.READ_CONTACTS','android.permission.CALL_PHONE','android.permission.SEND_SMS','android.permission.READ_SMS','android.permission.READ_EXTERNAL_STORAGE','android.permission.WRITE_EXTERNAL_STORAGE','android.permission.SYSTEM_ALERT_WINDOW','android.permission.READ_MEDIA_IMAGES','android.permission.READ_MEDIA_VIDEO','android.permission.READ_MEDIA_AUDIO','android.permission.MANAGE_EXTERNAL_STORAGE','android.permission.QUERY_ALL_PACKAGES','android.permission.POST_NOTIFICATIONS'])
 for plugin in expo.get('plugins',[]):
  if isinstance(plugin,list) and plugin[0]=='expo-splash-screen':
   plugin[1].update(image='./assets/mascot-fallback.png',imageWidth=180)
