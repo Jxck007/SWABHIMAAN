@@ -12,9 +12,9 @@ const mouth = mascot.assets.find(a=>a.id==='character')?.layers.find(l=>l.nm==='
 assert(mouth&&mouth.ip===486&&mouth.op===526&&mouth.ks.s.a===1&&mouth.ks.s.k.length>4,'approved speech asset has a moving mouth, not merely a generic selection pose');
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
 const locales = [
-  {locale:'en',width:390,height:844,radio:'English',go:'Continue',buyer:'Buyer',send:'Send OTP',verify:'Verify',rejected:'Incorrect code. Try again.',confirmed:'Verified',helper:'We’ll send a 6-digit code.',reduced:false},
-  {locale:'ta',width:320,height:680,radio:'தமிழ்',go:'தொடரவும்',buyer:'வாங்குபவர்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',rejected:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.',confirmed:'சரிபார்க்கப்பட்டது',helper:'6 இலக்கக் குறியீட்டை அனுப்புவோம்.',reduced:false},
-  {locale:'hi',width:412,height:844,radio:'हिन्दी',go:'जारी रखें',buyer:'खरीदार',send:'कोड भेजें',verify:'पुष्टि करें',rejected:'गलत कोड। फिर कोशिश करें।',confirmed:'सत्यापित',helper:'हम 6 अंकों का कोड भेजेंगे।',reduced:true},
+  {locale:'en',width:390,height:844,radio:'English',go:'Continue',buyer:'Buyer',send:'Send OTP',verify:'Verify',rejected:'Incorrect code. Try again.',confirmed:'Verified',helper:'Enter your mobile number to continue.',reduced:false},
+  {locale:'ta',width:320,height:680,radio:'தமிழ்',go:'தொடரவும்',buyer:'வாங்குபவர்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',rejected:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.',confirmed:'சரிபார்க்கப்பட்டது',helper:'தொடர மொபைல் எண்ணை உள்ளிடுங்கள்.',reduced:false},
+  {locale:'hi',width:412,height:844,radio:'हिन्दी',go:'जारी रखें',buyer:'खरीदार',send:'कोड भेजें',verify:'पुष्टि करें',rejected:'गलत कोड। फिर कोशिश करें।',confirmed:'सत्यापित',helper:'आगे बढ़ने के लिए मोबाइल नंबर भरें।',reduced:true},
 ];
 try {
   for (const l of locales.filter(item=>!process.env.ONBOARDING_LOCALE||process.env.ONBOARDING_LOCALE===item.locale)) {
