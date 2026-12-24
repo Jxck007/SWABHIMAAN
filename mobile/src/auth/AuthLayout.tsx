@@ -11,7 +11,6 @@ import { StepProgress } from '../onboarding/StepProgress';
 import { space, type } from '../ui/tokens';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { useKeyboardViewport } from './useKeyboardViewport';
-import { previewAuth } from './service';
 import { entryFrom } from './state';
 
 const growerTheme = {
@@ -25,8 +24,6 @@ const growerTheme = {
   text: '#111e18',
   muted: '#3e4943',
 } as const;
-
-const previewLabels = { en: 'DEVELOPMENT PREVIEW', ta: 'உருவாக்க முன்னோட்டம்', hi: 'विकास पूर्वावलोकन' };
 
 type Props = PropsWithChildren<{
   locale: Locale; title: string; helper: string; backLabel: string; onBack: () => void;
@@ -74,11 +71,6 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
 
   return (
     <SafeAreaView style={[styles.safe, webHeight !== undefined && { maxHeight: webHeight }]} edges={['top', 'right', 'bottom', 'left']}>
-      {previewAuth && (
-        <View style={styles.preview}>
-          <Text style={[styles.previewText, { fontFamily: fonts.strong }]}>{previewLabels[locale]}</Text>
-        </View>
-      )}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View testID="auth-header-region" style={[styles.topBar, keyboardOpen && styles.topBarCompact]}>
           <View style={styles.topInner}>
@@ -148,14 +140,6 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: growerTheme.bg },
   flex: { flex: 1, minHeight: 0 },
-  preview: {
-    backgroundColor: growerTheme.pillBg,
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderColor: growerTheme.cardBorder,
-    paddingVertical: 3,
-  },
-  previewText: { ...type.caption, fontSize: 10, lineHeight: 14, color: growerTheme.primary, letterSpacing: 1 },
   topBar: {
     width: '100%',
     backgroundColor: growerTheme.topBar,

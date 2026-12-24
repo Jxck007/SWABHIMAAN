@@ -144,7 +144,7 @@ export default function OtpRoute() {
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }
   return (
-    <AuthLayout locale={locale} title={copy.otpTitle} helper={copy.otpHelp} backLabel={copy.backPhone} onBack={change}
+    <AuthLayout locale={locale} title={copy.otpTitle} helper={previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
       inputFocused={focused} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
         <PrimaryButton label={pending === 'verify' ? copy.verifying : copy.verify}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}

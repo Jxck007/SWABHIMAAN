@@ -23,9 +23,11 @@ try {
     await page.goto(base+path,{waitUntil:'domcontentloaded'});
     await page.getByRole('button',{name:'Sign In',exact:true}).waitFor();
     assert.equal(await page.locator('input').count(),0);
+    assert.equal(await page.getByTestId('sample-welcome-note').count(),0,'Production must not expose sample welcome UI');
   }
   await page.getByRole('button',{name:'Sign In',exact:true}).click();
   await page.getByTestId('phone-number').fill('9000000005');
   assert(await page.getByRole('button',{name:'Send OTP',exact:true}).isDisabled());
+  assert.equal(await page.getByTestId('sample-access-note').count(),0,'Production must not expose sample access UI');
   console.log('PASS release fails closed even when dev flag was set at build time');
 } finally { await browser.close(); }

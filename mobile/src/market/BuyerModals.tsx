@@ -119,7 +119,7 @@ export function SearchFiltersSheet({
               <Text style={styles.label}>{t("Min Quantity (Kg)", "குறைந்த அளவு", "न्यूनतम मात्रा")}</Text>
               <TextInput
                 style={styles.input}
-                placeholder={t("e.g. 500", "எ.கா. 500", "जैसे 500")}
+                placeholder={t("Enter quantity", "அளவை உள்ளிடு", "मात्रा भरें")}
                 placeholderTextColor={harvestTheme.muted}
                 keyboardType="numeric"
                 value={draft.minQuantity}
