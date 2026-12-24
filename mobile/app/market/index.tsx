@@ -1,3 +1,4 @@
+import {localizeBuyerSystemText} from '../../src/market/system-copy';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -2042,10 +2043,10 @@ export default function Marketplace() {
                     style={[styles.notifItem, !n.read && styles.notifItemUnread]}
                   >
                     <View style={styles.rowBetween}>
-                      <Text style={styles.notifItemTitle}>{n.title}</Text>
-                      <Text style={styles.notifItemTime}>{n.time}</Text>
+                      <Text style={styles.notifItemTitle}>{localizeBuyerSystemText(n.title,locale)}</Text>
+                      <Text style={styles.notifItemTime}>{localizeBuyerSystemText(n.time,locale)}</Text>
                     </View>
-                    <Text style={styles.notifItemDetail}>{n.detail}</Text>
+                    <Text style={styles.notifItemDetail}>{localizeBuyerSystemText(n.detail,locale)}</Text>
                   </View>
                 ))
               )}

@@ -1,3 +1,4 @@
+import { useGrowerLocale } from '../../locale';
 import { useRef, useState } from 'react';
 import {
   Camera,
@@ -25,6 +26,7 @@ const UNITS = [
 ];
 
 export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetProps) {
+  const { t, unit: unitLabel, category: categoryLabel, grade: gradeLabel } = useGrowerLocale();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Fruit');
   const [grade, setGrade] = useState('Grade A');
@@ -62,19 +64,19 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Enter a produce variety name.');
+      setError(t("Enter a produce variety name.", "விளைபொருள் வகையின் பெயரை உள்ளிடு.", "उपज की किस्म का नाम भरें।"));
       return;
     }
     if (hasDecimalPrice) {
-      setError('Enter a whole ₹ price per unit (decimals are not supported).');
+      setError(t("Enter a whole ₹ price per unit (decimals are not supported).", "அலகுக்கு முழு ரூபாய் விலையை உள்ளிடு. தசம எண் வேண்டாம்.", "प्रति इकाई पूरे रुपये भरें। दशमलव नहीं।"));
       return;
     }
     if (parsedPrice <= 0) {
-      setError('Enter a valid price per unit.');
+      setError(t("Enter a valid price per unit.", "அலகுக்கு சரியான விலையை உள்ளிடு.", "प्रति इकाई सही दर भरें।"));
       return;
     }
     if (!Number.isSafeInteger(stockQty) || stockQty < stockStep) {
-      setError(`Stock must be at least ${stockStep} ${unit}.`);
+      setError(t(`Stock must be at least ${stockStep} ${unitLabel(unit)}.`,`குறைந்தது ${stockStep} ${unitLabel(unit)} தேவை.`,`कम से कम ${stockStep} ${unitLabel(unit)} चाहिए।`));
       return;
     }
     if (selectedImages.length === 0) {
@@ -124,12 +126,12 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             id="add-produce-title"
             className="font-display text-[19px] font-bold text-on-surface"
           >
-            Add New Produce
+            {t("Add New Produce", "புதிய விளைபொருள் சேர்", "नई उपज जोड़ें")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t("Close modal", "மூடு", "बंद करें")}
             className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant flex items-center justify-center transition-colors"
           >
             <X className="w-5 h-5" />
@@ -148,12 +150,12 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
               htmlFor="variety-name"
               className="block text-[12px] font-semibold text-on-surface mb-1.5"
             >
-              Variety name
+              {t("Variety name", "வகையின் பெயர்", "किस्म का नाम")}
             </label>
             <input
               id="variety-name"
               type="text"
-              placeholder="e.g. Kinnaur Golden Apple"
+              placeholder={t("e.g. Kinnaur Golden Apple", "எ.கா. நாட்டு தக்காளி", "जैसे देसी टमाटर")}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -276,7 +278,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="produce-category"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Produce category
+                {t("Produce category", "விளைபொருள் வகை", "उपज की श्रेणी")}
               </label>
               <div className="relative">
                 <select
@@ -287,7 +289,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {categoryLabel(c)}
                     </option>
                   ))}
                 </select>
@@ -300,7 +302,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="produce-grade"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Grade
+                {t("Grade", "தரம்", "ग्रेड")}
               </label>
               <div className="relative">
                 <select
@@ -311,7 +313,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g}>
-                      {g}
+                      {gradeLabel(g)}
                     </option>
                   ))}
                 </select>
@@ -327,7 +329,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="price-per-unit"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Price per unit (₹)
+                {t("Price per unit (₹)", "அலகு விலை (₹)", "प्रति इकाई दर (₹)")}
               </label>
               <input
                 id="price-per-unit"
@@ -347,22 +349,22 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="unit-select"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Unit
+                {t("Unit", "அலகு", "इकाई")}
               </label>
               <div className="relative">
                 <select
                   id="unit-select"
-                  value={unit}
+                  value={unitLabel(unit)}
                   onChange={(e) => {
                     const nextUnit = e.target.value;
                     setUnit(nextUnit);
-                    setStockQty(nextUnit === 'box' ? 50 : 500);
+                    setStockQty(0);
                   }}
                   className="appearance-none w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
                 >
                   {UNITS.map((u) => (
                     <option key={u.value} value={u.value}>
-                      {u.label}
+                      {unitLabel(u.label)}
                     </option>
                   ))}
                 </select>
@@ -378,10 +380,10 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="available-stock"
                 className="block text-[12px] font-semibold text-on-surface"
               >
-                Available stock ({unit})
+                {t("Available stock (", "கிடைக்கும் இருப்பு (", "उपलब्ध स्टॉक (")}{unitLabel(unit)})
               </label>
               <span className="text-[11px] text-on-surface-variant font-medium">
-                {stockStep} {unit} steps
+                {stockStep} {unitLabel(unit)} {t("steps", "படிகள்", "प्रति चरण")}
               </span>
             </div>
             <div className="flex items-center gap-2.5">
@@ -428,7 +430,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             form="produce-form"
             className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all"
           >
-            <span>Publish</span>
+            <span>{t("Publish", "வெளியிடு", "प्रकाशित करें")}</span>
           </button>
         </div>
       </section>
