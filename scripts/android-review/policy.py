@@ -54,14 +54,26 @@ def fingerprint(ref="HEAD", validation=False):
     return hashlib.sha256(b"\0".join(sorted(selected)) + b"\0").hexdigest()
 
 
-def relevant_change(base, head="HEAD"):
+def relevant_change(base, head="HEAD", predicate=is_validation_path):
     if not base or not SHA.fullmatch(base) or set(base) == {"0"}:
         return True
     try:
         paths = git("diff", "--no-renames", "--name-only", "-z", base, head).split(b"\0")
     except subprocess.CalledProcessError:
         return True  # missing diff evidence must not skip validation
-    return any(is_validation_path(os.fsdecode(p)) for p in paths if p)
+    return any(predicate(os.fsdecode(p)) for p in paths if p)
+
+
+def security_path(path):
+    return (
+        path.startswith((".github/", "scripts/android-review/", "infra/", "deploy/", "database/", "db/", "migrations/"))
+        or path in {"mobile/package.json", "mobile/package-lock.json", "grower/package.json", "grower/package-lock.json",
+                     "Dockerfile", "compose.yml", "docker-compose.yml", "cloudbuild.yaml", "cloudbuild.yml"}
+    )
+
+
+def security_change(base, head="HEAD"):
+    return relevant_change(base, head, security_path)
 
 
 def promotion_source(base, head, head_repo):
@@ -101,7 +113,7 @@ def trusted_metadata(artifact, run, branch="main"):
         and run.get("status") == "completed"
         and run.get("conclusion") == "success"
         and run.get("head_branch") == branch
-        and run.get("event") in ("push", "workflow_dispatch")
+        and run.get("event") == "push"
         and (run.get("head_repository") or {}).get("full_name") == REPO
         and (run.get("path") or "").split("@", 1)[0] == WORKFLOW
         and bool(SHA.fullmatch(sha))
@@ -205,7 +217,7 @@ def plan(event, ref, repo, protected):
     fp, vfp = fingerprint(), validation_fingerprint()
     result = {
         "fingerprint": fp, "validation_fingerprint": vfp,
-        "ci_needed": "false", "full_checks": "false",
+        "ci_needed": "false", "full_checks": "false", "scan_needed": "false",
         "validation_record": "false", "release_safety": "false",
         "build_needed": "false", "publish_needed": "false",
         "run_id": "", "source_sha": "", "validation_run_id": "",
@@ -233,6 +245,7 @@ def plan(event, ref, repo, protected):
             result["ci_needed"] = str(changed or native_test).lower()
             # Explicit, owner-labeled PR verification never produces reusable main evidence.
             result["full_checks"] = str(native_test).lower()
+            result["scan_needed"] = str(native_test or security_change(base["sha"])).lower()
         result["build_needed"] = str(native_test).lower()
         return result
     if ref not in ("refs/heads/staging", "refs/heads/main", "refs/heads/releases"):
@@ -243,7 +256,7 @@ def plan(event, ref, repo, protected):
     if ref == "refs/heads/staging":
         # Docs-only and identical redo runs reuse exact successful validation proof.
         proof = find_validation(vfp)
-        result["ci_needed"] = result["full_checks"] = result["validation_record"] = str(proof is None).lower()
+        result["ci_needed"] = result["full_checks"] = result["scan_needed"] = result["validation_record"] = str(proof is None).lower()
         if proof:
             result["validation_run_id"] = proof[0]
         return result

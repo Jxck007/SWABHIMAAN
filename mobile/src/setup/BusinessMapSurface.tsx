@@ -3,10 +3,10 @@ import { WebView } from 'react-native-webview';
 import { mapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
 
 export type MapHandle = { send: (command: MapCommand) => void };
-const JS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.15.0/dist/maplibre-gl.js';
-const CSS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.15.0/dist/maplibre-gl.css';
-const JS_INTEGRITY = 'sha384-YhF9vhIfvucb/wOyTQ2aaSCaHO3Tzp/lb74ZMq7t2VBHZfrW3+FojKSxIEVynxN8';
-const CSS_INTEGRITY = 'sha384-mnM9NG1099tBMNxdDQNDKIxYcn/fmqQXFJvbT5l1MsrWvzfxBEffceBsw75/cW2R';
+const JS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js';
+const CSS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css';
+const JS_INTEGRITY = 'sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL';
+const CSS_INTEGRITY = 'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK';
 const HTML_ORIGIN = 'https://swabhimaan-map.invalid/';
 
 function mapHtml(camera: MapSurfaceProps['camera']) {
