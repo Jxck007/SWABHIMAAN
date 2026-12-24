@@ -27,7 +27,7 @@ try{
  await shot('01-welcome');await tap('Get Started');await shot('02-language');await tap('Continue');
  assert.equal(await btn('Continue').isDisabled(),true);await page.getByRole('radio',{name:'Buyer',exact:true}).tap();
  await shot('03-trading');await tap('Continue');
- await page.getByRole('heading',{name:'Enter your mobile number',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Your mobile number',exact:true}).waitFor();
  const phone=by('phone-number');
  await phone.tap();await phone.pressSequentially('9000000005',{delay:75});
  await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="phone-number"]')].some(e=>e.value.replace(/\D/g,'')==='9000000005'),{},{timeout:6000});

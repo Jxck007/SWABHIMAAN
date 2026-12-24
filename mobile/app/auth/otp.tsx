@@ -64,7 +64,7 @@ export default function OtpRoute() {
     if (!verified || !previewAuth) return;
     // Backend sends the next step. Phone verification lets both signup and sign-in
     // browse; the registration voucher separately requires both post-login checks.
-    const timeout = setTimeout(() => { openMarketRef.current(); }, 350);
+    const timeout = setTimeout(() => { openMarketRef.current(); }, 620);
     return () => clearTimeout(timeout);
   }, [verified]);
 
@@ -159,7 +159,7 @@ export default function OtpRoute() {
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
           rejected={error === 'incorrect'} verified={verified}
           verifiedLabel={copy.verified}
-          error={error ? copy[error] : undefined} value={otp} editable={!pending && !verified}
+          error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending && !verified}
           inputMode="numeric" keyboardType="number-pad"
           {...(Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}

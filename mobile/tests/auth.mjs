@@ -10,11 +10,11 @@ const out = resolve('test-results');
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
 const c = {
-  en: { phone: 'Enter your mobile number', send: 'Send OTP', verify: 'Verify', otp: 'Verify your number', change: 'Change number',
+  en: { phone: 'Your mobile number', send: 'Send OTP', verify: 'Verify', otp: 'Verify your number', change: 'Change number',
     invalid: 'Enter a valid 10-digit Indian mobile number.', network: 'Couldn’t connect. Try again.', verified: 'Verified' },
-  ta: { phone: 'மொபைல் எண்ணை உள்ளிடுங்கள்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'மொபைல் எண்ணைச் சரிபார்க்கவும்', change: 'எண்ணை மாற்று',
-    expired: 'குறியீட்டின் காலம் முடிந்தது. கீழே புதிய குறியீட்டைக் கோருங்கள்.', resend: 'மீண்டும் அனுப்பு', verified: 'சரிபார்க்கப்பட்டது' },
-  hi: { phone: 'अपना मोबाइल नंबर डालें', send: 'कोड भेजें', verify: 'पुष्टि करें', otp: 'अपना नंबर सत्यापित करें', change: 'नंबर बदलें',
+  ta: { phone: 'உங்கள் மொபைல் எண்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'எண்ணைச் சரிபார்க்கவும்', change: 'எண்ணை மாற்று',
+    expired: 'குறியீடு காலாவதியானது. புதியதை கோருங்கள்.', resend: 'மீண்டும் அனுப்பு', verified: 'சரிபார்க்கப்பட்டது' },
+  hi: { phone: 'आपका मोबाइल नंबर', send: 'कोड भेजें', verify: 'पुष्टि करें', otp: 'नंबर की पुष्टि करें', change: 'नंबर बदलें',
     network: 'कनेक्शन नहीं हो सका। फिर कोशिश करें।', verified: 'सत्यापित' },
 };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -108,7 +108,15 @@ async function scenario(locale, viewport, run) {
       await bottom.waitFor({state:'hidden'});
       await helpers('keyboard dismissed');
     };
-    await run({ ctx,page,heading,button,phone,otp,choose,paste,waitValue,helpers,keyboard, copy:c[locale] });
+    const marketDestination = async () => {
+      // Buyer now lands on its approved Home dashboard, not the removed
+      // standalone Marketplace title. Verify route and actual localized shell.
+      await page.waitForURL(url => url.pathname === '/market');
+      await page.getByTestId('market-profile').filter({visible:true}).waitFor();
+      await page.getByText({en:'Home',ta:'முகப்பு',hi:'होम'}[locale],{exact:true}).filter({visible:true}).waitFor();
+      await page.getByText({en:'Market',ta:'சந்தை',hi:'बाज़ार'}[locale],{exact:true}).filter({visible:true}).waitFor();
+    };
+    await run({ ctx,page,heading,button,phone,otp,choose,paste,waitValue,helpers,keyboard,marketDestination, copy:c[locale] });
     assert.deepEqual(errors, []);
     console.log('PASS',locale,viewport.width+'×'+viewport.height);
   } finally {
@@ -118,7 +126,7 @@ async function scenario(locale, viewport, run) {
 }
 
 try {
- await scenario('en',{width:390,height:844},async ({page,heading,button,phone,otp,paste,waitValue,helpers,keyboard,copy})=>{
+ await scenario('en',{width:390,height:844},async ({page,heading,button,phone,otp,paste,waitValue,helpers,keyboard,marketDestination,copy})=>{
     await show();
     await button('Sign In').tap();
     await heading(copy.phone).waitFor();
@@ -162,7 +170,7 @@ try {
     assert.equal(await button(copy.verify).isDisabled(),true);
     await otp.pressSequentially('1');
     await button(copy.verify).tap();
-    await page.getByText('That code is incorrect. Enter the code again.').waitFor();
+    await page.getByText('Incorrect code. Try again.').waitFor();
     assert.equal(await page.getByTestId('otp-rejection-x').count(),0);
     await page.waitForFunction(()=>document.activeElement?.getAttribute('data-testid')==='otp-code');
     assert.equal(await otp.inputValue(),'111111');
@@ -180,10 +188,10 @@ try {
     await verifiedField.getByTestId('otp-verified-status').waitFor();
     assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),0);
     assert.equal(await verifiedField.getByTestId('otp-verified-status').textContent(), copy.verified);
-    await heading('Marketplace').waitFor();
+    await marketDestination();
     await show();
   });
- await scenario('ta',{width:320,height:568},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,copy})=>{
+ await scenario('ta',{width:320,height:568},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,marketDestination,copy})=>{
     await choose('தமிழ்');
     const guideDimensions = async () => {
       const box = await page.getByTestId('mascot-bubble').filter({visible:true}).boundingBox();
@@ -253,10 +261,10 @@ try {
     await button(copy.verify).tap();
     await page.getByTestId('otp-verified-status').filter({visible:true}).waitFor();
     assert.equal(await button('தொடரவும்').filter({visible:true}).count(),0);
-    await heading('சந்தை').waitFor();
+    await marketDestination();
     await show();
   });
- await scenario('hi',{width:360,height:800},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,copy})=>{
+ await scenario('hi',{width:360,height:800},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,marketDestination,copy})=>{
     await choose('हिन्दी');
     await page.getByTestId('onboarding-back').filter({visible:true}).tap();
     await button('Sign In').tap();
@@ -274,6 +282,6 @@ try {
     assert.equal(await otp.inputValue(),'024681');
     await button(copy.verify).tap();
     await page.getByTestId('otp-verified-status').filter({visible:true}).waitFor();
-    await heading('बाज़ार').waitFor();
+    await marketDestination();
   });
 }finally { await browser.close(); }

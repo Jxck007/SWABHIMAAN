@@ -13,10 +13,34 @@ import { CounterofferSheet } from './components/modals/CounterofferSheet';
 import { RejectBidDialog } from './components/modals/RejectBidDialog';
 import { UpdateStockSheet } from './components/modals/UpdateStockSheet';
 import { useAgriStore } from './hooks/useAgriStore';
+import { parseDashboardLocale, type DashboardLocale } from './dashboard-copy';
 import type { BidRecord, BuyerTab, ProduceListing, SellerTab } from './types';
 
 export default function App() {
   const store = useAgriStore();
+  const [locale, setLocale] = useState<DashboardLocale>(() => parseDashboardLocale(new URLSearchParams(window.location.search).get('locale')) ?? 'en');
+  useEffect(() => {
+    const onLocale = (event: MessageEvent) => {
+      const fromHost = window.parent !== window
+        ? event.source === window.parent
+        : (!event.source || event.source === window) && Boolean((window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView);
+      if (!fromHost || event.data?.type !== 'agriconnect:locale') return;
+      const next = parseDashboardLocale(event.data.locale);
+      if (next) setLocale(next);
+    };
+    window.addEventListener('message', onLocale);
+    const ready = { type: 'agriconnect:locale-ready' };
+    // Announce only after listener registration; iframe onLoad may fire before React mounts.
+    if (window.parent !== window) {
+      let hostOrigin = '*';
+      try { if (document.referrer) hostOrigin = new URL(document.referrer).origin; } catch { /* no referrer */ }
+      window.parent.postMessage(ready, hostOrigin);
+    }
+    const bridge = (window as unknown as { ReactNativeWebView?: { postMessage?: (message: string) => void } }).ReactNativeWebView;
+    bridge?.postMessage?.(JSON.stringify(ready));
+    return () => window.removeEventListener('message', onLocale);
+  }, []);
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   const [sellerTab, setSellerTab] = useState<SellerTab>('dashboard');
   const [buyerTab, setBuyerTab] = useState<BuyerTab>('marketplace');
@@ -105,6 +129,7 @@ export default function App() {
   return (
     <div className="min-h-dvh bg-background text-on-surface flex flex-col">
       <TopBar
+        locale={locale}
         farmName={store.state.profile.farmName}
         location={store.state.profile.location}
         role={store.state.role}
@@ -124,20 +149,17 @@ export default function App() {
           <>
             {sellerTab === 'dashboard' && (
               <SellerDashboard
+                locale={locale}
                 farmName={store.state.profile.farmName}
                 location={store.state.profile.location}
                 activeListingsCount={store.activeListingsCount}
                 pendingBidsCount={store.pendingIncomingCount}
-                totalSaleVolumeKg={store.totalSaleVolumeKg}
-                totalDealValue={store.totalDealValue}
                 recentOrder={recentSellerOrder}
                 recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}
-                getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => setIsAddProduceOpen(true)}
                 onOpenBids={handleOpenBids}
                 onOpenStock={() => setSellerTab('stock')}
-                onUpdateStock={(listing) => setStockSheetListing(listing)}
               />
             )}
 
@@ -259,6 +281,7 @@ export default function App() {
       </main>
 
       <BottomNav
+        locale={locale}
         role={store.state.role}
         sellerTab={sellerTab}
         buyerTab={buyerTab}
