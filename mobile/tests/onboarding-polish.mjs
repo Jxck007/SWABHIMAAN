@@ -33,6 +33,7 @@ try {
       return route.fulfill({status:404});
     });
     const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error' && !m.text().includes('WebSocket')) console.log('BROWSER',m.text().slice(0,280))});
     const test=id=>page.getByTestId(id).filter({visible:true});
     const button=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
     const radio=name=>page.getByRole('radio',{name,exact:true}).filter({visible:true});
@@ -46,16 +47,25 @@ try {
     await button('Get Started').waitFor({timeout:120000});await button('Get Started').tap();
     await quiet();
     if(!l.reduced) {
+      // Wait for the actual asynchronous Lottie player before changing language.
+      await page.locator('[data-mascot-segment]:visible').waitFor({timeout:30000});
       // Choose two different locales so the same mouth cue is restarted for each.
       for(const name of ['தமிழ்','हिन्दी',l.radio]){
         const target=radio(name);
         if(await target.getAttribute('aria-checked')==='true')continue;
-        await target.tap();
-        const host=page.locator('[data-mascot-segment="speech"]:visible');
-        await host.waitFor({timeout:5000});
-        await test('dialogue-typing').waitFor({timeout:2000});
-        const frame=()=>host.locator('svg [transform],svg path[d]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('transform')||n.getAttribute('d')).join('|'));
-        const first=await frame();await page.waitForTimeout(180);assert.notEqual(first,await frame(),'language mouth gesture moves while message reveals');
+        await page.evaluate(()=>{
+          window.__speechSamples=[];
+          const until=performance.now()+4500;
+          function sample(){
+            const host=[...document.querySelectorAll('[data-mascot-segment="speech"]')].find(n=>n.getBoundingClientRect().width>0);
+            const text=[...document.querySelectorAll('[data-testid="dialogue-typing"]')].find(n=>n.getBoundingClientRect().width>0);
+            if(host&&text&&text.textContent)window.__speechSamples.push({text:text.textContent,frame:[...host.querySelectorAll('svg [transform],svg path[d]')].map(n=>n.getAttribute('transform')||n.getAttribute('d')).join('|')});
+            if(performance.now()<until)requestAnimationFrame(sample);
+          }requestAnimationFrame(sample);
+        });
+        await target.tap();await page.waitForTimeout(1450);
+        const observed=await page.evaluate(()=>window.__speechSamples);
+        assert(observed.length>2&&new Set(observed.map(x=>x.text)).size>1&&new Set(observed.map(x=>x.frame)).size>1,'language mouth gesture visibly moves while message reveals');
         await quiet();
       }
     } else await radio(l.radio).tap();
@@ -90,7 +100,7 @@ try {
     const success=await page.evaluate(()=>window.__otpSamples.filter(x=>x.id==='otp-success'));
     if(l.reduced) assert(success.length&&success.every(x=>Math.abs(x.scale-1)<0.01&&x.opacity>0.99),'reduced motion has static success');
     else assert(success.some(x=>x.scale<0.995||x.opacity<0.98),'actual success scale/opacity motion');
-    await page.screenshot({path:resolve(out,l.locale+'-verified.png')});
+    await page.screenshot({path:resolve(out,l.locale+'-after-success.png')});
     await page.waitForURL(/\/market/,{timeout:12000});
     assert.deepEqual(errors,[]);
     console.log('PASS',l.locale,l.width,'language, keyboard x3, OTP recovery & feedback, market navigation',l.reduced?'reduced motion':'motion');

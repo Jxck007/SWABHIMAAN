@@ -14,3 +14,12 @@ The existing Harvest Ledger design in `DESIGN.md` remains authoritative: forest/
 ## Verification
 
 `mobile/tests/onboarding-polish.mjs` exercises actual app UI at 320, 390 and 412 CSS pixels; language switches, caption visibility before/after repeated simulated keyboard resize and blur, incorrect code correction, success feedback and market navigation with synthetic fixture `9000000005` / `024681`. The web test does not substitute for real Android keyboard testing.
+
+### Executed results (24 December 2026)
+
+- Mobile TypeScript and ESLint for all changed TypeScript files: passed.
+- Existing billing/trading domain: 12/12 passed; existing post-login dual verification and bid/voucher journey: passed.
+- Expo development-only web export: passed, with final locale copy and OTP animation marker confirmed in its JS. Synthetic fixture only.
+- Actual headless Chromium, offline-intercepted exact export: English 390×844 and Tamil 320×680 passed real animated SVG sampling during the grapheme reveal after language switches, nine total keyboard focus/resize/blur cycles across all three locales without any caption replay, real incorrect OTP slot movement with editable digits preserved, verified-label scale/opacity motion, and automatic marketplace navigation. Hindi 412×844 passed the same flow with reduced motion enabled and static confirmation/rejection. Zero uncaught page errors; expected development-only HMR WebSocket connection warnings.
+- Captures show shorter phone/OTP captions and readable localized statuses. At the 320px Tamil incorrect-code result, the long localized error and resend text can push Verify beneath the initial viewport; it remains accessible via scroll and was tapped in the test. The transient Tamil success label and motion were verified through DOM samples, while its subsequent screenshot captured the marketplace after automatic navigation. Do not characterize that screenshot as an OTP success screen.
+- Test viewport resizing simulates the soft keyboard; physical Android input-method behavior and production identity services are not verified by these browser checks.
