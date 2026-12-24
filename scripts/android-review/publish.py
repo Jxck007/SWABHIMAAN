@@ -11,6 +11,42 @@ from policy import REPO, api, enforce_rules, fingerprint, find_main, require_val
 def gh(*args):
     subprocess.run(["gh",*args],check=True)
 
+def verified_draft(tag, target, root, expected_title, expected_notes, read=api):
+    """Use authenticated release listing, not published-only /releases/tags lookup."""
+    tag_object=(read(f"repos/{REPO}/git/ref/tags/{tag}").get("object") or {})
+    if tag_object.get("sha") != target or tag_object.get("type") != "commit":
+        raise RuntimeError("Draft tag does not target the exact reviewed releases commit")
+    matches=[]
+    for page in range(1,101):
+        batch=read(f"repos/{REPO}/releases?per_page=100&page={page}")
+        if not isinstance(batch,list):
+            raise RuntimeError("Malformed release listing; do not publish")
+        matches.extend(r for r in batch if r.get("tag_name")==tag)
+        if len(batch)<100:
+            break
+    else:
+        raise RuntimeError("Draft lookup exceeded bounded pagination")
+    if len(matches)!=1 or type(matches[0].get("id")) is not int or matches[0]["id"]<=0:
+        raise RuntimeError("Expected one exact draft release, not a missing or ambiguous tag")
+    release_id=matches[0]["id"]
+    draft=read(f"repos/{REPO}/releases/{release_id}")
+    if (draft.get("id") != release_id or draft.get("tag_name") != tag
+            or draft.get("draft") is not True or draft.get("prerelease") is not True
+            or draft.get("name") != expected_title or (draft.get("body") or "").rstrip("\r\n") != expected_notes.rstrip("\r\n")):
+        raise RuntimeError("Draft identity, review status or notes mismatch; do not publish")
+    assets=draft.get("assets")
+    if not isinstance(assets,list) or len(assets)!=len(PUBLIC_ASSETS):
+        raise RuntimeError("Draft asset count mismatch; do not publish")
+    by_name={a["name"]:a for a in assets}
+    if set(by_name)!=set(PUBLIC_ASSETS) or any(a.get("state")!="uploaded" for a in assets):
+        raise RuntimeError("Draft asset verification failed; do not publish")
+    from evidence import hashed
+    for name in PUBLIC_ASSETS:
+        if by_name[name].get("digest") != "sha256:"+hashed(root/name) or by_name[name].get("size") != (root/name).stat().st_size:
+            raise RuntimeError("GitHub asset checksum mismatch; draft retained")
+    return release_id
+
+
 def main():
     repo, ref, source, run, fp, validation_run = (os.environ[k] for k in
         ("GITHUB_REPOSITORY","GITHUB_REF","SOURCE_SHA","RUN_ID","FP","VALIDATION_RUN"))
@@ -50,15 +86,10 @@ def main():
     gh("release","create",tag,"--repo",REPO,"--verify-tag","--draft","--prerelease",
        "--title",f"SWABHIMAAN Review {source[:12]}","--notes-file",str(notes),
        *(str(root / p) for p in PUBLIC_ASSETS))
-    draft=api(f"repos/{REPO}/releases/tags/{tag}")
-    assets={a["name"]:a for a in draft["assets"]}
-    if not draft["draft"] or set(assets) != set(PUBLIC_ASSETS) or any(a["state"]!="uploaded" for a in assets.values()):
-        raise RuntimeError("Draft asset verification failed; do not publish")
-    from evidence import hashed
-    for name in PUBLIC_ASSETS:
-        if assets[name].get("digest") != "sha256:"+hashed(root/name) or assets[name].get("size") != (root/name).stat().st_size:
-            raise RuntimeError("GitHub asset checksum mismatch; draft retained")
-    gh("release","edit",tag,"--repo",REPO,"--draft=false","--prerelease","--latest=false")
+    release_id=verified_draft(tag,target,root,f"SWABHIMAAN Review {source[:12]}",notes.read_text())
+    # A draft's tag endpoint may return 404 until publication; update the exact numeric ID.
+    gh("api","--method","PATCH",f"repos/{REPO}/releases/{release_id}",
+       "-F","draft=false","-F","prerelease=true","-f","make_latest=false")
     if not released(fp):
         raise RuntimeError("Release publish could not be verified")
 
