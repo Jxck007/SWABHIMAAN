@@ -28,9 +28,9 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Fruit');
   const [grade, setGrade] = useState('Grade A');
-  const [priceRaw, setPriceRaw] = useState('80');
+  const [priceRaw, setPriceRaw] = useState('');
   const [unit, setUnit] = useState('kg');
-  const [stockQty, setStockQty] = useState<number>(500);
+  const [stockQty, setStockQty] = useState<number>(0);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [showPresetPicker, setShowPresetPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
     e.target.value = '';
   };
 
-  const stockStep = unit === 'box' ? 5 : 50;
+  const stockStep = 1;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +73,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       setError('Enter a valid price per unit.');
       return;
     }
-    if (stockQty < stockStep) {
+    if (!Number.isSafeInteger(stockQty) || stockQty < stockStep) {
       setError(`Stock must be at least ${stockStep} ${unit}.`);
       return;
     }
@@ -88,13 +88,13 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       grade,
       pricePerUnit: parsedPrice,
       unit,
-      availableStockKg: Math.max(stockStep, Math.round(stockQty / stockStep) * stockStep),
+      availableStockKg: stockQty,
       imageUrl: photos[0],
       imageUrls: photos,
     });
     setName('');
-    setPriceRaw('80');
-    setStockQty(500);
+    setPriceRaw('');
+    setStockQty(0);
     setSelectedImages([]);
     setError(null);
     setShowPresetPicker(false);
@@ -397,9 +397,10 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
               <input
                 id="available-stock"
                 type="number"
-                readOnly
-                value={stockQty}
-                className="flex-1 h-12 rounded-xl bg-surface-container-low/60 border border-outline-variant px-3.5 text-[18px] font-bold text-on-surface tabular-nums text-center cursor-default"
+                inputMode="numeric" min={1} step={1}
+                onChange={(e) => setStockQty(e.target.value === "" ? 0 : Number(e.target.value))}
+                value={stockQty || ""}
+                className="flex-1 h-12 rounded-xl bg-surface-container-low/60 border border-outline-variant px-3.5 text-[18px] font-bold text-on-surface tabular-nums text-center"
               />
               <button
                 type="button"

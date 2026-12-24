@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Banknote,
-  BarChart3,
   CheckCircle2,
   Gavel,
   MapPin,
@@ -10,7 +9,6 @@ import {
   Phone,
   Plus,
   Scale,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import { formatINR, formatNumberIN, getTelUrl, getWhatsAppUrl } from '../data/seedData';
@@ -34,25 +32,11 @@ interface SellerDashboardProps {
   onUpdateStock: (listing: ProduceListing) => void;
 }
 
-const WEEKLY_SERIES = [
-  { day: 'Mon', revenue: 64000, bids: 2, kg: 950 },
-  { day: 'Tue', revenue: 118000, bids: 4, kg: 1600 },
-  { day: 'Wed', revenue: 88000, bids: 3, kg: 1200 },
-  { day: 'Thu', revenue: 152000, bids: 5, kg: 2100 },
-  { day: 'Fri', revenue: 134000, bids: 4, kg: 1850 },
-  { day: 'Sat', revenue: 195000, bids: 6, kg: 2650 },
-  { day: 'Sun', revenue: 94000, bids: 3, kg: 1350 },
-];
-
-type ChartMetric = 'revenue' | 'bids';
-type MixKey = 'available' | 'reserved' | 'sold';
-
 export function SellerDashboard({
   farmName,
   location,
   activeListingsCount,
   pendingBidsCount,
-  totalSaleVolumeKg,
   totalDealValue,
   recentOrder,
   recentOrders,
@@ -67,105 +51,22 @@ export function SellerDashboard({
       ? [recentOrder]
       : []
   ).slice(0, 4);
-  const [chartMetric, setChartMetric] = useState<ChartMetric>('revenue');
-  const [activeDayIdx, setActiveDayIdx] = useState<number>(5);
-  const [activeMix, setActiveMix] = useState<MixKey | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<OrderRecord | null>(null);
-
-  const totalAvailableKg = ownListings.reduce((sum, l) => sum + l.availableStockKg, 0);
-  const totalReservedKg = ownListings.reduce((sum, l) => sum + l.reservedStockKg, 0);
-  const totalMixKg = Math.max(1, totalAvailableKg + totalReservedKg + totalSaleVolumeKg);
-  const availPct = Math.round((totalAvailableKg / totalMixKg) * 100);
-  const reservedPct = Math.round((totalReservedKg / totalMixKg) * 100);
-  const soldPct = Math.max(0, 100 - availPct - reservedPct);
-
-  const liveSeries = WEEKLY_SERIES.map((pt, idx) =>
-    idx === WEEKLY_SERIES.length - 1
-      ? {
-          ...pt,
-          day: 'Today',
-          bids: Math.max(pt.bids, pendingBidsCount + (recentOrders?.length ?? 0)),
-          revenue: Math.max(pt.revenue, recentOrder?.totalValue ?? pt.revenue),
-          kg: Math.max(pt.kg, recentOrder?.confirmedQtyKg ?? pt.kg),
-        }
-      : pt
-  );
-
-  const activeDay = liveSeries[activeDayIdx] ?? liveSeries[5];
-  const maxMetric =
-    chartMetric === 'revenue'
-      ? Math.max(...liveSeries.map((d) => d.revenue))
-      : Math.max(...liveSeries.map((d) => d.bids));
-
-  const svgW = 360;
-  const svgH = 132;
-  const padX = 20;
-  const padTop = 14;
-  const padBot = 16;
-  const plotW = svgW - padX * 2;
-  const plotH = svgH - padTop - padBot;
-
-  const points = liveSeries.map((d, i) => {
-    const val = chartMetric === 'revenue' ? d.revenue : d.bids;
-    const x = padX + (i / (liveSeries.length - 1)) * plotW;
-    const y = padTop + plotH - (val / Math.max(1, maxMetric)) * plotH;
-    return { x, y, ...d };
+  const orders = recentOrders ?? (recentOrder ? [recentOrder] : []);
+  const quantities = (unit: string) => ({
+    ready: ownListings.filter(l => l.unit === unit).reduce((sum,l) => sum+l.availableStockKg,0),
+    reserved: ownListings.filter(l => l.unit === unit).reduce((sum,l) => sum+l.reservedStockKg,0),
+    sold: orders.filter(o => o.unit === unit).reduce((sum,o) => sum+o.confirmedQtyKg,0),
   });
-
-  const linePath = points
-    .map((p, i) => {
-      if (i === 0) return `M ${p.x} ${p.y}`;
-      const prev = points[i - 1];
-      const cx = (prev.x + p.x) / 2;
-      return `C ${cx} ${prev.y}, ${cx} ${p.y}, ${p.x} ${p.y}`;
-    })
-    .join(' ');
-  const areaPath = `${linePath} L ${points[points.length - 1].x} ${padTop + plotH} L ${points[0].x} ${padTop + plotH} Z`;
-
-  const mixSegments: Array<{
-    key: MixKey;
-    label: string;
-    pct: number;
-    kg: number;
-    color: string;
-    dotClass: string;
-  }> = [
-    {
-      key: 'available',
-      label: 'Available',
-      pct: availPct,
-      kg: totalAvailableKg,
-      color: '#059669',
-      dotClass: 'bg-emerald-600',
-    },
-    {
-      key: 'reserved',
-      label: 'In Bids',
-      pct: reservedPct,
-      kg: totalReservedKg,
-      color: '#f59e0b',
-      dotClass: 'bg-amber-400',
-    },
-    {
-      key: 'sold',
-      label: 'Sold',
-      pct: soldPct,
-      kg: totalSaleVolumeKg,
-      color: '#0284c7',
-      dotClass: 'bg-sky-500',
-    },
-  ];
-  const selectedMix = mixSegments.find((m) => m.key === activeMix) ?? null;
-  const donutR = 46;
-  const donutC = 2 * Math.PI * donutR;
-  let runningOffset = 0;
+  const kg = quantities('kg'), boxes = quantities('box');
+  const formatQty = (kg: number, boxes: number) => `${formatNumberIN(kg)} kg${boxes ? ' · ' + formatNumberIN(boxes) + ' boxes' : ''}`;
 
   const kpis = [
     {
       label: 'Active Inventory',
       value: String(activeListingsCount),
       unit: 'lots',
-      sub: `${formatNumberIN(totalAvailableKg)} kg ready`,
+      sub: formatQty(kg.ready, boxes.ready) + " ready",
       icon: Package,
       iconBg: 'bg-emerald-100 text-emerald-700',
       borderTint: 'border-emerald-200/80',
@@ -185,9 +86,9 @@ export function SellerDashboard({
     },
     {
       label: 'Sale Volume',
-      value: formatNumberIN(totalSaleVolumeKg),
-      unit: 'kg',
-      sub: 'Dispatched & confirmed',
+      value: formatQty(kg.sold, boxes.sold),
+      unit: '',
+      sub: 'Confirmed deals',
       icon: Scale,
       iconBg: 'bg-sky-100 text-sky-700',
       borderTint: 'border-sky-200/80',
@@ -198,7 +99,7 @@ export function SellerDashboard({
       label: 'Deal Value',
       value: formatINR(totalDealValue),
       unit: '',
-      sub: '+12% vs last week',
+      sub: 'Recorded deals',
       icon: Banknote,
       iconBg: 'bg-teal-100 text-teal-800',
       borderTint: 'border-teal-200/80',
@@ -300,288 +201,10 @@ export function SellerDashboard({
         </button>
       </section>
 
-      {/* Visual Analytics Row: Interactive Area Chart + Interactive Donut Breakdown */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 tactile-card space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <BarChart3 className="w-4 h-4" />
-              </span>
-              <div>
-                <h2 className="font-display text-[15px] font-bold text-on-surface leading-tight">
-                  Weekly Bid & Deal Activity
-                </h2>
-                <p className="text-[11px] text-on-surface-variant">
-                  Tap or hover any day for details
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-surface-container-low p-1 rounded-lg border border-surface-container-high">
-              <button
-                type="button"
-                onClick={() => setChartMetric('revenue')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                  chartMetric === 'revenue'
-                    ? 'bg-primary-container text-on-primary shadow-xs'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                Deal ₹
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartMetric('bids')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                  chartMetric === 'bids'
-                    ? 'bg-primary-container text-on-primary shadow-xs'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                Bids
-              </button>
-            </div>
-          </div>
-
-          {/* Active Day Summary Pill */}
-          <div className="flex items-center justify-between gap-2 bg-surface-container-low/75 border border-surface-container-high rounded-lg px-3 py-2 text-[12px]">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-primary">{activeDay.day}</span>
-              <span className="text-on-surface-variant">·</span>
-              <span className="font-semibold text-on-surface tabular-nums">
-                {activeDay.bids} {activeDay.bids === 1 ? 'bid' : 'bids'}
-              </span>
-              <span className="text-on-surface-variant">·</span>
-              <span className="font-semibold text-on-surface tabular-nums">
-                {formatNumberIN(activeDay.kg)} kg
-              </span>
-            </div>
-            <span className="font-display font-bold text-primary tabular-nums">
-              {formatINR(activeDay.revenue)}
-            </span>
-          </div>
-
-          {/* Interactive SVG Area/Line Chart */}
-          <div className="w-full">
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-36 overflow-visible">
-              <defs>
-                <linearGradient id="weeklyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.32" />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-
-              {[0.25, 0.5, 0.75, 1].map((ratio) => {
-                const y = padTop + plotH * (1 - ratio);
-                return (
-                  <line
-                    key={ratio}
-                    x1={padX}
-                    x2={svgW - padX}
-                    y1={y}
-                    y2={y}
-                    stroke="#dcece2"
-                    strokeDasharray="3 3"
-                    strokeWidth="1"
-                  />
-                );
-              })}
-
-              <path d={areaPath} fill="url(#weeklyAreaGrad)" />
-              <path
-                d={linePath}
-                fill="none"
-                stroke="#087653"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-
-              {points.map((pt, i) => {
-                const isSelected = i === activeDayIdx;
-                return (
-                  <g
-                    key={pt.day}
-                    className="cursor-pointer"
-                    onMouseEnter={() => setActiveDayIdx(i)}
-                    onClick={() => setActiveDayIdx(i)}
-                  >
-                    {isSelected && (
-                      <>
-                        <line
-                          x1={pt.x}
-                          x2={pt.x}
-                          y1={padTop}
-                          y2={padTop + plotH}
-                          stroke="#087653"
-                          strokeOpacity="0.3"
-                          strokeDasharray="2 2"
-                          strokeWidth="1.5"
-                        />
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={10}
-                          fill="#087653"
-                          fillOpacity="0.16"
-                        />
-                      </>
-                    )}
-                    <rect
-                      x={pt.x - 18}
-                      y={0}
-                      width={36}
-                      height={svgH}
-                      fill="transparent"
-                    />
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={isSelected ? 6 : 3.5}
-                      fill={isSelected ? '#087653' : '#ffffff'}
-                      stroke="#087653"
-                      strokeWidth={isSelected ? 2.5 : 2}
-                      className="transition-all duration-150"
-                    />
-                    {isSelected && (
-                      <g className="pointer-events-none">
-                        <rect
-                          x={Math.min(Math.max(pt.x - 34, 4), svgW - 72)}
-                          y={Math.max(2, pt.y - 28)}
-                          width={68}
-                          height={18}
-                          rx={6}
-                          fill="#005b3f"
-                        />
-                        <text
-                          x={Math.min(Math.max(pt.x, 38), svgW - 38)}
-                          y={Math.max(14, pt.y - 16)}
-                          textAnchor="middle"
-                          fontSize="9.5"
-                          fontWeight="700"
-                          fill="#ffffff"
-                        >
-                          {chartMetric === 'revenue'
-                            ? `₹${Math.round(pt.revenue / 1000)}k`
-                            : `${pt.bids} bids`}
-                        </text>
-                      </g>
-                    )}
-                    <text
-                      x={pt.x}
-                      y={svgH - 1}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight={isSelected ? '700' : '500'}
-                      fill={isSelected ? '#087653' : '#526158'}
-                    >
-                      {pt.day}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 tactile-card flex flex-col justify-between gap-3">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="font-display text-[15px] font-bold text-on-surface">
-                Stock & Deal Breakdown
-              </h2>
-              <p className="text-[11px] text-on-surface-variant mt-0.5">
-                Tap or hover a slice to inspect
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-              <TrendingUp className="w-3 h-3" />
-              Live
-            </span>
-          </div>
-
-          {/* Interactive SVG Donut Chart */}
-          <div className="flex items-center justify-center py-1">
-            <div className="relative w-32 h-32">
-              <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r={donutR}
-                  fill="none"
-                  stroke="#e7f7ed"
-                  strokeWidth="14"
-                />
-                {mixSegments.map((seg) => {
-                  const dashLen = (seg.pct / 100) * donutC;
-                  const dashOffset = -runningOffset;
-                  runningOffset += dashLen;
-                  const isActive = activeMix === seg.key;
-                  const dimmed = activeMix !== null && !isActive;
-                  return (
-                    <circle
-                      key={seg.key}
-                      cx="60"
-                      cy="60"
-                      r={donutR}
-                      fill="none"
-                      stroke={seg.color}
-                      strokeWidth={isActive ? 20 : 14}
-                      strokeDasharray={`${dashLen} ${donutC}`}
-                      strokeDashoffset={dashOffset}
-                      strokeOpacity={dimmed ? 0.35 : 1}
-                      className="cursor-pointer transition-all duration-150"
-                      onMouseEnter={() => setActiveMix(seg.key)}
-                      onMouseLeave={() => setActiveMix(null)}
-                      onClick={() =>
-                        setActiveMix((prev) => (prev === seg.key ? null : seg.key))
-                      }
-                    />
-                  );
-                })}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                <span className="text-[10px] font-semibold text-on-surface-variant">
-                  {selectedMix ? selectedMix.label : 'Total'}
-                </span>
-                <span className="font-display text-[17px] font-bold text-on-surface tabular-nums leading-tight">
-                  {selectedMix ? `${selectedMix.pct}%` : formatNumberIN(totalMixKg)}
-                </span>
-                <span className="text-[10px] text-on-surface-variant tabular-nums">
-                  {selectedMix ? `${formatNumberIN(selectedMix.kg)} kg` : 'kg tracked'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-[11px]">
-            {mixSegments.map((seg) => {
-              const isActive = activeMix === seg.key;
-              return (
-                <button
-                  key={seg.key}
-                  type="button"
-                  onMouseEnter={() => setActiveMix(seg.key)}
-                  onMouseLeave={() => setActiveMix(null)}
-                  onClick={() =>
-                    setActiveMix((prev) => (prev === seg.key ? null : seg.key))
-                  }
-                  className={`text-left rounded-lg p-2 border transition-all duration-150 cursor-pointer ${
-                    isActive
-                      ? 'bg-surface-container-low border-primary -translate-y-0.5 shadow-xs'
-                      : 'bg-surface-container-low/70 border-transparent hover:border-surface-container-high hover:-translate-y-0.5'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 font-semibold text-on-surface">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${seg.dotClass}`} />
-                    <span>{seg.label}</span>
-                  </div>
-                  <p className="font-bold text-on-surface mt-0.5 tabular-nums">{seg.pct}%</p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      <section className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 space-y-2">
+        <h2 className="font-display text-[15px] font-bold text-on-surface">Stock in active bids</h2>
+        <p className="text-lg font-semibold text-on-surface">{formatQty(kg.reserved, boxes.reserved)}</p>
+        <button type="button" onClick={() => onOpenBids()} className="min-h-11 text-primary font-semibold text-sm">View open bids</button>
       </section>
 
       {/* Recent Deals (2x2 Card Grid with Produce Image) */}

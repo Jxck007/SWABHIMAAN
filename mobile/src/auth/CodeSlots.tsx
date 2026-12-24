@@ -1,16 +1,12 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
-import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { colors, radius, space, type } from '../ui/tokens';
-import { useReducedMotion } from '../ui/useReducedMotion';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { editOtp, OTP_LENGTH } from './format';
 
-export const OTP_SYMBOL_MS = 1500;
 
 const danger = '#9D2F26';
 const dangerSoft = '#FBEDE9';
-const settle = Easing.out(Easing.cubic);
 const indices = Array.from({ length: OTP_LENGTH }, (_, index) => index);
 
 type Props = TextInputProps & {
@@ -18,10 +14,8 @@ type Props = TextInputProps & {
   locale: Locale;
   focused: boolean;
   rejected?: boolean;
-  rejectionFeedback?: 'symbol' | 'message' | null;
   verified?: boolean;
   verifiedLabel: string;
-  retryLabel: string;
   error?: string;
   fieldId: string;
   value: string;
@@ -29,11 +23,9 @@ type Props = TextInputProps & {
 
 /** The slots are decorative. One actual text field handles selection, paste and autofill. */
 export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
-  { label, locale, focused, rejected = false, rejectionFeedback = null, verified = false, verifiedLabel, retryLabel, error, fieldId, value, ...props }, ref,
+  { label, locale, focused, rejected = false, verified = false, verifiedLabel, error, fieldId, value, ...props }, ref,
 ) {
   const fonts = languageFonts(locale);
-  const reduced = useReducedMotion();
-  const before = useRef(value);
   const width = useRef(0);
   const node = useRef<TextInput>(null);
   const latestValue = useRef(value);
@@ -84,63 +76,21 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
       input?.setSelectionRange(selection.start, selection.end);
     } else setTapSelection(selection);
   }, [value]);
-  const cascade = value.split('').filter((digit, index) => digit !== before.current[index]).length > 1;
-  useEffect(() => { before.current = value; }, [value]);
   const active = Math.min(cursor ?? value.length, value.length, OTP_LENGTH - 1);
-  const outcome = useSharedValue(0);
-  const shake = useSharedValue(0);
-  const [finishedTick, setFinishedTick] = useState(false);
-  useEffect(() => {
-    if (!verified) { setFinishedTick(false); return; }
-    const timer = setTimeout(() => setFinishedTick(true), OTP_SYMBOL_MS);
-    return () => clearTimeout(timer);
-  }, [verified]);
-  useEffect(() => {
-    shake.value = rejectionFeedback === 'symbol' && !reduced ? withSequence(
-      withTiming(-4, { duration: 55 }), withTiming(4, { duration: 70 }),
-      withTiming(-3, { duration: 70 }), withTiming(2, { duration: 60 }),
-      withTiming(0, { duration: 55 }),
-    ) : 0;
-  }, [reduced, rejectionFeedback, shake]);
-  const feedbackMotion = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
-  const showOutcome = verified || rejectionFeedback !== null;
-  // Keep styling consistent through the rejected wash's exit.
-  const failure = rejectionFeedback !== null || rejected;
-  const showSymbol = verified ? !finishedTick : rejectionFeedback === 'symbol';
-  useEffect(() => {
-    outcome.value = reduced ? Number(showOutcome) : withTiming(Number(showOutcome), {
-      duration: showOutcome ? 230 : 165, easing: settle,
-    });
-  }, [outcome, reduced, showOutcome]);
-  const wash = useAnimatedStyle(() => ({ opacity: outcome.value }));
-  const glyph = useAnimatedStyle(() => ({
-    opacity: outcome.value,
-    transform: [{ scale: 0.88 + outcome.value * 0.12 }],
-  }));
   return (
     <View style={styles.group}>
       <Text nativeID={fieldId + '-label'} style={[styles.label, { fontFamily: fonts.strong }]}>{label}</Text>
-      <Animated.View style={[styles.field, feedbackMotion]} onLayout={event => { width.current = event.nativeEvent.layout.width; }}>
+      <View style={styles.field} onLayout={event => { width.current = event.nativeEvent.layout.width; }}>
         {!verified && <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={styles.row}>
           {indices.map(index => (
-            <CodeSlot key={index} digit={value[index]?.trim() || undefined} index={index} cascade={cascade}
-              rejected={rejected} active={focused && active === index && !showOutcome}
-              reduced={reduced} />
+            <CodeSlot key={index} digit={value[index]?.trim() || undefined}
+              rejected={rejected} active={focused && active === index} />
           ))}
         </View>}
-        {(showOutcome || rejected) && <Animated.View pointerEvents="none"
-          testID={verified ? 'otp-success' : rejectionFeedback ? 'otp-rejection' : undefined}
-          style={[styles.outcome, verified && styles.verifiedOutcome, failure && styles.outcomeFailure, wash]}>
-          {showSymbol ? <Animated.Text testID={verified ? 'otp-success-tick' : 'otp-rejection-x'}
-            aria-hidden importantForAccessibility="no" allowFontScaling={false}
-            style={[styles.glyph, failure && styles.glyphFailure, glyph]}>
-            {failure ? '×' : '✓'}
-          </Animated.Text> : null}
-          {rejectionFeedback === 'message' && <Text testID="otp-retry-warning" accessibilityLiveRegion="polite"
-            style={[styles.status, styles.warning, { fontFamily: fonts.strong }]}>{retryLabel}</Text>}
-          {verified && finishedTick && <Text testID="otp-verified-status" accessibilityLiveRegion="polite"
-            style={[styles.status, { fontFamily: fonts.strong }]}>{verifiedLabel}</Text>}
-        </Animated.View>}
+        {verified && <View testID="otp-success" style={styles.verifiedOutcome}>
+          <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
+            style={[styles.status, { fontFamily: fonts.strong }]}>{verifiedLabel}</Text>
+        </View>}
         {!verified && <TextInput
           ref={element => { node.current = element; if (typeof ref === 'function') ref(element); else if (ref) ref.current = element; }} {...props} value={value} testID={fieldId} accessibilityLabel={label}
           accessibilityLanguage={locale} accessibilityState={{ disabled: props.editable === false }}
@@ -172,63 +122,18 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
           style={styles.input} caretHidden autoCapitalize="none" autoCorrect={false}
           selectTextOnFocus={false} contextMenuHidden={false} underlineColorAndroid="transparent"
         />}
-      </Animated.View>
+      </View>
       {!!error && <Text nativeID={fieldId + '-error'} accessibilityRole="alert" accessibilityLiveRegion="polite"
         style={[styles.error, { fontFamily: fonts.regular }]}>{error}</Text>}
     </View>
   );
 });
 
-function CodeSlot({ digit, index, cascade, rejected, active, reduced }: {
-  digit?: string; index: number; cascade: boolean; rejected: boolean; active: boolean; reduced: boolean;
-}) {
-  const [retained, setRetained] = useState(digit);
-  const movement = useSharedValue(digit ? 1 : 0);
-  const lastMotion = useRef<{ digit?: string; rejected: boolean; reduced: boolean } | null>(null);
-  const focus = useSharedValue(0);
-  const invalid = useSharedValue(0);
-  useEffect(() => {
-    const last = lastMotion.current;
-    if (last?.digit === digit && last?.rejected === rejected && last?.reduced === reduced) return;
-    lastMotion.current = { digit, rejected, reduced };
-    if (digit !== undefined) setRetained(digit);
-    if (reduced) { movement.value = digit === undefined ? 0 : 1; return; }
-    if (digit !== undefined) {
-      movement.value = 0;
-      const land = withSequence(
-        withTiming(1.09, { duration: 180, easing: settle }),
-        withTiming(1, { duration: 75, easing: settle }),
-      );
-      movement.value = cascade ? withDelay(index * 20, land) : land;
-    } else {
-      const drain = withTiming(0, { duration: 150, easing: settle });
-      movement.value = rejected ? withDelay((OTP_LENGTH - 1 - index) * 20, drain) : drain;
-    }
-  }, [cascade, digit, index, movement, reduced, rejected]);
-  useEffect(() => {
-    focus.value = reduced ? Number(active) : withTiming(Number(active), { duration: 130, easing: settle });
-    invalid.value = reduced ? Number(rejected) : withTiming(Number(rejected), { duration: 155, easing: settle });
-  }, [active, focus, invalid, reduced, rejected]);
-  const frame = useAnimatedStyle(() => ({
-    borderColor: rejected
-      ? interpolateColor(invalid.value, [0, 1], [colors.controlBorder, danger])
-      : interpolateColor(focus.value, [0, 1], [colors.controlBorder, '#005b3f']),
-    backgroundColor: rejected
-      ? interpolateColor(invalid.value, [0, 1], [colors.surface, dangerSoft])
-      : interpolateColor(focus.value, [0, 1], [colors.surface, '#e7f7ed']),
-  }));
-  const ink = useAnimatedStyle(() => ({
-    opacity: Math.min(1, movement.value),
-    transform: [{ translateY: (1 - movement.value) * (rejected ? -7 : 7) }],
-  }));
-  return (
-    <Animated.View testID="otp-slot" style={[styles.slot, frame, active && styles.active]}>
-      {active && digit === undefined && <View style={[styles.caret, rejected && styles.caretFailure]} />}
-      <Animated.Text maxFontSizeMultiplier={1.65} style={[styles.digit, ink]}>
-        {digit ?? (!reduced ? retained : undefined)}
-      </Animated.Text>
-    </Animated.View>
-  );
+function CodeSlot({ digit, rejected, active }: { digit?: string; rejected: boolean; active: boolean }) {
+  return <View testID="otp-slot" style={[styles.slot, active && styles.active, rejected && styles.invalid]}>
+    {active && !digit && <View style={[styles.caret, rejected && styles.caretFailure]} />}
+    <Text maxFontSizeMultiplier={1.65} style={styles.digit}>{digit}</Text>
+  </View>;
 }
 
 const styles = StyleSheet.create({
@@ -236,22 +141,18 @@ const styles = StyleSheet.create({
   label: { ...type.button, color: '#111e18' },
   field: { position: 'relative', width: '100%', maxWidth: 380 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, width: '100%' },
-  slot: { flex: 1, minWidth: 0, minHeight: 56, borderRadius: radius.control, borderWidth: 1,
+  slot: { flex: 1, minWidth: 0, minHeight: 56, borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
-  active: { borderWidth: 2 },
+  active: { borderWidth: 2, borderColor: colors.primary },
+  invalid: { borderColor: danger, backgroundColor: dangerSoft },
   digit: { ...type.button, color: '#111e18', fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
   caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: '#005b3f' },
   input: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%', color: 'transparent', backgroundColor: 'transparent',
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', borderWidth: 0, padding: 0, margin: 0, fontSize: 19 },
   caretFailure: { backgroundColor: danger },
-  outcome: { ...StyleSheet.absoluteFillObject, zIndex: 1, borderRadius: radius.control,
-    borderColor: '#005b3f', backgroundColor: '#e7f7ed', borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center', flexDirection: 'row', columnGap: space.sm, paddingHorizontal: space.sm },
-  verifiedOutcome: { position: 'relative', minHeight: 56, paddingVertical: space.sm },
-  status: { ...type.button, color: '#005b3f', flexShrink: 1, textAlign: 'center' },
-  warning: { color: danger },
-  outcomeFailure: { borderColor: danger, backgroundColor: dangerSoft },
-  glyph: { color: '#005b3f', fontSize: 28, lineHeight: 34, fontWeight: '700' },
-  glyphFailure: { color: danger, fontSize: 34, lineHeight: 38 },
+  verifiedOutcome: { minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.sm,
+    borderRadius: radius.control, borderWidth: 1, borderColor: '#dcece2', backgroundColor: '#e7f7ed',
+    alignItems: 'center', justifyContent: 'center' },
+  status: { ...type.button, color: '#005b3f', textAlign: 'center' },
   error: { ...type.caption, color: danger },
 });
