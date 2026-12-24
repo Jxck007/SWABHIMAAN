@@ -141,6 +141,7 @@ jobs:
           DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/dashboard-bento.mjs
           node tests/profile-voucher-flip-focused.mjs
           REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/integrated-client-journey.mjs
+          REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/bid-withdrawal.mjs
           node tests/grower-locales.mjs
           DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/localization-host.mjs
           PHOTO_USE_SHARED_FIXTURE=1 PHOTO_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/produce-photo-journey.mjs

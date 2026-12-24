@@ -484,40 +484,29 @@ export function WithdrawBidDialog({
   const {locale} = useOnboardingPreferences();
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [reason, setReason] = useState('');
-  useEffect(() => {
-    if (bid) setReason('');
-  }, [bid]);
-
+  useEffect(() => { setReason(''); }, [bid]);
   if (!bid) return null;
-
+  const valid = reason.trim().length > 0;
+  const label = t('Reason (required)', 'காரணம் (கட்டாயம்)', 'कारण (ज़रूरी)');
   return (
     <Modal visible={Boolean(bid)} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
-      <KeyboardAvoidingView
-        style={styles.dialogBackdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.dialogCard}>
-          <Text style={styles.dialogTitle}>{t("Withdraw Bid?", "ஏலத்தைத் திரும்பப் பெறவா?", "बोली वापस लें?")}</Text>
-          <View style={styles.summaryPill}>
-            <Text style={styles.summaryPillText}>
-              {bid.title} · {formatWeight(bid.quantityKg, bid.unit ?? 'kg')} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}
-            </Text>
-          </View>
-          <TextInput
-            style={styles.input}
-            placeholder={t("Reason (optional)", "காரணம் (விருப்பம்)", "कारण (वैकल्पिक)")}
-            placeholderTextColor={harvestTheme.muted}
-            value={reason}
-            onChangeText={setReason}
-          />
-          <View style={styles.sheetFooterRow}>
-            <Pressable style={[styles.secondaryBtn, styles.flex1]} onPress={onCancel}>
-              <Text style={styles.secondaryBtnText}>{t("Cancel", "ரத்து", "रद्द करें")}</Text>
-            </Pressable>
-            <Pressable style={[styles.dangerBtn, styles.flex1]} onPress={() => onConfirm(bid, reason)}>
-              <Text style={styles.primaryBtnText}>{t("Confirm Withdraw", "திரும்பப் பெறு", "वापसी की पुष्टि करें")}</Text>
-            </Pressable>
-          </View>
+      <KeyboardAvoidingView style={styles.dialogBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityRole="button" accessibilityLabel={t('Cancel', 'ரத்து', 'रद्द करें')} />
+        <View style={styles.dialogCard} accessibilityViewIsModal>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.withdrawContent}>
+            <Text style={styles.dialogTitle}>{t('Withdraw bid?', 'ஏலத்தைத் திரும்பப் பெறவா?', 'बोली वापस लें?')}</Text>
+            <Text style={styles.withdrawSummary}>{bid.title} · {formatWeight(bid.quantityKg, bid.unit ?? 'kg')} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}</Text>
+            <Text style={styles.label}>{label}</Text>
+            <TextInput testID="withdraw-reason" accessibilityLabel={label} style={[styles.input, styles.withdrawInput]} placeholder={t('Why are you withdrawing?', 'ஏன் திரும்பப் பெறுகிறீர்கள்?', 'आप बोली क्यों वापस ले रहे हैं?')} placeholderTextColor={harvestTheme.muted} value={reason} onChangeText={setReason} multiline maxLength={240} />
+            <View style={styles.withdrawActions}>
+              <Pressable testID="withdraw-cancel" accessibilityRole="button" style={styles.withdrawCancel} onPress={onCancel}>
+                <Text style={styles.secondaryBtnText}>{t('Cancel', 'ரத்து', 'रद्द करें')}</Text>
+              </Pressable>
+              <Pressable testID="withdraw-confirm" accessibilityRole="button" accessibilityState={{ disabled: !valid }} disabled={!valid} style={[styles.dangerBtn, styles.withdrawConfirm, !valid && styles.btnDisabled]} onPress={() => { if (valid) onConfirm(bid, reason.trim()); }}>
+                <Text style={styles.primaryBtnText}>{t('Withdraw', 'திரும்பப் பெறு', 'वापस लें')}</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -766,6 +755,7 @@ const styles = StyleSheet.create({
   dialogCard: {
     width: '100%',
     maxWidth: 360,
+    maxHeight: '90%',
     backgroundColor: harvestTheme.surface,
     borderRadius: 16,
     borderWidth: 1,
@@ -773,6 +763,12 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 14,
   },
+  withdrawContent: { gap: 12 },
+  withdrawSummary: { color: harvestTheme.muted, fontSize: 14, lineHeight: 20 },
+  withdrawInput: { minHeight: 76, textAlignVertical: 'top', paddingTop: 10 },
+  withdrawActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 },
+  withdrawCancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  withdrawConfirm: { minHeight: 44, height: 44, paddingHorizontal: 14 },
   dialogTitle: {
     fontFamily: 'Manrope700',
     fontSize: 18,
