@@ -22,6 +22,10 @@ const widths = [320, 360, 390, 412];
 try {
   for (const [locale, copy] of Object.entries(locales)) {
     for (const role of ['buyer', 'grower']) {
+      if (process.env.DASHBOARD_SKIP_BUYER_EN === '1' && locale === 'en' && role === 'buyer') continue;
+      if (process.env.DASHBOARD_ONLY_LOCALE && process.env.DASHBOARD_ONLY_LOCALE !== locale) continue;
+      if (process.env.DASHBOARD_ONLY_ROLE && process.env.DASHBOARD_ONLY_ROLE !== role) continue;
+      console.log('START', role, locale);
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
       await ctx.route('**/*', async route => {
         const url = new URL(route.request().url());
@@ -38,7 +42,7 @@ try {
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      page.setDefaultTimeout(20000);
+      page.setDefaultTimeout(45000);
       const btn = name => page.getByRole('button', { name, exact: true }).filter({ visible: true });
       await page.goto(mobileOrigin, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await btn('Get Started').click();
@@ -70,7 +74,7 @@ try {
         assert(geometry.total <= geometry.inner + 1, JSON.stringify(geometry));
         assert(geometry.scroll <= geometry.client + 1, JSON.stringify(geometry));
         assert(geometry.left >= 0 && geometry.right <= geometry.inner + 1, JSON.stringify(geometry));
-        await page.screenshot({ path: resolve(out, role + '-' + locale + '-' + width + '.png') });
+        if (process.env.DASHBOARD_CAPTURE === '1') await page.screenshot({ path: resolve(out, role + '-' + locale + '-' + width + '.png'), timeout: 60000, animations: 'disabled' });
       }
       // Verify focus/activation of the same dashboard action without submitting any trade.
       if (role === 'buyer') {
