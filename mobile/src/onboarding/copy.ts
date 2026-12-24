@@ -10,7 +10,7 @@ export type TradingRole = typeof roles[number];
 export const onboardingCopy = {
   en: {
     language: 'Choose your language', languageGuide: 'Choose the language you’re comfortable with.',
-    trading: 'Trading preference', tradingGuide: 'How would you like to trade?',
+    trading: 'Trading preference', tradingGuide: 'Buy, sell, or both?',
     continue: 'Continue', backWelcome: 'Back to Welcome', backLanguage: 'Back to Language',
     backTrading: 'Back to Trading preference',
     roleLabels: { buyer: 'Buyer', grower: 'Grower', both: 'Both' },
@@ -19,7 +19,7 @@ export const onboardingCopy = {
   },
   ta: {
     language: 'மொழித் தேர்வு', languageGuide: 'உங்களுக்கு வசதியான மொழியைத் தேர்வு செய்யுங்கள்.',
-    trading: 'வர்த்தக விருப்பம்', tradingGuide: 'நீங்கள் எப்படி வர்த்தகம் செய்ய விரும்புகிறீர்கள்?',
+    trading: 'வர்த்தக விருப்பம்', tradingGuide: 'வாங்கவா, விற்கவா, இரண்டுமா?',
     continue: 'தொடரவும்', backWelcome: 'வரவேற்புத் திரைக்குத் திரும்பு', backLanguage: 'மொழித் தேர்வுக்குத் திரும்பு',
     backTrading: 'வர்த்தக விருப்பத்துக்குத் திரும்பு',
     roleLabels: { buyer: 'வாங்குபவர்', grower: 'விவசாயி', both: 'இரண்டும்' },
@@ -28,7 +28,7 @@ export const onboardingCopy = {
   },
   hi: {
     language: 'भाषा चुनें', languageGuide: 'वह भाषा चुनें जिसमें आप सहज हों।',
-    trading: 'व्यापार की पसंद', tradingGuide: 'आप किस तरह व्यापार करना चाहते हैं?',
+    trading: 'व्यापार की पसंद', tradingGuide: 'खरीदें, बेचें, या दोनों?',
     continue: 'जारी रखें', backWelcome: 'स्वागत स्क्रीन पर लौटें', backLanguage: 'भाषा चयन पर लौटें',
     backTrading: 'व्यापार की पसंद पर लौटें',
     roleLabels: { buyer: 'खरीदार', grower: 'उत्पादक', both: 'दोनों' },

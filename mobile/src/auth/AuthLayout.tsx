@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useLocalSearchParams, usePathname } from 'expo-router';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { onboardingDialogueSamples } from '../onboarding/dialogueCopy';
+import { authDialogueSamples } from '../onboarding/dialogueCopy';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
 import { OnboardingHeader } from '../onboarding/OnboardingHeader';
 import { StepProgress } from '../onboarding/StepProgress';
@@ -100,7 +100,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
               </View>
             )}
 
-            <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 44 * fontScale }]}>
+            <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 36 * fontScale }]}>
               <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>
                 {title}
               </Text>
@@ -113,7 +113,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
               event={isOtp ? 'otpArrival' : 'phoneGesture'}
               compact={keyboardOpen}
               availableHeight={webHeight}
-              samples={onboardingDialogueSamples}
+              samples={authDialogueSamples[isOtp ? 'otp' : 'phone']}
             />
 
             <Animated.View style={[styles.card, keyboardOpen && styles.cardCompact, arrive]}>
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: space.base,
     paddingVertical: space.xl,
-    gap: space.base,
+    gap: space.md,
   },
   columnCompact: {
     paddingVertical: space.sm,
@@ -201,8 +201,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: growerTheme.cardBorder,
-    padding: space.xl,
-    gap: space.lg,
+    padding: space.base,
+    gap: space.base,
     shadowColor: '#142b22',
     shadowOpacity: 0.05,
     shadowRadius: 8,

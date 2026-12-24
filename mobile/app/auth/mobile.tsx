@@ -73,7 +73,7 @@ export default function MobileAuthRoute() {
           setRaw(editNationalPhone(value));
           setFailure(null);
         }}
-        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); setTouched(true); }}
+        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); if (raw.trim()) setTouched(true); }}
         onSubmitEditing={submit} />
       {!previewAuth && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
     </AuthLayout>

@@ -10,11 +10,11 @@ const out = resolve('test-results');
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
 const c = {
-  en: { phone: 'Enter your mobile number', send: 'Send OTP', verify: 'Verify', otp: 'Verify your number', change: 'Change number',
+  en: { phone: 'Your mobile number', send: 'Send OTP', verify: 'Verify', otp: 'Verify your number', change: 'Change number',
     invalid: 'Enter a valid 10-digit Indian mobile number.', network: 'Couldn’t connect. Try again.', verified: 'Verified' },
-  ta: { phone: 'மொபைல் எண்ணை உள்ளிடுங்கள்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'மொபைல் எண்ணைச் சரிபார்க்கவும்', change: 'எண்ணை மாற்று',
-    expired: 'குறியீட்டின் காலம் முடிந்தது. கீழே புதிய குறியீட்டைக் கோருங்கள்.', resend: 'மீண்டும் அனுப்பு', verified: 'சரிபார்க்கப்பட்டது' },
-  hi: { phone: 'अपना मोबाइल नंबर डालें', send: 'कोड भेजें', verify: 'पुष्टि करें', otp: 'अपना नंबर सत्यापित करें', change: 'नंबर बदलें',
+  ta: { phone: 'உங்கள் மொபைல் எண்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'எண்ணைச் சரிபார்க்கவும்', change: 'எண்ணை மாற்று',
+    expired: 'குறியீடு காலாவதியானது. புதியதை கோருங்கள்.', resend: 'மீண்டும் அனுப்பு', verified: 'சரிபார்க்கப்பட்டது' },
+  hi: { phone: 'आपका मोबाइल नंबर', send: 'कोड भेजें', verify: 'पुष्टि करें', otp: 'नंबर की पुष्टि करें', change: 'नंबर बदलें',
     network: 'कनेक्शन नहीं हो सका। फिर कोशिश करें।', verified: 'सत्यापित' },
 };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -162,7 +162,7 @@ try {
     assert.equal(await button(copy.verify).isDisabled(),true);
     await otp.pressSequentially('1');
     await button(copy.verify).tap();
-    await page.getByText('That code is incorrect. Enter the code again.').waitFor();
+    await page.getByText('Incorrect code. Try again.').waitFor();
     assert.equal(await page.getByTestId('otp-rejection-x').count(),0);
     await page.waitForFunction(()=>document.activeElement?.getAttribute('data-testid')==='otp-code');
     assert.equal(await otp.inputValue(),'111111');

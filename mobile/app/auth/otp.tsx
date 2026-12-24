@@ -64,7 +64,7 @@ export default function OtpRoute() {
     if (!verified || !previewAuth) return;
     // Backend sends the next step. Phone verification lets both signup and sign-in
     // browse; the registration voucher separately requires both post-login checks.
-    const timeout = setTimeout(() => { openMarketRef.current(); }, 350);
+    const timeout = setTimeout(() => { openMarketRef.current(); }, 620);
     return () => clearTimeout(timeout);
   }, [verified]);
 

@@ -26,7 +26,7 @@ const progress = async (now, total) => {
 const show = async (name, ready) => {
   await ready.waitFor({ timeout: 100000 });
   await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(img => img.decode().catch(() => {}))); });
-  await page.waitForTimeout(record ? 1100 : 650);
+  await page.waitForTimeout(name === '15-otp-success' ? 120 : record ? 1300 : 650);
   await page.screenshot({ path: resolve(output, name + '.png') });
 };
 try {
@@ -45,7 +45,7 @@ try {
   });
   await radio('தமிழ்').tap();
   await show('03-language-tamil', heading('மொழித் தேர்வு'));
-  assert(await page.evaluate(() => window.__dialogueParts.some(text => text.length > 1 && 'சரி! தமிழில் தொடரலாம்.'.startsWith(text))));
+  assert(await page.evaluate(() => window.__dialogueParts.some(text => text.length > 1 && 'தமிழில் தொடரலாம்.'.startsWith(text))));
   await radio('हिन्दी').tap();
   await show('04-language-hindi', heading('भाषा चुनें'));
   await radio('English').tap();
@@ -53,32 +53,32 @@ try {
   await show('05-trading', heading('Trading preference'));
   await progress(1, 4);
   await radio('Grower').tap();
-  await show('06-trading-grower', field('dialogue-message').filter({hasText:'I’ll help you list your produce and connect with buyers.'}));
+  await show('06-trading-grower', field('dialogue-message').filter({hasText:'List produce and receive offers.'}));
   await radio('Both').tap();
-  await show('07-trading-both', field('dialogue-message').filter({hasText:'You can buy and sell with the same account.'}));
+  await show('07-trading-both', field('dialogue-message').filter({hasText:'Buy and sell with one account.'}));
   await button('Continue').tap();
-  await show('08-phone', heading('Enter your mobile number'));
+  await show('08-phone', heading('Your mobile number'));
   await progress(2, 4);
   const phone = field('phone-number');
   assert.equal(await field('progress-step').count(),4);
   assert.equal(await field('onboarding-progress').getAttribute('aria-valuetext'),'Step 3 of 4');
   await phone.fill('123');
-  await heading('Enter your mobile number').tap();
+  await heading('Your mobile number').tap();
   await show('09-phone-invalid', page.getByText('Enter a valid 10-digit Indian mobile number.'));
   await phone.fill('+91 90000-00002');
-  await heading('Enter your mobile number').tap();
+  await heading('Your mobile number').tap();
   await button('Send OTP').tap();
   await show('10-otp-empty', field('otp-code'));
   await progress(3, 4);
   const otp = field('otp-code');
   await otp.pressSequentially('024681', { delay: 100 });
   await button('Verify').tap();
-  await show('11-otp-expired', page.getByText(/code has expired/i));
+  await show('11-otp-expired', page.getByText(/code expired/i));
   await button('Resend code').tap();
   await show('12-otp-resent', page.getByRole('timer').filter({visible:true}));
   await otp.fill('111111');
   await button('Verify').tap();
-  await show('13-otp-incorrect', page.getByText(/code is incorrect/i));
+  await show('13-otp-incorrect', page.getByText(/incorrect code/i));
   await otp.fill('135790');
   await otp.press('Tab');
   await show('14-otp-ready', button('Verify'));

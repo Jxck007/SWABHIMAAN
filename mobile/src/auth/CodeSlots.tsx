@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { editOtp, OTP_LENGTH } from './format';
@@ -26,6 +28,33 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
   { label, locale, focused, rejected = false, verified = false, verifiedLabel, error, fieldId, value, ...props }, ref,
 ) {
   const fonts = languageFonts(locale);
+  const reduced = useReducedMotion();
+  const nudge = useSharedValue(0);
+  const confirmation = useSharedValue(1);
+  // Brief inline feedback; input, tap targets and layout never move.
+  useEffect(() => {
+    cancelAnimation(nudge);
+    nudge.value = 0;
+    if (rejected && !reduced) {
+      const step = (to: number, duration: number) =>
+        withTiming(to, { duration, easing: Easing.out(Easing.quad), reduceMotion: ReduceMotion.System });
+      nudge.value = withSequence(step(-3, 50), step(3, 65), step(-2, 55), step(0, 70));
+    }
+    return () => cancelAnimation(nudge);
+  }, [nudge, rejected, reduced]);
+  useEffect(() => {
+    cancelAnimation(confirmation);
+    confirmation.value = verified && !reduced ? 0 : 1;
+    if (verified && !reduced) confirmation.value = withTiming(1, {
+      duration: 240, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System,
+    });
+    return () => cancelAnimation(confirmation);
+  }, [confirmation, reduced, verified]);
+  const rejectionMotion = useAnimatedStyle(() => ({ transform: [{ translateX: nudge.value }] }));
+  const confirmationMotion = useAnimatedStyle(() => ({
+    opacity: 0.65 + 0.35 * confirmation.value,
+    transform: [{ scale: 0.975 + 0.025 * confirmation.value }],
+  }));
   const width = useRef(0);
   const node = useRef<TextInput>(null);
   const latestValue = useRef(value);
@@ -81,16 +110,16 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
     <View style={styles.group}>
       <Text nativeID={fieldId + '-label'} style={[styles.label, { fontFamily: fonts.strong }]}>{label}</Text>
       <View style={styles.field} onLayout={event => { width.current = event.nativeEvent.layout.width; }}>
-        {!verified && <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={styles.row}>
+        {!verified && <Animated.View testID="otp-slot-feedback" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.row, rejectionMotion]}>
           {indices.map(index => (
             <CodeSlot key={index} digit={value[index]?.trim() || undefined}
               rejected={rejected} active={focused && active === index} />
           ))}
-        </View>}
-        {verified && <View testID="otp-success" style={styles.verifiedOutcome}>
+        </Animated.View>}
+        {verified && <Animated.View testID="otp-success" style={[styles.verifiedOutcome, confirmationMotion]}>
           <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
             style={[styles.status, { fontFamily: fonts.strong }]}>{verifiedLabel}</Text>
-        </View>}
+        </Animated.View>}
         {!verified && <TextInput
           ref={element => { node.current = element; if (typeof ref === 'function') ref(element); else if (ref) ref.current = element; }} {...props} value={value} testID={fieldId} accessibilityLabel={label}
           accessibilityLanguage={locale} accessibilityState={{ disabled: props.editable === false }}

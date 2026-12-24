@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, stat } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const base = process.env.AUTH_BASE_URL || 'https://onboarding.test';
+const staticBuild = process.env.AUTH_STATIC_DIR && resolve(process.env.AUTH_STATIC_DIR);
+const out = resolve(process.env.ONBOARDING_RESULTS_DIR || 'test-results/onboarding-polish');
+await mkdir(out, {recursive:true});
+const mascot = JSON.parse(await readFile(new URL('../assets/mascot/onboarding-player.json',import.meta.url),'utf8'));
+const mouth = mascot.assets.find(a=>a.id==='character')?.layers.find(l=>l.nm==='Language | speaking');
+assert(mouth&&mouth.ip===486&&mouth.op===526&&mouth.ks.s.a===1&&mouth.ks.s.k.length>4,'approved speech asset has a moving mouth, not merely a generic selection pose');
+const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+const locales = [
+  {locale:'en',width:390,height:844,radio:'English',go:'Continue',buyer:'Buyer',send:'Send OTP',verify:'Verify',rejected:'Incorrect code. Try again.',confirmed:'Verified',helper:'We’ll send a 6-digit code.',reduced:false},
+  {locale:'ta',width:320,height:680,radio:'தமிழ்',go:'தொடரவும்',buyer:'வாங்குபவர்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',rejected:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.',confirmed:'சரிபார்க்கப்பட்டது',helper:'6 இலக்கக் குறியீட்டை அனுப்புவோம்.',reduced:false},
+  {locale:'hi',width:412,height:844,radio:'हिन्दी',go:'जारी रखें',buyer:'खरीदार',send:'कोड भेजें',verify:'पुष्टि करें',rejected:'गलत कोड। फिर कोशिश करें।',confirmed:'सत्यापित',helper:'हम 6 अंकों का कोड भेजेंगे।',reduced:true},
+];
+try {
+  for (const l of locales) {
+    const ctx = await browser.newContext({viewport:{width:l.width,height:l.height},isMobile:true,hasTouch:true,reducedMotion:l.reduced?'reduce':'no-preference'});
+    if (staticBuild) await ctx.route('**/*',async route=>{
+      const url = new URL(route.request().url());
+      if(url.origin!==new URL(base).origin) return route.abort();
+      const candidate=resolve(staticBuild,'.'+decodeURIComponent(url.pathname));
+      if(candidate!==staticBuild&&!candidate.startsWith(staticBuild+sep))return route.abort();
+      for(const path of [candidate,candidate+'.html',resolve(candidate,'index.html')]){
+        if(await stat(path).then(i=>i.isFile(),()=>false)){
+          const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'};
+          return route.fulfill({path,contentType:mime[extname(path)]});
+        }
+      }
+      return route.fulfill({status:404});
+    });
+    const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const test=id=>page.getByTestId(id).filter({visible:true});
+    const button=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
+    const radio=name=>page.getByRole('radio',{name,exact:true}).filter({visible:true});
+    const quiet=async()=>{await test('dialogue-typing').waitFor({state:'hidden',timeout:5000});};
+    const bounds=async label=>{
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' horizontally overflows');
+      const bounds=await page.getByRole('heading').filter({visible:true}).first().boundingBox();
+      assert(bounds&&bounds.x>=-1&&bounds.x+bounds.width<=l.width+1,label+' heading fits');
+    };
+    await page.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
+    await button('Get Started').waitFor({timeout:120000});await button('Get Started').tap();
+    await quiet();
+    if(!l.reduced) {
+      // Choose two different locales so the same mouth cue is restarted for each.
+      for(const name of ['தமிழ்','हिन्दी',l.radio]){
+        const target=radio(name);
+        if(await target.getAttribute('aria-checked')==='true')continue;
+        await target.tap();
+        const host=page.locator('[data-mascot-segment="speech"]:visible');
+        await host.waitFor({timeout:5000});
+        await test('dialogue-typing').waitFor({timeout:2000});
+        const frame=()=>host.locator('svg [transform],svg path[d]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('transform')||n.getAttribute('d')).join('|'));
+        const first=await frame();await page.waitForTimeout(180);assert.notEqual(first,await frame(),'language mouth gesture moves while message reveals');
+        await quiet();
+      }
+    } else await radio(l.radio).tap();
+    await bounds('language');
+    await button(l.go).tap();await radio(l.buyer).tap();await quiet();await bounds('role');
+    await button(l.go).tap();const phone=test('phone-number');await phone.waitFor();await quiet();
+    assert.equal(await test('auth-helper').textContent(),l.helper);
+    // Validate complete caption survives focus + keyboard viewport shrinks + blur three times.
+    for(let i=0;i<3;i++){
+      await phone.focus();await page.waitForTimeout(150);await page.setViewportSize({width:l.width,height:345});await test('keyboard-action-region').waitFor();
+      assert.equal(await test('dialogue-typing').count(),0);
+      await page.evaluate(()=>document.activeElement?.blur());
+      await page.evaluate(()=>{window.__captionReplay=false;const until=performance.now()+1200;function monitor(){if([...document.querySelectorAll('[data-testid="dialogue-typing"]')].some(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0))window.__captionReplay=true;if(performance.now()<until)requestAnimationFrame(monitor);}requestAnimationFrame(monitor);});
+      await page.setViewportSize({width:l.width,height:l.height});await test('keyboard-action-region').waitFor({state:'hidden'});await page.waitForTimeout(1250);
+      assert.equal(await page.evaluate(()=>window.__captionReplay),false,'caption never replayed after keyboard closes');
+      assert.equal(await test('auth-helper').textContent(),l.helper);
+    }
+    await bounds('phone');await page.screenshot({path:resolve(out,l.locale+'-phone.png')});
+    await phone.fill('9000000005');assert.equal((await phone.inputValue()).replaceAll(' ',''),'9000000005');
+    await button(l.send).tap();const otp=test('otp-code');await otp.waitFor();await quiet();await bounds('otp');
+    const motionSamples=()=>page.evaluate(()=>{window.__otpSamples=[];const until=performance.now()+2500;function sample(){for(const id of ['otp-slot-feedback','otp-success']){const el=[...document.querySelectorAll('[data-testid="'+id+'"]')].find(n=>n.getBoundingClientRect().width>0);if(el){const css=getComputedStyle(el);const m=css.transform==='none'?new DOMMatrix():new DOMMatrix(css.transform);window.__otpSamples.push({id,x:m.m41,scale:m.m11,opacity:Number(css.opacity)});}}if(performance.now()<until)requestAnimationFrame(sample);}requestAnimationFrame(sample);});
+    await otp.fill('111111');await motionSamples();await button(l.verify).tap();
+    await page.getByText(l.rejected,{exact:true}).waitFor();await page.waitForTimeout(300);
+    assert.equal(await otp.inputValue(),'111111','rejected code stays editable');
+    const rejected=await page.evaluate(()=>window.__otpSamples.filter(x=>x.id==='otp-slot-feedback'));
+    if(l.reduced) assert(rejected.every(x=>Math.abs(x.x)<0.01),'reduced motion has no shake');
+    else assert(rejected.some(x=>Math.abs(x.x)>0.4),'actual incorrect-code nudge');
+    await page.screenshot({path:resolve(out,l.locale+'-rejected.png')});
+    await otp.fill('024681');await motionSamples();await button(l.verify).tap();
+    await test('otp-verified-status').waitFor({timeout:5000});assert.equal(await test('otp-verified-status').textContent(),l.confirmed);
+    await page.waitForTimeout(160);
+    const success=await page.evaluate(()=>window.__otpSamples.filter(x=>x.id==='otp-success'));
+    if(l.reduced) assert(success.length&&success.every(x=>Math.abs(x.scale-1)<0.01&&x.opacity>0.99),'reduced motion has static success');
+    else assert(success.some(x=>x.scale<0.995||x.opacity<0.98),'actual success scale/opacity motion');
+    await page.screenshot({path:resolve(out,l.locale+'-verified.png')});
+    await page.waitForURL(/\/market/,{timeout:12000});
+    assert.deepEqual(errors,[]);
+    console.log('PASS',l.locale,l.width,'language, keyboard x3, OTP recovery & feedback, market navigation',l.reduced?'reduced motion':'motion');
+    await ctx.close();
+  }
+}finally{await browser.close()}
