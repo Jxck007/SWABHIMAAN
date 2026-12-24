@@ -53,6 +53,7 @@ export default function GrowerDashboardRoute() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const webViewRef = useRef<WebView | null>(null);
   const webViewCanGoBack = useRef(false);
+  const webViewNotificationsOpen = useRef(false);
   const reward = rewardCopy[locale];
 
   useEffect(() => {
@@ -61,6 +62,10 @@ export default function GrowerDashboardRoute() {
       if (showProfile) {
         if (profileOverlay) return false;
         setShowProfile(false);
+        return true;
+      }
+      if (webViewNotificationsOpen.current && webViewRef.current) {
+        webViewRef.current.injectJavaScript("window.postMessage({type:'agriconnect:close-notification-sheet'},window.location.origin);true;");
         return true;
       }
       if (webViewCanGoBack.current && webViewRef.current) {
@@ -246,6 +251,7 @@ export default function GrowerDashboardRoute() {
               onNavigationStateChange={(nav) => {
                 webViewCanGoBack.current = nav.canGoBack;
               }}
+              onLoadStart={() => { webViewNotificationsOpen.current = false; }}
               onLoadEnd={() => {
                 setLoaded(true);
                 void flushBuyerBids();
@@ -253,6 +259,13 @@ export default function GrowerDashboardRoute() {
               onMessage={(event) => {
                 try {
                   const parsed = JSON.parse(event.nativeEvent.data) as Record<string, unknown>;
+                  if (parsed.type === 'agriconnect:notification-sheet') {
+                    // Only the configured Grower document can report its modal state.
+                    if (new URL(event.nativeEvent.url).origin === GROWER_ORIGIN && typeof parsed.open === 'boolean') {
+                      webViewNotificationsOpen.current = parsed.open;
+                    }
+                    return;
+                  }
                   handleGrowerBridgePayload(parsed);
                 } catch {
                   // Ignore non-JSON WebView messages.

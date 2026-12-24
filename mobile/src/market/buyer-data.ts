@@ -51,6 +51,7 @@ export interface BuyerBid {
   unit?: TradeUnit;
   sellerContact?: SellerContact;
   updatedAt: string;
+  withdrawalReason?: string;
   expiresAtMs?: number;
 }
 

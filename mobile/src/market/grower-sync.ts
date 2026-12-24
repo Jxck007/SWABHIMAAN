@@ -67,6 +67,7 @@ export interface SyncedBuyerBid {
 export interface SyncedBuyerBidAction {
   id: string;
   action: 'accept' | 'decline' | 'withdraw';
+  reason?: string;
 }
 
 export function resolveGrowerImageUrl(imageUrl: string): string {
@@ -305,7 +306,7 @@ export async function submitBidActionToServer(
     const res = await fetch(`${API_BASE_URL}/api/bids/${encodeURIComponent(entry.id)}/action`, {
       method: 'POST',
       headers: apiHeaders(),
-      body: JSON.stringify({ action: entry.action }),
+      body: JSON.stringify({ action: entry.action, reason: entry.reason }),
       signal,
     });
     const body = (await res.json().catch(() => ({}))) as { error?: string };
