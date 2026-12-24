@@ -108,7 +108,15 @@ async function scenario(locale, viewport, run) {
       await bottom.waitFor({state:'hidden'});
       await helpers('keyboard dismissed');
     };
-    await run({ ctx,page,heading,button,phone,otp,choose,paste,waitValue,helpers,keyboard, copy:c[locale] });
+    const marketDestination = async () => {
+      // Buyer now lands on its approved Home dashboard, not the removed
+      // standalone Marketplace title. Verify route and actual localized shell.
+      await page.waitForURL(url => url.pathname === '/market');
+      await page.getByTestId('market-profile').filter({visible:true}).waitFor();
+      await page.getByText({en:'Home',ta:'முகப்பு',hi:'होम'}[locale],{exact:true}).filter({visible:true}).waitFor();
+      await page.getByText({en:'Market',ta:'சந்தை',hi:'बाज़ार'}[locale],{exact:true}).filter({visible:true}).waitFor();
+    };
+    await run({ ctx,page,heading,button,phone,otp,choose,paste,waitValue,helpers,keyboard,marketDestination, copy:c[locale] });
     assert.deepEqual(errors, []);
     console.log('PASS',locale,viewport.width+'×'+viewport.height);
   } finally {
@@ -118,7 +126,7 @@ async function scenario(locale, viewport, run) {
 }
 
 try {
- await scenario('en',{width:390,height:844},async ({page,heading,button,phone,otp,paste,waitValue,helpers,keyboard,copy})=>{
+ await scenario('en',{width:390,height:844},async ({page,heading,button,phone,otp,paste,waitValue,helpers,keyboard,marketDestination,copy})=>{
     await show();
     await button('Sign In').tap();
     await heading(copy.phone).waitFor();
@@ -180,10 +188,10 @@ try {
     await verifiedField.getByTestId('otp-verified-status').waitFor();
     assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),0);
     assert.equal(await verifiedField.getByTestId('otp-verified-status').textContent(), copy.verified);
-    await heading('Marketplace').waitFor();
+    await marketDestination();
     await show();
   });
- await scenario('ta',{width:320,height:568},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,copy})=>{
+ await scenario('ta',{width:320,height:568},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,marketDestination,copy})=>{
     await choose('தமிழ்');
     const guideDimensions = async () => {
       const box = await page.getByTestId('mascot-bubble').filter({visible:true}).boundingBox();
@@ -253,10 +261,10 @@ try {
     await button(copy.verify).tap();
     await page.getByTestId('otp-verified-status').filter({visible:true}).waitFor();
     assert.equal(await button('தொடரவும்').filter({visible:true}).count(),0);
-    await heading('சந்தை').waitFor();
+    await marketDestination();
     await show();
   });
- await scenario('hi',{width:360,height:800},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,copy})=>{
+ await scenario('hi',{width:360,height:800},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,marketDestination,copy})=>{
     await choose('हिन्दी');
     await page.getByTestId('onboarding-back').filter({visible:true}).tap();
     await button('Sign In').tap();
@@ -274,6 +282,6 @@ try {
     assert.equal(await otp.inputValue(),'024681');
     await button(copy.verify).tap();
     await page.getByTestId('otp-verified-status').filter({visible:true}).waitFor();
-    await heading('बाज़ार').waitFor();
+    await marketDestination();
   });
 }finally { await browser.close(); }

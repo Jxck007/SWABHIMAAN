@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useLocalSearchParams, usePathname } from 'expo-router';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { authDialogueSamples } from '../onboarding/dialogueCopy';
+import { onboardingDialogueSamples } from '../onboarding/dialogueCopy';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
 import { OnboardingHeader } from '../onboarding/OnboardingHeader';
 import { StepProgress } from '../onboarding/StepProgress';
@@ -106,15 +106,17 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
               </Text>
             </View>
 
-            <MascotDialogue
-              locale={locale}
+            <View style={styles.guideColumn}>
+              <MascotDialogue
+                locale={locale}
               text={helper}
               auth
               event={isOtp ? 'otpArrival' : 'phoneGesture'}
               compact={keyboardOpen}
               availableHeight={webHeight}
-              samples={authDialogueSamples[isOtp ? 'otp' : 'phone']}
-            />
+              samples={onboardingDialogueSamples}
+              />
+            </View>
 
             <Animated.View style={[styles.card, keyboardOpen && styles.cardCompact, arrive]}>
               <View style={styles.cardBody}>
@@ -189,6 +191,8 @@ const styles = StyleSheet.create({
     paddingBottom: space.xs,
   },
   headingSlot: { justifyContent: 'center' },
+  // Match the 24dp inset / 480dp max onboarding guide without squeezing the form card.
+  guideColumn: { width: '100%', maxWidth: 448, alignSelf: 'center', paddingHorizontal: space.sm },
   heading: {
     ...type.headline,
     fontSize: 26,

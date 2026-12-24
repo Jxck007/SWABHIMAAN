@@ -24,9 +24,12 @@ const tradingSamples = languages.flatMap(({ id: locale }) => [
   ...roles.map(role => ({ locale, text: tradeDialogue[locale][role] })),
 ]);
 
-// Reserve each stage’s appropriate localized caption envelope, not unrelated auth and trade text.
-export const onboardingDialogueSamples = [...languageSamples, ...tradingSamples];
-export const authDialogueSamples = {
-  phone: languages.map(({ id: locale }) => ({ locale, text: authCopy[locale].phoneHelp })),
-  otp: languages.map(({ id: locale }) => ({ locale, text: authCopy[locale].otpHelp })),
-};
+// One compact, shared guide envelope keeps controls stable across language,
+// trading, phone, and OTP. All captions are now intentionally concise.
+export const onboardingDialogueSamples = [
+  ...languageSamples, ...tradingSamples,
+  ...languages.flatMap(({ id: locale }) => [
+    { locale, text: authCopy[locale].phoneHelp },
+    { locale, text: authCopy[locale].otpHelp },
+  ]),
+];

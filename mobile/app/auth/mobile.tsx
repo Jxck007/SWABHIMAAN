@@ -1,10 +1,10 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Keyboard, StyleSheet, Text } from 'react-native';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Keyboard, Platform, StyleSheet, Text, TextInput } from 'react-native';
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { FormField } from '../../src/auth/FormField';
 import { authCopy } from '../../src/auth/copy';
-import { editNationalPhone, normalizePhone, PHONE_PREFIX } from '../../src/auth/format';
+import { displayNationalPhone, editPhoneField, normalizePhone, PHONE_PREFIX } from '../../src/auth/format';
 import { authService, previewAuth } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
@@ -26,6 +26,20 @@ export default function MobileAuthRoute() {
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<'network' | 'rateLimited' | 'unavailable' | null>(null);
   const phone = normalizePhone(raw);
+  const input = useRef<TextInput>(null);
+  const selection = useRef<{start:number;end:number}>(undefined);
+  const pendingSelection = useRef<{start:number;end:number}>(undefined);
+  const [editRevision, setEditRevision] = useState(0);
+  const display = displayNationalPhone(raw);
+  useLayoutEffect(() => {
+    const cursor = pendingSelection.current;
+    if (!cursor) return;
+    pendingSelection.current = undefined;
+    selection.current = cursor;
+    if (Platform.OS === 'web') {
+      (input.current as unknown as HTMLInputElement | null)?.setSelectionRange(cursor.start, cursor.end);
+    } else input.current?.setNativeProps({selection:cursor});
+  }, [raw, editRevision]);
   const error = touched && !phone ? copy.invalidPhone : failure ? copy[failure] : undefined;
   useFocusEffect(useCallback(() => {
     setTouched(false);
@@ -66,11 +80,25 @@ export default function MobileAuthRoute() {
             labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !previewAuth} />
         </OnboardingFooter>
       }>
-      <FormField fieldId="phone-number" locale={locale} focused={focused} label={copy.phone}
+      <FormField ref={input} fieldId="phone-number" locale={locale} focused={focused} label={copy.phone}
         error={error} help={copy.phoneNote} accessibilityHint={copy.country} prefix={PHONE_PREFIX}
         keyboardType="phone-pad" inputMode="tel" autoComplete="tel-national" returnKeyType="go"
-        value={raw} editable={!pending} onChangeText={value => {
-          setRaw(editNationalPhone(value));
+        value={display} editable={!pending}
+        onSelectionChange={event => { selection.current = event.nativeEvent.selection; }}
+        onKeyPress={() => {
+          if (Platform.OS !== 'web') return;
+          const node = input.current as unknown as HTMLInputElement | null;
+          if (node && node.selectionStart !== null && node.selectionEnd !== null)
+            selection.current = { start:node.selectionStart,end:node.selectionEnd };
+        }}
+        onChangeText={value => {
+          // Web reports its post-edit caret in the underlying input; native uses
+          // the prior selection and the pure edit inference when needed.
+          const webCaret = Platform.OS === 'web' ? (input.current as unknown as HTMLInputElement | null)?.selectionStart ?? undefined : undefined;
+          const edit = editPhoneField(display, value, selection.current, webCaret);
+          setRaw(edit.value);
+          pendingSelection.current = edit.selection;
+          setEditRevision(n => n + 1);
           setFailure(null);
         }}
         onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); if (raw.trim()) setTouched(true); }}

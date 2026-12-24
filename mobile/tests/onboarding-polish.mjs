@@ -17,7 +17,7 @@ const locales = [
   {locale:'hi',width:412,height:844,radio:'हिन्दी',go:'जारी रखें',buyer:'खरीदार',send:'कोड भेजें',verify:'पुष्टि करें',rejected:'गलत कोड। फिर कोशिश करें।',confirmed:'सत्यापित',helper:'हम 6 अंकों का कोड भेजेंगे।',reduced:true},
 ];
 try {
-  for (const l of locales) {
+  for (const l of locales.filter(item=>!process.env.ONBOARDING_LOCALE||process.env.ONBOARDING_LOCALE===item.locale)) {
     const ctx = await browser.newContext({viewport:{width:l.width,height:l.height},isMobile:true,hasTouch:true,reducedMotion:l.reduced?'reduce':'no-preference'});
     if (staticBuild) await ctx.route('**/*',async route=>{
       const url = new URL(route.request().url());
@@ -84,9 +84,32 @@ try {
       assert.equal(await test('auth-helper').textContent(),l.helper);
     }
     await bounds('phone');await page.screenshot({path:resolve(out,l.locale+'-phone.png')});
-    await phone.fill('9000000005');assert.equal((await phone.inputValue()).replaceAll(' ',''),'9000000005');
+    await phone.fill('9123456789');assert.equal(await phone.inputValue(),'91234 56789');
+    // Real browser key edits exercise separator skipping and caret restoration.
+    const position = async n => {
+      await phone.focus();
+      await phone.press('Home');
+      for(let i=0;i<n;i++) await phone.press('ArrowRight');
+      assert.equal(await phone.evaluate(el=>el.selectionStart),n);
+    };
+    await position(6);await phone.press('Backspace');
+    assert.equal(await phone.inputValue(),'91235 6789');
+    assert.equal(await phone.evaluate(el=>el.selectionStart),4);
+    await phone.fill('9123456789');await position(5);await phone.press('Delete');
+    assert.equal(await phone.inputValue(),'91234 6789');
+    assert.equal(await phone.evaluate(el=>el.selectionStart),5);
+    await phone.fill('9123456789');await position(2);await phone.pressSequentially('9');
+    assert.equal(await phone.inputValue(),'91234 56789','extra insertion does not replace final digit');
+    assert.equal(await phone.evaluate(el=>el.selectionStart),2);
+    await phone.fill('9123456789');await position(2);await phone.press('Shift+ArrowRight');await phone.pressSequentially('7');
+    assert.equal(await phone.inputValue(),'91734 56789');
+    assert.equal(await phone.evaluate(el=>el.selectionStart),3);
+    await phone.fill('9000000005');assert.equal(await phone.inputValue(),'90000 00005');
     await button(l.send).tap();const otp=test('otp-code');await otp.waitFor();await quiet();await bounds('otp');
     const motionSamples=()=>page.evaluate(()=>{window.__otpSamples=[];const until=performance.now()+2500;function sample(){for(const id of ['otp-slot-feedback','otp-success']){const el=[...document.querySelectorAll('[data-testid="'+id+'"]')].find(n=>n.getBoundingClientRect().width>0);if(el){const css=getComputedStyle(el);const m=css.transform==='none'?new DOMMatrix():new DOMMatrix(css.transform);window.__otpSamples.push({id,x:m.m41,scale:m.m11,opacity:Number(css.opacity)});}}if(performance.now()<until)requestAnimationFrame(sample);}requestAnimationFrame(sample);});
+    await otp.fill('0246817');
+    assert.equal(await otp.inputValue(),'0246817');
+    assert(await button(l.verify).isDisabled(),'overlong code never silently becomes valid');
     await otp.fill('111111');await motionSamples();await button(l.verify).tap();
     await page.getByText(l.rejected,{exact:true}).waitFor();await page.waitForTimeout(300);
     assert.equal(await otp.inputValue(),'111111','rejected code stays editable');
