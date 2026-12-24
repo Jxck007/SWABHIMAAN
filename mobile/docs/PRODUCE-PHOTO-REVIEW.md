@@ -17,3 +17,15 @@ Grower typecheck/build, photo domain tests (2/2), Buyer typecheck/targeted ESLin
 ## Outstanding before production
 
 Physical Android/iOS file picker/camera-permission behavior, memory on older devices and HEIC support have not been verified; the pixel cap follows decode and is not a complete protection against hostile compressed input. Browser-local persistence and sync are demo architecture: multi-device durability, secure server-side validation/re-encoding and authoritative media storage, auth, quotas/retention/deletion, and upload retry need a backend. LocalStorage quotas across many listings remain a limit. No synthetic photos or unrelated defaults should be represented as verified real seller images.
+
+## Compact mobile gallery refinement
+
+Following Jack's feedback, the three slots are familiar photo tiles: tap image to choose cover, compact 24px visible × with independent 44px button target, dashed add tile, short helper and inline errors. Prior UI/UX Pro Max accessibility/touch priorities, Emil design engineering immediate feedback and existing Plane Magic UI/shadcn references recorded in `docs/dashboard-bento-review.md` informed the tile arrangement. No external component introduced.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Repeated removal and cover buttons beneath photos | Image selection and independent overlay × | Less reading and scrolling; no overlapping button nesting |
+| Full-width extra add action | Familiar dashed add tile | One visual row, predictable placement |
+| Repeated prose | Conditional single-line helper | Progressive disclosure; no loss of context or accessible labels |
+
+Grower TypeScript and Vite build passed for the compact source before cloud interruption. Previous detailed full embedded browser results above cover the earlier picker, not this refined layout. Re-run the updated cross-panel test after integration; current cloud run timed out before reaching the picker, and screenshots/compact acceptance are pending. Validation/compression and Buyer bridge code are unchanged.

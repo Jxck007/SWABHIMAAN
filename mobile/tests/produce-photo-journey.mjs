@@ -65,12 +65,16 @@ try{
  await waitSelected(2);
  const photos=picker.getByRole('img');const originalCover=await photos.nth(0).getAttribute('src'),alternate=await photos.nth(1).getAttribute('src');
  assert.notEqual(originalCover,alternate);assert.match(alternate,/^data:image\/jpeg;base64,/);assert.ok(Buffer.from(alternate.split(',')[1],'base64').length<=256*1024);
- await picker.getByRole('button',{name:'Make cover',exact:true}).click();
+ await picker.getByRole('button',{name:'Make cover 2',exact:true}).click({position:{x:15,y:55}});
+ assert.equal(await picker.getByRole('button',{name:'Cover 1',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await photos.nth(0).getAttribute('src'),alternate);
- await picker.getByRole('button',{name:'Remove photo 2',exact:true}).click();await waitSelected(1);
+ const removeSecond=picker.getByRole('button',{name:'Remove photo 2',exact:true});
+ const removeBounds=await removeSecond.boundingBox();assert.ok(removeBounds.width>=44&&removeBounds.height>=44,'44px accessible removal target');
+ assert.equal(await removeSecond.innerText(),'','Remove control is icon-only');
+ await removeSecond.click();await waitSelected(1);
  await input.setInputFiles({name:'sample-apple-front-again.jpg',mimeType:'image/jpeg',buffer:apple1});await waitSelected(2);
  assert.equal(await photos.nth(0).getAttribute('src'),alternate);
- for(const width of [320,390,412]){await page.setViewportSize({width,height:844});assert(await frame.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Grower photo picker width '+width);await shot('02-picker-'+width,picker);}
+ for(const width of [320,390,412]){await page.setViewportSize({width,height:844});assert(await frame.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Grower photo picker width '+width);const b=await picker.boundingBox();assert.ok(b.height<290,'Compact photo picker '+width);await shot('02-picker-'+width,picker);}
  await page.setViewportSize({width:390,height:844});
  await input.setInputFiles({name:'duplicate.jpg',mimeType:'image/jpeg',buffer:apple1});
  await photoError.getByText(/already selected/).waitFor();await waitSelected(2);
