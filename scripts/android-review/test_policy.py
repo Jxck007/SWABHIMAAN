@@ -105,6 +105,16 @@ class Scheduling(unittest.TestCase):
         self.assertEqual((r["ci_needed"],r["full_checks"],r["build_needed"],r["publish_needed"]),
                          ("true","false","false","false"))
 
+    def test_full_review_label_forces_full_checks_without_native_or_reusable_proof(self):
+        self.mocks["relevant_change"].return_value = False
+        for repo in (REPO,"fork/project"):
+            event=pr("staging","feature/demo",repo)
+            event["pull_request"]["labels"]=[{"name":"review-full-check"}]
+            r=plan(event,"refs/pull/7/merge",REPO,False)
+            flag="true" if repo == REPO else "false"
+            self.assertEqual((r["ci_needed"],r["full_checks"],r["scan_needed"]),(flag,flag,flag))
+            self.assertEqual((r["build_needed"],r["validation_record"],r["publish_needed"]),("false","false","false"))
+
     def test_dependency_change_scans_before_staging_without_native_or_full_browser(self):
         self.mocks["security_change"].return_value = True
         r = plan(pr("staging","fix/security"),"refs/pull/7/merge",REPO,False)

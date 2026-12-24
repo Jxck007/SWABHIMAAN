@@ -230,7 +230,9 @@ def plan(event, ref, repo, protected):
         base, head = pr["base"], pr["head"]
         promotion_source(base["ref"], head["ref"], head["repo"]["full_name"])
         same_repo = head["repo"]["full_name"] == REPO
-        native_test = same_repo and any(item["name"] == "android-native-check" for item in pr.get("labels", []))
+        labels = {item["name"] for item in pr.get("labels", [])}
+        native_test = same_repo and "android-native-check" in labels
+        full_test = native_test or (same_repo and "review-full-check" in labels)
         changed = relevant_change(base["sha"])
         if base["ref"] in ("main", "releases"):
             enforce_rules()
@@ -242,10 +244,10 @@ def plan(event, ref, repo, protected):
                 if not released(fp) and not find_main(fp):
                     raise RuntimeError("Exact verified native main artifact unavailable; run protected main first")
         else:
-            result["ci_needed"] = str(changed or native_test).lower()
+            result["ci_needed"] = str(changed or full_test).lower()
             # Explicit, owner-labeled PR verification never produces reusable main evidence.
-            result["full_checks"] = str(native_test).lower()
-            result["scan_needed"] = str(native_test or security_change(base["sha"])).lower()
+            result["full_checks"] = str(full_test).lower()
+            result["scan_needed"] = str(full_test or security_change(base["sha"])).lower()
         result["build_needed"] = str(native_test).lower()
         return result
     if ref not in ("refs/heads/staging", "refs/heads/main", "refs/heads/releases"):
