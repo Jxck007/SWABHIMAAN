@@ -3,7 +3,6 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState } from
 import {
   AccessibilityInfo,
   BackHandler,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -99,7 +98,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { space } from '../../src/ui/tokens';
 
-const fallbackImage = require('../../assets/market/stitch_tomatoes.png');
+import { LotPhoto } from '../../src/market/LotPhoto';
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
 
@@ -162,12 +161,9 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
     : catLower.includes('grain')
       ? 'Grains'
       : 'Vegetables';
-  const resolvedUrl = resolveGrowerImageUrl(item.imageUrl);
-  const primaryImg = resolvedUrl ? { uri: resolvedUrl } : fallbackImage;
-  const gallery = (item.imageUrls ?? [])
-    .map((u) => resolveGrowerImageUrl(u))
-    .filter(Boolean)
-    .map((u) => ({ uri: u }));
+  const gallery = [...new Set([item.imageUrl,...(Array.isArray(item.imageUrls)?item.imageUrls:[])])]
+    .map(resolveGrowerImageUrl).filter(Boolean).slice(0,3).map(uri=>({uri}));
+  const primaryImg = gallery[0] ?? {uri:''};
   return {
     id: `synced-${item.id}`,
     title: item.name,
@@ -993,7 +989,7 @@ export default function Marketplace() {
                     </View>
                     <View style={styles.divider} />
                     <View style={styles.recentDealRow}>
-                      <Image source={selectedDeal.image} style={styles.recentDealThumb} resizeMode="cover" />
+                      <LotPhoto source={selectedDeal.image} style={styles.recentDealThumb} resizeMode="cover" label={selectedDeal.title} missingLabel={copy.photoUnavailable} />
                       <View style={styles.flex1}>
                         <Text style={styles.dealProduceTitle}>{selectedDeal.title}</Text>
                         <Text style={styles.mutedLine}>{selectedDeal.location}</Text>
@@ -1116,10 +1112,10 @@ export default function Marketplace() {
               <ScrollView style={styles.flex1} contentContainerStyle={styles.stackScrollContent}>
                 <View style={styles.narrowContainer}>
                   <View style={styles.heroImageWrap}>
-                    <Image
+                    <LotPhoto testID="buyer-lot-detail-photo"
                       source={lotPhotos[lotPhotoIdx] ?? selectedLot.image}
                       style={styles.lotHeroImage}
-                      resizeMode="cover"
+                      resizeMode="contain" label={selectedLot.title} missingLabel={copy.photoUnavailable}
                     />
                     {lotPhotos.length > 1 && (
                       <>
@@ -1130,7 +1126,7 @@ export default function Marketplace() {
                         </View>
                         <View style={styles.photoNavRow}>
                           <Pressable
-                            style={styles.photoNavBtn}
+                            style={styles.photoNavBtn} accessibilityRole="button" accessibilityLabel={copy.previousPhoto} testID="buyer-photo-prev"
                             onPress={() =>
                               setLotPhotoIdx((i) => (i - 1 + lotPhotos.length) % lotPhotos.length)
                             }
@@ -1138,7 +1134,7 @@ export default function Marketplace() {
                             <Text style={styles.photoNavArrow}>‹</Text>
                           </Pressable>
                           <Pressable
-                            style={styles.photoNavBtn}
+                            style={styles.photoNavBtn} accessibilityRole="button" accessibilityLabel={copy.nextPhoto} testID="buyer-photo-next"
                             onPress={() => setLotPhotoIdx((i) => (i + 1) % lotPhotos.length)}
                           >
                             <Text style={styles.photoNavArrow}>›</Text>
@@ -1354,7 +1350,7 @@ export default function Marketplace() {
                                 style={({ pressed }) => [styles.dashboardDealRow, pressed && { opacity: 0.85 }]}
                                 onPress={() => setSelectedDeal(deal)}
                               >
-                                <Image source={deal.image} style={styles.dashboardDealImage} resizeMode="cover" />
+                                <LotPhoto source={deal.image} style={styles.dashboardDealImage} resizeMode="cover" label={deal.title} missingLabel={copy.photoUnavailable} />
                                 <View style={styles.dashboardDealInfo}>
                                   <Text style={[styles.dashboardDealTitle, strongFont]}>{deal.title}</Text>
                                   <Text style={[styles.dashboardStatusText, regularFont]}>
@@ -1421,10 +1417,10 @@ export default function Marketplace() {
                               }}
                             >
                               <View style={styles.compactImgWrap}>
-                                <Image
+                                <LotPhoto testID="buyer-lot-cover-photo"
                                   source={lot.image}
                                   style={styles.compactCardImg}
-                                  resizeMode="cover"
+                                  resizeMode="cover" label={lot.title} missingLabel={copy.photoUnavailable}
                                 />
                                 {(lot.images?.length ?? 0) > 1 && (
                                   <View style={styles.photoCounterPill}>
@@ -1548,10 +1544,10 @@ export default function Marketplace() {
                                 onPress={() => setSelectedBidDetail(bid)}
                               >
                                 <View style={styles.compactImgWrap}>
-                                  <Image
+                                  <LotPhoto
                                     source={bid.image}
                                     style={styles.compactCardImg}
-                                    resizeMode="cover"
+                                    resizeMode="cover" label={bid.title} missingLabel={copy.photoUnavailable}
                                   />
                                 </View>
 
@@ -1818,10 +1814,10 @@ export default function Marketplace() {
                   </Pressable>
                 </View>
 
-                <Image
+                <LotPhoto
                   source={selectedBidDetail.image}
                   style={styles.bidDetailBannerImg}
-                  resizeMode="cover"
+                  resizeMode="contain" label={selectedBidDetail.title} missingLabel={copy.photoUnavailable}
                 />
 
                 <View style={styles.rowBetween}>
@@ -2948,14 +2944,14 @@ const styles = StyleSheet.create({
     left: 10,
     right: 10,
     top: '50%',
-    marginTop: -16,
+    marginTop: -22,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   photoNavBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.9)',
     alignItems: 'center',
     justifyContent: 'center',

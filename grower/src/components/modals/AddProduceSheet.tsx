@@ -1,15 +1,12 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
-  Camera,
-  Check,
   ChevronDown,
   Minus,
   Plus,
   X,
 } from 'lucide-react';
-import { PRESET_IMAGE_OPTIONS } from '../../data/seedData';
 import type { AddProduceInput } from '../../hooks/useAgriStore';
-import { ProduceImage } from '../ProduceImage';
+import { ProducePhotoPicker } from './ProducePhotoPicker';
 
 interface AddProduceSheetProps {
   isOpen: boolean;
@@ -32,35 +29,20 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const [unit, setUnit] = useState('kg');
   const [stockQty, setStockQty] = useState<number>(0);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [showPresetPicker, setShowPresetPicker] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoRequired, setPhotoRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
   const hasDecimalPrice = priceRaw.includes('.');
   const parsedPrice = /^[0-9]+$/.test(priceRaw.trim()) ? Number(priceRaw.trim()) : 0;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          const dataUrl = reader.result;
-          setSelectedImages((prev) => (prev.includes(dataUrl) ? prev : [...prev, dataUrl]));
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    e.target.value = '';
-  };
-
   const stockStep = 1;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (photoBusy) return;
     if (!name.trim()) {
       setError('Enter a produce variety name.');
       return;
@@ -78,7 +60,8 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
       return;
     }
     if (selectedImages.length === 0) {
-      setError('Please upload at least one produce photo.');
+      setPhotoRequired(true);
+      document.querySelector<HTMLElement>('[data-testid="produce-photo-picker"]')?.scrollIntoView({block:'nearest'});
       return;
     }
     const photos = selectedImages;
@@ -96,8 +79,8 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
     setPriceRaw('');
     setStockQty(0);
     setSelectedImages([]);
+    setPhotoRequired(false);
     setError(null);
-    setShowPresetPicker(false);
     onClose();
   };
 
@@ -164,110 +147,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             />
           </div>
 
-          {/* Produce Photo Picker */}
-          <div>
-            <span className="block text-[12px] font-semibold text-on-surface mb-1.5">
-              Produce photos
-            </span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleFileChange}
-            />
-            <div className="w-full rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3.5 py-2.5 space-y-2.5">
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
-                {selectedImages.map((imgSrc, idx) => (
-                  <div key={`${imgSrc}-${idx}`} className="relative w-12 h-12 shrink-0">
-                    <ProduceImage
-                      src={imgSrc}
-                      alt={`Selected produce ${idx + 1}`}
-                      className="w-12 h-12 rounded-lg"
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove photo ${idx + 1}`}
-                      onClick={() =>
-                        setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-error text-white flex items-center justify-center text-[10px]"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  aria-label="Add photo"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-12 h-12 rounded-lg border-2 border-dashed border-primary/50 bg-white/80 hover:bg-white text-primary flex items-center justify-center shrink-0 transition-colors"
-                  title="Add photo"
-                >
-                  <Plus className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline"
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>Upload Photos ({selectedImages.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPresetPicker((prev) => !prev)}
-                  className="text-[13px] font-semibold text-on-surface-variant hover:text-on-surface hover:underline"
-                >
-                  {showPresetPicker ? 'Hide Presets' : 'Presets'}
-                </button>
-              </div>
-            </div>
-
-            {showPresetPicker && (
-              <div className="mt-2 grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {PRESET_IMAGE_OPTIONS.map((opt) => {
-                  const selected = selectedImages.includes(opt.url);
-                  return (
-                    <button
-                      key={opt.url}
-                      type="button"
-                      onClick={() => {
-                        setSelectedImages((prev) =>
-                          prev.includes(opt.url)
-                            ? prev.length > 1
-                              ? prev.filter((u) => u !== opt.url)
-                              : prev
-                            : [...prev, opt.url]
-                        );
-                        setCategory(opt.category);
-                      }}
-                      className={`relative rounded-lg overflow-hidden border-2 transition-all ${
-                        selected
-                          ? 'border-primary-container ring-2 ring-secondary-container'
-                          : 'border-transparent hover:border-outline-variant'
-                      }`}
-                      title={opt.label}
-                    >
-                      <ProduceImage
-                        src={opt.url}
-                        alt={opt.label}
-                        className="w-full aspect-square border-0"
-                      />
-                      {selected && (
-                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary-container text-on-primary flex items-center justify-center">
-                          <Check className="w-3 h-3" strokeWidth={3} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <ProducePhotoPicker photos={selectedImages} onChange={setSelectedImages} onBusy={setPhotoBusy} requiredError={photoRequired} />
 
           {/* Category & Grade */}
           <div className="grid grid-cols-2 gap-3">
@@ -426,7 +306,8 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
           <button
             type="submit"
             form="produce-form"
-            className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all"
+            disabled={photoBusy}
+            className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all disabled:opacity-50"
           >
             <span>Publish</span>
           </button>
