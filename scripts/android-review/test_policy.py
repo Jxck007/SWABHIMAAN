@@ -169,6 +169,21 @@ class Scheduling(unittest.TestCase):
 
 
 class WorkflowIsolation(unittest.TestCase):
+    def test_review_disclosure_is_access_only_and_offline_safety_is_retained(self):
+        root=Path(__file__).resolve().parents[2]
+        prepare=(root/"scripts/android-review/prepare.py").read_text()
+        phone=(root/"mobile/app/auth/mobile.tsx").read_text()
+        welcome=(root/"mobile/src/screens/WelcomeScreen.tsx").read_text()
+        self.assertIn('previewAuth && <Text testID="sample-welcome-note"',welcome)
+        self.assertNotIn("REVIEW ONLY · Synthetic data",prepare)
+        self.assertIn('previewAuth && <Text testID="sample-access-note"',phone)
+        self.assertIn("Review access-only disclosure is required",prepare)
+        self.assertIn("SWABHIMAAN Review",prepare)
+        self.assertIn("phone !== '+919000000005'",prepare)
+        self.assertIn("android.permission.INTERNET",prepare)
+        self.assertIn("allowFileAccess={false}",prepare)
+        self.assertIn("offline review: external navigation disabled",prepare)
+
     def test_cached_build_lane_has_no_publication_credentials_or_release_trigger(self):
         root = Path(__file__).resolve().parents[2]
         ci = (root / ".github/workflows/android-review-release.yml").read_text()
@@ -186,6 +201,73 @@ class WorkflowIsolation(unittest.TestCase):
         self.assertIn("package-manager-cache: false",publication)
         self.assertIn("contents: write",publication)
         self.assertIn("scripts/android-review/publish.py",publication)
+
+
+class DraftPublication(unittest.TestCase):
+    def test_publisher_and_its_policy_tests_do_not_invalidate_apk(self):
+        for path in ('scripts/android-review/publish.py','scripts/android-review/test_policy.py'):
+            self.assertFalse(is_build_path(path))
+            self.assertTrue(is_validation_path(path))
+
+    def setUp(self):
+        from publish import verified_draft
+        from evidence import PUBLIC_ASSETS, hashed
+        self.lookup=verified_draft
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        self.tag="review-"+FP
+        self.title="SWABHIMAAN Review "+SHA2[:12]
+        self.notes="# Offline UI review only\\n"
+        assets=[]
+        for name in PUBLIC_ASSETS:
+            file=self.root/name
+            file.write_bytes(("synthetic "+name).encode())
+            assets.append(dict(name=name,state="uploaded",digest="sha256:"+hashed(file),size=file.stat().st_size))
+        self.release=dict(id=42,tag_name=self.tag,draft=True,prerelease=True,name=self.title,body=self.notes,assets=assets)
+        self.listing=[dict(id=42,tag_name=self.tag,draft=True)]
+        self.tag_object=dict(type="commit",sha=SHA1)
+        self.paths=[]
+
+    def read(self,path):
+        self.paths.append(path)
+        if path.endswith("/git/ref/tags/"+self.tag):
+            return {"object":self.tag_object}
+        if path.endswith("/releases?per_page=100&page=1"):
+            return self.listing
+        if path.endswith("/releases/42"):
+            return self.release
+        raise AssertionError("Unexpected endpoint "+path)
+
+    def resolve(self):
+        return self.lookup(self.tag,SHA1,self.root,self.title,self.notes,read=self.read)
+
+    def test_exact_draft_uses_list_then_id_not_published_tag_lookup(self):
+        self.assertEqual(self.resolve(),42)
+        self.assertEqual(len(self.paths),3)
+        self.assertFalse(any("/releases/tags/" in p for p in self.paths))
+
+    def test_wrong_tag_commit_and_missing_or_duplicate_draft_fail_closed(self):
+        self.tag_object["sha"]=SHA2
+        with self.assertRaises(RuntimeError): self.resolve()
+        self.tag_object["sha"]=SHA1
+        self.listing=[]
+        with self.assertRaises(RuntimeError): self.resolve()
+        self.listing=[self.release,self.release]
+        with self.assertRaises(RuntimeError): self.resolve()
+
+    def test_wrong_identity_status_notes_and_assets_are_rejected(self):
+        for key,value in (("id",43),("tag_name","other"),("draft",False),("prerelease",False),("body","changed"),("name","other")):
+            old=self.release[key];self.release[key]=value
+            with self.assertRaises(RuntimeError): self.resolve()
+            self.release[key]=old
+        asset=self.release["assets"][0]
+        for key,value in (("digest","sha256:bad"),("size",0),("state","new")):
+            old=asset[key];asset[key]=value
+            with self.assertRaises(RuntimeError): self.resolve()
+            asset[key]=old
+        self.release["assets"].append(asset)
+        with self.assertRaises(RuntimeError): self.resolve()
 
 
 if __name__ == "__main__":

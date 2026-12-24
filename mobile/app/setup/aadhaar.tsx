@@ -44,7 +44,6 @@ export default function AadhaarVerificationRoute() {
     footer={<OnboardingFooter><PrimaryButton testID="verify-sample-identity" label={identityReviewEnabled?(pending?copy.checking:copy.verify):copy.later}
       labelFontFamily={fonts.strong} accessibilityLanguage={locale} disabled={!!pending} onPress={identityReviewEnabled?verify:close}/></OnboardingFooter>}>
     <View style={styles.card} testID="aadhaar-verification">
-      {identityReviewEnabled&&<Text style={[styles.notice,{fontFamily:fonts.strong}]}>{copy.review}</Text>}
       <Text style={[styles.body,{fontFamily:fonts.regular}]}>{identityReviewEnabled?copy.explanation:copy.unavailable}</Text>
       {!!result&&result!=='confirmed'&&<Text testID="aadhaar-verification-error" accessibilityRole="alert" style={[styles.error,{fontFamily:fonts.regular}]}>{result==='not-confirmed'?copy.failed:copy.unavailable}</Text>}
     </View>

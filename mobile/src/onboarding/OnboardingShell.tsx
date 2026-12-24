@@ -14,12 +14,11 @@ import { StepProgress, type ProgressFlow } from './StepProgress';
 export type ShellProps = PropsWithChildren<{
   locale: Locale; title: string; dialogue?: string; backLabel: string; onBack: () => void;
   footer: ReactNode; flow?: ProgressFlow; completed: number; event?: MascotEvent; revision?: number;
-  webHeight?: number; compact?: boolean; auth?: boolean; preview?: boolean;
+  webHeight?: number; compact?: boolean; auth?: boolean;
 }>;
-const previewLabels = { en: 'DEVELOPMENT PREVIEW', ta: 'உருவாக்க முன்னோட்டம்', hi: 'विकास पूर्वावलोकन' };
 
 export function OnboardingShell({ children, locale, title, dialogue, backLabel, onBack, footer,
-  flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false, preview = false }: ShellProps) {
+  flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false }: ShellProps) {
   const { fontScale, height } = useWindowDimensions();
   const fonts = languageFonts(locale);
   const reduced = useReducedMotion();
@@ -38,8 +37,7 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
     {flow !== 'returning' && <StepProgress locale={locale} flow={flow} completed={completed} />}
   </View>;
   return <OnboardingLayout footer={footer} webHeight={webHeight} compactKeyboard={compact}
-    headerChrome={auth ? header : undefined}
-    previewChrome={preview ? <View style={styles.preview}><Text style={[styles.previewText, { fontFamily: fonts.strong }]}>{previewLabels[locale]}</Text></View> : undefined}>
+    headerChrome={auth ? header : undefined}>
     <View style={[styles.content, (compact || height < 650) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
       {!auth && header}
       <View style={[styles.headingSlot, !compact && { minHeight: 60 * fontScale }]}>
@@ -59,6 +57,4 @@ const styles = StyleSheet.create({
   headingSlot: { justifyContent: 'center' },
   heading: { ...type.headline, fontSize: 25, lineHeight: 30, color: colors.text, textAlign: 'center' },
   controls: { gap: space.base },
-  preview: { backgroundColor: colors.primarySoft, alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 3 },
-  previewText: { ...type.caption, fontSize: 10, lineHeight: 14, color: colors.primary, letterSpacing: 1 },
 });

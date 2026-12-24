@@ -138,7 +138,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             <input
               id="variety-name"
               type="text"
-              placeholder={t("e.g. Kinnaur Golden Apple", "எ.கா. நாட்டு தக்காளி", "जैसे देसी टमाटर")}
+              placeholder={t("Enter variety", "வகையை உள்ளிடு", "किस्म भरें")}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
