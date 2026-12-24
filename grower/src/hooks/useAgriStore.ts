@@ -3,6 +3,8 @@ import { INITIAL_STATE } from '../data/seedData';
 import {
   canTransitionBidStatus,
   getMinimumBidQuantity,
+  validateExactStockQuantity,
+  validateWholeRate,
   TWELVE_HOURS_MS,
 } from '../domain/bidDomain';
 import type {
@@ -478,20 +480,18 @@ export function useAgriStore() {
         ...prev,
         listings: prev.listings.map((item) => {
           if (item.id !== listingId) return item;
-          const step = item.unit === 'box' ? 5 : 50;
-          const snapped = Math.round(newStockKg / step) * step;
-          const safeStock = Math.max(item.reservedStockKg, snapped);
-          const safePrice =
-            typeof newPricePerUnit === 'number' && newPricePerUnit > 0
-              ? Math.round(newPricePerUnit * 100) / 100
-              : item.pricePerUnit;
+          const safeStock = validateExactStockQuantity(newStockKg, item.reservedStockKg);
+          if (safeStock === null) return item;
+          const parsedRate = typeof newPricePerUnit === 'number' ? validateWholeRate(String(newPricePerUnit)) : null;
+          if (parsedRate && !parsedRate.ok) return item;
+          const safePrice = parsedRate?.ok ? parsedRate.value : item.pricePerUnit;
           if (hasLiveBid) {
             return {
               ...item,
               pendingStockUpdate: {
                 availableStockKg: safeStock,
                 pricePerUnit: safePrice,
-                soldSinceQueuedKg: 0,
+                soldSinceQueuedKg: item.pendingStockUpdate?.availableStockKg === safeStock ? item.pendingStockUpdate.soldSinceQueuedKg ?? 0 : 0,
               },
             };
           }

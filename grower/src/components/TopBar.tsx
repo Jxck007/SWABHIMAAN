@@ -1,7 +1,9 @@
 import { Bell, MapPin, ShoppingBag, Sprout, User } from 'lucide-react';
+import { dashboardCopy, type DashboardLocale } from '../dashboard-copy';
 import type { BuyerTab, SellerTab, UserRole } from '../types';
 
 interface TopBarProps {
+  locale: DashboardLocale;
   farmName: string;
   location: string;
   role: UserRole;
@@ -12,6 +14,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  locale,
   farmName,
   location,
   role,
@@ -20,9 +23,10 @@ export function TopBar({
   onSelectSellerTab,
   onSelectBuyerTab,
 }: TopBarProps) {
+  const c = dashboardCopy[locale];
   return (
     <header className="sticky top-0 z-40 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-surface-container-high shadow-[0_1px_3px_rgba(20,43,34,0.04)]">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 py-2.5">
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 py-2.5">
         {/* Brand mark */}
         <button
           type="button"
@@ -37,13 +41,13 @@ export function TopBar({
             <Sprout className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-col min-w-0">
               <span className="block font-display text-[16px] sm:text-[17px] font-extrabold tracking-tight text-on-surface leading-tight truncate">
                 {farmName}
               </span>
               {role === 'seller' && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold tracking-wide shrink-0">
-                  Grower
+                <span className="text-[11px] font-semibold text-primary leading-relaxed">
+                  {c.grower}
                 </span>
               )}
             </div>
@@ -60,9 +64,9 @@ export function TopBar({
             <button
               type="button"
               onClick={onOpenNotifications}
-              aria-label="Notifications"
-              title="Notifications"
-              className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low border border-surface-container-high text-primary hover:bg-secondary-container active:scale-95 transition-all"
+              aria-label={c.notifications}
+              title={c.notifications}
+              className="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container-low border border-surface-container-high text-primary hover:bg-secondary-container active:scale-95 transition-all"
             >
               <Bell className="w-[17px] h-[17px]" strokeWidth={2.1} />
               {unreadNotifications > 0 && (
@@ -85,9 +89,9 @@ export function TopBar({
                 onSelectBuyerTab('account');
               }
             }}
-            aria-label={role === 'seller' ? 'Grower profile' : 'Buyer account'}
-            title={role === 'seller' ? 'Grower Profile' : 'Buyer Account'}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-secondary-container text-primary shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={role === 'seller' ? c.growerProfile : c.buyerAccount}
+            title={role === 'seller' ? c.growerProfile : c.buyerAccount}
+            className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-secondary-container text-primary shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {role === 'seller' ? (
               <User className="w-[18px] h-[18px]" strokeWidth={2.1} />

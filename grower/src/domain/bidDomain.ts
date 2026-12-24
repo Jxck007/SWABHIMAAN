@@ -62,3 +62,13 @@ export function validateWholeRate(raw: string):
   }
   return { ok: true, value };
 }
+
+
+// Inventory amounts are exact counts; the buyer's minimum bid step does not
+// determine how much produce a grower is allowed to list or retain.
+export function validateExactStockQuantity(raw: string | number, reserved: number): number | null {
+  if (typeof raw === 'string' && !/^[0-9]+$/.test(raw.trim())) return null;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && Number.isSafeInteger(reserved) &&
+    reserved >= 0 && value >= reserved ? value : null;
+}

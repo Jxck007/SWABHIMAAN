@@ -69,7 +69,7 @@ export function AccountView({
   });
 
   const subscribed = externalSubscribed ?? false;
-  const [walletBalance, setWalletBalance] = useState(1250);
+  const [walletBalance, setWalletBalance] = useState(0);
   const [compareOpen, setCompareOpen] = useState(false);
   const [language, setLanguage] = useState('English');
   const [notifPrefs, setNotifPrefs] = useState({

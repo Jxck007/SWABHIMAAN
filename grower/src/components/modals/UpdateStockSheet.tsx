@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Lock, Minus, Package, Plus, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
+import { validateExactStockQuantity, validateWholeRate } from '../../domain/bidDomain';
 import type { ProduceListing } from '../../types';
 
 interface UpdateStockSheetProps {
@@ -10,56 +11,35 @@ interface UpdateStockSheetProps {
   onSave: (listingId: string, newStockKg: number, newPricePerUnit: number) => void;
 }
 
-function snapToStep(val: number, min: number, step: number): number {
-  const snapped = Math.round(val / step) * step;
-  return Math.max(min, snapped);
-}
-
 export function UpdateStockSheet({
   listing,
   hasActiveBids = false,
   onClose,
   onSave,
 }: UpdateStockSheetProps) {
-  const [value, setValue] = useState<number>(0);
+  const [value, setValue] = useState<string>('');
   const [rate, setRate] = useState<string>('');
-  const [showMinWarning, setShowMinWarning] = useState(false);
 
-  const step = listing?.unit === 'box' ? 5 : 50;
+  const step = 1;
 
   useEffect(() => {
     if (listing) {
-      const unitStep = listing.unit === 'box' ? 5 : 50;
       const initialQty = listing.pendingStockUpdate?.availableStockKg ?? listing.availableStockKg;
       const initialRate = listing.pendingStockUpdate?.pricePerUnit ?? listing.pricePerUnit;
-      setValue(snapToStep(initialQty, listing.reservedStockKg, unitStep));
+      setValue(String(initialQty));
       setRate(String(initialRate));
-      setShowMinWarning(false);
     }
   }, [listing]);
 
   if (!listing) return null;
 
-  const minAllowed = Math.ceil(listing.reservedStockKg / step) * step;
-
-  const applyValue = (next: number) => {
-    const snapped = snapToStep(next, minAllowed, step);
-    if (next < minAllowed) {
-      setShowMinWarning(true);
-      setValue(minAllowed);
-      return;
-    }
-    setShowMinWarning(false);
-    setValue(snapped);
-  };
-
-  const parsedRate = Number(rate);
-  const validRate = Number.isFinite(parsedRate) && parsedRate > 0;
-
+  const minAllowed = listing.reservedStockKg;
+  const parsedStock = validateExactStockQuantity(value, minAllowed);
+  const parsedRate = validateWholeRate(rate);
+  const applyValue = (next: number) => setValue(String(Math.max(minAllowed, next)));
   const handleSave = () => {
-    if (!validRate) return;
-    const safe = snapToStep(value, minAllowed, step);
-    onSave(listing.id, safe, parsedRate);
+    if (!parsedRate.ok || parsedStock === null) return;
+    onSave(listing.id, parsedStock, parsedRate.value);
     onClose();
   };
 
@@ -146,7 +126,7 @@ export function UpdateStockSheet({
                 htmlFor="stock-stepper-input"
                 className="block text-[12px] font-semibold text-on-surface"
               >
-                Available stock (multiples of {step} {listing.unit})
+                Available stock ({listing.unit})
               </label>
               <span className="text-[11px] text-on-surface-variant font-medium">
                 Custom buyer qty allowed
@@ -156,7 +136,7 @@ export function UpdateStockSheet({
               <button
                 type="button"
                 aria-label={`Decrease stock by ${step} ${listing.unit}`}
-                onClick={() => applyValue(value - step)}
+                onClick={() => applyValue((parsedStock ?? minAllowed) - step)}
                 className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
               >
                 <Minus className="w-3.5 h-3.5" />
@@ -168,9 +148,10 @@ export function UpdateStockSheet({
                   type="number"
                   min={minAllowed}
                   step={step}
-                  readOnly
+                  inputMode="numeric"
+                  onChange={e => setValue(e.target.value)}
                   value={value}
-                  className="w-full h-12 pl-4 pr-12 rounded-xl bg-surface-container-low/60 border border-outline-variant font-display text-[22px] font-bold text-on-surface tabular-nums cursor-default"
+                  className="w-full h-12 pl-4 pr-12 rounded-xl bg-surface-container-low/60 border border-outline-variant font-display text-[22px] font-bold text-on-surface tabular-nums "
                 />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] font-bold text-on-surface-variant pointer-events-none">
                   {listing.unit}
@@ -179,17 +160,16 @@ export function UpdateStockSheet({
               <button
                 type="button"
                 aria-label={`Increase stock by ${step} ${listing.unit}`}
-                onClick={() => applyValue(value + step)}
+                onClick={() => applyValue((parsedStock ?? minAllowed) + step)}
                 className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{step}</span>
               </button>
             </div>
-            {showMinWarning && (
+            {parsedStock === null && (
               <p className="text-[12px] text-error font-semibold">
-                Cannot reduce below {formatNumberIN(minAllowed)} {listing.unit} reserved in active
-                bids.
+                Enter a whole quantity of at least {formatNumberIN(minAllowed)} {listing.unit}.
               </p>
             )}
           </div>
@@ -210,7 +190,7 @@ export function UpdateStockSheet({
                 id="stock-rate-input"
                 type="number"
                 min={1}
-                step="0.5"
+                step={1}
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
                 className="w-full h-12 pl-8 pr-14 rounded-xl bg-surface-container-lowest border border-outline-variant focus:border-2 focus:border-primary focus:outline-none font-display text-[18px] font-bold text-on-surface tabular-nums"
@@ -233,7 +213,7 @@ export function UpdateStockSheet({
           </button>
           <button
             type="button"
-            disabled={!validRate}
+            disabled={!parsedRate.ok || parsedStock === null}
             onClick={handleSave}
             className="flex-1 h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs disabled:opacity-50"
           >

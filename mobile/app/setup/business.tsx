@@ -29,7 +29,8 @@ export default function BusinessPreview() {
       if(signal.aborted)return;
       if(result!=='approved'){setError(result);return;}
       dispatch({type:'businessVerified',profile});
-      router.dismissTo(home);
+      if(journey.registrationRewardEligible && !journey.aadhaarIdentityConfirmed) router.replace('/setup/aadhaar');
+      else router.dismissTo(home);
     });
   }
 

@@ -50,7 +50,6 @@ import {
   FilterIcon,
   MapPinIcon,
   MarketIcon,
-  RupeeIcon,
   ScaleIcon,
   SearchIcon,
   SproutIcon,
@@ -95,10 +94,11 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
+import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
+import { useIsFocused } from '@react-navigation/native';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { space } from '../../src/ui/tokens';
 
-const BASE_DEAL_VALUE_OFFSET = 285000 - (28 * 1000 + 80 * 3200);
 const fallbackImage = require('../../assets/market/stitch_tomatoes.png');
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
@@ -154,24 +154,6 @@ function getTopBidRanking(bid: BuyerBid, youLabel = 'You'): RankedBidEntry[] {
     .sort((a, b) => b.rate - a.rate)
     .map((entry, idx) => ({ ...entry, rank: (idx + 1) as 1 | 2 | 3 }));
 }
-
-const WEEKLY_BUYER_SERIES: {
-  day: keyof (typeof marketCopy)['en']['days'];
-  spend: number;
-  bids: number;
-  kg: number;
-}[] = [
-  { day: 'Mon', spend: 28000, bids: 2, kg: 950 },
-  { day: 'Tue', spend: 54000, bids: 3, kg: 1400 },
-  { day: 'Wed', spend: 42000, bids: 2, kg: 1100 },
-  { day: 'Thu', spend: 76000, bids: 4, kg: 1950 },
-  { day: 'Fri', spend: 64000, bids: 3, kg: 1650 },
-  { day: 'Sat', spend: 92000, bids: 5, kg: 2400 },
-  { day: 'Today', spend: 59000, bids: 3, kg: 1500 },
-];
-
-type ChartMetric = 'spend' | 'bids';
-type MixKey = 'accepted' | 'counter' | 'awaiting';
 
 function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): ProduceLot {
   const catLower = item.category.toLowerCase();
@@ -234,6 +216,8 @@ export default function Marketplace() {
   const { marketReady } = useAuthDraft();
   const { locale, role } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
+  const rewardRouteFocused = useIsFocused();
+  useRegistrationRewardGate(previewAuth && marketReady && role !== 'grower');
   const copy = marketCopy[locale];
   const reward = rewardCopy[locale];
   const fonts = languageFonts(locale);
@@ -261,12 +245,6 @@ export default function Marketplace() {
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
   const [selectedBidDetail, setSelectedBidDetail] = useState<BuyerBid | null>(null);
   const [filtersVisible, setFiltersVisible] = useState(false);
-
-  const [chartMetric, setChartMetric] = useState<ChartMetric>('spend');
-  const [activeDayIdx, setActiveDayIdx] = useState<number>(6);
-  const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
-  const [activeMix, setActiveMix] = useState<MixKey | null>(null);
-  const [hoveredMix, setHoveredMix] = useState<MixKey | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
@@ -440,7 +418,7 @@ export default function Marketplace() {
             pushNotification(
               'counteroffer',
               'Counteroffer Received',
-              `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+              `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice, b.unit ?? 'kg')}`
             );
             return {
               ...b,
@@ -454,7 +432,7 @@ export default function Marketplace() {
             pushNotification(
               'accepted',
               'Deal Accepted',
-              `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+              `${b.title} · ${formatWeight(b.quantityKg, b.unit ?? 'kg')} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice, b.unit ?? 'kg')}`
             );
             return {
               ...b,
@@ -467,7 +445,7 @@ export default function Marketplace() {
             pushNotification(
               'rejected',
               'Bid Rejected',
-              `${b.title} · ${formatWeight(b.quantityKg)}`
+              `${b.title} · ${formatWeight(b.quantityKg, b.unit ?? 'kg')}`
             );
             return { ...b, status: 'declined', updatedAt: 'Declined' };
           }
@@ -596,7 +574,7 @@ export default function Marketplace() {
         pushNotification(
           'expired',
           'Bid Expired',
-          `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(b.offerPrice)}`
+          `${b.title} · ${formatWeight(b.quantityKg, b.unit ?? 'kg')} @ ${formatPricePerKg(b.offerPrice, b.unit ?? 'kg')}`
         );
       });
       return next;
@@ -622,7 +600,7 @@ export default function Marketplace() {
               pushNotification(
                 'counteroffer',
                 'Counteroffer Received',
-                `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+                `${b.title} · ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice, b.unit ?? 'kg')}`
               );
               return {
                 ...b,
@@ -636,7 +614,7 @@ export default function Marketplace() {
               pushNotification(
                 'accepted',
                 'Deal Accepted',
-                `${b.title} · ${formatWeight(b.quantityKg)} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice)}`
+                `${b.title} · ${formatWeight(b.quantityKg, b.unit ?? 'kg')} @ ${formatPricePerKg(match.counterPricePerKg ?? b.offerPrice, b.unit ?? 'kg')}`
               );
               return {
                 ...b,
@@ -649,7 +627,7 @@ export default function Marketplace() {
               pushNotification(
                 'rejected',
                 'Bid Rejected',
-                `${b.title} · ${formatWeight(b.quantityKg)}`
+                `${b.title} · ${formatWeight(b.quantityKg, b.unit ?? 'kg')}`
               );
               return { ...b, status: 'declined', updatedAt: 'Declined' };
             }
@@ -722,12 +700,12 @@ export default function Marketplace() {
     [bids]
   );
   const purchaseVolumeKg = useMemo(
-    () => acceptedDeals.reduce((sum, b) => sum + b.quantityKg, 0),
+    () => acceptedDeals.filter(b => (b.unit ?? 'kg') === 'kg').reduce((sum, b) => sum + b.quantityKg, 0),
     [acceptedDeals]
   );
+  const purchaseVolumeBoxes = useMemo(() => acceptedDeals.filter(b => b.unit === 'box').reduce((sum, b) => sum + b.quantityKg, 0), [acceptedDeals]);
   const dealValue = useMemo(
     () =>
-      BASE_DEAL_VALUE_OFFSET +
       acceptedDeals.reduce((sum, b) => sum + b.offerPrice * b.quantityKg, 0),
     [acceptedDeals]
   );
@@ -892,7 +870,7 @@ export default function Marketplace() {
     pushNotification(
       'accepted',
       'Deal Accepted',
-      `${bid.title} · ${formatWeight(bid.quantityKg)} @ ${formatPricePerKg(acceptedPrice)}`
+      `${bid.title} · ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')} @ ${formatPricePerKg(acceptedPrice, bid.unit ?? 'kg')}`
     );
     setVoucherUsed(true);
     void saveVoucherUsed(true);
@@ -918,7 +896,7 @@ export default function Marketplace() {
     pushNotification(
       'rejected',
       'Counteroffer Declined',
-      `${bid.title} · ${formatWeight(bid.quantityKg)}`
+      `${bid.title} · ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')}`
     );
     setCounterTargetBid(null);
   }
@@ -938,39 +916,10 @@ export default function Marketplace() {
     pushNotification(
       'withdrawn',
       'Bid Withdrawn',
-      `${bid.title} · ${formatWeight(bid.quantityKg)}`
+      `${bid.title} · ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')}`
     );
     setWithdrawTargetBid(null);
   }
-
-  const liveSeries = WEEKLY_BUYER_SERIES.map((pt, idx) =>
-    idx === WEEKLY_BUYER_SERIES.length - 1
-      ? {
-          ...pt,
-          bids: Math.max(pt.bids, activeBids.length),
-          spend: Math.max(pt.spend, acceptedDeals[0] ? acceptedDeals[0].offerPrice * acceptedDeals[0].quantityKg : pt.spend),
-          kg: Math.max(pt.kg, acceptedDeals[0]?.quantityKg ?? pt.kg),
-        }
-      : pt
-  );
-  const activeDay = liveSeries[activeDayIdx] ?? liveSeries[6];
-  const maxSeriesVal =
-    chartMetric === 'spend'
-      ? Math.max(...liveSeries.map((d) => d.spend))
-      : Math.max(...liveSeries.map((d) => d.bids));
-
-  const totalMixCount = Math.max(1, acceptedDeals.length + counterofferCount + awaitingCount);
-  const acceptedPct = Math.round((acceptedDeals.length / totalMixCount) * 100);
-  const counterPct = Math.round((counterofferCount / totalMixCount) * 100);
-  const awaitingPct = Math.max(0, 100 - acceptedPct - counterPct);
-
-  const mixItems: { key: MixKey; label: string; pct: number; count: number; color: string }[] = [
-    { key: 'accepted', label: copy.mixAccepted, pct: acceptedPct, count: acceptedDeals.length, color: '#059669' },
-    { key: 'counter', label: copy.mixCounter, pct: counterPct, count: counterofferCount, color: '#f59e0b' },
-    { key: 'awaiting', label: copy.mixAwaiting, pct: awaitingPct, count: awaitingCount, color: '#0284c7' },
-  ];
-  const effectiveMixKey = hoveredMix ?? activeMix;
-  const selectedMix = mixItems.find((m) => m.key === effectiveMixKey) ?? null;
 
   const recentDeals = acceptedDeals.slice(0, 4);
   const lotPhotos = selectedLot?.images?.length
@@ -1000,7 +949,6 @@ export default function Marketplace() {
             <View style={styles.profileContent}>
               <ProfileExperience
                 openAccountOnEntry={false}
-                showVoucher
                 fixture={benefits}
                 onVerify={() => {
                   setShowProfile(false);
@@ -1267,17 +1215,15 @@ export default function Marketplace() {
               {/* Top App Bar: Brand + Buyer pill on Left, Profile icon on Right */}
               <View style={styles.topBar}>
                 <View style={styles.topInner}>
-                  <Pressable style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
                     <View style={styles.brandIconBadge}>
                       <SproutIcon color={harvestTheme.primary} size={18} />
                     </View>
-                    <Text style={styles.brandTitle} numberOfLines={1}>
-                      {journey.accountName?.trim() ||
-                        journey.businessProfile?.name?.trim() ||
-                        'SWABHIMAAN'}
-                    </Text>
-                    <View style={styles.rolePill}>
-                      <Text style={[styles.rolePillText, strongFont]}>{copy.roleBuyer}</Text>
+                    <View style={styles.brandTextColumn}>
+                      <Text style={[styles.brandTitle, strongFont]} numberOfLines={1}>
+                        {journey.accountName?.trim() || journey.businessProfile?.name?.trim() || 'SWABHIMAAN'}
+                      </Text>
+                      <Text style={[styles.rolePillText, regularFont]}>{copy.roleBuyer}</Text>
                     </View>
                   </Pressable>
 
@@ -1326,322 +1272,72 @@ export default function Marketplace() {
                 <View style={styles.mainContainer}>
                   {activeTab === 'dashboard' && (
                     <>
-                      {/* 2x2 KPI Grid */}
-                      <View style={styles.kpiGrid}>
-                        <Pressable
-                          style={[styles.kpiCard, styles.kpiAmberBorder]}
-                          onPress={() => {
-                            setBidFilter('Active');
-                            setActiveTab('bids');
-                          }}
-                        >
-                          <View style={styles.rowBetween}>
-                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
-                              {copy.activeBids}
-                            </Text>
-                            <View style={[styles.kpiIconBadge, { backgroundColor: '#fef3c7' }]}>
-                              <BidsIcon color="#b45309" />
-                            </View>
-                          </View>
-                          <Text style={styles.kpiValue}>{activeBids.length}</Text>
-                        </Pressable>
-
-                        <Pressable
-                          style={[styles.kpiCard, styles.kpiEmeraldBorder]}
-                          onPress={() => {
-                            setBidFilter('Accepted');
-                            setActiveTab('bids');
-                          }}
-                        >
-                          <View style={styles.rowBetween}>
-                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
-                              {copy.acceptedDeals}
-                            </Text>
-                            <View style={[styles.kpiIconBadge, { backgroundColor: '#d1fae5' }]}>
-                              <CheckCircleIcon color="#087653" />
-                            </View>
-                          </View>
-                          <Text style={styles.kpiValue}>{acceptedDeals.length}</Text>
-                        </Pressable>
-
-                        <View style={[styles.kpiCard, styles.kpiSkyBorder]}>
-                          <View style={styles.rowBetween}>
-                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
-                              {copy.purchaseVolume}
-                            </Text>
-                            <View style={[styles.kpiIconBadge, { backgroundColor: '#e0f2fe' }]}>
-                              <ScaleIcon color="#0369a1" />
-                            </View>
-                          </View>
-                          <Text style={styles.kpiValue}>{formatWeight(purchaseVolumeKg)}</Text>
-                        </View>
-
-                        <View style={[styles.kpiCard, styles.kpiTealBorder]}>
-                          <View style={styles.rowBetween}>
-                            <Text style={[styles.kpiLabel, regularFont, styles.kpiLabelWrap]} numberOfLines={2}>
-                              {copy.dealValue}
-                            </Text>
-                            <View style={[styles.kpiIconBadge, { backgroundColor: '#ccfbf1' }]}>
-                              <RupeeIcon color="#0f766e" />
-                            </View>
-                          </View>
-                          <Text
-                            style={[styles.kpiValue, { color: harvestTheme.primary }]}
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                          >
-                            {formatCurrency(dealValue)}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* Primary CTA */}
-                      <Pressable style={styles.primaryCta} onPress={() => setActiveTab('market')}>
-                        <Text style={[styles.primaryCtaText, strongFont]}>{copy.browseMarket}</Text>
+                      {/* Action-first Bento: real bids and recorded deals only. */}
+                      <Pressable
+                        testID="dashboard-browse"
+                        accessibilityRole="button"
+                        accessibilityLabel={copy.browseMarket}
+                        style={({ pressed }) => [styles.dashboardPrimary, pressed && { opacity: 0.86 }]}
+                        onPress={() => setActiveTab('market')}
+                      >
+                        <View style={styles.dashboardPrimaryBadge}><MarketIcon color="#ffffff" /></View>
+                        <Text style={[styles.dashboardPrimaryText, strongFont]}>{copy.browseMarket}</Text>
+                        <Text style={styles.dashboardChevron} accessible={false}>›</Text>
                       </Pressable>
-
-                      {/* Counteroffer Alert Banner */}
-                      {counterofferCount > 0 && (
+                      <View style={styles.dashboardRow}>
                         <Pressable
-                          style={styles.alertBanner}
-                          onPress={() => {
-                            setBidFilter('Active');
-                            setActiveTab('bids');
-                          }}
+                          testID="dashboard-active-bids"
+                          accessibilityRole="button"
+                          accessibilityLabel={`${copy.activeBids}: ${activeBids.length}. ${copy.mixCounter}: ${counterofferCount}. ${copy.mixAwaiting}: ${awaitingCount}`}
+                          style={({ pressed }) => [styles.dashboardTile, pressed && { opacity: 0.85 }]}
+                          onPress={() => { setBidFilter('Active'); setActiveTab('bids'); }}
                         >
-                          <Text style={[styles.alertBannerText, strongFont]}>
-                            {counterofferCount}{' '}
-                            {counterofferCount === 1
-                              ? copy.counterAwaitingOne
-                              : copy.counterAwaitingMany}
-                          </Text>
+                          <View style={[styles.kpiIconBadge, { backgroundColor: '#fef3c7' }]}>
+                            <BidsIcon color="#b45309" />
+                          </View>
+                          <Text style={[styles.dashboardLabel, strongFont]}>{copy.activeBids}</Text>
+                          <Text style={styles.dashboardCount}>{activeBids.length}</Text>
+                          {activeBids.length > 0 && (
+                            <View style={styles.dashboardStatusTrack} accessible={false}>
+                              {!!counterofferCount && <View style={[styles.dashboardCounterSegment, { flex: counterofferCount }]} />}
+                              {!!awaitingCount && <View style={[styles.dashboardAwaitingSegment, { flex: awaitingCount }]} />}
+                            </View>
+                          )}
+                          <View style={styles.dashboardLegend}>
+                            <View style={[styles.dashboardLegendDot, styles.dashboardCounterSegment]} accessible={false} />
+                            <Text style={[styles.dashboardStatusText, regularFont, { flex: 1 }]}>{counterofferCount} {copy.mixCounter}</Text>
+                          </View>
+                          <View style={styles.dashboardLegend}>
+                            <View style={[styles.dashboardLegendDot, styles.dashboardAwaitingSegment]} accessible={false} />
+                            <Text style={[styles.dashboardStatusText, regularFont, { flex: 1 }]}>{awaitingCount} {copy.mixAwaiting}</Text>
+                          </View>
                         </Pressable>
-                      )}
-
-                      {/* Horizontally Spacious Analytics Section */}
-                      <View style={styles.analyticsGrid}>
-                        {/* Weekly Purchasing Activity */}
-                        <View style={styles.card}>
-                          <View style={styles.rowBetween}>
-                            <Text style={[styles.sectionHeadingSmall, strongFont, styles.flex1]}>
-                              {copy.weeklyActivity}
-                            </Text>
-                            <View style={styles.metricToggleWrap}>
-                              <Pressable
-                                onPress={() => setChartMetric('spend')}
-                                style={[
-                                  styles.metricToggleBtn,
-                                  chartMetric === 'spend' && styles.metricToggleActive,
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.metricToggleText,
-                                    strongFont,
-                                    chartMetric === 'spend' && styles.metricToggleTextActive,
-                                  ]}
-                                >
-                                  {copy.spendLabel}
-                                </Text>
-                              </Pressable>
-                              <Pressable
-                                onPress={() => setChartMetric('bids')}
-                                style={[
-                                  styles.metricToggleBtn,
-                                  chartMetric === 'bids' && styles.metricToggleActive,
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.metricToggleText,
-                                    strongFont,
-                                    chartMetric === 'bids' && styles.metricToggleTextActive,
-                                  ]}
-                                >
-                                  {copy.bidsLabel}
-                                </Text>
-                              </Pressable>
-                            </View>
+                        <Pressable
+                          testID="dashboard-accepted-deals"
+                          accessibilityRole="button"
+                          accessibilityLabel={`${copy.acceptedDeals}: ${acceptedDeals.length}`}
+                          style={({ pressed }) => [styles.dashboardTile, pressed && { opacity: 0.85 }]}
+                          onPress={() => { setBidFilter('Accepted'); setActiveTab('bids'); }}
+                        >
+                          <View style={[styles.kpiIconBadge, { backgroundColor: harvestTheme.softMint }]}>
+                            <CheckCircleIcon color={harvestTheme.primary} />
                           </View>
-
-                          <View style={styles.daySummaryPill}>
-                            <Text style={[styles.daySummaryLeft, regularFont]}>
-                              {copy.days[activeDay.day]} · {activeDay.bids} {copy.bidsLower} ·{' '}
-                              {formatWeight(activeDay.kg)}
-                            </Text>
-                            <Text style={styles.daySummaryRight}>
-                              {formatCurrency(activeDay.spend)}
-                            </Text>
-                          </View>
-
-                          <View style={styles.barChartRow}>
-                            {liveSeries.map((pt, idx) => {
-                              const val = chartMetric === 'spend' ? pt.spend : pt.bids;
-                              const pct = Math.max(
-                                18,
-                                Math.round((val / Math.max(1, maxSeriesVal)) * 100)
-                              );
-                              const isSelected = idx === activeDayIdx;
-                              const isHovered = idx === hoveredDayIdx;
-                              const topLabel =
-                                chartMetric === 'spend'
-                                  ? `₹${Math.round(pt.spend / 1000)}k`
-                                  : `${pt.bids}`;
-                              return (
-                                <Pressable
-                                  key={pt.day}
-                                  style={styles.barCol}
-                                  onPress={() => setActiveDayIdx(idx)}
-                                  onHoverIn={() => {
-                                    setHoveredDayIdx(idx);
-                                    setActiveDayIdx(idx);
-                                  }}
-                                  onHoverOut={() => setHoveredDayIdx(null)}
-                                >
-                                  <View
-                                    style={[
-                                      styles.barValuePill,
-                                      isHovered && styles.barValuePillHover,
-                                    ]}
-                                  >
-                                    <Text
-                                      style={[
-                                        styles.barValueLabel,
-                                        (isSelected || isHovered) && styles.barDayLabelActive,
-                                      ]}
-                                    >
-                                      {topLabel}
-                                    </Text>
-                                  </View>
-                                  <View
-                                    style={[
-                                      styles.barTrack,
-                                      isHovered && styles.barTrackHover,
-                                    ]}
-                                  >
-                                    <View
-                                      style={[
-                                        styles.barFill,
-                                        {
-                                          height: `${pct}%`,
-                                          backgroundColor: isHovered
-                                            ? harvestTheme.primary
-                                            : isSelected
-                                              ? harvestTheme.primaryContainer
-                                              : '#6ee7b7',
-                                        },
-                                      ]}
-                                    />
-                                  </View>
-                                  <Text
-                                    style={[
-                                      styles.barDayLabel,
-                                      regularFont,
-                                      (isSelected || isHovered) && styles.barDayLabelActive,
-                                    ]}
-                                  >
-                                    {copy.days[pt.day]}
-                                  </Text>
-                                </Pressable>
-                              );
-                            })}
-                          </View>
+                          <Text style={[styles.dashboardLabel, strongFont]}>{copy.acceptedDeals}</Text>
+                          <Text style={styles.dashboardCount}>{acceptedDeals.length}</Text>
+                          {acceptedDeals.length > 0 && <Text style={[styles.dashboardStatusText, regularFont]}>{copy.viewDealBtn} ›</Text>}
+                        </Pressable>
+                      </View>
+                      <View testID="dashboard-deal-summary" style={styles.dashboardSummary}>
+                        <Text style={[styles.dashboardLabel, strongFont]}>{copy.dealValue}</Text>
+                        <Text testID="dashboard-deal-value" style={styles.dashboardMoney}>{formatCurrency(dealValue)}</Text>
+                        <View style={styles.dashboardDivider} />
+                        <View style={styles.dashboardQuantity}>
+                          <ScaleIcon color={harvestTheme.primary} />
+                          <Text style={[styles.dashboardLabel, regularFont, styles.dashboardQuantityLabel]}>{copy.purchaseVolume}</Text>
                         </View>
-
-                        {/* Bid Breakdown Pie Chart */}
-                        <View style={styles.card}>
-                          <View style={styles.rowBetween}>
-                            <Text style={[styles.sectionHeadingSmall, strongFont]}>
-                              {copy.bidBreakdown}
-                            </Text>
-                            <Text style={[styles.kpiSub, regularFont]}>
-                              {selectedMix
-                                ? `${selectedMix.label}: ${selectedMix.count} (${selectedMix.pct}%)`
-                                : `${totalMixCount} ${copy.bidsLower}`}
-                            </Text>
-                          </View>
-
-                          <View style={styles.pieRow}>
-                            <View style={styles.pieChartBox}>
-                              {Platform.OS === 'web' ? (
-                                createElement(
-                                  'svg',
-                                  { viewBox: '0 0 120 120', width: 124, height: 124 },
-                                  (() => {
-                                    const radius = 44;
-                                    const circumference = 2 * Math.PI * radius;
-                                    let offset = 0;
-                                    return mixItems.map((seg) => {
-                                      const dash = (seg.pct / 100) * circumference;
-                                      const currentOffset = offset;
-                                      offset += dash;
-                                      const isSelected = effectiveMixKey === seg.key;
-                                      return createElement('circle', {
-                                        key: seg.key,
-                                        cx: 60,
-                                        cy: 60,
-                                        r: radius,
-                                        fill: 'none',
-                                        stroke: seg.color,
-                                        strokeWidth: isSelected ? 22 : 16,
-                                        strokeDasharray: `${dash} ${circumference}`,
-                                        strokeDashoffset: -currentOffset,
-                                        transform: 'rotate(-90 60 60)',
-                                        onMouseEnter: () => setHoveredMix(seg.key),
-                                        onMouseLeave: () => setHoveredMix(null),
-                                        onClick: () =>
-                                          setActiveMix((prev) =>
-                                            prev === seg.key ? null : seg.key
-                                          ),
-                                        style: {
-                                          cursor: 'pointer',
-                                          opacity: effectiveMixKey && !isSelected ? 0.35 : 1,
-                                          transition: 'all 0.18s ease',
-                                        },
-                                      });
-                                    });
-                                  })()
-                                )
-                              ) : (
-                                <View style={styles.pieFallbackRing} />
-                              )}
-                              <View style={styles.pieCenterOverlay} pointerEvents="none">
-                                <Text style={styles.pieCenterValue}>
-                                  {selectedMix ? `${selectedMix.pct}%` : totalMixCount}
-                                </Text>
-                                <Text style={[styles.pieCenterLabel, regularFont]}>
-                                  {selectedMix ? selectedMix.label : copy.total}
-                                </Text>
-                              </View>
-                            </View>
-
-                            <View style={styles.pieLegendCol}>
-                              {mixItems.map((seg) => {
-                                const isActive = effectiveMixKey === seg.key;
-                                return (
-                                  <Pressable
-                                    key={seg.key}
-                                    onHoverIn={() => setHoveredMix(seg.key)}
-                                    onHoverOut={() => setHoveredMix(null)}
-                                    onPress={() =>
-                                      setActiveMix((prev) => (prev === seg.key ? null : seg.key))
-                                    }
-                                    style={[styles.mixCardRow, isActive && styles.mixCardActive]}
-                                  >
-                                    <View style={styles.mixDotRow}>
-                                      <View
-                                        style={[styles.mixDot, { backgroundColor: seg.color }]}
-                                      />
-                                      <Text style={styles.mixLabel}>{seg.label}</Text>
-                                    </View>
-                                    <Text style={styles.mixPct}>
-                                      {seg.count} ({seg.pct}%)
-                                    </Text>
-                                  </Pressable>
-                                );
-                              })}
-                            </View>
-                          </View>
+                        <View style={styles.dashboardQuantityValues}>
+                          <Text style={styles.dashboardQuantityValue}>{formatWeight(purchaseVolumeKg)}</Text>
+                          {purchaseVolumeBoxes > 0 && <Text style={styles.dashboardQuantityValue}>{formatWeight(purchaseVolumeBoxes, 'box')}</Text>}
                         </View>
                       </View>
 
@@ -1649,51 +1345,24 @@ export default function Marketplace() {
                       {recentDeals.length > 0 && (
                         <View style={styles.recentSection}>
                           <Text style={[styles.sectionHeading, strongFont]}>{copy.recentDeal}</Text>
-                          <View style={styles.feedGrid}>
+                          <View style={styles.dashboardDeals}>
                             {recentDeals.map((deal) => (
                               <Pressable
                                 key={deal.id}
-                                style={[styles.compactCard, styles.produceCardHalf]}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${deal.title}, ${formatWeight(deal.quantityKg, deal.unit ?? 'kg')}, ${formatCurrency(deal.offerPrice * deal.quantityKg)}`}
+                                style={({ pressed }) => [styles.dashboardDealRow, pressed && { opacity: 0.85 }]}
                                 onPress={() => setSelectedDeal(deal)}
                               >
-                                <View style={styles.compactImgWrap}>
-                                  <Image
-                                    source={deal.image}
-                                    style={styles.compactCardImg}
-                                    resizeMode="cover"
-                                  />
-                                  <View style={styles.recentDealBadgeTopRight}>
-                                    <CheckCircleIcon color={harvestTheme.onSoftMint} />
-                                    <Text
-                                      style={[
-                                        styles.badgeText,
-                                        strongFont,
-                                        { color: harvestTheme.onSoftMint },
-                                      ]}
-                                    >
-                                      {copy.statusAccepted}
-                                    </Text>
-                                  </View>
-                                </View>
-                                <View style={styles.compactCardBody}>
-                                  <Text style={styles.compactTitle} numberOfLines={1}>
-                                    {deal.title}
+                                <Image source={deal.image} style={styles.dashboardDealImage} resizeMode="cover" />
+                                <View style={styles.dashboardDealInfo}>
+                                  <Text style={[styles.dashboardDealTitle, strongFont]}>{deal.title}</Text>
+                                  <Text style={[styles.dashboardStatusText, regularFont]}>
+                                    {formatWeight(deal.quantityKg, deal.unit ?? 'kg')} · {formatPricePerKg(deal.offerPrice, deal.unit ?? 'kg')}
                                   </Text>
-                                  <View style={styles.recentDealMetricsRow}>
-                                    <Text style={styles.recentDealBigStat}>
-                                      {formatWeight(deal.quantityKg)}
-                                    </Text>
-                                    <Text style={styles.recentDealBigRate}>
-                                      {formatPricePerKg(deal.offerPrice)}
-                                    </Text>
-                                  </View>
-                                  <View style={styles.rowBetween}>
-                                    <Text style={[styles.metricLabel, regularFont]}>{copy.totalValue}</Text>
-                                    <Text style={styles.recentDealTotalValue}>
-                                      {formatCurrency(deal.offerPrice * deal.quantityKg)}
-                                    </Text>
-                                  </View>
+                                  <Text style={styles.dashboardDealTotal}>{formatCurrency(deal.offerPrice * deal.quantityKg)}</Text>
                                 </View>
+                                <CheckCircleIcon color={harvestTheme.primary} />
                               </Pressable>
                             ))}
                           </View>
@@ -1994,6 +1663,7 @@ export default function Marketplace() {
               <View style={styles.bottomNav}>
                 <View style={styles.bottomNavInner}>
                   <Pressable
+                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }}
                     style={[styles.navItem, activeTab === 'dashboard' && styles.navItemActive]}
                     onPress={() => setActiveTab('dashboard')}
                   >
@@ -2003,13 +1673,14 @@ export default function Marketplace() {
                       }
                     />
                     <Text
-                      style={[styles.navLabel, activeTab === 'dashboard' && styles.navLabelActive]}
+                      style={[styles.navLabel, strongFont, activeTab === 'dashboard' && styles.navLabelActive]}
                     >
                       {copy.dashboardTab}
                     </Text>
                   </Pressable>
 
                   <Pressable
+                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: activeTab === 'market' }}
                     style={[styles.navItem, activeTab === 'market' && styles.navItemActive]}
                     onPress={() => setActiveTab('market')}
                   >
@@ -2017,13 +1688,14 @@ export default function Marketplace() {
                       color={activeTab === 'market' ? harvestTheme.onSoftMint : harvestTheme.muted}
                     />
                     <Text
-                      style={[styles.navLabel, activeTab === 'market' && styles.navLabelActive]}
+                      style={[styles.navLabel, strongFont, activeTab === 'market' && styles.navLabelActive]}
                     >
                       {copy.marketTab}
                     </Text>
                   </Pressable>
 
                   <Pressable
+                    accessibilityRole="button" accessibilityLabel={copy.offersTab} accessibilityState={{ selected: activeTab === 'bids' }}
                     style={[styles.navItem, activeTab === 'bids' && styles.navItemActive]}
                     onPress={() => setActiveTab('bids')}
                   >
@@ -2037,7 +1709,7 @@ export default function Marketplace() {
                         </View>
                       )}
                     </View>
-                    <Text style={[styles.navLabel, activeTab === 'bids' && styles.navLabelActive]}>
+                    <Text style={[styles.navLabel, strongFont, activeTab === 'bids' && styles.navLabelActive]}>
                       {copy.offersTab}
                     </Text>
                   </Pressable>
@@ -2171,13 +1843,13 @@ export default function Marketplace() {
                   <View style={styles.flex1}>
                     <Text style={[styles.metricLabel, regularFont]}>{copy.yourRate}</Text>
                     <Text style={styles.metricValuePrimary}>
-                      {formatPricePerKg(selectedBidDetail.offerPrice)}
+                      {formatPricePerKg(selectedBidDetail.offerPrice, selectedBidDetail.unit ?? 'kg')}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
                     <Text style={[styles.metricLabel, regularFont]}>{copy.qtyLabel}</Text>
                     <Text style={styles.metricValueDark}>
-                      {formatWeight(selectedBidDetail.quantityKg)}
+                      {formatWeight(selectedBidDetail.quantityKg, selectedBidDetail.unit ?? 'kg')}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
@@ -2221,9 +1893,9 @@ export default function Marketplace() {
                           {entry.bidder}
                           {entry.rank === 1 ? ` · ${copy.topBid}` : ''}
                         </Text>
-                        <Text style={styles.compactMeta}>{formatWeight(entry.qtyKg)}</Text>
+                        <Text style={styles.compactMeta}>{formatWeight(entry.qtyKg, selectedBidDetail.unit ?? 'kg')}</Text>
                       </View>
-                      <Text style={styles.rankRateText}>{formatPricePerKg(entry.rate)}</Text>
+                      <Text style={styles.rankRateText}>{formatPricePerKg(entry.rate, selectedBidDetail.unit ?? 'kg')}</Text>
                     </View>
                   ))}
                 </View>
@@ -2240,7 +1912,7 @@ export default function Marketplace() {
                       }}
                     >
                       <Text style={[styles.primaryCtaText, strongFont]}>
-                        {copy.acceptBtn} {formatPricePerKg(effectiveRate)}
+                        {copy.acceptBtn} {formatPricePerKg(effectiveRate, selectedBidDetail.unit ?? 'kg')}
                       </Text>
                     </Pressable>
                   )}
@@ -2382,9 +2054,9 @@ export default function Marketplace() {
         </Pressable>
       </Modal>
 
-      {/* Gift Box Animation on OTP Verification */}
+      {/* Gift only after authenticated identity and business confirmation */}
       <FirstBidReward
-        visible={journey.showReward}
+        visible={rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && journey.showReward}
         locale={locale}
         onDismiss={dismissReward}
         profileTarget={profileTarget}
@@ -2527,6 +2199,53 @@ const styles = StyleSheet.create({
     paddingTop: space.base,
     gap: 16,
   },
+  brandTextColumn: { flex: 1, minWidth: 0, gap: 2 },
+  dashboardPrimary: {
+    backgroundColor: harvestTheme.primary, minHeight: 62, padding: 12,
+    borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  dashboardPrimaryBadge: {
+    width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  dashboardPrimaryText: { flex: 1, minWidth: 0, color: '#ffffff', fontSize: 16 },
+  dashboardChevron: { color: '#ffffff', fontSize: 28, lineHeight: 30 },
+  dashboardRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  dashboardTile: {
+    flex: 1, minWidth: 0, backgroundColor: harvestTheme.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: harvestTheme.border,
+    padding: 12, gap: 4,
+  },
+  dashboardLabel: { color: harvestTheme.muted, fontSize: 13, lineHeight: 21 },
+  dashboardCount: { fontFamily: 'Manrope700', color: harvestTheme.text, fontSize: 28, lineHeight: 35 },
+  dashboardStatusTrack: {
+    width: '100%', height: 6, borderRadius: 4, overflow: 'hidden',
+    flexDirection: 'row', backgroundColor: harvestTheme.surfaceLow, marginVertical: 3,
+  },
+  dashboardCounterSegment: { backgroundColor: '#B45309' },
+  dashboardAwaitingSegment: { backgroundColor: '#087653' },
+  dashboardLegend: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  dashboardLegendDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
+  dashboardStatusText: { color: harvestTheme.muted, fontSize: 12, lineHeight: 19 },
+  dashboardSummary: {
+    backgroundColor: harvestTheme.surface, borderWidth: 1, borderColor: harvestTheme.border,
+    borderRadius: 16, padding: 14, gap: 6,
+  },
+  dashboardMoney: { fontFamily: 'Manrope700', color: harvestTheme.primary, fontSize: 28, lineHeight: 37 },
+  dashboardDivider: { height: 1, backgroundColor: harvestTheme.border, marginVertical: 3 },
+  dashboardQuantity: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dashboardQuantityLabel: { flex: 1, minWidth: 0 },
+  dashboardQuantityValues: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
+  dashboardQuantityValue: { fontFamily: 'Manrope700', color: harvestTheme.text, fontSize: 18, lineHeight: 24, flexShrink: 1 },
+  dashboardDeals: { gap: 8 },
+  dashboardDealRow: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: harvestTheme.surface,
+    borderWidth: 1, borderColor: harvestTheme.border, borderRadius: 14, padding: 10, gap: 10,
+  },
+  dashboardDealImage: { width: 56, height: 56, borderRadius: 10 },
+  dashboardDealInfo: { flex: 1, minWidth: 0, gap: 2 },
+  dashboardDealTitle: { fontSize: 14, color: harvestTheme.text },
+  dashboardDealTotal: { fontFamily: 'Manrope700', fontSize: 16, color: harvestTheme.primary },
   kpiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -3626,6 +3345,8 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   navLabel: {
+    textAlign: 'center',
+    paddingHorizontal: 2,
     fontFamily: 'NotoSans600',
     fontSize: 12,
     color: harvestTheme.muted,

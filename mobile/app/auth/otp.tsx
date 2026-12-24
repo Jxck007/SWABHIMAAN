@@ -4,7 +4,7 @@ import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AuthLayout } from '../../src/auth/AuthLayout';
-import { CodeSlots, OTP_SYMBOL_MS } from '../../src/auth/CodeSlots';
+import { CodeSlots } from '../../src/auth/CodeSlots';
 import { authCopy } from '../../src/auth/copy';
 import { completeOtp, editOtp, maskPhone } from '../../src/auth/format';
 import { authService, previewAuth } from '../../src/auth/service';
@@ -29,7 +29,6 @@ export default function OtpRoute() {
   const { pending, run } = useOperation<'verify' | 'resend'>();
   const [focused, setFocused] = useState(false);
   const verified = Boolean(next && verification);
-  const [rejectionFeedback, setRejectionFeedback] = useState<'symbol' | 'message' | null>(null);
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<Failure | null>(null);
   const [lockedUntil, setLockedUntil] = useState(0);
@@ -44,7 +43,6 @@ export default function OtpRoute() {
 
   useFocusEffect(useCallback(() => {
     setOtp('');
-    setRejectionFeedback(null);
     setError(null);
     setLockedUntil(0);
     setNow(Date.now());
@@ -65,8 +63,8 @@ export default function OtpRoute() {
   useEffect(() => {
     if (!verified || !previewAuth) return;
     // Backend sends the next step. Phone verification lets both signup and sign-in
-    // browse; business and identity checks are deferred to a bid.
-    const timeout = setTimeout(() => { openMarketRef.current(); }, OTP_SYMBOL_MS + 850);
+    // browse; the registration voucher separately requires both post-login checks.
+    const timeout = setTimeout(() => { openMarketRef.current(); }, 620);
     return () => clearTimeout(timeout);
   }, [verified]);
 
@@ -77,7 +75,6 @@ export default function OtpRoute() {
     generation.current += 1;
     Keyboard.dismiss();
     setOtp('');
-    setRejectionFeedback(null);
     setError(null);
     setVerification(null);
     setNext(null);
@@ -94,20 +91,15 @@ export default function OtpRoute() {
         if (result.ok) {
           Keyboard.dismiss();
           setOtp('');
+          // Clear any abandoned registration state before binding this authenticated journey.
+          if (result.data.newlyRegistered) dispatch({ type: 'reset' });
           if (result.data.newlyRegistered && reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
-            dispatch({ type: 'registrationReward' });
+            dispatch({ type: 'registrationRewardEligible' });
           }
           setNext(result.data.next);
         } else {
           switch (result.error.kind) {
             case 'invalidCode':
-              setRejectionFeedback('symbol');
-              await holdRejection(signal, OTP_SYMBOL_MS);
-              if (signal.aborted || current !== generation.current) return;
-              setRejectionFeedback('message');
-              await holdRejection(signal, 850);
-              if (signal.aborted || current !== generation.current) return;
-              setRejectionFeedback(null);
               setError('incorrect');
               focusAfter.current = true;
               break;
@@ -165,9 +157,9 @@ export default function OtpRoute() {
           {!verified && <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />}
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
-          rejected={error === 'incorrect'} rejectionFeedback={rejectionFeedback} verified={verified}
-          verifiedLabel={copy.verified} retryLabel={copy.tryAgain}
-          error={error ? copy[error] : undefined} value={otp} editable={!pending && !verified}
+          rejected={error === 'incorrect'} verified={verified}
+          verifiedLabel={copy.verified}
+          error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending && !verified}
           inputMode="numeric" keyboardType="number-pad"
           {...(Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
@@ -177,19 +169,6 @@ export default function OtpRoute() {
       </> : <TextAction label={copy.backPhone} font={fonts.strong} onPress={change} />}
     </AuthLayout>
   );
-}
-
-function holdRejection(signal: AbortSignal, duration: number) {
-  return new Promise<void>(resolve => {
-    if (signal.aborted) { resolve(); return; }
-    const finish = () => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', finish);
-      resolve();
-    };
-    const timer = setTimeout(finish, duration);
-    signal.addEventListener('abort', finish, { once: true });
-  });
 }
 
 function TextAction({ label, font, onPress, disabled = false, countdown = false }: { label: string; font: string; onPress: () => void; disabled?: boolean; countdown?: boolean }) {

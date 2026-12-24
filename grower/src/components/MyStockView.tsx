@@ -36,7 +36,7 @@ export function MyStockView({
             Inventory & Stock
           </h1>
           <p className="text-[12px] text-on-surface-variant mt-0.5">
-            Updates in 50 kg steps · Buyers can bid custom qty (min 50 kg)
+            Set exact stock in kg or boxes. Buyer minimum depends on the lot.
           </p>
         </div>
         <button

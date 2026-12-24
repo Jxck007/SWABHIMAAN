@@ -490,7 +490,7 @@ export function WithdrawBidDialog({
           <Text style={styles.dialogTitle}>Withdraw Bid?</Text>
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {bid.title} · {formatWeight(bid.quantityKg)} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice)}
+              {bid.title} · {formatWeight(bid.quantityKg, bid.unit ?? 'kg')} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}
             </Text>
           </View>
           <TextInput

@@ -30,7 +30,7 @@ try {
   await button('Get Started').tap();
   await pose('speech');
   await page.getByRole('radio',{name:'தமிழ்',exact:true}).tap();
-  await pose('selection');
+  await pose('speech');
   await button(names.ta.go).tap();
   await pose('decide');
   await page.getByRole('radio',{name:'வாங்குபவர்',exact:true}).tap();
