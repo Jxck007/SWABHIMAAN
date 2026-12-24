@@ -21,5 +21,5 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: colors.primarySoft, borderRadius: radius.control - 4 },
   badgeOn: { backgroundColor: colors.canvas },
   letter: { fontSize: 17, lineHeight: 22, color: colors.primary, textAlign: 'center' },
-  illustration: { width: 30, height: 30 },
+  illustration: { width: 42, height: 42 },
 });

@@ -1,4 +1,3 @@
-import {localizeBuyerSystemText} from '../../src/market/system-copy';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -87,6 +86,7 @@ import {
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
 import { marketCopy } from '../../src/market/copy';
+import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
 import { useMarketJourney } from '../../src/market/state';
 import { languageFonts } from '../../src/onboarding/copy';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
@@ -195,6 +195,8 @@ function getBadgeProps(
       return { label: copy.statusTopBidder, bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
     case 'accepted':
       return { label: copy.statusAccepted, bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
+    case 'withdrawn':
+      return { label: copy.filterWithdrawn, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'declined':
       return { label: copy.statusDeclined, bg: harvestTheme.coralBg, text: harvestTheme.coralText };
     case 'expired':
@@ -240,6 +242,7 @@ export default function Marketplace() {
   const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
+  const withdrawnBidIds = useRef(new Set<string>());
   const [selectedBidDetail, setSelectedBidDetail] = useState<BuyerBid | null>(null);
   const [filtersVisible, setFiltersVisible] = useState(false);
 
@@ -250,6 +253,12 @@ export default function Marketplace() {
   const [syncedLots, setSyncedLots] = useState<ProduceLot[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsClosing, setNotificationsClosing] = useState(false);
+  const requestCloseNotifications = useCallback(() => setNotificationsClosing(true), []);
+  const finishCloseNotifications = useCallback(() => {
+    setNotificationsOpen(false);
+    setNotificationsClosing(false);
+  }, []);
   const [notifications, setNotifications] = useState<BuyerNotification[]>([
     {
       id: 'notif-init-1',
@@ -292,7 +301,7 @@ export default function Marketplace() {
         return true;
       }
       if (notificationsOpen) {
-        setNotificationsOpen(false);
+        requestCloseNotifications();
         return true;
       }
       if (subscribePromptLot) {
@@ -324,7 +333,9 @@ export default function Marketplace() {
 
     if (Platform.OS === 'web') {
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== 'Escape') return;
+        // React Native Web Modal owns Escape on keyup. Closing it on keydown too
+        // can queue a stale dismissal after unmount and immediately close the next open.
+        if (e.key !== 'Escape' || notificationsOpen) return;
         closeTopLayer();
       };
       window.addEventListener('keydown', onKeyDown);
@@ -359,6 +370,7 @@ export default function Marketplace() {
     billingOpen,
     selectedBidDetail,
     notificationsOpen,
+    requestCloseNotifications,
     subscribePromptLot,
     gateLot,
     withdrawTargetBid,
@@ -592,7 +604,7 @@ export default function Marketplace() {
           const base = savedBids.length > 0 ? savedBids : prev;
           return base.map((b) => {
             const match = statusMap.get(b.id);
-            if (!match) return b;
+            if (!match || isTerminalBuyerStatus(b.status)) return b;
             if (match.status === 'countered' && b.status !== 'counteroffer') {
               pushNotification(
                 'counteroffer',
@@ -716,7 +728,7 @@ export default function Marketplace() {
         active += 1;
       } else if (b.status === 'accepted') {
         accepted += 1;
-      } else if (b.status === 'declined' || b.status === 'expired') {
+      } else if (b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired') {
         withdrawn += 1;
       }
     }
@@ -736,7 +748,7 @@ export default function Marketplace() {
       );
     }
     if (bidFilter === 'Accepted') return bids.filter((b) => b.status === 'accepted');
-    return bids.filter((b) => b.status === 'declined' || b.status === 'expired');
+    return bids.filter((b) => b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired');
   }, [bids, bidFilter]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
@@ -898,17 +910,20 @@ export default function Marketplace() {
     setCounterTargetBid(null);
   }
 
-  function handleConfirmWithdraw(bid: BuyerBid) {
-    if (!canTransitionBuyerStatus(bid.status, 'withdrawn', bid.expiresAtMs)) return;
+  function handleConfirmWithdraw(bid: BuyerBid, reason: string) {
+    const current = bids.find(item => item.id === bid.id);
+    const cleaned = reason.trim();
+    if (!cleaned || cleaned.length > 240 || !current || withdrawnBidIds.current.has(bid.id) || !canTransitionBuyerStatus(current.status, 'withdrawn', current.expiresAtMs)) return;
+    withdrawnBidIds.current.add(bid.id);
     setBids((prev) =>
       prev.map((item) =>
-        item.id === bid.id ? { ...item, status: 'declined', updatedAt: 'Withdrawn' } : item
+        item.id === bid.id ? { ...item, status: 'withdrawn', withdrawalReason: cleaned, updatedAt: 'Withdrawn' } : item
       )
     );
     if (isAuthoritativeSyncConfigured) {
-      void submitBidActionToServer({ id: bid.id, action: 'withdraw' });
+      void submitBidActionToServer({ id: bid.id, action: 'withdraw', reason: cleaned });
     } else {
-      void queueBuyerBidAction({ id: bid.id, action: 'withdraw' }).then(() => flushToGrowerBridge());
+      void queueBuyerBidAction({ id: bid.id, action: 'withdraw', reason: cleaned }).then(() => flushToGrowerBridge());
     }
     pushNotification(
       'withdrawn',
@@ -1229,7 +1244,7 @@ export default function Marketplace() {
                       testID="market-notifications"
                       accessibilityRole="button"
                       accessibilityLabel={copy.notifications}
-                      onPress={() => setNotificationsOpen(true)}
+                      onPress={() => { setNotificationsClosing(false); setNotificationsOpen(true); }}
                       style={styles.bellIconBtn}
                     >
                       <BellIcon color={harvestTheme.primary} />
@@ -1481,7 +1496,7 @@ export default function Marketplace() {
                       </View>
 
                       {/* Compact Curved Pill Filter Tabs */}
-                      <View style={styles.filterTabRow}>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll" accessibilityRole="tablist">
                         {(['All', 'Active', 'Accepted', 'Withdrawn'] as BidFilterTab[]).map((tab) => {
                           const active = bidFilter === tab;
                           const tabLabel =
@@ -1495,6 +1510,8 @@ export default function Marketplace() {
                           return (
                             <Pressable
                               key={tab}
+                              testID={`bid-filter-${tab.toLowerCase()}`}
+                              accessibilityRole="tab" accessibilityState={{ selected: active }} aria-selected={active}
                               onPress={() => setBidFilter(tab)}
                               style={[styles.filterTab, active && styles.filterTabActive]}
                             >
@@ -1510,7 +1527,7 @@ export default function Marketplace() {
                             </Pressable>
                           );
                         })}
-                      </View>
+                      </ScrollView>
 
                       {/* Bid Cards (2x2 Grid) */}
                       {visibleBids.length === 0 ? (
@@ -1540,7 +1557,7 @@ export default function Marketplace() {
                               : null;
                             return (
                               <Pressable
-                                key={bid.id}
+                                key={bid.id} testID={`bid-card-${bid.id}`}
                                 style={[styles.compactCard, styles.produceCardHalf]}
                                 onPress={() => setSelectedBidDetail(bid)}
                               >
@@ -1587,9 +1604,9 @@ export default function Marketplace() {
 
                                   <View style={styles.compactMetricGrid}>
                                     <View style={styles.rowBetween}>
-                                      <Text style={[styles.metricLabel, regularFont]}>{copy.rateLabel}</Text>
-                                      <Text style={styles.metricValuePrimary}>
-                                        {formatPricePerKg(bid.offerPrice, bid.unit ?? 'kg')}
+                                      <Text style={[styles.metricLabel, regularFont]}>{bid.counterPrice !== undefined ? copy.statusCounter : copy.rateLabel}</Text>
+                                      <Text testID="bid-rate" style={styles.metricValuePrimary}>
+                                        {formatPricePerKg(effectivePrice, bid.unit ?? 'kg')}
                                       </Text>
                                     </View>
                                     <View style={styles.rowBetween}>
@@ -1602,7 +1619,7 @@ export default function Marketplace() {
 
                                   <View style={styles.rowBetween}>
                                     <Text style={[styles.metricLabel, regularFont]}>{copy.total}</Text>
-                                    <Text style={styles.compactPrice}>
+                                    <Text testID="bid-total" style={styles.compactPrice}>
                                       {formatCurrency(total)}
                                     </Text>
                                   </View>
@@ -1622,6 +1639,7 @@ export default function Marketplace() {
                                       )}
                                       {isActiveBid && (
                                         <Pressable
+                                          testID={`withdraw-${bid.id}`} accessibilityRole="button"
                                           style={styles.smallSecondaryBtn}
                                           onPress={(e) => {
                                             e.stopPropagation();
@@ -1692,7 +1710,7 @@ export default function Marketplace() {
                   </Pressable>
 
                   <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.offersTab} accessibilityState={{ selected: activeTab === 'bids' }}
+                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={copy.offersTab} accessibilityState={{ selected: activeTab === 'bids' }}
                     style={[styles.navItem, activeTab === 'bids' && styles.navItemActive]}
                     onPress={() => setActiveTab('bids')}
                   >
@@ -1838,9 +1856,9 @@ export default function Marketplace() {
 
                 <View style={styles.bidDetailSummaryBox}>
                   <View style={styles.flex1}>
-                    <Text style={[styles.metricLabel, regularFont]}>{copy.yourRate}</Text>
+                    <Text style={[styles.metricLabel, regularFont]}>{selectedBidDetail.counterPrice !== undefined ? copy.statusCounter : copy.yourRate}</Text>
                     <Text style={styles.metricValuePrimary}>
-                      {formatPricePerKg(selectedBidDetail.offerPrice, selectedBidDetail.unit ?? 'kg')}
+                      {formatPricePerKg(effectiveRate, selectedBidDetail.unit ?? 'kg')}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
@@ -2004,52 +2022,16 @@ export default function Marketplace() {
         />
       )}
 
-      {/* Notifications Modal */}
-      <Modal
-        visible={notificationsOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNotificationsOpen(false)}
-      >
-        <Pressable
-          style={styles.gateBackdrop}
-          onPress={() => setNotificationsOpen(false)}
-        >
-          <Pressable style={styles.notifCard} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.rowBetween}>
-              <Text style={[styles.gateTitle, strongFont]}>{copy.notifications}</Text>
-              <View style={styles.notifHeaderActions}>
-                {unreadNotificationCount > 0 && (
-                  <Pressable onPress={markAllNotificationsRead}>
-                    <Text style={[styles.markReadText, strongFont]}>{copy.markRead}</Text>
-                  </Pressable>
-                )}
-                <Pressable onPress={() => setNotificationsOpen(false)}>
-                  <Text style={styles.notifCloseText}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
-            <ScrollView style={styles.notifScroll} contentContainerStyle={styles.notifList}>
-              {notifications.length === 0 ? (
-                <Text style={[styles.mutedLine, regularFont]}>{copy.noNotifications}</Text>
-              ) : (
-                notifications.map((n) => (
-                  <View
-                    key={n.id}
-                    style={[styles.notifItem, !n.read && styles.notifItemUnread]}
-                  >
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.notifItemTitle}>{localizeBuyerSystemText(n.title,locale)}</Text>
-                      <Text style={styles.notifItemTime}>{localizeBuyerSystemText(n.time,locale)}</Text>
-                    </View>
-                    <Text style={styles.notifItemDetail}>{localizeBuyerSystemText(n.detail,locale)}</Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {notificationsOpen && (
+        <BuyerNotificationsSheet
+          locale={locale}
+          notifications={notifications}
+          closing={notificationsClosing}
+          onClose={requestCloseNotifications}
+          onClosed={finishCloseNotifications}
+          onMarkRead={markAllNotificationsRead}
+        />
+      )}
 
       {/* Gift only after authenticated identity and business confirmation */}
       <FirstBidReward
@@ -2852,63 +2834,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 8,
   },
-  notifCard: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '75%',
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 18,
-    gap: 12,
-  },
-  notifHeaderActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  markReadText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.primary,
-  },
   notifCloseText: {
     fontFamily: 'NotoSans600',
     fontSize: 16,
-    color: harvestTheme.muted,
-  },
-  notifScroll: {
-    maxHeight: 340,
-  },
-  notifList: {
-    gap: 8,
-  },
-  notifItem: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    backgroundColor: harvestTheme.surfaceLow,
-    padding: 11,
-    gap: 3,
-  },
-  notifItemUnread: {
-    borderColor: harvestTheme.primary,
-    backgroundColor: '#f0fdf4',
-  },
-  notifItemTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 13,
-    color: harvestTheme.text,
-  },
-  notifItemTime: {
-    fontFamily: 'NotoSans400',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  notifItemDetail: {
-    fontFamily: 'NotoSans400',
-    fontSize: 12,
     color: harvestTheme.muted,
   },
   produceCardThird: {
@@ -3027,17 +2955,17 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: harvestTheme.text,
   },
+  filterTabScroll: { flexGrow: 0, maxWidth: '100%' },
   filterTabRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
+    flexWrap: 'nowrap',
     gap: 4,
     backgroundColor: harvestTheme.surfaceHigh,
     padding: 4,
     borderRadius: 20,
   },
   filterTab: {
+    minHeight: 44, flexShrink: 0, justifyContent: 'center',
     paddingVertical: 7,
     paddingHorizontal: 11,
     borderRadius: 999,
