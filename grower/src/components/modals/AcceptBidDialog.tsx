@@ -1,3 +1,4 @@
+import { useGrowerLocale } from '../../locale';
 import { Gavel, LockOpen } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
 import type { BidRecord, UserRole } from '../../types';
@@ -15,6 +16,7 @@ export function AcceptBidDialog({
   onClose,
   onConfirm,
 }: AcceptBidDialogProps) {
+  const { t, unit } = useGrowerLocale();
   if (!bid) return null;
 
   const finalPrice =
@@ -27,8 +29,8 @@ export function AcceptBidDialog({
       ? bid.sellerName
       : bid.status === 'accepted'
         ? bid.buyerName
-        : `Verified Buyer #${bid.bidCode.replace(/^BID-/i, '')}`;
-  const unlockTarget = role === 'buyer' ? 'seller contact' : 'buyer contact';
+        : `${t("Buyer","வாங்குபவர்","खरीदार")} #${bid.bidCode.replace(/^BID-/i, '')}`;
+  const unlockTarget = role === 'buyer' ? t('seller contact','விற்பனையாளர் தொடர்பு','विक्रेता का संपर्क') : t('buyer contact','வாங்குபவர் தொடர்பு','खरीदार का संपर्क');
 
   return (
     <div
@@ -40,7 +42,7 @@ export function AcceptBidDialog({
         aria-modal="true"
         aria-labelledby="accept-bid-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[380px] bg-surface-container-lowest rounded-2xl border border-surface-container-high p-5 modal-elevation space-y-4 animate-dialog-pop"
+        className="w-full max-w-[380px] max-h-[90dvh] overflow-y-auto bg-surface-container-lowest rounded-2xl border border-surface-container-high p-5 modal-elevation space-y-4 animate-dialog-pop"
       >
         {/* Header */}
         <div className="flex items-center gap-3">
@@ -51,7 +53,7 @@ export function AcceptBidDialog({
             id="accept-bid-title"
             className="font-display text-[22px] font-bold text-on-surface"
           >
-            {role === 'buyer' ? 'Accept Counteroffer?' : 'Accept Bid?'}
+            {role === 'buyer' ? t("Accept Counteroffer?", "எதிர் விலையை ஏற்கவா?", "नई पेशकश स्वीकारें?") : t("Accept Bid?", "ஏலத்தை ஏற்கவா?", "बोली स्वीकारें?")}
           </h2>
         </div>
 
@@ -59,12 +61,12 @@ export function AcceptBidDialog({
         <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3.5 space-y-3">
           <p className="text-[14px] text-on-surface leading-relaxed">
             {counterpartyName} · {bid.produceName} ({bid.grade}) ·{' '}
-            {formatNumberIN(bid.requestedQtyKg)} {bid.unit} @ {formatINR(finalPrice)}/
-            {bid.unit}
+            {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)} @ {formatINR(finalPrice)}/
+            {unit(bid.unit)}
           </p>
           <div className="pt-2.5 border-t border-surface-container-high flex items-baseline justify-between gap-2">
             <span className="text-[12px] font-semibold text-on-surface-variant">
-              Total Value
+              {t("Total Value", "மொத்த மதிப்பு", "कुल मूल्य")}
             </span>
             <span className="font-display text-[26px] font-bold text-primary tabular-nums">
               {formatINR(totalValue)}
@@ -76,7 +78,7 @@ export function AcceptBidDialog({
         <div className="flex items-start gap-2.5 px-1">
           <LockOpen className="w-4 h-4 text-primary mt-0.5 shrink-0" />
           <p className="text-[13px] text-on-surface-variant leading-relaxed">
-            Locks the price and unlocks {unlockTarget}.
+            {t("Locks the price and unlocks","விலை உறுதியாகும்; திறக்கப்படும்:","दर तय होगी और खुलेगा:")} {unlockTarget}.
           </p>
         </div>
 
@@ -85,9 +87,9 @@ export function AcceptBidDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-95 transition-all"
+            className="min-h-12 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-95 transition-all"
           >
-            Cancel
+            {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
           <button
             type="button"
@@ -95,9 +97,9 @@ export function AcceptBidDialog({
               onConfirm(bid.id);
               onClose();
             }}
-            className="h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-95 transition-all shadow-xs"
+            className="min-h-12 py-2 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-95 transition-all shadow-xs"
           >
-            Confirm Accept
+            {t("Confirm Accept", "உறுதிசெய்", "पुष्टि करें")}
           </button>
         </div>
       </div>

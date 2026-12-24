@@ -1,15 +1,13 @@
-import { useRef, useState } from 'react';
+import { useGrowerLocale } from '../../locale';
+import { useState } from 'react';
 import {
-  Camera,
-  Check,
   ChevronDown,
   Minus,
   Plus,
   X,
 } from 'lucide-react';
-import { PRESET_IMAGE_OPTIONS } from '../../data/seedData';
 import type { AddProduceInput } from '../../hooks/useAgriStore';
-import { ProduceImage } from '../ProduceImage';
+import { ProducePhotoPicker } from './ProducePhotoPicker';
 
 interface AddProduceSheetProps {
   isOpen: boolean;
@@ -25,6 +23,7 @@ const UNITS = [
 ];
 
 export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetProps) {
+  const { t, unit: unitLabel, category: categoryLabel, grade: gradeLabel } = useGrowerLocale();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Fruit');
   const [grade, setGrade] = useState('Grade A');
@@ -32,53 +31,39 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const [unit, setUnit] = useState('kg');
   const [stockQty, setStockQty] = useState<number>(0);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [showPresetPicker, setShowPresetPicker] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoRequired, setPhotoRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
   const hasDecimalPrice = priceRaw.includes('.');
   const parsedPrice = /^[0-9]+$/.test(priceRaw.trim()) ? Number(priceRaw.trim()) : 0;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          const dataUrl = reader.result;
-          setSelectedImages((prev) => (prev.includes(dataUrl) ? prev : [...prev, dataUrl]));
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    e.target.value = '';
-  };
-
   const stockStep = 1;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (photoBusy) return;
     if (!name.trim()) {
-      setError('Enter a produce variety name.');
+      setError(t("Enter a produce variety name.", "விளைபொருள் வகையின் பெயரை உள்ளிடு.", "उपज की किस्म का नाम भरें।"));
       return;
     }
     if (hasDecimalPrice) {
-      setError('Enter a whole ₹ price per unit (decimals are not supported).');
+      setError(t("Enter a whole ₹ price per unit (decimals are not supported).", "அலகுக்கு முழு ரூபாய் விலையை உள்ளிடு. தசம எண் வேண்டாம்.", "प्रति इकाई पूरे रुपये भरें। दशमलव नहीं।"));
       return;
     }
     if (parsedPrice <= 0) {
-      setError('Enter a valid price per unit.');
+      setError(t("Enter a valid price per unit.", "அலகுக்கு சரியான விலையை உள்ளிடு.", "प्रति इकाई सही दर भरें।"));
       return;
     }
     if (!Number.isSafeInteger(stockQty) || stockQty < stockStep) {
-      setError(`Stock must be at least ${stockStep} ${unit}.`);
+      setError(t(`Stock must be at least ${stockStep} ${unitLabel(unit)}.`,`குறைந்தது ${stockStep} ${unitLabel(unit)} தேவை.`,`कम से कम ${stockStep} ${unitLabel(unit)} चाहिए।`));
       return;
     }
     if (selectedImages.length === 0) {
-      setError('Please upload at least one produce photo.');
+      setPhotoRequired(true);
+      document.querySelector<HTMLElement>('[data-testid="produce-photo-picker"]')?.scrollIntoView({block:'nearest'});
       return;
     }
     const photos = selectedImages;
@@ -96,8 +81,8 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
     setPriceRaw('');
     setStockQty(0);
     setSelectedImages([]);
+    setPhotoRequired(false);
     setError(null);
-    setShowPresetPicker(false);
     onClose();
   };
 
@@ -124,12 +109,12 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             id="add-produce-title"
             className="font-display text-[19px] font-bold text-on-surface"
           >
-            Add New Produce
+            {t("Add New Produce", "புதிய விளைபொருள் சேர்", "नई उपज जोड़ें")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t("Close modal", "மூடு", "बंद करें")}
             className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant flex items-center justify-center transition-colors"
           >
             <X className="w-5 h-5" />
@@ -148,12 +133,12 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
               htmlFor="variety-name"
               className="block text-[12px] font-semibold text-on-surface mb-1.5"
             >
-              Variety name
+              {t("Variety name", "வகையின் பெயர்", "किस्म का नाम")}
             </label>
             <input
               id="variety-name"
               type="text"
-              placeholder="e.g. Kinnaur Golden Apple"
+              placeholder={t("e.g. Kinnaur Golden Apple", "எ.கா. நாட்டு தக்காளி", "जैसे देसी टमाटर")}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -164,110 +149,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             />
           </div>
 
-          {/* Produce Photo Picker */}
-          <div>
-            <span className="block text-[12px] font-semibold text-on-surface mb-1.5">
-              Produce photos
-            </span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleFileChange}
-            />
-            <div className="w-full rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3.5 py-2.5 space-y-2.5">
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
-                {selectedImages.map((imgSrc, idx) => (
-                  <div key={`${imgSrc}-${idx}`} className="relative w-12 h-12 shrink-0">
-                    <ProduceImage
-                      src={imgSrc}
-                      alt={`Selected produce ${idx + 1}`}
-                      className="w-12 h-12 rounded-lg"
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove photo ${idx + 1}`}
-                      onClick={() =>
-                        setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-error text-white flex items-center justify-center text-[10px]"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  aria-label="Add photo"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-12 h-12 rounded-lg border-2 border-dashed border-primary/50 bg-white/80 hover:bg-white text-primary flex items-center justify-center shrink-0 transition-colors"
-                  title="Add photo"
-                >
-                  <Plus className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline"
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>Upload Photos ({selectedImages.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPresetPicker((prev) => !prev)}
-                  className="text-[13px] font-semibold text-on-surface-variant hover:text-on-surface hover:underline"
-                >
-                  {showPresetPicker ? 'Hide Presets' : 'Presets'}
-                </button>
-              </div>
-            </div>
-
-            {showPresetPicker && (
-              <div className="mt-2 grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {PRESET_IMAGE_OPTIONS.map((opt) => {
-                  const selected = selectedImages.includes(opt.url);
-                  return (
-                    <button
-                      key={opt.url}
-                      type="button"
-                      onClick={() => {
-                        setSelectedImages((prev) =>
-                          prev.includes(opt.url)
-                            ? prev.length > 1
-                              ? prev.filter((u) => u !== opt.url)
-                              : prev
-                            : [...prev, opt.url]
-                        );
-                        setCategory(opt.category);
-                      }}
-                      className={`relative rounded-lg overflow-hidden border-2 transition-all ${
-                        selected
-                          ? 'border-primary-container ring-2 ring-secondary-container'
-                          : 'border-transparent hover:border-outline-variant'
-                      }`}
-                      title={opt.label}
-                    >
-                      <ProduceImage
-                        src={opt.url}
-                        alt={opt.label}
-                        className="w-full aspect-square border-0"
-                      />
-                      {selected && (
-                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary-container text-on-primary flex items-center justify-center">
-                          <Check className="w-3 h-3" strokeWidth={3} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <ProducePhotoPicker photos={selectedImages} onChange={setSelectedImages} onBusy={setPhotoBusy} requiredError={photoRequired} />
 
           {/* Category & Grade */}
           <div className="grid grid-cols-2 gap-3">
@@ -276,7 +158,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="produce-category"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Produce category
+                {t("Produce category", "விளைபொருள் வகை", "उपज की श्रेणी")}
               </label>
               <div className="relative">
                 <select
@@ -287,7 +169,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {categoryLabel(c)}
                     </option>
                   ))}
                 </select>
@@ -300,7 +182,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="produce-grade"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Grade
+                {t("Grade", "தரம்", "ग्रेड")}
               </label>
               <div className="relative">
                 <select
@@ -311,7 +193,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g}>
-                      {g}
+                      {gradeLabel(g)}
                     </option>
                   ))}
                 </select>
@@ -327,7 +209,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="price-per-unit"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Price per unit (₹)
+                {t("Price per unit (₹)", "அலகு விலை (₹)", "प्रति इकाई दर (₹)")}
               </label>
               <input
                 id="price-per-unit"
@@ -347,7 +229,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="unit-select"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5"
               >
-                Unit
+                {t("Unit", "அலகு", "इकाई")}
               </label>
               <div className="relative">
                 <select
@@ -356,13 +238,13 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                   onChange={(e) => {
                     const nextUnit = e.target.value;
                     setUnit(nextUnit);
-                    setStockQty(nextUnit === 'box' ? 50 : 500);
+                    setStockQty(0);
                   }}
                   className="appearance-none w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
                 >
                   {UNITS.map((u) => (
                     <option key={u.value} value={u.value}>
-                      {u.label}
+                      {unitLabel(u.label)}
                     </option>
                   ))}
                 </select>
@@ -378,21 +260,18 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="available-stock"
                 className="block text-[12px] font-semibold text-on-surface"
               >
-                Available stock ({unit})
+                {t("Available stock (", "கிடைக்கும் இருப்பு (", "उपलब्ध स्टॉक (")}{unitLabel(unit)})
               </label>
-              <span className="text-[11px] text-on-surface-variant font-medium">
-                {stockStep} {unit} steps
-              </span>
+
             </div>
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                aria-label={`Decrease stock by ${stockStep}`}
+                aria-label={t(`Decrease stock by ${stockStep}`, `இருப்பை ${stockStep} குறை`, `स्टॉक ${stockStep} घटाएँ`)}
                 onClick={() => setStockQty((q) => Math.max(stockStep, q - stockStep))}
                 className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
               >
-                <Minus className="w-3.5 h-3.5" />
-                <span>{stockStep}</span>
+                <Minus className="w-5 h-5" aria-hidden="true" />
               </button>
               <input
                 id="available-stock"
@@ -404,12 +283,11 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
               />
               <button
                 type="button"
-                aria-label={`Increase stock by ${stockStep}`}
+                aria-label={t(`Increase stock by ${stockStep}`, `இருப்பை ${stockStep} உயர்த்து`, `स्टॉक ${stockStep} बढ़ाएँ`)}
                 onClick={() => setStockQty((q) => q + stockStep)}
                 className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{stockStep}</span>
+                <Plus className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -426,9 +304,10 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
           <button
             type="submit"
             form="produce-form"
-            className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all"
+            disabled={photoBusy}
+            className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all disabled:opacity-50"
           >
-            <span>Publish</span>
+            <span>{t("Publish", "வெளியிடு", "प्रकाशित करें")}</span>
           </button>
         </div>
       </section>

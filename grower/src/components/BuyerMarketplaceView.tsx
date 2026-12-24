@@ -1,3 +1,4 @@
+import { useGrowerLocale } from '../locale';
 import { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -30,6 +31,7 @@ export function BuyerMarketplaceView({
   listings,
   onPlaceBid,
 }: BuyerMarketplaceViewProps) {
+  const { t, unit, category: categoryLabel, grade } = useGrowerLocale();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [selectedListing, setSelectedListing] = useState<ProduceListing | null>(null);
@@ -67,7 +69,7 @@ export function BuyerMarketplaceView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-tight">
-            Wholesale Marketplace
+            {t("Wholesale Marketplace", "மொத்த விற்பனை சந்தை", "थोक बाज़ार")}
           </h1>
           <p className="text-[13px] text-on-surface-variant mt-0.5 tabular-nums">
             {filtered.length} {filtered.length === 1 ? 'lot' : 'lots'}
@@ -79,7 +81,7 @@ export function BuyerMarketplaceView({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search produce or mandi..."
+            placeholder={t("Search produce or mandi...", "விளைபொருள் அல்லது சந்தையைத் தேடு...", "उपज या मंडी खोजें...")}
             className="w-full h-10 pl-9 pr-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high text-[13px] text-on-surface placeholder:text-outline focus:border-primary-container focus:outline-none"
           />
         </div>
@@ -98,7 +100,7 @@ export function BuyerMarketplaceView({
                 : 'bg-surface-container-lowest text-on-surface-variant border border-surface-container-high hover:bg-surface-container-low'
             }`}
           >
-            {cat}
+            {cat==="All" ? t("All","அனைத்தும்","सभी") : categoryLabel(cat)}
           </button>
         ))}
       </div>
@@ -121,12 +123,12 @@ export function BuyerMarketplaceView({
                   {item.name}
                 </h2>
                 <p className="text-[12px] text-on-surface-variant mt-0.5">
-                  {item.category} · {item.grade}
+                  {item.category} · {grade(item.grade)}
                 </p>
                 <p className="flex items-center gap-1 text-[12px] text-outline mt-1">
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
-                    Grower #{item.lotCode} · Verified Grower
+                    {t("Grower #", "விவசாயி #", "उत्पादक #")}{item.lotCode} {t("· Verified Grower", "· சரிபார்க்கப்பட்ட விவசாயி", "· सत्यापित उत्पादक")}
                   </span>
                 </p>
               </div>
@@ -135,23 +137,23 @@ export function BuyerMarketplaceView({
             <div className="grid grid-cols-2 gap-3 pt-3 border-t border-surface-container-high">
               <div>
                 <p className="text-[11px] font-semibold text-on-surface-variant">
-                  Ask Price
+                  {t("Ask Price", "கேட்கும் விலை", "माँगी गई दर")}
                 </p>
                 <p className="font-display text-[22px] font-bold text-primary mt-0.5 tabular-nums leading-tight">
                   {formatINR(item.pricePerUnit)}
                   <span className="text-[12px] font-normal text-on-surface-variant">
-                    /{item.unit}
+                    /{unit(item.unit)}
                   </span>
                 </p>
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-on-surface-variant">
-                  Available Lot
+                  {t("Available Lot", "கிடைக்கும் சரக்கு", "उपलब्ध खेप")}
                 </p>
                 <p className="font-display text-[22px] font-bold text-on-surface mt-0.5 tabular-nums leading-tight">
                   {formatNumberIN(item.availableStockKg)}
                   <span className="text-[12px] font-normal text-on-surface-variant ml-1">
-                    {item.unit}
+                    {unit(item.unit)}
                   </span>
                 </p>
               </div>
@@ -159,7 +161,7 @@ export function BuyerMarketplaceView({
 
             <div className="flex items-center justify-between pt-2 border-t border-surface-container-high">
               <span className="text-[12px] font-semibold text-on-surface-variant">
-                Total Value
+                {t("Total Value", "மொத்த மதிப்பு", "कुल मूल्य")}
               </span>
               <span className="font-display text-[17px] font-bold text-primary tabular-nums">
                 {formatINR(item.pricePerUnit * item.availableStockKg)}
@@ -172,7 +174,7 @@ export function BuyerMarketplaceView({
               className="btn-primary-depress w-full h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               <Gavel className="w-4 h-4" />
-              <span>Place Bid</span>
+              <span>{t("Place Bid", "விலை முன்வை", "बोली लगाएँ")}</span>
             </button>
           </article>
         ))}
@@ -195,12 +197,12 @@ export function BuyerMarketplaceView({
             </div>
             <div className="flex items-center justify-between px-5 pt-2 pb-3.5 border-b border-surface-container-high">
               <h2 className="font-display text-[19px] font-bold text-on-surface">
-                Place Buyer Bid
+                {t("Place Buyer Bid", "வாங்க விலை முன்வை", "खरीद की बोली लगाएँ")}
               </h2>
               <button
                 type="button"
                 onClick={() => setSelectedListing(null)}
-                aria-label="Close"
+                aria-label={t("Close", "மூடு", "बंद करें")}
                 className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant"
               >
                 <X className="w-5 h-5" />
@@ -219,15 +221,15 @@ export function BuyerMarketplaceView({
                     {selectedListing.name}
                   </p>
                   <p className="text-[12px] text-on-surface-variant">
-                    Grower #{selectedListing.lotCode} · Listed{' '}
-                    {formatINR(selectedListing.pricePerUnit)}/{selectedListing.unit}
+                    {t("Grower #", "விவசாயி #", "उत्पादक #")}{selectedListing.lotCode} {t("· Listed", "· பட்டியல் விலை", "· सूचीबद्ध दर")}{' '}
+                    {formatINR(selectedListing.pricePerUnit)}/{unit(selectedListing.unit)}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-[12px] font-semibold text-on-surface">
-                  Requested Quantity ({selectedListing.unit})
+                  {t("Requested Quantity (", "கோரிய அளவு (", "माँगी गई मात्रा (")}{unit(selectedListing.unit)})
                 </label>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -266,7 +268,7 @@ export function BuyerMarketplaceView({
 
               <div className="space-y-1.5">
                 <label className="block text-[12px] font-semibold text-on-surface">
-                  Your Offer Rate (₹/{selectedListing.unit})
+                  {t("Your Offer Rate (₹/", "நீங்கள் முன்வைக்கும் விலை (₹/", "आपकी पेशकश (₹/")}{unit(selectedListing.unit)})
                 </label>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -279,7 +281,7 @@ export function BuyerMarketplaceView({
                   <input
                     type="text"
                     inputMode="decimal"
-                    aria-label="Offer rate in rupees"
+                    aria-label={t("Offer rate in rupees", "ரூபாயில் விலை", "रुपये में दर")}
                     value={rate}
                     onChange={(e) => {
                       const raw = e.target.value.replace(/[^0-9.]/g, '');
@@ -302,7 +304,7 @@ export function BuyerMarketplaceView({
 
               <div className="bg-secondary-container/45 border border-secondary-fixed-dim rounded-xl p-3.5 flex items-center justify-between">
                 <span className="text-[12px] font-semibold text-on-secondary-fixed-variant">
-                  Total Bid Value
+                  {t("Total Bid Value", "மொத்த ஏல மதிப்பு", "बोली का कुल मूल्य")}
                 </span>
                 <span className="font-display text-[22px] font-bold text-primary tabular-nums">
                   {formatINR(qty * rate)}
@@ -316,7 +318,7 @@ export function BuyerMarketplaceView({
                 onClick={() => setSelectedListing(null)}
                 className="flex-1 h-12 rounded-xl border border-outline-variant text-[14px] font-semibold text-on-surface hover:bg-surface-container-low"
               >
-                Cancel
+                {t("Cancel", "ரத்து", "रद्द करें")}
               </button>
               <button
                 type="button"
@@ -326,7 +328,7 @@ export function BuyerMarketplaceView({
                 }}
                 className="flex-[1.4] h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold"
               >
-                Submit Bid
+                {t("Submit Bid", "ஏலத்தைச் சமர்ப்பி", "बोली भेजें")}
               </button>
             </div>
           </section>
@@ -349,6 +351,7 @@ export function BuyerBidsView({
   onBrowseMarket,
   onShowToast,
 }: BuyerBidsViewProps) {
+  const { t, unit, category: categoryLabel, grade } = useGrowerLocale();
   const copyQuietly = (text: string) => {
     try {
       navigator.clipboard?.writeText(text).catch(() => {});
@@ -362,10 +365,10 @@ export function BuyerBidsView({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-tight">
-            My Bids
+            {t("My Bids", "என் ஏலங்கள்", "मेरी बोलियाँ")}
           </h1>
           <p className="text-[13px] text-on-surface-variant mt-0.5 tabular-nums">
-            {bids.length} {bids.length === 1 ? 'bid' : 'bids'}
+            {bids.length} {bids.length === 1 ? 'bid' : t("bids", "ஏலங்கள்", "बोलियाँ")}
           </p>
         </div>
       </div>
@@ -374,14 +377,14 @@ export function BuyerBidsView({
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-10 text-center space-y-3">
           <Gavel className="w-8 h-8 text-outline mx-auto" />
           <p className="font-display text-[16px] font-semibold text-on-surface">
-            No bids yet
+            {t("No bids yet", "இன்னும் ஏலங்கள் இல்லை", "अभी कोई बोली नहीं")}
           </p>
           <button
             type="button"
             onClick={onBrowseMarket}
             className="h-10 px-5 rounded-xl bg-primary-container text-on-primary text-[13px] font-semibold"
           >
-            Browse Marketplace
+            {t("Browse Marketplace", "சந்தையைப் பார்", "बाज़ार देखें")}
           </button>
         </div>
       ) : (
@@ -400,7 +403,7 @@ export function BuyerBidsView({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="font-display text-[17px] font-bold text-on-surface">
-                        {bid.produceName} · {bid.grade}
+                        {bid.produceName} · {grade(bid.grade)}
                       </h2>
                       <p className="text-[12px] text-on-surface-variant mt-0.5">
                         {bid.status === 'accepted'
@@ -421,14 +424,14 @@ export function BuyerBidsView({
                     >
                       {bid.status === 'accepted' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       {bid.status === 'pending' && <Clock className="w-3.5 h-3.5" />}
-                      <span className="capitalize">{bid.status}</span>
+                      <span className="capitalize">{({pending:t('Pending','நிலுவையில்','लंबित'),countered:t('Countered','எதிர் விலை','नई दर'),accepted:t('Accepted','ஏற்கப்பட்டது','स्वीकृत'),rejected:t('Rejected','நிராகரிப்பு','अस्वीकृत'),expired:t('Expired','காலாவதி','समाप्त')})[bid.status]}</span>
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between pt-2.5 border-t border-surface-container-high">
                     <span className="text-[13px] text-on-surface-variant tabular-nums">
-                      {formatNumberIN(bid.requestedQtyKg)} {bid.unit} @{' '}
-                      {formatINR(activeRate)}/{bid.unit}
+                      {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)} @{' '}
+                      {formatINR(activeRate)}/{unit(bid.unit)}
                     </span>
                     <span className="font-display text-[20px] font-bold text-primary tabular-nums">
                       {formatINR(activeRate * bid.requestedQtyKg)}
@@ -441,7 +444,7 @@ export function BuyerBidsView({
                       onClick={() => onAcceptCounter(bid)}
                       className="w-full h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold"
                     >
-                      Accept Seller Counter ({formatINR(activeRate)}/{bid.unit})
+                      {t("Accept Seller Counter (", "விற்பனையாளர் எதிர் விலையை ஏற்கவும் (", "विक्रेता की नई दर स्वीकारें (")}{formatINR(activeRate)}/{unit(bid.unit)})
                     </button>
                   )}
                 </div>
@@ -450,7 +453,7 @@ export function BuyerBidsView({
                   <div className="bg-surface-container-low/75 border-t border-surface-container-high p-4 space-y-2.5">
                     <div className="flex items-center gap-1.5 text-primary text-[12px] font-bold">
                       <LockOpen className="w-4 h-4" />
-                      <span>Seller Contact Unlocked · {bid.sellerPhone}</span>
+                      <span>{t("Seller Contact Unlocked ·", "விற்பனையாளர் தொடர்பு திறக்கப்பட்டது ·", "विक्रेता का संपर्क खुल गया ·")} {bid.sellerPhone}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       <a
@@ -462,7 +465,7 @@ export function BuyerBidsView({
                         className="h-10 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <Phone className="w-4 h-4" />
-                        <span>Call</span>
+                        <span>{t("Call", "அழை", "कॉल करें")}</span>
                       </a>
                       <a
                         href={getWhatsAppUrl(
@@ -478,7 +481,7 @@ export function BuyerBidsView({
                         className="h-10 rounded-lg bg-surface-container-lowest hover:bg-surface-container-low border border-primary-container text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <MessageCircle className="w-4 h-4" />
-                        <span>WhatsApp</span>
+                        <span>{t("WhatsApp", "வாட்ஸ்அப்", "व्हाट्सऐप")}</span>
                       </a>
                     </div>
                   </div>

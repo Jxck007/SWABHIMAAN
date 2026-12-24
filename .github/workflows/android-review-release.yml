@@ -3,8 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
-    branches: [staging, main, releases]
-  workflow_dispatch:
+    branches: [staging, main]
 
 permissions:
   contents: read
@@ -26,6 +25,7 @@ jobs:
       validation_fingerprint: ${{ steps.plan.outputs.validation_fingerprint }}
       ci_needed: ${{ steps.plan.outputs.ci_needed }}
       full_checks: ${{ steps.plan.outputs.full_checks }}
+      scan_needed: ${{ steps.plan.outputs.scan_needed }}
       validation_record: ${{ steps.plan.outputs.validation_record }}
       release_safety: ${{ steps.plan.outputs.release_safety }}
       build_needed: ${{ steps.plan.outputs.build_needed }}
@@ -83,7 +83,8 @@ jobs:
           npm run lint --prefix grower
           npm run build --prefix grower
           EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1 npm run export:web --prefix mobile
-          (cd mobile && node tests/phone-editor.mjs && node tests/journey.mjs && node --test tests/billing-domain.mjs tests/trading-domain.mjs)
+          (cd mobile && node tests/dependency-security-interop.mjs && node tests/phone-editor.mjs && node tests/journey.mjs && node --test tests/billing-domain.mjs tests/trading-domain.mjs)
+          node --test grower/src/domain/producePhotos.test.mjs
       - name: Full verification and server regression
         if: needs.plan.outputs.full_checks == 'true'
         run: |
@@ -97,7 +98,8 @@ jobs:
           EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
           EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
         run: |
-          export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROMIUM_PATH
           test -x "$CHROMIUM_PATH"
           node tests/release-gates.mjs
       - name: Browser onboarding, OTP and buyer/grower gift smoke
@@ -111,7 +113,8 @@ jobs:
           AUTH_BASE_URL: http://127.0.0.1:8081
           GIFT_REVIEW_URL: http://127.0.0.1:8081
         run: |
-          export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROMIUM_PATH
           test -x "$CHROMIUM_PATH"
           npm run web > "$RUNNER_TEMP/web-review.log" 2>&1 &
           webpid=$!
@@ -129,7 +132,8 @@ jobs:
           EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '0'
           EXPO_PUBLIC_GROWER_URL: https://grower-dashboard-test.invalid/
         run: |
-          export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROMIUM_PATH
           test -x "$CHROMIUM_PATH"
           # Separate dev-only fixture export. Browser tests intercept these reserved .invalid origins.
           npx --no-install expo export --platform web --dev --output-dir "$RUNNER_TEMP/review-fixture-dist"
@@ -137,11 +141,14 @@ jobs:
           DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/dashboard-bento.mjs
           node tests/profile-voucher-flip-focused.mjs
           REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/integrated-client-journey.mjs
+          node tests/grower-locales.mjs
+          DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/localization-host.mjs
+          PHOTO_USE_SHARED_FIXTURE=1 PHOTO_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/produce-photo-journey.mjs
 
   security:
     name: Trivy, zizmor and actionlint
     needs: plan
-    if: needs.plan.outputs.full_checks == 'true'
+    if: needs.plan.outputs.scan_needed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -255,7 +262,7 @@ jobs:
           fi
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
-          echo "$(dirname "$sdkmanager_bin")" >> "$GITHUB_PATH"
+          dirname "$sdkmanager_bin" >> "$GITHUB_PATH"
           echo "$sdk_root/platform-tools" >> "$GITHUB_PATH"
           set +o pipefail
           yes | "$sdkmanager_bin" --sdk_root="$sdk_root" --licenses >/dev/null
@@ -318,46 +325,10 @@ jobs:
           python3 scripts/android-review/release-safety.py
           node --test server/tests/server.test.mjs
 
-  publish:
-    name: Publish exact verified review prerelease
-    needs: [plan, release_safety]
-    if: >-
-      needs.plan.outputs.publish_needed == 'true' && github.ref == 'refs/heads/releases' &&
-      github.ref_protected && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Download exact protected-main native evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FP: ${{ needs.plan.outputs.fingerprint }}
-          RUN_ID: ${{ needs.plan.outputs.run_id }}
-          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
-        run: |
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "review-$FP" --dir android-review-evidence
-          bash scripts/android-review/inspect-apk.sh android-review-evidence
-          python3 scripts/android-review/evidence.py verify android-review-evidence "$FP" "$SOURCE_SHA" "$RUN_ID"
-      - name: Create only review tag and publish selected assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FP: ${{ needs.plan.outputs.fingerprint }}
-          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
-          RUN_ID: ${{ needs.plan.outputs.run_id }}
-          VALIDATION_RUN: ${{ needs.plan.outputs.validation_run_id }}
-        run: |
-          python3 scripts/android-review/publish.py
-
   gate:
     name: SWABHIMAAN required gate
     if: always()
-    needs: [plan, quality, security, stage_proof, native, release_safety, publish]
+    needs: [plan, quality, security, stage_proof, native, release_safety]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -367,13 +338,11 @@ jobs:
       STAGE_PROOF: ${{ needs.stage_proof.result }}
       NATIVE: ${{ needs.native.result }}
       RELEASE_SAFETY: ${{ needs.release_safety.result }}
-      PUBLISH: ${{ needs.publish.result }}
       WANT_QUALITY: ${{ needs.plan.outputs.ci_needed }}
-      WANT_SECURITY: ${{ needs.plan.outputs.full_checks }}
+      WANT_SECURITY: ${{ needs.plan.outputs.scan_needed }}
       WANT_STAGE_PROOF: ${{ needs.plan.outputs.validation_record }}
       WANT_NATIVE: ${{ needs.plan.outputs.build_needed }}
       WANT_RELEASE_SAFETY: ${{ needs.plan.outputs.release_safety }}
-      WANT_PUBLISH: ${{ needs.plan.outputs.publish_needed }}
     steps:
       - name: Aggregate required outcomes without missing checks
         run: |
@@ -381,7 +350,7 @@ jobs:
           import os, sys
           if os.environ["PLAN"] != "success":
               sys.exit("Release plan rejected or failed")
-          for job in ("QUALITY", "SECURITY", "STAGE_PROOF", "NATIVE", "RELEASE_SAFETY", "PUBLISH"):
+          for job in ("QUALITY", "SECURITY", "STAGE_PROOF", "NATIVE", "RELEASE_SAFETY"):
               want = os.environ["WANT_" + job] == "true"
               actual = os.environ[job]
               print(job, "required" if want else "not needed", actual)

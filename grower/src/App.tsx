@@ -1,3 +1,4 @@
+import { GrowerLocaleContext } from './locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountView } from './components/AccountView';
 import { BottomNav } from './components/BottomNav';
@@ -16,9 +17,13 @@ import { useAgriStore } from './hooks/useAgriStore';
 import { parseDashboardLocale, type DashboardLocale } from './dashboard-copy';
 import type { BidRecord, BuyerTab, ProduceListing, SellerTab } from './types';
 
+const localeKey = 'agriconnect_locale_v1';
+function readStoredLocale(): DashboardLocale {
+  try { return parseDashboardLocale(window.localStorage.getItem(localeKey)) ?? 'en'; } catch { return 'en'; }
+}
 export default function App() {
   const store = useAgriStore();
-  const [locale, setLocale] = useState<DashboardLocale>(() => parseDashboardLocale(new URLSearchParams(window.location.search).get('locale')) ?? 'en');
+  const [locale, setLocale] = useState<DashboardLocale>(() => parseDashboardLocale(new URLSearchParams(window.location.search).get('locale')) ?? readStoredLocale());
   useEffect(() => {
     const onLocale = (event: MessageEvent) => {
       const fromHost = window.parent !== window
@@ -40,8 +45,27 @@ export default function App() {
     bridge?.postMessage?.(JSON.stringify(ready));
     return () => window.removeEventListener('message', onLocale);
   }, []);
-  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    try { window.localStorage.setItem(localeKey, locale); } catch { /* storage unavailable */ }
+  }, [locale]);
+  const changeLocale = (next:DashboardLocale) => {
+    const bridge = (window as unknown as {ReactNativeWebView?: {postMessage:(msg:string)=>void}}).ReactNativeWebView;
+    const message = {type:'agriconnect:locale-change',locale:next};
+    if (window.parent !== window) {
+      let hostOrigin = '*';
+      try { if (document.referrer) hostOrigin = new URL(document.referrer).origin; } catch { /* unavailable */ }
+      window.parent.postMessage(message,hostOrigin);
+    } else if (bridge) bridge.postMessage(JSON.stringify(message));
+    else {
+      setLocale(next);
+      const url=new URL(window.location.href);
+      url.searchParams.set('locale',next);
+      window.history.replaceState(null,'',url);
+    }
+  };
 
+  const t = (en:string, ta:string, hi:string) => locale === 'ta' ? ta : locale === 'hi' ? hi : en;
   const [sellerTab, setSellerTab] = useState<SellerTab>('dashboard');
   const [buyerTab, setBuyerTab] = useState<BuyerTab>('marketplace');
   const [bidListingFilter, setBidListingFilter] = useState<string | null>(null);
@@ -127,6 +151,7 @@ export default function App() {
   const recentSellerOrder = store.sellerOrders[0] ?? null;
 
   return (
+    <GrowerLocaleContext.Provider value={{locale,changeLocale}}>
     <div className="min-h-dvh bg-background text-on-surface flex flex-col">
       <TopBar
         locale={locale}
@@ -172,13 +197,13 @@ export default function App() {
                 onToggleListInBids={(listing) => {
                   const res = store.toggleListInBids(listing.id);
                   if (!res.ok) {
-                    showToast(res.reason || 'Cannot update listing status');
+                    showToast(t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'));
                   } else if (res.listed) {
-                    showToast(`${listing.name} listed for bids`);
+                    showToast(`${listing.name} · ${t('listed for bids','ஏலத்தில் சேர்க்கப்பட்டது','बोली सूची में जोड़ी गई')}`);
                     setBidListingFilter(null);
                     setSellerTab('bids');
                   } else {
-                    showToast(`${listing.name} unlisted from bids`);
+                    showToast(`${listing.name} · ${t('unlisted','ஏலத்திலிருந்து நீக்கப்பட்டது','बोली सूची से हटाई गई')}`);
                   }
                 }}
                 onViewBids={(listingId) => handleOpenBids(listingId)}
@@ -243,10 +268,10 @@ export default function App() {
                   });
                   if (placed) {
                     markFreeBidUsed();
-                    showToast(`Bid #${placed.bidCode} submitted`);
+                    showToast(`${t("Bid submitted","ஏலம் அனுப்பப்பட்டது","बोली भेजी गई")} #${placed.bidCode}`);
                     setBuyerTab('my-bids');
                   } else {
-                    showToast('Unable to place bid — check stock and rate');
+                    showToast(t("Unable to place bid — check stock and rate", "ஏலம் முன்வைக்க முடியவில்லை. இருப்பும் விலையும் சரிபார்.", "बोली नहीं लग सकी। स्टॉक और दर जाँचें।"));
                   }
                 }}
               />
@@ -300,7 +325,7 @@ export default function App() {
         onClose={() => setIsAddProduceOpen(false)}
         onPublish={(input) => {
           const created = store.addProduce(input);
-          showToast(`${created.name} added to Inventory`);
+          showToast(`${created.name} · ${t('added to Inventory','இருப்பில் சேர்க்கப்பட்டது','स्टॉक में जोड़ी गई')}`);
           setSellerTab('stock');
         }}
       />
@@ -316,8 +341,8 @@ export default function App() {
           store.updateStock(listingId, newStockKg, newPricePerUnit);
           showToast(
             isLive
-              ? 'Update queued — will apply once active bid closes'
-              : 'Inventory & rate updated'
+              ? t("Update queued — will apply once active bid closes", "மாற்றம் நிலுவையில். ஏலம் முடிந்ததும் அமலாகும்.", "बदलाव कतार में है। बोली बंद होने पर लागू होगा।")
+              : t("Inventory & rate updated", "இருப்பும் விலையும் புதுப்பிக்கப்பட்டது", "स्टॉक और दर अपडेट हुए")
           );
         }}
       />
@@ -327,7 +352,7 @@ export default function App() {
         onClose={() => setCounterofferBid(null)}
         onSubmit={(bidId, counterRate) => {
           store.sendCounteroffer(bidId, counterRate);
-          showToast(`Counteroffer sent at ₹${Math.round(counterRate)}`);
+          showToast(`${t("Counteroffer sent at","எதிர் விலை அனுப்பியது","नई दर भेजी")} ₹${Math.round(counterRate)}`);
         }}
       />
 
@@ -339,9 +364,9 @@ export default function App() {
           const order = store.acceptBid(bidId);
           if (order) {
             markFreeBidUsed();
-            showToast('Deal accepted — contact unlocked');
+            showToast(t("Deal accepted — contact unlocked", "ஒப்பந்தம் ஏற்கப்பட்டது. தொடர்பு திறக்கப்பட்டது.", "सौदा स्वीकार हुआ। संपर्क खुल गया।"));
           } else {
-            showToast('Unable to accept bid — lot stock or expiry changed');
+            showToast(t("Unable to accept bid — lot stock or expiry changed", "ஏலத்தை ஏற்க முடியவில்லை. இருப்பு அல்லது காலக்கெடு மாறியது.", "बोली स्वीकार नहीं हुई। स्टॉक या समय बदल गया।"));
           }
         }}
       />
@@ -351,7 +376,7 @@ export default function App() {
         onClose={() => setRejectDialogBid(null)}
         onConfirm={(bidId, reason) => {
           store.rejectBid(bidId, reason);
-          showToast('Bid rejected');
+          showToast(t("Bid rejected", "ஏலம் நிராகரிக்கப்பட்டது", "बोली अस्वीकार हुई"));
         }}
       />
 
@@ -369,10 +394,10 @@ export default function App() {
             className="w-full max-w-[380px] bg-surface-container-lowest rounded-2xl border border-surface-container-high p-5 modal-elevation space-y-4 animate-dialog-pop"
           >
             <h2 className="font-display text-[20px] font-bold text-on-surface">
-              Membership or Wallet Required
+              {t("Membership or Wallet Required", "உறுப்பினர் திட்டம் அல்லது பணப்பை தேவை", "सदस्यता या वॉलेट चाहिए")}
             </h2>
             <p className="text-[13px] text-on-surface-variant leading-relaxed">
-              Your 1 free contact voucher has been used. An active subscription or wallet balance is required to unlock additional contacts.
+              {t("Your 1 free contact voucher has been used. An active subscription or wallet balance is required to unlock additional contacts.", "இலவச தொடர்பு சலுகை பயன்படுத்தப்பட்டது. அடுத்த தொடர்பைத் திறக்க உறுப்பினர் திட்டம் அல்லது பணப்பை இருப்பு தேவை.", "मुफ़्त संपर्क कूपन इस्तेमाल हो चुका है। और संपर्क खोलने के लिए सदस्यता या वॉलेट बैलेंस चाहिए।")}
             </p>
             <div className="space-y-2.5 pt-1">
               <button
@@ -384,14 +409,14 @@ export default function App() {
                 }}
                 className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
               >
-                View Plans & Wallet in Profile
+                {t("View Plans & Wallet in Profile", "திட்டங்கள் மற்றும் பணப்பையைப் பார்", "प्रोफ़ाइल में प्लान और वॉलेट देखें")}
               </button>
               <button
                 type="button"
                 onClick={() => setSubscribePromptOpen(false)}
                 className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-all"
               >
-                Cancel
+                {t("Cancel", "ரத்து", "रद्द करें")}
               </button>
             </div>
           </div>
@@ -411,7 +436,7 @@ export default function App() {
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-[18px] font-bold text-on-surface">
-                Notifications
+                {t("Notifications", "அறிவிப்புகள்", "सूचनाएँ")}
               </h3>
               <div className="flex items-center gap-3">
                 {store.unreadNotificationCount > 0 && (
@@ -420,7 +445,7 @@ export default function App() {
                     onClick={store.markNotificationsRead}
                     className="text-[12px] font-semibold text-primary hover:underline"
                   >
-                    Mark read
+                    {t("Mark read", "படித்ததாகக் குறி", "पढ़ा हुआ करें")}
                   </button>
                 )}
                 <button
@@ -428,13 +453,13 @@ export default function App() {
                   onClick={() => setNotificationsOpen(false)}
                   className="text-[13px] font-semibold text-on-surface-variant hover:text-on-surface"
                 >
-                  Close
+                  {t("Close", "மூடு", "बंद करें")}
                 </button>
               </div>
             </div>
             {store.notifications.length === 0 ? (
               <p className="text-[13px] text-on-surface-variant py-6 text-center">
-                No notifications yet.
+                {t("No notifications yet.", "இன்னும் அறிவிப்புகள் இல்லை.", "अभी कोई सूचना नहीं।")}
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -444,10 +469,10 @@ export default function App() {
                     className="rounded-xl border border-surface-container-high bg-surface-container-low/60 p-3 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-bold text-on-surface">{item.title}</span>
-                      <span className="text-[11px] text-on-surface-variant">{item.timestamp}</span>
+                      <span className="text-[13px] font-bold text-on-surface">{({withdrawn:t('Bid Withdrawn','ஏலம் திரும்பப் பெறப்பட்டது','बोली वापस ली गई'),accepted:t('Deal Accepted','ஒப்பந்தம் ஏற்கப்பட்டது','सौदा स्वीकार हुआ'),countered:t('Counteroffer','எதிர் விலை','नई दर'),expired:t('Bid Expired','ஏலம் காலாவதி','बोली समाप्त'),rejected:t('Bid Rejected','ஏலம் நிராகரிக்கப்பட்டது','बोली अस्वीकार हुई')})[item.kind] ?? item.title}</span>
+                      <span className="text-[11px] text-on-surface-variant">{item.timestamp==='Yesterday' ? t('Yesterday','நேற்று','कल') : item.timestamp==='Just now' ? t('Just now','இப்போது','अभी') : item.timestamp}</span>
                     </div>
-                    <p className="text-[12px] text-on-surface-variant">{item.detail}</p>
+                    <p className="text-[12px] text-on-surface-variant">{item.detail.replace('Waiting on buyer response.',t('Waiting on buyer response.','வாங்குபவர் பதில் நிலுவையில்.','खरीदार के जवाब का इंतज़ार।')).replace('12h timer ended.',t('12h timer ended.','12 மணி நேரம் முடிந்தது.','12 घंटे पूरे हुए।')).replace(/ accepted\.$/,t(' accepted.',' ஏற்கப்பட்டது.',' स्वीकार हुआ।'))}</p>
                   </div>
                 ))}
               </div>
@@ -456,5 +481,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </GrowerLocaleContext.Provider>
   );
 }
