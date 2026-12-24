@@ -74,5 +74,5 @@ export default function ReviewSmoke() {
 # truthful access-only disclosure rather than a persistent banner on every view.
 access=(root/'mobile/app/auth/mobile.tsx').read_text()
 welcome=(root/'mobile/src/screens/WelcomeScreen.tsx').read_text()
-if 'previewAuth && !focused && <Text testID="sample-access-note"' not in access or 'previewAuth && <Text testID="sample-welcome-note"' not in welcome:
+if 'previewAuth && <Text testID="sample-access-note"' not in access or 'previewAuth && <Text testID="sample-welcome-note"' not in welcome:
  raise RuntimeError('Review access-only disclosure is required')

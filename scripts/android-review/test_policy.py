@@ -176,7 +176,7 @@ class WorkflowIsolation(unittest.TestCase):
         welcome=(root/"mobile/src/screens/WelcomeScreen.tsx").read_text()
         self.assertIn('previewAuth && <Text testID="sample-welcome-note"',welcome)
         self.assertNotIn("REVIEW ONLY · Synthetic data",prepare)
-        self.assertIn('previewAuth && !focused && <Text testID="sample-access-note"',phone)
+        self.assertIn('previewAuth && <Text testID="sample-access-note"',phone)
         self.assertIn("Review access-only disclosure is required",prepare)
         self.assertIn("SWABHIMAAN Review",prepare)
         self.assertIn("phone !== '+919000000005'",prepare)
