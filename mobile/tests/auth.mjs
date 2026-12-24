@@ -267,7 +267,10 @@ try {
  await scenario('hi',{width:360,height:800},async ({page,heading,button,phone,otp,choose,paste,waitValue,keyboard,marketDestination,copy})=>{
     await choose('हिन्दी');
     await page.getByTestId('onboarding-back').filter({visible:true}).tap();
-    await button('Sign In').tap();
+    // Returning to Welcome must retain the selected Hindi language.
+    await button('साइन इन').waitFor();
+    assert.equal(await button('Sign In').filter({visible:true}).count(),0);
+    await button('साइन इन').tap();
     await heading(copy.phone).waitFor();
     await paste(phone,'००९१ ९०००० ००००३');
     await waitValue(phone,'90000 00003');
