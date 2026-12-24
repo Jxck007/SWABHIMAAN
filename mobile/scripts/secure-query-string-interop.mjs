@@ -36,3 +36,26 @@ assert.equal(query.parse('x=hello%20world').x, 'hello world');
 assert.equal(query.parse('x=' + encodeURIComponent('தமிழ்')).x, 'தமிழ்');
 assert.equal(typeof query.parse('x=%E0%A4%A').x, 'string');
 console.log('Verified Expo Router query-string compatibility with patched decoder 0.5.1');
+
+// Metro 0.83.3 passed a path string to image-size 1.x for non-ZIP assets.
+// The patched 2.x API takes bytes only. Keep Metro's existing synchronous
+// file-read path for every asset rather than introducing a secondary parser.
+const metroAssets = await realpath(resolve(root, 'node_modules/metro/src/Assets.js'));
+const metroRoot = dirname(dirname(metroAssets));
+const metroManifest = JSON.parse(await readFile(resolve(metroRoot, 'package.json'), 'utf8'));
+assert(metroAssets.startsWith(resolve(root, 'node_modules') + sep), 'Refuse shared Metro state');
+assert.equal(metroManifest.version, '0.83.3', 'Reevaluate Metro compatibility after upgrade');
+const detectorManifest = JSON.parse(await readFile(resolve(root, 'node_modules/image-size/package.json'), 'utf8'));
+assert.equal(detectorManifest.version, '2.0.3');
+const oldRead = '  const isImageInput = assetInfo.files[0].includes(".zip/")\n    ? _fs.default.readFileSync(assetInfo.files[0])\n    : assetInfo.files[0];';
+const newRead = '  const isImageInput = isImage ? _fs.default.readFileSync(assetInfo.files[0]) : null;';
+const metroSource = await readFile(metroAssets, 'utf8');
+const oldMetroSha = 'bb3f83881e8f3d765c8b9c1bf1de0e4f6ae5143e7eebf6f58a1df52fa6e793ec';
+if (metroSource.includes(newRead)) {
+  assert.equal(sha(metroSource.replace(newRead, oldRead)), oldMetroSha, 'Installed Metro compatibility patch differs');
+} else {
+  assert.equal(sha(metroSource), oldMetroSha, 'Unexpected Metro source bytes');
+  assert.equal(metroSource.split(oldRead).length, 2, 'Expected exactly one Metro asset read block');
+  await writeFile(metroAssets, metroSource.replace(oldRead, newRead));
+}
+console.log('Verified Metro image asset compatibility with patched byte-only image-size 2.0.3');

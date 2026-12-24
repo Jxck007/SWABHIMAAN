@@ -30,6 +30,11 @@ const imageSize = typeof imageModule === 'function' ? imageModule : imageModule.
 assert.equal(typeof imageSize,'function');
 const dims=imageSize(await readFile(resolve(mobile,'assets/mascot-fallback.png')));
 assert.equal(dims.width,512);assert.equal(dims.height,512);
+const metroAssets=require(resolve(mobile,'node_modules/metro/src/Assets.js'));
+const metroAsset=await metroAssets.getAssetData(resolve(mobile,'assets/mascot-fallback.png'),'assets/mascot-fallback.png',[],'web','/assets');
+assert.equal(metroAsset.width,512);assert.equal(metroAsset.height,512);
+const expoRouterAsset=await metroAssets.getAssetData(resolve(mobile,'node_modules/expo-router/assets/file.png'),'node_modules/expo-router/assets/file.png',[],'web','/assets');
+assert.ok(expoRouterAsset.width>0 && expoRouterAsset.height>0, 'Expo Router actual PNG metadata failed');
 const postcss = require('postcss');
 assert.equal(postcss.parse('.produce{display:grid}').first.selector,'.produce');
 const tar=require('tar');
