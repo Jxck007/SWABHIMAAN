@@ -827,6 +827,7 @@ export function useAgriStore() {
       const actions = payload.actions as Array<{
         id: string;
         action: 'accept' | 'decline' | 'withdraw';
+        reason?: string;
       }>;
       if (!Array.isArray(actions) || actions.length === 0) return;
       const ackIds: string[] = [];
@@ -838,7 +839,7 @@ export function useAgriStore() {
         } else {
           rejectBid(
             item.id,
-            item.action === 'withdraw' ? 'Withdrawn by buyer' : 'Declined by buyer'
+            item.action === 'withdraw' ? (typeof item.reason === 'string' && item.reason.trim() ? item.reason.trim().slice(0, 240) : 'Withdrawn by buyer') : 'Declined by buyer'
           );
         }
       }

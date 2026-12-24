@@ -8,6 +8,7 @@ import { MyStockView } from './components/MyStockView';
 import { SellerDashboard } from './components/SellerDashboard';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
+import { NotificationsSheet } from './components/NotificationsSheet';
 import { AcceptBidDialog } from './components/modals/AcceptBidDialog';
 import { AddProduceSheet } from './components/modals/AddProduceSheet';
 import { CounterofferSheet } from './components/modals/CounterofferSheet';
@@ -77,6 +78,18 @@ export default function App() {
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
+  useEffect(() => {
+    // The embedded Android host consumes Back while this sheet is open.
+    const bridge = (window as unknown as { ReactNativeWebView?: { postMessage: (message: string) => void } }).ReactNativeWebView;
+    bridge?.postMessage(JSON.stringify({ type: 'agriconnect:notification-sheet', open: notificationsOpen }));
+    const onHostClose = (event: MessageEvent) => {
+      if (window.parent !== window || event.source !== window || event.origin !== window.location.origin || !bridge) return;
+      if (event.data?.type === 'agriconnect:close-notification-sheet') closeNotifications();
+    };
+    window.addEventListener('message', onHostClose);
+    return () => window.removeEventListener('message', onHostClose);
+  }, [notificationsOpen, closeNotifications]);
   const [freeBidUsed, setFreeBidUsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('agriconnect_free_bid_used_v1') === '1';
@@ -131,7 +144,7 @@ export default function App() {
   // Close active modal or sheet with Escape key
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || notificationsOpen) return;
       if (isAddProduceOpen) setIsAddProduceOpen(false);
       else if (stockSheetListing) setStockSheetListing(null);
       else if (counterofferBid) setCounterofferBid(null);
@@ -146,6 +159,7 @@ export default function App() {
     counterofferBid,
     acceptDialogBid,
     rejectDialogBid,
+    notificationsOpen,
   ]);
 
   const recentSellerOrder = store.sellerOrders[0] ?? null;
@@ -423,63 +437,13 @@ export default function App() {
         </div>
       )}
 
-      {notificationsOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
-          onClick={() => setNotificationsOpen(false)}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full md:max-w-md bg-surface-container-lowest rounded-t-3xl md:rounded-2xl border border-surface-container-high p-5 space-y-3 shadow-2xl max-h-[80vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-[18px] font-bold text-on-surface">
-                {t("Notifications", "அறிவிப்புகள்", "सूचनाएँ")}
-              </h3>
-              <div className="flex items-center gap-3">
-                {store.unreadNotificationCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={store.markNotificationsRead}
-                    className="text-[12px] font-semibold text-primary hover:underline"
-                  >
-                    {t("Mark read", "படித்ததாகக் குறி", "पढ़ा हुआ करें")}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setNotificationsOpen(false)}
-                  className="text-[13px] font-semibold text-on-surface-variant hover:text-on-surface"
-                >
-                  {t("Close", "மூடு", "बंद करें")}
-                </button>
-              </div>
-            </div>
-            {store.notifications.length === 0 ? (
-              <p className="text-[13px] text-on-surface-variant py-6 text-center">
-                {t("No notifications yet.", "இன்னும் அறிவிப்புகள் இல்லை.", "अभी कोई सूचना नहीं।")}
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {store.notifications.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-surface-container-high bg-surface-container-low/60 p-3 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-bold text-on-surface">{({withdrawn:t('Bid Withdrawn','ஏலம் திரும்பப் பெறப்பட்டது','बोली वापस ली गई'),accepted:t('Deal Accepted','ஒப்பந்தம் ஏற்கப்பட்டது','सौदा स्वीकार हुआ'),countered:t('Counteroffer','எதிர் விலை','नई दर'),expired:t('Bid Expired','ஏலம் காலாவதி','बोली समाप्त'),rejected:t('Bid Rejected','ஏலம் நிராகரிக்கப்பட்டது','बोली अस्वीकार हुई')})[item.kind] ?? item.title}</span>
-                      <span className="text-[11px] text-on-surface-variant">{item.timestamp==='Yesterday' ? t('Yesterday','நேற்று','कल') : item.timestamp==='Just now' ? t('Just now','இப்போது','अभी') : item.timestamp}</span>
-                    </div>
-                    <p className="text-[12px] text-on-surface-variant">{item.detail.replace('Waiting on buyer response.',t('Waiting on buyer response.','வாங்குபவர் பதில் நிலுவையில்.','खरीदार के जवाब का इंतज़ार।')).replace('12h timer ended.',t('12h timer ended.','12 மணி நேரம் முடிந்தது.','12 घंटे पूरे हुए।')).replace(/ accepted\.$/,t(' accepted.',' ஏற்கப்பட்டது.',' स्वीकार हुआ।'))}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      <NotificationsSheet
+        open={notificationsOpen}
+        locale={locale}
+        notifications={store.notifications}
+        onClose={closeNotifications}
+        onMarkRead={store.markNotificationsRead}
+      />
     </div>
     </GrowerLocaleContext.Provider>
   );
