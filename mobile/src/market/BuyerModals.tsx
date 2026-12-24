@@ -1,3 +1,5 @@
+import {localizeBuyerSystemText} from './system-copy';
+import { useOnboardingPreferences } from '../onboarding/preferences';
 import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -48,6 +50,8 @@ export function SearchFiltersSheet({
   onClose: () => void;
   onApply: (next: FilterState) => void;
 }) {
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [draft, setDraft] = useState<FilterState>(initial);
   useEffect(() => {
     if (visible) setDraft(initial);
@@ -63,25 +67,25 @@ export function SearchFiltersSheet({
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Search & Filters</Text>
+            <Text style={styles.sheetTitle}>{t("Search & Filters", "தேடல் மற்றும் வடிகட்டிகள்", "खोज और फ़िल्टर")}</Text>
             <Pressable onPress={onClose} hitSlop={10}>
-              <Text style={styles.closeText}>Close</Text>
+              <Text style={styles.closeText}>{t("Close", "மூடு", "बंद करें")}</Text>
             </Pressable>
           </View>
 
           <ScrollView style={styles.sheetBody} contentContainerStyle={styles.sheetBodyContent} keyboardShouldPersistTaps="handled">
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Category</Text>
+              <Text style={styles.label}>{t("Category", "வகை", "श्रेणी")}</Text>
               <View style={styles.pillRow}>
                 {categories.map((cat) => {
                   const active = draft.category === cat;
                   return (
                     <Pressable
-                      key={cat}
+                      key={({All:t('All','அனைத்தும்','सभी'),Fruits:t('Fruits','பழங்கள்','फल'),Vegetables:t('Vegetables','காய்கறிகள்','सब्ज़ियाँ'),Grains:t('Grains','தானியங்கள்','अनाज')})[cat]}
                       onPress={() => setDraft((prev) => ({ ...prev, category: cat }))}
                       style={[styles.pill, active && styles.pillActive]}
                     >
-                      <Text style={[styles.pillText, active && styles.pillTextActive]}>{cat}</Text>
+                      <Text style={[styles.pillText, active && styles.pillTextActive]}>{({All:t('All','அனைத்தும்','सभी'),Fruits:t('Fruits','பழங்கள்','फल'),Vegetables:t('Vegetables','காய்கறிகள்','सब्ज़ियाँ'),Grains:t('Grains','தானியங்கள்','अनाज')})[cat]}</Text>
                     </Pressable>
                   );
                 })}
@@ -89,11 +93,11 @@ export function SearchFiltersSheet({
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Price Range (₹/kg)</Text>
+              <Text style={styles.label}>{t("Price Range (₹/kg)", "விலை வரம்பு (₹/கிலோ)", "दर की सीमा (₹/किलो)")}</Text>
               <View style={styles.rowGap}>
                 <TextInput
                   style={[styles.input, styles.flexInput]}
-                  placeholder="₹ min"
+                  placeholder={t("₹ min", "₹ குறைந்த", "₹ न्यून")}
                   placeholderTextColor={harvestTheme.muted}
                   keyboardType="numeric"
                   value={draft.minPrice}
@@ -102,7 +106,7 @@ export function SearchFiltersSheet({
                 <Text style={styles.dash}>–</Text>
                 <TextInput
                   style={[styles.input, styles.flexInput]}
-                  placeholder="₹ max"
+                  placeholder={t("₹ max", "₹ அதிக", "₹ अधिक")}
                   placeholderTextColor={harvestTheme.muted}
                   keyboardType="numeric"
                   value={draft.maxPrice}
@@ -112,10 +116,10 @@ export function SearchFiltersSheet({
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Min Quantity (Kg)</Text>
+              <Text style={styles.label}>{t("Min Quantity (Kg)", "குறைந்த அளவு", "न्यूनतम मात्रा")}</Text>
               <TextInput
                 style={styles.input}
-                placeholder="e.g. 500"
+                placeholder={t("e.g. 500", "எ.கா. 500", "जैसे 500")}
                 placeholderTextColor={harvestTheme.muted}
                 keyboardType="numeric"
                 value={draft.minQuantity}
@@ -124,7 +128,7 @@ export function SearchFiltersSheet({
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Sort By</Text>
+              <Text style={styles.label}>{t("Sort By", "வரிசைப்படுத்து", "क्रम चुनें")}</Text>
               <View style={styles.pillRow}>
                 {sortOptions.map((opt) => {
                   const active = draft.sortBy === opt.id;
@@ -134,7 +138,7 @@ export function SearchFiltersSheet({
                       onPress={() => setDraft((prev) => ({ ...prev, sortBy: opt.id }))}
                       style={[styles.pill, active && styles.pillActive]}
                     >
-                      <Text style={[styles.pillText, active && styles.pillTextActive]}>{opt.label}</Text>
+                      <Text style={[styles.pillText, active && styles.pillTextActive]}>{({price_asc:t('Price: Low to High','விலை: குறை முதல் அதிகம்','दर: कम से अधिक'),price_desc:t('Price: High to Low','விலை: அதிகம் முதல் குறை','दर: अधिक से कम'),stock_desc:t('Highest Stock','அதிக இருப்பு','अधिकतम स्टॉक')})[opt.id]}</Text>
                     </Pressable>
                   );
                 })}
@@ -151,7 +155,7 @@ export function SearchFiltersSheet({
                 onClose();
               }}
             >
-              <Text style={styles.secondaryBtnText}>Reset</Text>
+              <Text style={styles.secondaryBtnText}>{t("Reset", "மீட்டமை", "रीसेट करें")}</Text>
             </Pressable>
             <Pressable
               style={[styles.primaryBtn, styles.flex1]}
@@ -160,7 +164,7 @@ export function SearchFiltersSheet({
                 onClose();
               }}
             >
-              <Text style={styles.primaryBtnText}>Apply Filters</Text>
+              <Text style={styles.primaryBtnText}>{t("Apply Filters", "வடிகட்டிகளைப் பயன்படுத்து", "फ़िल्टर लागू करें")}</Text>
             </Pressable>
           </View>
         </View>
@@ -184,6 +188,8 @@ export function PlaceBidSheet({
   onClose: () => void;
   onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
 }) {
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [priceText, setPriceText] = useState('');
   const [qtyText, setQtyText] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -261,27 +267,27 @@ export function PlaceBidSheet({
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Make an offer</Text>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close offer drawer">
-              <Text style={styles.closeText}>Close</Text>
+            <Text style={styles.sheetTitle}>{t("Make an offer", "விலை முன்வை", "बोली लगाएँ")}</Text>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel={t("Close offer drawer", "விலையை மூடு", "पेशकश बंद करें")}>
+              <Text style={styles.closeText}>{t("Close", "மூடு", "बंद करें")}</Text>
             </Pressable>
           </View>
 
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {lot.title} · Asking {formatPricePerKg(lot.askingRate, unit)} ·{' '}
-              {formatWeight(lot.availableKg, unit)} available
+              {lot.title} · {t("Asking","கேட்கும் விலை","माँगी दर")} {formatPricePerKg(lot.askingRate, unit)} ·{' '}
+              {formatWeight(lot.availableKg, unit)} {t("available","கிடைக்கும்","उपलब्ध")}
             </Text>
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Your offer (₹/{unit})</Text>
+            <Text style={styles.label}>{t("Your offer (₹/", "உங்கள் விலை (₹/", "आपकी पेशकश (₹/")}{unit})</Text>
             <View style={styles.stepperRow}>
               <Pressable
                 style={styles.stepBtn}
                 onPress={() => stepPrice(-1)}
                 accessibilityRole="button"
-                accessibilityLabel="Decrease offer price by 1 rupee"
+                accessibilityLabel={t("Decrease offer price by 1 rupee", "விலை ₹1 குறை", "दर ₹1 घटाएँ")}
               >
                 <Text style={styles.stepBtnText}>-₹1</Text>
               </Pressable>
@@ -302,7 +308,7 @@ export function PlaceBidSheet({
                 style={styles.stepBtn}
                 onPress={() => stepPrice(1)}
                 accessibilityRole="button"
-                accessibilityLabel="Increase offer price by 1 rupee"
+                accessibilityLabel={t("Increase offer price by 1 rupee", "விலை ₹1 உயர்த்து", "दर ₹1 बढ़ाएँ")}
               >
                 <Text style={styles.stepBtnText}>+₹1</Text>
               </Pressable>
@@ -312,9 +318,9 @@ export function PlaceBidSheet({
           <View style={styles.fieldGroup}>
             <View style={styles.rowBetweenInline}>
               <Text style={styles.label}>
-                Quantity ({lot.availableKg < unitStep ? `${minQty} ${unit} lot` : `${unit} · ${unitStep} ${unit} steps`})
+                {t("Quantity (", "அளவு (", "मात्रा (")}{lot.availableKg < unitStep ? `${minQty} ${unit} lot` : `${unit} · ${unitStep} ${unit} steps`})
               </Text>
-              <Text style={styles.availHint}>Avail: {formatWeight(lot.availableKg, unit)}</Text>
+              <Text style={styles.availHint}>{t("Avail:", "கிடைக்கும்:", "उपलब्ध:")} {formatWeight(lot.availableKg, unit)}</Text>
             </View>
             <View style={styles.stepperRow}>
               <Pressable
@@ -355,11 +361,11 @@ export function PlaceBidSheet({
           </View>
 
           {(!validation.ok || submitError) && (
-            <Text style={styles.errorText}>{submitError || (!validation.ok ? validation.error : '')}</Text>
+            <Text style={styles.errorText}>{localizeBuyerSystemText(submitError || (!validation.ok ? validation.error : ''),locale,unit==='box'?'box':'kg')}</Text>
           )}
 
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</Text>
             <Text style={styles.totalValue}>{formatCurrency(total)}</Text>
           </View>
 
@@ -374,7 +380,7 @@ export function PlaceBidSheet({
             }}
             style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
           >
-            <Text style={styles.primaryBtnText}>Send offer · {formatCurrency(total)}</Text>
+            <Text style={styles.primaryBtnText}>{t("Send offer ·", "விலை அனுப்பு ·", "बोली भेजें ·")} {formatCurrency(total)}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -397,6 +403,8 @@ export function ReviewCounterofferSheet({
   onAccept: (bid: BuyerBid) => void;
   onDecline: (bid: BuyerBid) => void;
 }) {
+  const {locale}=useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   if (!bid || !bid.counterPrice) return null;
   const unit = bid.unit ?? 'kg';
   const newTotal = bid.counterPrice * bid.quantityKg;
@@ -408,25 +416,25 @@ export function ReviewCounterofferSheet({
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Price changed</Text>
+            <Text style={styles.sheetTitle}>{t("Price changed", "விலை மாறியது", "दर बदली")}</Text>
             <Pressable onPress={onClose} hitSlop={10}>
-              <Text style={styles.closeText}>Close</Text>
+              <Text style={styles.closeText}>{t("Close", "மூடு", "बंद करें")}</Text>
             </Pressable>
           </View>
 
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {bid.title} · {formatWeight(bid.quantityKg, unit)} · Your response needed
+              {bid.title} · {formatWeight(bid.quantityKg, unit)} · {t("Your response needed","உங்கள் பதில் தேவை","आपका जवाब चाहिए")}
             </Text>
           </View>
 
           <View style={styles.compareRow}>
             <View style={styles.compareCard}>
-              <Text style={styles.compareLabel}>Your offer</Text>
+              <Text style={styles.compareLabel}>{t("Your offer", "உங்கள் விலை", "आपकी पेशकश")}</Text>
               <Text style={styles.compareValue}>{formatPricePerKg(bid.offerPrice, unit)}</Text>
             </View>
             <View style={[styles.compareCard, styles.compareCardHighlight]}>
-              <Text style={styles.compareLabel}>Grower counter</Text>
+              <Text style={styles.compareLabel}>{t("Grower counter", "விவசாயி எதிர் விலை", "उत्पादक की नई दर")}</Text>
               <Text style={[styles.compareValue, { color: harvestTheme.primary }]}>
                 {formatPricePerKg(bid.counterPrice, unit)}
               </Text>
@@ -434,25 +442,25 @@ export function ReviewCounterofferSheet({
           </View>
 
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</Text>
             <Text style={styles.totalValue}>{formatCurrency(newTotal)}</Text>
           </View>
 
           {hasVoucher && (
             <View style={styles.voucherHint}>
               <Text style={styles.voucherHintText}>
-                1 free contact unlock applies on acceptance
+                {t("1 free contact unlock applies on acceptance", "ஏற்கும் போது இலவச தொடர்பு சலுகை பயன்படும்", "स्वीकारने पर 1 मुफ़्त संपर्क कूपन लगेगा")}
               </Text>
             </View>
           )}
 
           <View style={styles.sheetFooterRow}>
             <Pressable style={[styles.secondaryBtn, styles.flex1]} onPress={() => onDecline(bid)}>
-              <Text style={styles.secondaryBtnText}>Decline</Text>
+              <Text style={styles.secondaryBtnText}>{t("Decline", "நிராகரி", "अस्वीकारें")}</Text>
             </Pressable>
             <Pressable style={[styles.primaryBtn, styles.flex1]} onPress={() => onAccept(bid)}>
               <Text style={styles.primaryBtnText}>
-                Accept offer · {formatPricePerKg(bid.counterPrice, unit)}
+                {t("Accept offer ·", "விலையை ஏற்கவும் ·", "पेशकश स्वीकारें ·")} {formatPricePerKg(bid.counterPrice, unit)}
               </Text>
             </Pressable>
           </View>
@@ -473,6 +481,8 @@ export function WithdrawBidDialog({
   onCancel: () => void;
   onConfirm: (bid: BuyerBid, reason: string) => void;
 }) {
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [reason, setReason] = useState('');
   useEffect(() => {
     if (bid) setReason('');
@@ -487,25 +497,25 @@ export function WithdrawBidDialog({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.dialogCard}>
-          <Text style={styles.dialogTitle}>Withdraw Bid?</Text>
+          <Text style={styles.dialogTitle}>{t("Withdraw Bid?", "ஏலத்தைத் திரும்பப் பெறவா?", "बोली वापस लें?")}</Text>
           <View style={styles.summaryPill}>
             <Text style={styles.summaryPillText}>
-              {bid.title} · {formatWeight(bid.quantityKg)} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice)}
+              {bid.title} · {formatWeight(bid.quantityKg, bid.unit ?? 'kg')} @ {formatPricePerKg(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg')}
             </Text>
           </View>
           <TextInput
             style={styles.input}
-            placeholder="Reason (optional)"
+            placeholder={t("Reason (optional)", "காரணம் (விருப்பம்)", "कारण (वैकल्पिक)")}
             placeholderTextColor={harvestTheme.muted}
             value={reason}
             onChangeText={setReason}
           />
           <View style={styles.sheetFooterRow}>
             <Pressable style={[styles.secondaryBtn, styles.flex1]} onPress={onCancel}>
-              <Text style={styles.secondaryBtnText}>Cancel</Text>
+              <Text style={styles.secondaryBtnText}>{t("Cancel", "ரத்து", "रद्द करें")}</Text>
             </Pressable>
             <Pressable style={[styles.dangerBtn, styles.flex1]} onPress={() => onConfirm(bid, reason)}>
-              <Text style={styles.primaryBtnText}>Confirm Withdraw</Text>
+              <Text style={styles.primaryBtnText}>{t("Confirm Withdraw", "திரும்பப் பெறு", "वापसी की पुष्टि करें")}</Text>
             </Pressable>
           </View>
         </View>

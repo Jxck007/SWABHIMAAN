@@ -71,6 +71,9 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html[lang="ta"] { --font-body: "Noto Sans Tamil", "Noto Sans", system-ui, sans-serif; --font-display: var(--font-body); }
+  html[lang="hi"] { --font-body: "Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif; --font-display: var(--font-body); }
+
   body {
     margin: 0;
     min-height: 100dvh;

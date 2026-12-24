@@ -1,0 +1,359 @@
+name: Android review release
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [staging, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-review-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Determine release and validation work
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
+      validation_fingerprint: ${{ steps.plan.outputs.validation_fingerprint }}
+      ci_needed: ${{ steps.plan.outputs.ci_needed }}
+      full_checks: ${{ steps.plan.outputs.full_checks }}
+      scan_needed: ${{ steps.plan.outputs.scan_needed }}
+      validation_record: ${{ steps.plan.outputs.validation_record }}
+      release_safety: ${{ steps.plan.outputs.release_safety }}
+      build_needed: ${{ steps.plan.outputs.build_needed }}
+      publish_needed: ${{ steps.plan.outputs.publish_needed }}
+      run_id: ${{ steps.plan.outputs.run_id }}
+      source_sha: ${{ steps.plan.outputs.source_sha }}
+      validation_run_id: ${{ steps.plan.outputs.validation_run_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify pipeline policy
+        run: |
+          python3 -m unittest discover -s scripts/android-review -p 'test_*.py' -v
+          bash -n scripts/android-review/native-smoke.sh
+      - name: Plan exact inputs and promotion
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: python3 scripts/android-review/policy.py
+
+  quality:
+    name: Fast checks and staged regression
+    needs: plan
+    if: needs.plan.outputs.ci_needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_URL: ''
+      EXPO_PUBLIC_SWABHIMAAN_API_TOKEN: ''
+      VITE_API_URL: ''
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            grower/package-lock.json
+      - name: Reproducible npm dependencies
+        run: |
+          npm ci --prefix mobile
+          npm ci --prefix grower
+      - name: Fast types, lint, web builds and domain tests
+        run: |
+          npm run typecheck --prefix mobile
+          npm run lint --prefix mobile
+          npm run lint --prefix grower
+          npm run build --prefix grower
+          EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1 npm run export:web --prefix mobile
+          (cd mobile && node tests/dependency-security-interop.mjs && node tests/phone-editor.mjs && node tests/journey.mjs && node --test tests/billing-domain.mjs tests/trading-domain.mjs)
+          node --test grower/src/domain/producePhotos.test.mjs
+      - name: Full verification and server regression
+        if: needs.plan.outputs.full_checks == 'true'
+        run: |
+          (cd mobile && node tests/registration-verification.mjs)
+          node --test server/tests/server.test.mjs
+      - name: Browser release fail-closed smoke
+        if: needs.plan.outputs.full_checks == 'true'
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW: '1'
+          EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
+          EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
+        run: |
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROMIUM_PATH
+          test -x "$CHROMIUM_PATH"
+          node tests/release-gates.mjs
+      - name: Browser onboarding, OTP and buyer/grower gift smoke
+        if: needs.plan.outputs.full_checks == 'true'
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW: '1'
+          EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
+          EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
+          EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '0'
+          AUTH_BASE_URL: http://127.0.0.1:8081
+          GIFT_REVIEW_URL: http://127.0.0.1:8081
+        run: |
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROMIUM_PATH
+          test -x "$CHROMIUM_PATH"
+          npm run web > "$RUNNER_TEMP/web-review.log" 2>&1 &
+          webpid=$!
+          trap 'kill "$webpid" 2>/dev/null || true' EXIT
+          timeout 180 bash -c 'until curl -fsS -o /dev/null http://127.0.0.1:8081; do sleep 3; done' || { tail -80 "$RUNNER_TEMP/web-review.log"; exit 1; }
+          node tests/auth.mjs
+          node tests/registration-gift-web.mjs
+      - name: Combined localized onboarding, dashboard and voucher regression
+        if: needs.plan.outputs.full_checks == 'true'
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW: '1'
+          EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
+          EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
+          EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '0'
+          EXPO_PUBLIC_GROWER_URL: https://grower-dashboard-test.invalid/
+        run: |
+          CHROMIUM_PATH="$(command -v google-chrome || command -v chromium)"
+          export CHROMIUM_PATH
+          test -x "$CHROMIUM_PATH"
+          # Separate dev-only fixture export. Browser tests intercept these reserved .invalid origins.
+          npx --no-install expo export --platform web --dev --output-dir "$RUNNER_TEMP/review-fixture-dist"
+          AUTH_BASE_URL=https://onboarding.test AUTH_STATIC_DIR="$RUNNER_TEMP/review-fixture-dist" node tests/onboarding-polish.mjs
+          DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/dashboard-bento.mjs
+          node tests/profile-voucher-flip-focused.mjs
+          REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/integrated-client-journey.mjs
+          node tests/grower-locales.mjs
+          DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/localization-host.mjs
+          PHOTO_USE_SHARED_FIXTURE=1 PHOTO_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/produce-photo-journey.mjs
+
+  security:
+    name: Trivy, zizmor and actionlint
+    needs: plan
+    if: needs.plan.outputs.scan_needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Static workflow lint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Offline workflow audit (high severity)
+        if: success() || failure()
+        run: pipx run --spec zizmor==1.33.1 zizmor --offline --min-severity high .
+      - name: Filesystem dependency, secrets and misconfiguration scan
+        if: success() || failure()
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+
+  stage_proof:
+    name: Preserve successful staging validation
+    needs: [plan, quality, security]
+    if: needs.plan.outputs.validation_record == 'true' && github.ref == 'refs/heads/staging' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Bind proof to staging source
+        env:
+          VALIDATION_FINGERPRINT: ${{ needs.plan.outputs.validation_fingerprint }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path('validation.json').write_text(json.dumps({
+              'schema': 1,
+              'validation_fingerprint': os.environ['VALIDATION_FINGERPRINT'],
+              'source_sha': os.environ['GITHUB_SHA'],
+              'actions_run_id': os.environ['GITHUB_RUN_ID'],
+              'checks': ['fast', 'regression', 'browser_release', 'browser_preview', 'security'],
+          }, indent=2) + '\n')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: validated-${{ needs.plan.outputs.validation_fingerprint }}
+          path: validation.json
+          if-no-files-found: error
+          retention-days: 30
+
+  native:
+    name: Compile and verify native offline review APK
+    needs: [plan, quality, security]
+    if: >-
+      always() && needs.plan.result == 'success' && needs.plan.outputs.build_needed == 'true' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.ref == 'refs/heads/main' && github.ref_protected &&
+        needs.quality.result == 'skipped' && needs.security.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW: '1'
+      EXPO_PUBLIC_SWABHIMAAN_API_TOKEN: ''
+      EXPO_PUBLIC_API_URL: ''
+      EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: 'approved'
+      EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: 'approved'
+      EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '0'
+      VITE_API_URL: ''
+      EXPO_NO_TELEMETRY: '1'
+      CI: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            grower/package-lock.json
+      - name: Use Android-supported JDK 17
+        run: |
+          test -x "$JAVA_HOME_17_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-cleanup: on-success
+          dependency-graph: disabled
+          build-scan-publish: false
+      - name: Prepare Android SDK
+        run: |
+          node --version && npm --version && java -version
+          sdk_root="${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}"
+          mkdir -p "$sdk_root"
+          sdkmanager_bin="$(find "$sdk_root" -type f -path '*/bin/sdkmanager' -print -quit 2>/dev/null || true)"
+          if [ -z "$sdkmanager_bin" ]; then
+            curl --fail --location --retry 2 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+            echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  $RUNNER_TEMP/android-tools.zip" | sha256sum -c -
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+            mkdir -p "$sdk_root/cmdline-tools"
+            mv "$RUNNER_TEMP/android-tools/cmdline-tools" "$sdk_root/cmdline-tools/latest"
+            sdkmanager_bin="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          dirname "$sdkmanager_bin" >> "$GITHUB_PATH"
+          echo "$sdk_root/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$sdkmanager_bin" --sdk_root="$sdk_root" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager_bin" --sdk_root="$sdk_root" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1' 'emulator'
+      - name: Isolate demo permissions, branding and sources
+        run: python3 scripts/android-review/prepare.py
+      - name: Build offline grower panel
+        run: |
+          npm ci --prefix grower
+          npm run build --prefix grower
+          python3 scripts/android-review/inline-grower.py
+      - name: Generate and build review APK
+        working-directory: mobile
+        run: |
+          npm ci
+          npx --no-install expo prebuild --platform android --no-install
+          cd android
+          ./gradlew --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a,x86_64 :app:assembleRelease
+      - name: Inspect manifest and signature
+        run: |
+          mkdir -p android-review-evidence
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk android-review-evidence/SWABHIMAAN-review.apk
+          bash scripts/android-review/inspect-apk.sh android-review-evidence
+      - name: Real native launcher, buyer and grower smoke
+        run: bash scripts/android-review/native-smoke.sh
+      - name: Bind native evidence to exact inputs
+        env:
+          FP: ${{ needs.plan.outputs.fingerprint }}
+        run: python3 scripts/android-review/evidence.py record android-review-evidence "$FP" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ github.event_name == 'pull_request' && 'pr-review-' || 'review-' }}${{ needs.plan.outputs.fingerprint }}
+          path: android-review-evidence/
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 1 || 30 }}
+
+  release_safety:
+    name: Release configuration and disposable backend checks
+    needs: plan
+    if: needs.plan.outputs.release_safety == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Validate local configuration and disposable API
+        env:
+          SWABHIMAAN_API_TOKEN: ''
+          SWABHIMAAN_BILLING_WEBHOOK_SECRET: ''
+          SWABHIMAAN_LIVE_BILLING_CONFIGURED: '0'
+          SWABHIMAAN_KYC_PROVIDER_URL: ''
+          SWABHIMAAN_KYC_API_KEY: ''
+        run: |
+          python3 scripts/android-review/release-safety.py
+          node --test server/tests/server.test.mjs
+
+  gate:
+    name: SWABHIMAAN required gate
+    if: always()
+    needs: [plan, quality, security, stage_proof, native, release_safety]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PLAN: ${{ needs.plan.result }}
+      QUALITY: ${{ needs.quality.result }}
+      SECURITY: ${{ needs.security.result }}
+      STAGE_PROOF: ${{ needs.stage_proof.result }}
+      NATIVE: ${{ needs.native.result }}
+      RELEASE_SAFETY: ${{ needs.release_safety.result }}
+      WANT_QUALITY: ${{ needs.plan.outputs.ci_needed }}
+      WANT_SECURITY: ${{ needs.plan.outputs.scan_needed }}
+      WANT_STAGE_PROOF: ${{ needs.plan.outputs.validation_record }}
+      WANT_NATIVE: ${{ needs.plan.outputs.build_needed }}
+      WANT_RELEASE_SAFETY: ${{ needs.plan.outputs.release_safety }}
+    steps:
+      - name: Aggregate required outcomes without missing checks
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          if os.environ["PLAN"] != "success":
+              sys.exit("Release plan rejected or failed")
+          for job in ("QUALITY", "SECURITY", "STAGE_PROOF", "NATIVE", "RELEASE_SAFETY"):
+              want = os.environ["WANT_" + job] == "true"
+              actual = os.environ[job]
+              print(job, "required" if want else "not needed", actual)
+              if actual != ("success" if want else "skipped"):
+                  sys.exit(f"{job}: unexpected outcome {actual}")
+          PY

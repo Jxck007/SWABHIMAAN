@@ -3,6 +3,8 @@ import { maskPhone } from '../auth/format';
 import { type SavedBusiness } from '../market/journey';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { addressSummary } from '../setup/address';
+import { businessReviewEnabled } from '../setup/business-verification';
+import { identityReviewCopy } from '../setup/identity-review-copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, radius, space } from '../ui/tokens';
@@ -10,7 +12,7 @@ import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import { manageSheet as ui } from './manage-sheet-styles';
 
-export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,onVerify,restoreFocus}:{
+export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,onVerify,identityConfirmed,onVerifyIdentity,restoreFocus}:{
   locale:Locale;
   phoneHint:string;
   phoneVerified:boolean;
@@ -19,6 +21,8 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
   onClose:()=>void;
   onEditBusiness:()=>void;
   onVerify:()=>void;
+  identityConfirmed:boolean;
+  onVerifyIdentity:()=>void;
   restoreFocus?:'profile-business-action';
 }) {
   const c=profileCopy[locale], fonts=languageFonts(locale);
@@ -39,6 +43,12 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
         <Text testID="security-masked-phone" style={[ui.heading,strong]}>{maskedNumber??c.unverifiedPhone}</Text>
         <Text style={[ui.divider,ui.label,regular]} testID="security-phone-readonly">{c.phoneReadOnly}</Text>
       </View>
+      <View style={[ui.panel,styles.group]} testID="security-aadhaar">
+        <View style={ui.header}><Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>
+          {status(identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending,identityConfirmed)}</View>
+        {!identityConfirmed&&<SecondaryButton testID="profile-aadhaar-verification-action" label={identityReviewCopy[locale].open}
+          labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerifyIdentity}/>}
+      </View>
       <View style={[ui.panel,styles.group]} testID="profile-business">
         <View style={ui.header}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.business}</Text>
@@ -53,7 +63,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
         {business ? <View style={styles.businessFields}>
           <View style={styles.businessIdentity}>
             <Text testID="account-business-name" style={[ui.heading,strong]}>{business.market}</Text>
-            {businessVerified&&<View testID="profile-business-verified">{status(c.businessVerified,true)}</View>}
+            {businessVerified&&<View testID="profile-business-verified">{status(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified,true)}</View>}
           </View>
           <View style={styles.fields}>
             <View style={[ui.divider,styles.field]}>

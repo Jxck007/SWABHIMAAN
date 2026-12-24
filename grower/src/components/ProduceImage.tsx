@@ -5,12 +5,13 @@ interface ProduceImageProps {
   src: string;
   alt: string;
   className?: string;
+  fit?: 'cover'|'contain';
 }
 
-export function ProduceImage({ src, alt, className = '' }: ProduceImageProps) {
-  const [failed, setFailed] = useState(false);
+export function ProduceImage({ src, alt, className = '',fit='cover' }: ProduceImageProps) {
+  const [failedSrc, setFailedSrc] = useState<string|null>(null);
 
-  if (failed || !src) {
+  if (failedSrc === src || !src) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-surface-container-low to-secondary-container/60 text-primary border border-surface-container-high ${className}`}
@@ -27,8 +28,8 @@ export function ProduceImage({ src, alt, className = '' }: ProduceImageProps) {
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={`object-cover border border-surface-container-high bg-surface-container-low ${className}`}
+      onError={() => setFailedSrc(src)}
+      className={`${fit==='contain'?'object-contain':'object-cover'} border border-surface-container-high bg-surface-container-low ${className}`}
     />
   );
 }

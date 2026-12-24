@@ -5,9 +5,11 @@ import {
   Store,
   User,
 } from 'lucide-react';
+import { dashboardCopy, type DashboardLocale } from '../dashboard-copy';
 import type { BuyerTab, SellerTab, UserRole } from '../types';
 
 interface BottomNavProps {
+  locale: DashboardLocale;
   role: UserRole;
   sellerTab: SellerTab;
   buyerTab: BuyerTab;
@@ -18,6 +20,7 @@ interface BottomNavProps {
 }
 
 export function BottomNav({
+  locale,
   role,
   sellerTab,
   buyerTab,
@@ -26,16 +29,17 @@ export function BottomNav({
   onSelectSellerTab,
   onSelectBuyerTab,
 }: BottomNavProps) {
+  const c = dashboardCopy[locale];
   if (role === 'buyer') {
     const items: Array<{ id: BuyerTab; label: string; icon: typeof Store; badge?: number }> = [
-      { id: 'marketplace', label: 'Market', icon: Store },
-      { id: 'my-bids', label: 'My Bids', icon: Gavel, badge: buyerBidsCount > 0 ? buyerBidsCount : undefined },
-      { id: 'account', label: 'Account', icon: User },
+      { id: 'marketplace', label: c.market, icon: Store },
+      { id: 'my-bids', label: c.offers, icon: Gavel, badge: buyerBidsCount > 0 ? buyerBidsCount : undefined },
+      { id: 'account', label: c.account, icon: User },
     ];
 
     return (
       <nav
-        aria-label="Primary Navigation"
+        aria-label={c.nav}
         className="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-surface-container-high px-2 pt-1.5 pb-safe shadow-[0_-2px_10px_rgba(20,43,34,0.06)]"
       >
         <div className="grid grid-cols-3 gap-1.5 max-w-2xl mx-auto">
@@ -46,8 +50,9 @@ export function BottomNav({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => onSelectBuyerTab(item.id)}
-                className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 min-h-[50px] transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 min-h-[50px] transition-colors duration-150 active:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   isActive
                     ? 'bg-secondary-container text-on-secondary-container'
                     : 'text-on-surface-variant hover:bg-surface-container-low'
@@ -61,7 +66,7 @@ export function BottomNav({
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.02em] mt-0.5 whitespace-nowrap">
+                <span className="text-[12px] font-bold leading-relaxed mt-0.5 break-words text-center">
                   {item.label}
                 </span>
               </button>
@@ -73,11 +78,11 @@ export function BottomNav({
   }
 
   const items: Array<{ id: SellerTab; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'stock', label: 'Inventory', icon: Package },
+    { id: 'dashboard', label: c.home, icon: LayoutDashboard },
+    { id: 'stock', label: c.inventory, icon: Package },
     {
       id: 'bids',
-      label: 'Incoming Bids',
+      label: c.incoming,
       icon: Gavel,
       badge: pendingBidsCount > 0 ? pendingBidsCount : undefined,
     },
@@ -85,7 +90,7 @@ export function BottomNav({
 
   return (
     <nav
-      aria-label="Primary Navigation"
+      aria-label={c.nav}
       className="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-surface-container-high px-1.5 sm:px-2 pt-1.5 pb-safe shadow-[0_-2px_10px_rgba(20,43,34,0.06)]"
     >
       <div className="grid grid-cols-3 gap-1 sm:gap-2 max-w-3xl mx-auto">
@@ -96,8 +101,10 @@ export function BottomNav({
             <button
               key={item.id}
               type="button"
+              aria-current={isActive ? "page" : undefined}
+              aria-label={item.id === "dashboard" ? c.dashboardA11y : item.id === "stock" ? c.stockA11y : c.bidsA11y}
               onClick={() => onSelectSellerTab(item.id)}
-              className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 min-h-[50px] transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 min-h-[50px] transition-colors duration-150 active:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 isActive
                   ? 'bg-secondary-container text-on-secondary-container'
                   : 'text-on-surface-variant hover:bg-surface-container-low'
@@ -111,7 +118,7 @@ export function BottomNav({
                   </span>
                 )}
               </span>
-              <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.01em] mt-0.5 whitespace-nowrap">
+              <span className="text-[12px] font-bold leading-relaxed mt-0.5 break-words text-center">
                 {item.label}
               </span>
             </button>

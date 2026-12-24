@@ -9,7 +9,10 @@ export type Journey = {
   accountName?: string;
   step: 'browse' | 'business';
   businessVerified: boolean;
+  registrationRewardEligible?: boolean;
   registrationRewardGranted?: boolean;
+  marketEntered?: boolean;
+  aadhaarIdentityConfirmed?: boolean;
   verificationFromProfile?: boolean;
   reward: 'none' | 'available' | 'used';
   showReward: boolean;
@@ -28,7 +31,9 @@ export type JourneyAction =
   | { type: 'beginProfileVerification' }
   | { type: 'cancel' }
   | { type: 'businessVerified'; profile: SavedBusiness }
-  | { type: 'registrationReward' }
+  | { type: 'registrationRewardEligible' }
+  | { type: 'marketEntered' }
+  | { type: 'aadhaarIdentityVerification'; confirmed: boolean }
   | { type: 'dismissReward' }
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
@@ -41,6 +46,12 @@ export const initialJourney: Journey = {
   bids: {}, lot: null, unlockedLot: null,
 };
 const isValidBid = (amount: number) => Number.isSafeInteger(amount) && amount >= 1 && amount <= 999999;
+// The voucher is awarded only once in an authenticated journey after both checks.
+function grantRegistrationReward(state: Journey): Journey {
+  if (!state.marketEntered || !state.registrationRewardEligible || state.registrationRewardGranted ||
+      !state.aadhaarIdentityConfirmed || !state.businessVerified || state.step !== 'browse') return state;
+  return { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true };
+}
 export function updateJourney(state: Journey, action: JourneyAction): Journey {
   switch (action.type) {
     case 'saveBusiness': {
@@ -51,7 +62,7 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
       const unchanged=!!old&&old.name===next.name&&old.market===next.market&&old.gst===next.gst&&!!before&&
         (Array.from(new Set([...Object.keys(before),...Object.keys(after)])) as (keyof BusinessAddress)[]).every(key=>(before[key]??'')===(after[key]??''))&&
         old.location.pin?.x===next.location.pin?.x&&old.location.pin?.y===next.location.pin?.y;
-      return { ...state, businessProfile: next, businessVerified:state.businessVerified&&unchanged };
+      return { ...state, businessProfile: next, businessVerified:state.businessVerified&&unchanged, showReward: unchanged&&state.showReward };
     }
     case 'editAccount': return { ...state, accountName: action.name.trim() };
     case 'reset': return initialJourney;
@@ -61,10 +72,12 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false };
     case 'businessVerified': {
       if (state.step !== 'business' || !action.profile || state.businessVerified) return state;
-      return {...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true};
+      return grantRegistrationReward({...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true});
     }
-    case 'registrationReward': return state.registrationRewardGranted ? state :
-      { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true };
+    case 'registrationRewardEligible': return grantRegistrationReward({...state, registrationRewardEligible: true });
+    case 'marketEntered': return state.marketEntered ? state : grantRegistrationReward({...state, marketEntered: true });
+    case 'aadhaarIdentityVerification': return state.marketEntered
+      ? grantRegistrationReward({...state,aadhaarIdentityConfirmed:action.confirmed,showReward:action.confirmed&&state.showReward}) : state;
     case 'dismissReward': return { ...state, showReward: false };
     case 'readReward': return state.rewardUnread ? { ...state, rewardUnread: false } : state;
     case 'bid': return state.businessVerified && state.step === 'browse' && !state.showReward && state.lot && !state.bids[state.lot]

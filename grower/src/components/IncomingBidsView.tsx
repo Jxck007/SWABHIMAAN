@@ -1,3 +1,4 @@
+import { useGrowerLocale } from '../locale';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -43,15 +44,15 @@ const STATUS_PRIORITY: Record<BidStatus, number> = {
   expired: 4,
 };
 
-function formatCountdown(expiresAtMs: number | undefined, nowMs: number): string | null {
+function formatCountdown(expiresAtMs: number | undefined, nowMs: number, t:(en:string,ta:string,hi:string)=>string): string | null {
   if (!expiresAtMs) return null;
   const diff = Math.max(0, expiresAtMs - nowMs);
-  if (diff === 0) return 'Expired';
+  if (diff === 0) return t('Expired','காலாவதி','समाप्त');
   const totalSec = Math.floor(diff / 1000);
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s left`;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} ${t('left','மீதி','शेष')}`;
 }
 
 function copyQuietly(text: string) {
@@ -62,9 +63,9 @@ function copyQuietly(text: string) {
   }
 }
 
-function maskedBuyerLabel(bid: BidRecord): string {
+function maskedBuyerLabel(bid: BidRecord, t:(en:string,ta:string,hi:string)=>string): string {
   const code = bid.bidCode.replace(/^BID-/i, '');
-  return `Verified Buyer #${code}`;
+  return `${t("Buyer","வாங்குபவர்","खरीदार")} #${code}`;
 }
 
 function BidDetailsModal({
@@ -88,6 +89,7 @@ function BidDetailsModal({
   onReject: (bid: BidRecord) => void;
   onShowToast?: (message: string) => void;
 }) {
+  const { t, unit, category, grade } = useGrowerLocale();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeIdx, setActiveIdx] = useState(0);
 
@@ -97,9 +99,10 @@ function BidDetailsModal({
       : bid.offeredPricePerKg;
   const totalValue = activePrice * bid.requestedQtyKg;
   const isAccepted = bid.status === 'accepted';
+  const offerMeetsListing = bid.offeredPricePerKg >= bid.listedPricePerKg;
   const countdown =
     bid.status === 'pending' || bid.status === 'countered'
-      ? formatCountdown(bid.expiresAtMs, nowMs)
+      ? formatCountdown(bid.expiresAtMs, nowMs, t)
       : null;
 
   const scrollTo = (idx: number) => {
@@ -141,7 +144,7 @@ function BidDetailsModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close", "மூடு", "बंद करें")}
             className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low"
           >
             <X className="w-4 h-4" />
@@ -179,7 +182,7 @@ function BidDetailsModal({
                   {activeIdx > 0 && (
                     <button
                       type="button"
-                      aria-label="Previous photo"
+                      aria-label={t("Previous photo", "முந்தைய படம்", "पिछली फ़ोटो")}
                       onClick={() => scrollTo(activeIdx - 1)}
                       className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 text-on-surface flex items-center justify-center shadow-sm"
                     >
@@ -189,7 +192,7 @@ function BidDetailsModal({
                   {activeIdx < photos.length - 1 && (
                     <button
                       type="button"
-                      aria-label="Next photo"
+                      aria-label={t("Next photo", "அடுத்த படம்", "अगली फ़ोटो")}
                       onClick={() => scrollTo(activeIdx + 1)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 text-on-surface flex items-center justify-center shadow-sm"
                     >
@@ -204,14 +207,14 @@ function BidDetailsModal({
           {/* Small Item Description */}
           <div className="bg-surface-container-low/70 border border-surface-container-high rounded-xl p-3.5 space-y-1">
             <p className="text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
-              Item Details
+              {t("Item Details", "பொருள் விவரம்", "उपज विवरण")}
             </p>
             <p className="text-[13px] font-semibold text-on-surface">
-              {bid.produceName} · {listing?.category ?? 'Produce'} · {bid.grade}
+              {bid.produceName} · {listing?.category ? category(listing.category) : t('Produce','விளைபொருள்','उपज')} · {grade(bid.grade)}
             </p>
             <p className="text-[12px] text-on-surface-variant">
-              {listing?.storageNote || `${formatNumberIN(listing?.availableStockKg ?? bid.requestedQtyKg)} ${bid.unit} available in lot`}
-              {' · '}Listed at {formatINR(bid.listedPricePerKg)}/{bid.unit}
+              {listing?.storageNote || `${formatNumberIN(listing?.availableStockKg ?? bid.requestedQtyKg)} ${unit(bid.unit)} ${t("available in lot","சரக்கில் உள்ளது","खेप में उपलब्ध")}`}
+              {' · '}{t("Listed at", "பட்டியல் விலை", "सूचीबद्ध दर")} {formatINR(bid.listedPricePerKg)}/{unit(bid.unit)}
             </p>
           </div>
 
@@ -219,17 +222,17 @@ function BidDetailsModal({
           <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3.5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
-                Buyer Information
+                {t("Buyer Information", "வாங்குபவர் விவரம்", "खरीदार की जानकारी")}
               </p>
               {isAccepted ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
                   <LockOpen className="w-3.5 h-3.5" />
-                  Unlocked
+                  {t("Unlocked", "திறக்கப்பட்டது", "खुल गया")}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant">
                   <Lock className="w-3.5 h-3.5" />
-                  Anonymous
+                  {t("Anonymous", "அடையாளம் மறைக்கப்பட்டது", "पहचान छिपी है")}
                 </span>
               )}
             </div>
@@ -241,7 +244,7 @@ function BidDetailsModal({
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(bid.buyerLocation)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Open address in Google Maps"
+                  aria-label={t("Open address in Google Maps", "கூகுள் வரைபடத்தில் முகவரியைத் திற", "गूगल मैप्स में पता खोलें")}
                   className="flex items-center justify-between gap-2 group"
                 >
                   <span className="text-[13px] text-on-surface-variant group-hover:text-primary flex items-center gap-1.5 min-w-0 underline-offset-2 group-hover:underline">
@@ -262,9 +265,9 @@ function BidDetailsModal({
               </div>
             ) : (
               <div className="space-y-1">
-                <p className="text-[14px] font-bold text-on-surface">{maskedBuyerLabel(bid)}</p>
+                <p className="text-[14px] font-bold text-on-surface">{maskedBuyerLabel(bid,t)}</p>
                 <p className="text-[12px] text-on-surface-variant">
-                  Buyer name & address remain hidden until you accept the bid.
+                  {t("Buyer name & address remain hidden until you accept the bid.", "ஏலத்தை ஏற்கும் வரை வாங்குபவரின் பெயரும் முகவரியும் மறைக்கப்படும்.", "बोली स्वीकार करने तक खरीदार का नाम और पता छिपे रहेंगे।")}
                 </p>
               </div>
             )}
@@ -274,35 +277,35 @@ function BidDetailsModal({
           <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3.5 space-y-2.5">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <p className="text-[11px] font-semibold text-on-surface-variant">Buyer Offer</p>
+                <p className="text-[11px] font-semibold text-on-surface-variant">{t("Buyer Offer", "வாங்குபவர் விலை", "खरीदार की पेशकश")}</p>
                 <p className="font-display text-[17px] font-bold text-on-surface tabular-nums">
-                  {formatINR(bid.offeredPricePerKg)}/{bid.unit}
+                  {formatINR(bid.offeredPricePerKg)}/{unit(bid.unit)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-on-surface-variant">Requested Qty</p>
+                <p className="text-[11px] font-semibold text-on-surface-variant">{t("Requested Qty", "கோரிய அளவு", "माँगी गई मात्रा")}</p>
                 <p className="font-display text-[17px] font-bold text-on-surface tabular-nums">
-                  {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
+                  {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)}
                 </p>
               </div>
             </div>
             {bid.status === 'countered' && typeof bid.counterPricePerKg === 'number' && (
               <div className="flex items-center justify-between pt-2 border-t border-surface-container-high text-[13px]">
-                <span className="font-semibold text-on-surface-variant">Your Counteroffer</span>
+                <span className="font-semibold text-on-surface-variant">{t("Your Counteroffer", "உங்கள் எதிர் விலை", "आपकी नई पेशकश")}</span>
                 <span className="font-bold text-primary tabular-nums">
-                  {formatINR(bid.counterPricePerKg)}/{bid.unit}
+                  {formatINR(bid.counterPricePerKg)}/{unit(bid.unit)}
                 </span>
               </div>
             )}
             <div className="pt-2.5 border-t border-surface-container-high">
-              <p className="text-[11px] font-semibold text-on-surface-variant">Total Value</p>
+              <p className="text-[11px] font-semibold text-on-surface-variant">{t("Total Value", "மொத்த மதிப்பு", "कुल मूल्य")}</p>
               <p className="font-display text-[22px] font-bold text-primary tabular-nums mt-0.5">
                 {formatINR(totalValue)}
               </p>
             </div>
             {bid.status === 'rejected' && bid.rejectionReason && (
               <div className="pt-2 border-t border-surface-container-high text-[12px] text-error">
-                <span className="font-semibold">Reason:</span> {bid.rejectionReason}
+                <span className="font-semibold">{t("Reason:", "காரணம்:", "कारण:")}</span> {bid.rejectionReason}
               </div>
             )}
           </div>
@@ -317,9 +320,10 @@ function BidDetailsModal({
                 onClose();
                 onAccept(bid);
               }}
-              className="h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold active:scale-[0.98] transition-all"
+              data-emphasis={offerMeetsListing ? "primary" : "secondary"}
+              className={`h-11 rounded-xl ${offerMeetsListing ? "bg-primary-container hover:bg-primary text-on-primary" : "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface"} text-[13px] font-semibold active:scale-[0.98] transition-all`}
             >
-              Accept
+              {t("Accept", "ஏற்கவும்", "स्वीकारें")}
             </button>
             <button
               type="button"
@@ -327,9 +331,10 @@ function BidDetailsModal({
                 onClose();
                 onCounter(bid);
               }}
-              className="h-11 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface text-[13px] font-semibold active:scale-[0.98] transition-all"
+              data-emphasis={offerMeetsListing ? "secondary" : "primary"}
+              className={`h-11 rounded-xl ${offerMeetsListing ? "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface" : "bg-primary-container hover:bg-primary text-on-primary"} text-[13px] font-semibold active:scale-[0.98] transition-all`}
             >
-              Counter
+              {t("Counter", "எதிர் விலை", "नई दर दें")}
             </button>
             <button
               type="button"
@@ -337,9 +342,9 @@ function BidDetailsModal({
                 onClose();
                 onReject(bid);
               }}
-              className="h-11 rounded-xl bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
+              className="h-11 rounded-xl bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
             >
-              Reject
+              {t("Reject", "நிராகரி", "अस्वीकारें")}
             </button>
           </div>
         )}
@@ -348,7 +353,7 @@ function BidDetailsModal({
           <div className="px-5 py-3.5 border-t border-surface-container-high bg-surface-container-low/70 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-[13px] font-semibold text-primary">
               <Clock className="w-4 h-4 shrink-0" />
-              <span>Awaiting buyer response</span>
+              <span>{t("Awaiting buyer response", "வாங்குபவர் பதில் நிலுவையில்", "खरीदार के जवाब का इंतज़ार")}</span>
             </div>
             <button
               type="button"
@@ -356,9 +361,9 @@ function BidDetailsModal({
                 onClose();
                 onReject(bid);
               }}
-              className="h-10 px-4 rounded-xl bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
+              className="h-10 px-4 rounded-xl bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
             >
-              Reject
+              {t("Reject", "நிராகரி", "अस्वीकारें")}
             </button>
           </div>
         )}
@@ -369,12 +374,12 @@ function BidDetailsModal({
               href={getTelUrl(bid.buyerPhone)}
               onClick={() => {
                 copyQuietly(bid.buyerPhone);
-                onShowToast?.(`Copied ${bid.buyerPhone}`);
+                onShowToast?.(`${t("Copied","நகலெடுக்கப்பட்டது","कॉपी हुआ")} ${bid.buyerPhone}`);
               }}
               className="flex-1 h-11 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
             >
               <Phone className="w-4 h-4" />
-              <span>Call Buyer</span>
+              <span>{t("Call Buyer", "வாங்குபவரை அழை", "खरीदार को कॉल करें")}</span>
             </a>
             <a
               href={getWhatsAppUrl(
@@ -386,7 +391,7 @@ function BidDetailsModal({
               className="flex-1 h-11 rounded-xl bg-surface-container-low hover:bg-surface-container border border-primary-container text-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>WhatsApp</span>
+              <span>{t("WhatsApp", "வாட்ஸ்அப்", "व्हाट्सऐप")}</span>
             </a>
           </div>
         )}
@@ -405,6 +410,7 @@ export function IncomingBidsView({
   onRequestReject,
   onShowToast,
 }: IncomingBidsViewProps) {
+  const { t, unit, category, grade } = useGrowerLocale();
   const [statusFilter, setStatusFilter] = useState<FilterOption>('active');
   const [selectedBid, setSelectedBid] = useState<BidRecord | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -469,10 +475,10 @@ export function IncomingBidsView({
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-tight">
-          Incoming Bids
+          {t("Incoming Bids", "வரும் ஏலங்கள்", "आई हुई बोलियाँ")}
         </h1>
         <span className="inline-flex items-center h-8 px-3.5 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-bold shrink-0 tabular-nums">
-          {pendingCount} Pending
+          {pendingCount} {t("Pending", "நிலுவையில்", "लंबित")}
         </span>
       </div>
 
@@ -480,7 +486,7 @@ export function IncomingBidsView({
       {listingFilterObj && (
         <div className="flex items-center justify-between gap-2 bg-surface-container-low border border-surface-container-high rounded-xl px-3.5 py-2.5">
           <p className="text-[13px] text-on-surface">
-            Showing bids for <span className="font-semibold">{listingFilterObj.name}</span>
+            {t("Showing bids for", "இதற்கான ஏலங்கள்", "इसके लिए बोलियाँ")} <span className="font-semibold">{listingFilterObj.name}</span>
           </p>
           <button
             type="button"
@@ -488,7 +494,7 @@ export function IncomingBidsView({
             className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline shrink-0"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Show all</span>
+            <span>{t("Show all", "அனைத்தையும் காட்டு", "सभी दिखाएँ")}</span>
           </button>
         </div>
       )}
@@ -497,10 +503,10 @@ export function IncomingBidsView({
       <div className="inline-flex flex-wrap w-full sm:w-fit max-w-full items-center gap-1 bg-surface-container-high p-1 rounded-2xl sm:rounded-full">
         {(
           [
-            { id: 'active', label: `Active (${activeCount})` },
-            { id: 'accepted', label: `Accepted (${acceptedCount})` },
-            { id: 'rejected', label: `Rejected (${rejectedCount})` },
-            { id: 'all', label: `All (${bids.length})` },
+            { id: 'active', label: `${t("Active","செயலில்","सक्रिय")} (${activeCount})` },
+            { id: 'accepted', label: `${t("Accepted","ஏற்றவை","स्वीकृत")} (${acceptedCount})` },
+            { id: 'rejected', label: `${t("Rejected","நிராகரித்தவை","अस्वीकृत")} (${rejectedCount})` },
+            { id: 'all', label: `${t("All","அனைத்தும்","सभी")} (${bids.length})` },
           ] as Array<{ id: FilterOption; label: string }>
         ).map((opt) => {
           const isSelected = statusFilter === opt.id;
@@ -525,7 +531,7 @@ export function IncomingBidsView({
       {scopedBids.length === 0 ? (
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-10 text-center">
           <p className="font-display text-[16px] font-semibold text-on-surface">
-            No {statusFilter === 'all' ? '' : `${statusFilter} `}bids
+            {t("No matching bids","பொருந்தும் ஏலங்கள் இல்லை","कोई मिलती बोली नहीं")}
           </p>
         </div>
       ) : (
@@ -538,6 +544,7 @@ export function IncomingBidsView({
             const totalValue = activePrice * bid.requestedQtyKg;
             const bidPhotos = getPhotosForBid(bid);
             const isAccepted = bid.status === 'accepted';
+            const offerMeetsListing = bid.offeredPricePerKg >= bid.listedPricePerKg;
 
             return (
               <article
@@ -571,30 +578,30 @@ export function IncomingBidsView({
                       {bid.status === 'pending' && (
                         <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold tabular-nums shrink-0">
                           <Clock className="w-3 h-3" />
-                          <span>{formatCountdown(bid.expiresAtMs, nowMs) ?? 'Pending'}</span>
+                          <span>{formatCountdown(bid.expiresAtMs, nowMs, t) ?? t('Pending','நிலுவையில்','लंबित')}</span>
                         </span>
                       )}
                       {bid.status === 'countered' && (
                         <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold shrink-0">
-                          Countered
+                          {t("Countered", "எதிர் விலை", "नई दर भेजी")}
                         </span>
                       )}
                       {bid.status === 'accepted' && (
                         <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold shrink-0">
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>Accepted</span>
+                          <span>{t("Accepted", "ஏற்கப்பட்டது", "स्वीकृत")}</span>
                         </span>
                       )}
                       {bid.status === 'rejected' && (
                         <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold shrink-0">
                           <XCircle className="w-3 h-3" />
-                          <span>Rejected</span>
+                          <span>{t("Rejected", "நிராகரிக்கப்பட்டது", "अस्वीकृत")}</span>
                         </span>
                       )}
                       {bid.status === 'expired' && (
                         <span className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-bold shrink-0">
                           <Clock className="w-3 h-3" />
-                          <span>Expired</span>
+                          <span>{t("Expired", "காலாவதி", "समाप्त")}</span>
                         </span>
                       )}
                     </div>
@@ -602,7 +609,7 @@ export function IncomingBidsView({
                     <p className="text-[12px] text-on-surface-variant truncate">
                       {isAccepted
                         ? `${bid.buyerName} · ${bid.buyerLocation}`
-                        : maskedBuyerLabel(bid)}
+                        : maskedBuyerLabel(bid,t)}
                     </p>
                   </div>
                 </div>
@@ -612,24 +619,24 @@ export function IncomingBidsView({
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-[11px] font-semibold text-on-surface-variant">
-                        {bid.status === 'countered' ? 'Your Counter' : 'Offer Rate'}
+                        {bid.status === 'countered' ? t("Your Counter", "உங்கள் எதிர் விலை", "आपकी नई दर") : t("Offer Rate", "முன்வைத்த விலை", "पेशकश की दर")}
                       </p>
                       <p className="font-display text-[17px] font-bold text-primary tabular-nums mt-0.5">
-                        {formatINR(activePrice)}/{bid.unit}
+                        {formatINR(activePrice)}/{unit(bid.unit)}
                       </p>
                     </div>
                     <div>
                       <p className="text-[11px] font-semibold text-on-surface-variant">
-                        Quantity
+                        {t("Quantity", "அளவு", "मात्रा")}
                       </p>
                       <p className="font-display text-[17px] font-bold text-on-surface tabular-nums mt-0.5">
-                        {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
+                        {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)}
                       </p>
                     </div>
                   </div>
                   <div className="pt-2 border-t border-surface-container-high flex items-center justify-between">
                     <span className="text-[12px] font-semibold text-on-surface-variant">
-                      Total Value
+                      {t("Total Value", "மொத்த மதிப்பு", "कुल मूल्य")}
                     </span>
                     <span className="font-display text-[17px] font-bold text-on-surface tabular-nums">
                       {formatINR(totalValue)}
@@ -646,23 +653,25 @@ export function IncomingBidsView({
                     <button
                       type="button"
                       onClick={() => onRequestAccept(bid)}
-                      className="h-10 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold active:scale-[0.98] transition-all"
+                      data-emphasis={offerMeetsListing ? "primary" : "secondary"}
+                      className={`h-10 rounded-lg ${offerMeetsListing ? "bg-primary-container hover:bg-primary text-on-primary" : "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface"} text-[13px] font-semibold active:scale-[0.98] transition-all`}
                     >
-                      Accept
+                      {t("Accept", "ஏற்கவும்", "स्वीकारें")}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestCounter(bid)}
-                      className="h-10 rounded-lg bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface text-[13px] font-semibold active:scale-[0.98] transition-all"
+                      data-emphasis={offerMeetsListing ? "secondary" : "primary"}
+                      className={`h-10 rounded-lg ${offerMeetsListing ? "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface" : "bg-primary-container hover:bg-primary text-on-primary"} text-[13px] font-semibold active:scale-[0.98] transition-all`}
                     >
-                      Counter
+                      {t("Counter", "எதிர் விலை", "नई दर दें")}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestReject(bid)}
-                      className="h-10 rounded-lg bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
+                      className="h-10 rounded-lg bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
                     >
-                      Reject
+                      {t("Reject", "நிராகரி", "अस्वीकारें")}
                     </button>
                   </div>
                 )}
@@ -674,14 +683,14 @@ export function IncomingBidsView({
                   >
                     <div className="flex-1 h-10 rounded-lg bg-surface-container-low border border-surface-container-high px-3 flex items-center gap-2 text-[12px] font-semibold text-primary min-w-0">
                       <Clock className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">Awaiting buyer response</span>
+                      <span className="truncate">{t("Awaiting buyer response", "வாங்குபவர் பதில் நிலுவையில்", "खरीदार के जवाब का इंतज़ार")}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => onRequestReject(bid)}
-                      className="h-10 px-4 rounded-lg bg-error-container/35 hover:bg-error-container/60 border border-error/25 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
+                      className="h-10 px-4 rounded-lg bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
                     >
-                      Reject
+                      {t("Reject", "நிராகரி", "अस्वीकारें")}
                     </button>
                   </div>
                 )}
@@ -697,18 +706,18 @@ export function IncomingBidsView({
                       className="flex-1 h-9 rounded-lg bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-primary text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
                     >
                       <LockOpen className="w-3.5 h-3.5" />
-                      <span>Deal Details</span>
+                      <span>{t("Deal Details", "ஒப்பந்த விவரம்", "सौदे का विवरण")}</span>
                     </button>
                     <a
                       href={getTelUrl(bid.buyerPhone)}
                       onClick={() => {
                         copyQuietly(bid.buyerPhone);
-                        onShowToast?.(`Copied ${bid.buyerPhone}`);
+                        onShowToast?.(`${t("Copied","நகலெடுக்கப்பட்டது","कॉपी हुआ")} ${bid.buyerPhone}`);
                       }}
                       className="h-9 px-3 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
                     >
                       <Phone className="w-3.5 h-3.5" />
-                      <span>Call</span>
+                      <span>{t("Call", "அழை", "कॉल करें")}</span>
                     </a>
                     <a
                       href={getWhatsAppUrl(
@@ -726,7 +735,7 @@ export function IncomingBidsView({
 
                 {bid.status === 'rejected' && bid.rejectionReason && (
                   <p className="text-[12px] text-error bg-error-container/30 rounded-lg px-3 py-2">
-                    Reason: {bid.rejectionReason}
+                    {t("Reason:", "காரணம்:", "कारण:")} {bid.rejectionReason}
                   </p>
                 )}
               </article>
