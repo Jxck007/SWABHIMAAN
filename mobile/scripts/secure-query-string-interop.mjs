@@ -59,3 +59,47 @@ if (metroSource.includes(newRead)) {
   await writeFile(metroAssets, metroSource.replace(oldRead, newRead));
 }
 console.log('Verified Metro image asset compatibility with patched byte-only image-size 2.0.3');
+
+// Expo CLI 54's prebuild calls the removed tar 7 stream-extractor API.
+// Tar 8 consumes an input stream/async iterable and invokes onEntry. Preserve
+// the same streaming checksum, filtered entry selection and filename resolver.
+const expoCliRoot = resolve(root, 'node_modules/@expo/cli');
+const expoNpmPath = await realpath(resolve(expoCliRoot,'build/src/utils/npm.js'));
+const expoCliVersion = JSON.parse(await readFile(resolve(expoCliRoot,'package.json'),'utf8')).version;
+const tarPath = await realpath(require.resolve('tar', {paths:[dirname(expoNpmPath)]}));
+assert(expoNpmPath.startsWith(resolve(root,'node_modules')+sep) && tarPath.startsWith(resolve(root,'node_modules')+sep), 'Refuse shared Expo/tar state');
+assert.equal(expoCliVersion,'54.0.28','Reevaluate native template extraction shim after Expo upgrade');
+assert.equal(JSON.parse(await readFile(resolve(root,'node_modules/tar/package.json'),'utf8')).version,'8.0.2');
+const oldExtract = `    const transformStream = new (_stream()).PassThrough();
+    transformStream.on('data', (chunk)=>{
+        hash.update(chunk);
+    });
+    await pipeline(stream, transformStream, (0, _tar().extract)({
+        cwd,
+        filter,
+        onentry: (0, _createFileTransform.createEntryResolver)(name),
+        strip: strip ?? 1
+    }, fileList));`;
+const newExtract = `    async function* hashedInput() {
+        for await (const chunk of stream) {
+            hash.update(chunk);
+            yield chunk;
+        }
+    }
+    await (0, _tar().extract)({
+        input: hashedInput(),
+        cwd,
+        filter,
+        onEntry: (0, _createFileTransform.createEntryResolver)(name),
+        strip: strip ?? 1
+    }, fileList);`;
+const expoSource = await readFile(expoNpmPath,'utf8');
+const oldExpoSha = '2d2e70e60b45b7a6f5e5ca8b950a7daa40ca2004632bedf77f1f78323d84ebc7';
+if (expoSource.includes(newExtract)) {
+  assert.equal(sha(expoSource.replace(newExtract,oldExtract)),oldExpoSha,'Installed Expo extraction shim differs');
+} else {
+  assert.equal(sha(expoSource),oldExpoSha,'Unexpected Expo CLI source');
+  assert.equal(expoSource.split(oldExtract).length,2,'Expected one Expo template extraction block');
+  await writeFile(expoNpmPath,expoSource.replace(oldExtract,newExtract));
+}
+console.log('Verified Expo CLI tar 8 native template extraction compatibility');
