@@ -9,7 +9,7 @@
 | Duplicate counter banner and awaiting count | Two labeled segments of active bids in one tile | Show status without separate warnings or duplicate prompts |
 | Grower historical seeded KPI offset | Sum exact retained order records only | Do not present an untraceable fixture aggregate as a measured result |
 | Ready stock included reserved quantity | Ready = available minus reserved; independent kg / box proportional bars and labels | Avoid double counting and never aggregate dissimilar units |
-| Grower dashboard stayed English after language choice | Display-only allowlisted en/ta/hi bridge; localized dashboard, header and navigation, script-aware fonts | Preserve farmer's language choice |
+| Grower dashboard stayed English after language choice | Display-only allowlisted en/ta/hi bridge with iframe query seed and readiness handshake; localized dashboard, header and navigation, script-aware fonts | Preserve farmer's language choice |
 | Recent deal card tiny labels, badges and overflowing metric row | Single accessible tap target per recorded deal, full title and exact value | Progressive disclosure; existing accepted-deal details still open |
 
 ## References

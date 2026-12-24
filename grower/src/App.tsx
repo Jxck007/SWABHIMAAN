@@ -23,12 +23,21 @@ export default function App() {
     const onLocale = (event: MessageEvent) => {
       const fromHost = window.parent !== window
         ? event.source === window.parent
-        : event.source === window && Boolean((window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView);
+        : (!event.source || event.source === window) && Boolean((window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView);
       if (!fromHost || event.data?.type !== 'agriconnect:locale') return;
       const next = parseDashboardLocale(event.data.locale);
       if (next) setLocale(next);
     };
     window.addEventListener('message', onLocale);
+    const ready = { type: 'agriconnect:locale-ready' };
+    // Announce only after listener registration; iframe onLoad may fire before React mounts.
+    if (window.parent !== window) {
+      let hostOrigin = '*';
+      try { if (document.referrer) hostOrigin = new URL(document.referrer).origin; } catch { /* no referrer */ }
+      window.parent.postMessage(ready, hostOrigin);
+    }
+    const bridge = (window as unknown as { ReactNativeWebView?: { postMessage?: (message: string) => void } }).ReactNativeWebView;
+    bridge?.postMessage?.(JSON.stringify(ready));
     return () => window.removeEventListener('message', onLocale);
   }, []);
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);

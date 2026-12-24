@@ -76,9 +76,31 @@ export default function GrowerDashboardRoute() {
     dispatch({ type: 'dismissReward' });
   }, [dispatch]);
 
+  // Seed locale in the iframe URL and replay it once the embedded React app announces readiness.
+  // This display-only message carries no profile or account information.
+  const localizedFrameUrl = (() => {
+    try {
+      const url = new URL(GROWER_URL);
+      url.searchParams.set('locale', locale);
+      return url.toString();
+    } catch { return GROWER_URL; }
+  })();
+
+  const sendGrowerLocale = useCallback(() => {
+    const payload = { type: 'agriconnect:locale', locale };
+    if (Platform.OS === 'web') {
+      if (iframeRef.current?.contentWindow && GROWER_ORIGIN) {
+        iframeRef.current.contentWindow.postMessage(payload, GROWER_ORIGIN);
+      }
+    } else {
+      webViewRef.current?.injectJavaScript(`window.postMessage(${JSON.stringify(payload)}, window.location.origin);true;`);
+    }
+  }, [locale]);
+
   const handleGrowerBridgePayload = useCallback(
     (data: Record<string, unknown> | null | undefined) => {
       if (!data || typeof data !== 'object') return;
+      if (data.type === 'agriconnect:locale-ready') sendGrowerLocale();
       if (data.type === 'open-profile') setShowProfile(true);
       if (data.type === 'switch-role' && data.role === 'buyer') {
         setRole('buyer');
@@ -96,7 +118,7 @@ export default function GrowerDashboardRoute() {
         void clearPendingBuyerBidActions(data.ids as string[]);
       }
     },
-    [setRole]
+    [setRole, sendGrowerLocale]
   );
 
   const flushBuyerBids = useCallback(async () => {
@@ -203,7 +225,7 @@ export default function GrowerDashboardRoute() {
           {Platform.OS === 'web' ? (
             <iframe
               ref={iframeRef}
-              src={GROWER_URL}
+              src={localizedFrameUrl}
               title="SWABHIMAAN Grower Dashboard"
               onLoad={() => {
                 setLoaded(true);
