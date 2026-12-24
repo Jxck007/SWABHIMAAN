@@ -1,3 +1,4 @@
+import { useGrowerLocale } from '../../locale';
 import { useEffect, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
@@ -10,6 +11,7 @@ interface CounterofferSheetProps {
 }
 
 export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetProps) {
+  const { t, unit } = useGrowerLocale();
   const [rateRaw, setRateRaw] = useState<string>('0');
   const [rateError, setRateError] = useState<string | null>(null);
 
@@ -32,11 +34,11 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
 
   const handleConfirm = () => {
     if (hasDecimal) {
-      setRateError('Enter a whole ₹ amount (decimals are not supported).');
+      setRateError(t("Enter a whole ₹ amount (decimals are not supported).", "முழு ரூபாய் தொகையை உள்ளிடு. தசம எண் வேண்டாம்.", "पूरे रुपये भरें। दशमलव नहीं।"));
       return;
     }
     if (!Number.isSafeInteger(rate) || rate < 1) {
-      setRateError('Enter a valid counter rate of at least ₹1.');
+      setRateError(t("Enter a valid counter rate of at least ₹1.", "குறைந்தது ₹1 எதிர் விலையை உள்ளிடு.", "कम से कम ₹1 की वैध दर भरें।"));
       return;
     }
     onSubmit(bid.id, rate);
@@ -66,12 +68,12 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
             id="counteroffer-title"
             className="font-display text-[21px] font-bold text-on-surface"
           >
-            Send Counteroffer
+            {t("Send Counteroffer", "எதிர் விலை அனுப்பு", "नई दर भेजें")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close", "மூடு", "बंद करें")}
             className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-transform"
           >
             <X className="w-5 h-5" />
@@ -85,24 +87,24 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
             <p className="text-[14px] font-semibold text-on-surface leading-snug">
               {bid.status === 'accepted'
                 ? bid.buyerName
-                : `Verified Buyer #${bid.bidCode.replace(/^BID-/i, '')}`}{' '}
-              · {bid.produceName} · {formatNumberIN(bid.requestedQtyKg)} {bid.unit}
+                : `${t("Buyer","வாங்குபவர்","खरीदार")} #${bid.bidCode.replace(/^BID-/i, '')}`}{' '}
+              · {bid.produceName} · {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)}
             </p>
             <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-surface-container-high">
               <div>
                 <span className="block text-[12px] text-on-surface-variant">
-                  Original Offer
+                  {t("Original Offer", "முதல் விலை", "पहली पेशकश")}
                 </span>
                 <span className="font-display text-[17px] font-bold text-on-surface tabular-nums">
-                  {formatINR(bid.offeredPricePerKg)}/{bid.unit}
+                  {formatINR(bid.offeredPricePerKg)}/{unit(bid.unit)}
                 </span>
               </div>
               <div className="text-right">
                 <span className="block text-[12px] text-on-surface-variant">
-                  Listed Price
+                  {t("Listed Price", "பட்டியல் விலை", "सूचीबद्ध दर")}
                 </span>
                 <span className="font-display text-[17px] font-bold text-primary tabular-nums">
-                  {formatINR(bid.listedPricePerKg)}/{bid.unit}
+                  {formatINR(bid.listedPricePerKg)}/{unit(bid.unit)}
                 </span>
               </div>
             </div>
@@ -114,12 +116,12 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
               htmlFor="counter-rate-input"
               className="block text-[12px] font-semibold text-on-surface"
             >
-              Your Counter Rate (₹/{bid.unit})
+              {t("Your Counter Rate (₹/", "உங்கள் எதிர் விலை (₹/", "आपकी नई दर (₹/")}{unit(bid.unit)})
             </label>
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                aria-label="Decrease rate"
+                aria-label={t("Decrease rate", "விலையைக் குறை", "दर घटाएँ")}
                 onClick={() => {
                   setRateRaw(String(Math.max(1, (rate || 1) - 1)));
                   setRateError(null);
@@ -146,7 +148,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
               </div>
               <button
                 type="button"
-                aria-label="Increase rate"
+                aria-label={t("Increase rate", "விலையை உயர்த்து", "दर बढ़ाएँ")}
                 onClick={() => {
                   setRateRaw(String(Math.max(1, rate) + 1));
                   setRateError(null);
@@ -163,10 +165,10 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
           <div className="bg-secondary-container/45 border border-secondary-fixed-dim rounded-2xl p-4 flex items-center justify-between gap-3">
             <div>
               <span className="block text-[12px] font-semibold text-on-secondary-fixed-variant">
-                Total Offer
+                {t("Total Offer", "மொத்த தொகை", "कुल पेशकश")}
               </span>
               <span className="block text-[12px] text-on-secondary-container mt-0.5 tabular-nums">
-                {formatNumberIN(bid.requestedQtyKg)} {bid.unit} × {formatINR(rate)}/{bid.unit}
+                {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)} × {formatINR(rate)}/{unit(bid.unit)}
               </span>
             </div>
             <div className="text-right shrink-0">
@@ -184,14 +186,14 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
             onClick={onClose}
             className="flex-1 h-12 rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
           >
-            Cancel
+            {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
           <button
             type="button"
             onClick={handleConfirm}
             className="flex-[1.5] h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs"
           >
-            Send Counteroffer
+            {t("Send Counteroffer", "எதிர் விலை அனுப்பு", "नई दर भेजें")}
           </button>
         </div>
       </section>

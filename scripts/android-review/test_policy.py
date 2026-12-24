@@ -67,7 +67,7 @@ class EvidencePolicy(unittest.TestCase):
         self.assertTrue(trusted_metadata(artifact(), run()))
         for invalid in (
             run(branch="staging"), run(conclusion="failure"), run(status="in_progress"),
-            run(event="pull_request"), run(head_repository={"full_name":"other/fork"}),
+            run(event="pull_request"), run(event="workflow_dispatch"), run(head_repository={"full_name":"other/fork"}),
             run(head_sha=SHA1), run(path=".github/workflows/untrusted.yml"),
         ):
             self.assertFalse(trusted_metadata(artifact(), invalid))
@@ -95,7 +95,7 @@ class Scheduling(unittest.TestCase):
         functions = {
             "fingerprint": FP, "validation_fingerprint": VFP,
             "released": False, "find_validation": None, "find_main": None,
-            "relevant_change": True, "enforce_rules": None,
+            "relevant_change": True, "security_change": False, "enforce_rules": None,
         }
         self.mocks = {name: self.enterContext(patch("policy." + name, return_value=value))
                       for name, value in functions.items()}
@@ -104,6 +104,11 @@ class Scheduling(unittest.TestCase):
         r = plan(pr("staging","feature/demo"),"refs/pull/7/merge",REPO,False)
         self.assertEqual((r["ci_needed"],r["full_checks"],r["build_needed"],r["publish_needed"]),
                          ("true","false","false","false"))
+
+    def test_dependency_change_scans_before_staging_without_native_or_full_browser(self):
+        self.mocks["security_change"].return_value = True
+        r = plan(pr("staging","fix/security"),"refs/pull/7/merge",REPO,False)
+        self.assertEqual((r["scan_needed"],r["full_checks"],r["build_needed"]),("true","false","false"))
 
     def test_docs_pr_stable_no_expensive_jobs(self):
         self.mocks["relevant_change"].return_value = False
@@ -151,6 +156,26 @@ class Scheduling(unittest.TestCase):
         self.assertEqual((r["build_needed"],r["publish_needed"]),("true","false"))
         r=plan(pr("staging","feature/demo","fork/project",label=True),"refs/pull/7/merge",REPO,False)
         self.assertEqual(r["build_needed"],"false")
+
+
+class WorkflowIsolation(unittest.TestCase):
+    def test_cached_build_lane_has_no_publication_credentials_or_release_trigger(self):
+        root = Path(__file__).resolve().parents[2]
+        ci = (root / ".github/workflows/android-review-release.yml").read_text()
+        publication = (root / ".github/workflows/android-review-publish.yml").read_text()
+        self.assertNotIn("contents: write",ci)
+        self.assertNotIn("branches: [staging, main, releases]",ci)
+        self.assertNotIn("workflow_dispatch:",ci)
+        self.assertNotIn("scripts/android-review/publish.py",ci)
+        self.assertIn("cache: npm",ci)
+        self.assertIn("gradle/actions/setup-gradle@",ci)
+        self.assertIn("branches: [releases]",publication)
+        self.assertNotIn("pull_request:",publication)
+        self.assertNotIn("cache: npm",publication)
+        self.assertNotIn("gradle/actions/setup-gradle@",publication)
+        self.assertIn("package-manager-cache: false",publication)
+        self.assertIn("contents: write",publication)
+        self.assertIn("scripts/android-review/publish.py",publication)
 
 
 if __name__ == "__main__":

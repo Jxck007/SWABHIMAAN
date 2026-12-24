@@ -4,7 +4,9 @@ import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-nat
 import { BrandWordmark } from '../brand/BrandWordmark';
 import { useWelcomeVisible } from '../launch/visibility';
 import { MascotGuide } from '../brand/MascotGuide';
-import { welcomeCopy as copy } from '../brand/copy';
+import { useOnboardingPreferences } from '../onboarding/preferences';
+import { languageFonts } from '../onboarding/copy';
+import { welcomeCopy } from '../brand/copy';
 import { OnboardingFooter } from '../ui/OnboardingFooter';
 import { OnboardingLayout } from '../ui/OnboardingLayout';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -17,6 +19,9 @@ let playedThisLaunch = false;
 type Props = { onStart: () => void; onSignIn: () => void };
 
 export function WelcomeScreen({ onStart, onSignIn }: Props) {
+  const {locale}=useOnboardingPreferences();
+  const copy=locale==='ta'?{...welcomeCopy,heading:'ஒன்றாக வளர்வோம்.',description:'விவசாயிகளையும் வாங்குபவர்களையும் இணைக்கிறோம்.',start:'தொடங்குங்கள்',signIn:'உள்நுழைக'}:locale==='hi'?{...welcomeCopy,heading:'मिलकर आगे बढ़ें।',description:'उत्पादकों और खरीदारों को जोड़ते हैं।',start:'शुरू करें',signIn:'साइन इन'}:welcomeCopy;
+  const fonts=languageFonts(locale);
   const visible = useWelcomeVisible();
   const focused = useIsFocused();
   const [cue, setCue] = useState<'welcomeMount' | 'idle' | undefined>();
@@ -38,8 +43,8 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   return (
     <OnboardingLayout footer={
       <OnboardingFooter>
-        <PrimaryButton label={copy.start} onPress={onStart} arrow />
-        <SecondaryButton label={copy.signIn} onPress={onSignIn} />
+        <PrimaryButton label={copy.start} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onStart} arrow />
+        <SecondaryButton label={copy.signIn} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onSignIn} />
       </OnboardingFooter>
     }>
       <View style={[styles.content, compact && styles.compact]}>
@@ -50,8 +55,8 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
         </View>
 
         <View style={styles.intro}>
-          <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact]}>{copy.heading}</Text>
-          <Text style={styles.description}>{copy.description}</Text>
+          <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact,{fontFamily:fonts.strong}]}>{copy.heading}</Text>
+          <Text style={[styles.description,{fontFamily:fonts.regular}]}>{copy.description}</Text>
         </View>
 
       </View>

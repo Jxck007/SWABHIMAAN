@@ -42,7 +42,7 @@ export default function GrowerDashboardRoute() {
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits = reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
   const { marketReady } = useAuthDraft();
-  const { locale, role, setRole } = useOnboardingPreferences();
+  const { locale, role, setRole, setLocale } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
   const rewardRouteFocused = useIsFocused();
   useRegistrationRewardGate(previewAuth && marketReady && role === 'grower');
@@ -101,6 +101,7 @@ export default function GrowerDashboardRoute() {
     (data: Record<string, unknown> | null | undefined) => {
       if (!data || typeof data !== 'object') return;
       if (data.type === 'agriconnect:locale-ready') sendGrowerLocale();
+      if (data.type === 'agriconnect:locale-change' && (data.locale === 'en' || data.locale === 'ta' || data.locale === 'hi')) setLocale(data.locale);
       if (data.type === 'open-profile') setShowProfile(true);
       if (data.type === 'switch-role' && data.role === 'buyer') {
         setRole('buyer');
@@ -118,7 +119,7 @@ export default function GrowerDashboardRoute() {
         void clearPendingBuyerBidActions(data.ids as string[]);
       }
     },
-    [setRole, sendGrowerLocale]
+    [setRole, setLocale, sendGrowerLocale]
   );
 
   const flushBuyerBids = useCallback(async () => {

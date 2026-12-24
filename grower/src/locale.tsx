@@ -1,0 +1,11 @@
+import { createContext, useContext } from 'react';
+import { type DashboardLocale } from './dashboard-copy';
+export const GrowerLocaleContext = createContext<{locale:DashboardLocale; changeLocale:(locale:DashboardLocale)=>void}>({locale:'en',changeLocale:()=>{}});
+export function useGrowerLocale() {
+  const {locale,changeLocale} = useContext(GrowerLocaleContext);
+  const t = (en:string, ta:string, hi:string) => locale === 'ta' ? ta : locale === 'hi' ? hi : en;
+  const unit = (value:string) => value === 'kg' ? t('kg','கிலோ','किलो') : value === 'box' ? t('box','பெட்டி','बक्सा') : value;
+  const category = (value:string) => ({Fruit:t('Fruit','பழம்','फल'),Vegetable:t('Vegetable','காய்கறி','सब्ज़ी'),Grain:t('Grain','தானியம்','अनाज'),Spices:t('Spices','மசாலா','मसाले'),Pulses:t('Pulses','பருப்பு','दालें')} as Record<string,string>)[value] ?? value;
+  const grade = (value:string) => ({'Grade A':t('Grade A','தரம் A','ग्रेड A'),'Grade A+':t('Grade A+','தரம் A+','ग्रेड A+'),'Grade B':t('Grade B','தரம் B','ग्रेड B'),'Organic Certified':t('Organic Certified','இயற்கைச் சான்று','जैविक प्रमाणित')} as Record<string,string>)[value] ?? value;
+  return {locale,t,unit,category,grade,changeLocale};
+}

@@ -1,3 +1,4 @@
+import { useGrowerLocale } from '../locale';
 import { useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Receipt, X } from 'lucide-react';
 import voucherEnImg from '../assets/images/voucher-en.webp';
@@ -56,6 +57,7 @@ export function AccountView({
   freeBidUsed = false,
   onSubscribe,
 }: AccountViewProps) {
+  const { t, locale, changeLocale } = useGrowerLocale();
   const [panel, setPanel] = useState<ActivePanel>(null);
   const [nameDraft, setNameDraft] = useState(profile.farmName);
   const [editingPhone, setEditingPhone] = useState(false);
@@ -71,7 +73,8 @@ export function AccountView({
   const subscribed = externalSubscribed ?? false;
   const [walletBalance, setWalletBalance] = useState(0);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [language, setLanguage] = useState('English');
+  const choices = {en:'English',ta:'தமிழ்',hi:'हिन्दी'} as const;
+  const language = choices[locale];
   const [notifPrefs, setNotifPrefs] = useState({
     trading: true,
     deals: true,
@@ -100,7 +103,7 @@ export function AccountView({
   return (
     <div className="space-y-4 pb-8">
       <div className="px-1">
-        <h1 className="font-display text-[24px] leading-8 font-bold text-[#111e18]">Profile</h1>
+        <h1 className="font-display text-[24px] leading-8 font-bold text-[#111e18]">{t("Profile", "விவரம்", "प्रोफ़ाइल")}</h1>
       </div>
 
       {/* Identity Card */}
@@ -113,13 +116,13 @@ export function AccountView({
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="font-display text-[20px] leading-7 font-bold text-[#111e18] truncate">
-            {profile.farmName || 'Your account'}
+            {profile.farmName || t('Your account','உங்கள் கணக்கு','आपका खाता')}
           </h2>
           <p className="text-[14px] text-[#3e4943]">{maskPhone(profile.phone)}</p>
         </div>
         <button
           type="button"
-          aria-label="Edit name"
+          aria-label={t("Edit name", "பெயரை மாற்று", "नाम बदलें")}
           onClick={() => {
             setNameDraft(profile.farmName);
             setPanel('edit');
@@ -133,26 +136,29 @@ export function AccountView({
       {/* 1 Free Contact Voucher Ticket */}
       <div className="w-full max-w-[360px] mx-auto space-y-1.5">
         <div className="relative">
-          <img
+          {locale === "en" ? <img
             src={voucherEnImg}
             alt="1 free contact. Use it on one bid."
             className={`w-full h-auto rounded-xl object-contain block transition-all ${
               freeBidUsed && !subscribed ? 'opacity-60 grayscale' : ''
             }`}
-          />
+          /> : <div className="min-h-[120px] rounded-xl border border-[#bad6c7] bg-[#e7f7ed] p-5 flex flex-col justify-center gap-2 text-[#005b3f]">
+              <p className="text-[20px] font-bold">{t('1 Free Contact Voucher','1 இலவச தொடர்பு சலுகை','1 मुफ़्त संपर्क कूपन')}</p>
+              <p className="text-[14px]">{t('Use it on one bid','ஒரு ஏலத்தில் பயன்படுத்தலாம்','एक बोली पर इस्तेमाल करें')}</p>
+            </div>}
           {subscribed ? (
             <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#005b3f] text-white text-[11px] font-semibold shadow-xs">
-              Trade Pass Active
+              {t("Trade Pass Active", "வணிகத் திட்டம் செயலில்", "ट्रेड पास सक्रिय")}
             </span>
           ) : freeBidUsed ? (
             <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#111e18]/80 text-white text-[11px] font-semibold">
-              Used
+              {t("Used", "பயன்படுத்தப்பட்டது", "इस्तेमाल हुआ")}
             </span>
           ) : null}
         </div>
         {freeBidUsed && !subscribed && (
           <p className="text-[12px] text-center font-medium text-[#3e4943]">
-            1 free bid used · Subscribe for unlimited bids
+            {t("1 free bid used · Subscribe for unlimited bids", "இலவச சலுகை பயன்படுத்தப்பட்டது", "मुफ़्त बोली इस्तेमाल हुई")}
           </p>
         )}
       </div>
@@ -162,27 +168,27 @@ export function AccountView({
         {/* Manage */}
         <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            Manage
+            {t("Manage", "நிர்வகி", "प्रबंधित करें")}
           </h3>
           <div>
             <button type="button" onClick={openAccountPanel} className={rowClass}>
               <div className="min-w-0">
-                <p className="text-[15px] text-[#111e18]">Account</p>
-                <p className="text-[13px] text-[#3e4943]">Mobile number and business details</p>
+                <p className="text-[15px] text-[#111e18]">{t("Account", "கணக்கு", "खाता")}</p>
+                <p className="text-[13px] text-[#3e4943]">{t("Mobile number and business details", "தொலைபேசி எண் மற்றும் வணிக விவரம்", "मोबाइल नंबर और व्यवसाय का विवरण")}</p>
               </div>
               <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
             <button type="button" onClick={() => setPanel('membership')} className={rowClass}>
               <div className="min-w-0">
-                <p className="text-[15px] text-[#111e18]">Subscription</p>
-                <p className="text-[13px] text-[#3e4943]">Plan and payment history</p>
+                <p className="text-[15px] text-[#111e18]">{t("Subscription", "உறுப்பினர் திட்டம்", "सदस्यता")}</p>
+                <p className="text-[13px] text-[#3e4943]">{t("Plan and payment history", "திட்டம் மற்றும் கட்டண வரலாறு", "प्लान और भुगतान इतिहास")}</p>
               </div>
               <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
             <button type="button" onClick={() => setPanel('wallet')} className={rowClass}>
               <div className="min-w-0">
-                <p className="text-[15px] text-[#111e18]">Wallet</p>
-                <p className="text-[13px] text-[#3e4943]">Balance and transactions</p>
+                <p className="text-[15px] text-[#111e18]">{t("Wallet", "பணப்பை", "वॉलेट")}</p>
+                <p className="text-[13px] text-[#3e4943]">{t("Balance and transactions", "இருப்பு மற்றும் பரிவர்த்தனைகள்", "बैलेंस और लेनदेन")}</p>
               </div>
               <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
@@ -192,18 +198,18 @@ export function AccountView({
         {/* Preferences */}
         <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            Preferences
+            {t("Preferences", "விருப்பங்கள்", "पसंद")}
           </h3>
           <div>
             <button type="button" onClick={() => setPanel('language')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">Language</p>
+              <p className="text-[15px] text-[#111e18]">{t("Language", "மொழி", "भाषा")}</p>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[13px] text-[#005b3f]">{language}</span>
                 <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
               </div>
             </button>
             <button type="button" onClick={() => setPanel('mode')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">Default trading mode</p>
+              <p className="text-[15px] text-[#111e18]">{t("Default trading mode", "இயல்பான வணிக முறை", "डिफ़ॉल्ट व्यापार मोड")}</p>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[13px] text-[#005b3f]">
                   {isBuyerMode ? 'Buyer' : 'Grower'}
@@ -212,7 +218,7 @@ export function AccountView({
               </div>
             </button>
             <button type="button" onClick={() => setPanel('notifications')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">Notifications</p>
+              <p className="text-[15px] text-[#111e18]">{t("Notifications", "அறிவிப்புகள்", "सूचनाएँ")}</p>
               <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
           </div>
@@ -221,11 +227,11 @@ export function AccountView({
         {/* Privacy and security */}
         <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            Privacy and security
+            {t("Privacy and security", "தனியுரிமை மற்றும் பாதுகாப்பு", "गोपनीयता और सुरक्षा")}
           </h3>
           <div>
             <button type="button" onClick={() => setPanel('permissions')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">App permissions</p>
+              <p className="text-[15px] text-[#111e18]">{t("App permissions", "செயலி அனுமதிகள்", "ऐप अनुमतियाँ")}</p>
               <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
           </div>
@@ -234,11 +240,11 @@ export function AccountView({
         {/* Support */}
         <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            Support
+            {t("Support", "உதவி", "सहायता")}
           </h3>
           <div>
             <button type="button" onClick={() => setPanel('about')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">About SWABHIMAAN</p>
+              <p className="text-[15px] text-[#111e18]">{t("About SWABHIMAAN", "SWABHIMAAN பற்றி", "SWABHIMAAN के बारे में")}</p>
               <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
             </button>
           </div>
@@ -252,7 +258,7 @@ export function AccountView({
           onClick={() => setPanel('signout')}
           className="w-full h-14 rounded-xl bg-white hover:bg-[#e7f7ed] border-2 border-[#dcece2] text-[#005b3f] font-semibold text-[16px] transition-colors"
         >
-          Sign out
+          {t("Sign out", "வெளியேறு", "साइन आउट")}
         </button>
       </div>
 
@@ -273,7 +279,7 @@ export function AccountView({
                 {panel === 'plans' && (
                   <button
                     type="button"
-                    aria-label="Back to Subscription"
+                    aria-label={t("Back to Subscription", "திட்டத்திற்குத் திரும்பு", "सदस्यता पर वापस")}
                     onClick={() => setPanel('membership')}
                     className="w-8 h-8 rounded-full flex items-center justify-center text-[#005b3f] hover:bg-[#e7f7ed]"
                   >
@@ -282,32 +288,32 @@ export function AccountView({
                 )}
                 <h3 className="font-display text-[20px] font-bold text-[#111e18]">
                   {panel === 'edit'
-                    ? 'Edit name'
+                    ? t("Edit name", "பெயரை மாற்று", "नाम बदलें")
                     : panel === 'signout'
-                      ? 'Sign out?'
+                      ? t("Sign out?", "வெளியேறவா?", "साइन आउट करें?")
                       : panel === 'security'
-                        ? 'Account'
+                        ? t("Account", "கணக்கு", "खाता")
                         : panel === 'membership'
-                          ? 'Subscription'
+                          ? t("Subscription", "உறுப்பினர் திட்டம்", "सदस्यता")
                           : panel === 'plans'
-                            ? 'Plans & pricing'
+                            ? t("Plans & pricing", "திட்டங்கள் மற்றும் விலை", "प्लान और कीमत")
                             : panel === 'wallet'
-                              ? 'Wallet'
+                              ? t("Wallet", "பணப்பை", "वॉलेट")
                               : panel === 'language'
-                                ? 'Language'
+                                ? t("Language", "மொழி", "भाषा")
                                 : panel === 'mode'
-                                  ? 'Default trading mode'
+                                  ? t("Default trading mode", "இயல்பான வணிக முறை", "डिफ़ॉल्ट व्यापार मोड")
                                   : panel === 'notifications'
-                                    ? 'Notifications'
+                                    ? t("Notifications", "அறிவிப்புகள்", "सूचनाएँ")
                                     : panel === 'permissions'
-                                      ? 'App permissions'
-                                      : 'About SWABHIMAAN'}
+                                      ? t("App permissions", "செயலி அனுமதிகள்", "ऐप अनुमतियाँ")
+                                      : t("About SWABHIMAAN", "SWABHIMAAN பற்றி", "SWABHIMAAN के बारे में")}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPanel(null)}
-                aria-label="Close"
+                aria-label={t("Close", "மூடு", "बंद करें")}
                 className="w-9 h-9 rounded-full flex items-center justify-center text-[#3e4943] hover:bg-[#e7f7ed]"
               >
                 <X className="w-5 h-5" />
@@ -327,13 +333,13 @@ export function AccountView({
                   onClick={() => {
                     if (nameDraft.trim()) {
                       onUpdateProfile({ farmName: nameDraft.trim() });
-                      onShowToast('Name updated');
+                      onShowToast(t("Name updated", "பெயர் புதுப்பிக்கப்பட்டது", "नाम अपडेट हुआ"));
                     }
                     setPanel(null);
                   }}
                   className="w-full h-12 rounded-xl bg-[#005b3f] text-white font-semibold text-[15px]"
                 >
-                  Save
+                  {t("Save", "சேமி", "सहेजें")}
                 </button>
               </div>
             )}
@@ -344,14 +350,14 @@ export function AccountView({
                 {/* Mobile Number Card */}
                 <div className="rounded-2xl border border-[#dcece2] bg-[#edfdf3]/50 p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-[#3e4943]">Mobile number</span>
+                    <span className="text-[13px] font-semibold text-[#3e4943]">{t("Mobile number", "தொலைபேசி எண்", "मोबाइल नंबर")}</span>
                     <div className="flex items-center gap-2">
                       <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
-                        Number verified
+                        {t("Number verified", "எண் சரிபார்க்கப்பட்டது", "नंबर सत्यापित")}
                       </span>
                       <button
                         type="button"
-                        aria-label="Edit mobile number"
+                        aria-label={t("Edit mobile number", "தொலைபேசி எண்ணை மாற்று", "मोबाइल नंबर बदलें")}
                         onClick={() => {
                           setPhoneDraft(profile.phone);
                           setEditingPhone((v) => !v);
@@ -377,13 +383,13 @@ export function AccountView({
                         onClick={() => {
                           if (phoneDraft.trim()) {
                             onUpdateProfile({ phone: phoneDraft.trim() });
-                            onShowToast('Mobile number updated');
+                            onShowToast(t("Mobile number updated", "தொலைபேசி எண் புதுப்பிக்கப்பட்டது", "मोबाइल नंबर अपडेट हुआ"));
                           }
                           setEditingPhone(false);
                         }}
                         className="h-11 px-4 rounded-xl bg-[#005b3f] text-white text-[13px] font-semibold"
                       >
-                        Save
+                        {t("Save", "சேமி", "सहेजें")}
                       </button>
                     </div>
                   ) : (
@@ -392,7 +398,7 @@ export function AccountView({
                         {maskPhone(profile.phone)}
                       </p>
                       <p className="text-[12px] text-[#3e4943]">
-                        Used for login verification and buyer/grower deal alerts.
+                        {t("Used for login verification and buyer/grower deal alerts.", "உள்நுழைவு சரிபார்ப்பு மற்றும் ஒப்பந்த அறிவிப்புகளுக்கு.", "लॉगिन सत्यापन और सौदे की सूचनाओं के लिए।")}
                       </p>
                     </>
                   )}
@@ -401,10 +407,10 @@ export function AccountView({
                 {/* Business Details Card */}
                 <div className="rounded-2xl border border-[#dcece2] p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14px] font-bold text-[#111e18]">Business details</span>
+                    <span className="text-[14px] font-bold text-[#111e18]">{t("Business details", "வணிக விவரம்", "व्यवसाय का विवरण")}</span>
                     <button
                       type="button"
-                      aria-label="Edit business details"
+                      aria-label={t("Edit business details", "வணிக விவரத்தை மாற்று", "व्यवसाय विवरण बदलें")}
                       onClick={() => {
                         setBusinessDraft({
                           farmName: profile.farmName,
@@ -428,7 +434,7 @@ export function AccountView({
                         onChange={(e) =>
                           setBusinessDraft((d) => ({ ...d, farmName: e.target.value }))
                         }
-                        placeholder="Farm / Business Name"
+                        placeholder={t("Farm / Business Name", "பண்ணை / வணிகப் பெயர்", "खेत / व्यवसाय का नाम")}
                         className="w-full h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
                       />
                       <input
@@ -437,7 +443,7 @@ export function AccountView({
                         onChange={(e) =>
                           setBusinessDraft((d) => ({ ...d, location: e.target.value }))
                         }
-                        placeholder="City, State"
+                        placeholder={t("City, State", "நகரம், மாநிலம்", "शहर, राज्य")}
                         className="w-full h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
                       />
                       <div className="grid grid-cols-2 gap-2">
@@ -447,7 +453,7 @@ export function AccountView({
                           onChange={(e) =>
                             setBusinessDraft((d) => ({ ...d, acreage: e.target.value }))
                           }
-                          placeholder="Acreage"
+                          placeholder={t("Acreage", "நிலப்பரப்பு", "भूमि का क्षेत्रफल")}
                           className="h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
                         />
                         <input
@@ -456,7 +462,7 @@ export function AccountView({
                           onChange={(e) =>
                             setBusinessDraft((d) => ({ ...d, storageCapacity: e.target.value }))
                           }
-                          placeholder="Storage Capacity"
+                          placeholder={t("Storage Capacity", "சேமிப்பு கொள்ளளவு", "भंडारण क्षमता")}
                           className="h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
                         />
                       </div>
@@ -465,11 +471,11 @@ export function AccountView({
                         onClick={() => {
                           onUpdateProfile(businessDraft);
                           setEditingBusiness(false);
-                          onShowToast('Business details updated');
+                          onShowToast(t("Business details updated", "வணிக விவரம் புதுப்பிக்கப்பட்டது", "व्यवसाय विवरण अपडेट हुआ"));
                         }}
                         className="w-full h-11 rounded-xl bg-[#005b3f] text-white text-[14px] font-semibold"
                       >
-                        Save business details
+                        {t("Save business details", "வணிக விவரத்தைச் சேமி", "व्यवसाय विवरण सहेजें")}
                       </button>
                     </div>
                   ) : (
@@ -491,18 +497,18 @@ export function AccountView({
                 <div className="rounded-2xl border border-[#dcece2] p-4 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[17px] font-bold text-[#111e18]">
-                      {subscribed ? 'Monthly Trade Pass' : 'No membership yet'}
+                      {subscribed ? t("Monthly Trade Pass", "மாதாந்திர வணிகத் திட்டம்", "मासिक ट्रेड पास") : t("No membership yet", "இன்னும் உறுப்பினர் திட்டம் இல்லை", "अभी कोई सदस्यता नहीं")}
                     </p>
                     {subscribed && (
                       <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
-                        Active
+                        {t("Active", "செயலில்", "सक्रिय")}
                       </span>
                     )}
                   </div>
                   <p className="text-[13px] text-[#3e4943]">
                     {subscribed
-                      ? '₹499/month · Unlimited buyer & seller contact unlocks included.'
-                      : 'Unlock unlimited buyer & seller contacts with a monthly plan.'}
+                      ? t('₹499/month · Unlimited buyer & seller contact unlocks included.','₹499/மாதம் · வரம்பற்ற தொடர்புகள்.','₹499/माह · असीमित संपर्क।')
+                      : t('Unlock unlimited buyer & seller contacts with a monthly plan.','மாதாந்திர திட்டத்தில் தொடர்புகளைத் திறக்கலாம்.','मासिक प्लान में संपर्क खोलें।')}
                   </p>
                 </div>
 
@@ -511,11 +517,11 @@ export function AccountView({
                   onClick={() => setPanel('plans')}
                   className="w-full h-12 rounded-xl border-2 border-[#005b3f] text-[#005b3f] font-semibold text-[15px] hover:bg-[#e7f7ed] transition-colors"
                 >
-                  Plans &amp; pricing
+                  {t("Plans & pricing", "திட்டங்கள் மற்றும் விலை", "प्लान और कीमत")}
                 </button>
 
                 <div className="space-y-2.5 pt-1">
-                  <p className="text-[14px] font-semibold text-[#111e18]">Transaction history</p>
+                  <p className="text-[14px] font-semibold text-[#111e18]">{t("Transaction history", "பரிவர்த்தனை வரலாறு", "लेनदेन इतिहास")}</p>
                   {subscribed ? (
                     <div className="rounded-2xl border border-[#dcece2] p-3.5 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -524,9 +530,9 @@ export function AccountView({
                         </span>
                         <div>
                           <p className="text-[14px] font-semibold text-[#111e18]">
-                            Monthly Trade Pass
+                            {t("Monthly Trade Pass", "மாதாந்திர வணிகத் திட்டம்", "मासिक ट्रेड पास")}
                           </p>
-                          <p className="text-[12px] text-[#3e4943]">Today · UPI</p>
+                          <p className="text-[12px] text-[#3e4943]">{t("Today · UPI", "இன்று · UPI", "आज · UPI")}</p>
                         </div>
                       </div>
                       <span className="font-display text-[15px] font-bold text-[#005b3f]">₹499</span>
@@ -538,10 +544,10 @@ export function AccountView({
                       </span>
                       <div>
                         <p className="text-[14px] font-semibold text-[#111e18]">
-                          No transactions yet.
+                          {t("No transactions yet.", "இன்னும் பரிவர்த்தனை இல்லை.", "अभी कोई लेनदेन नहीं।")}
                         </p>
                         <p className="text-[12px] text-[#3e4943]">
-                          Membership payments will appear here.
+                          {t("Membership payments will appear here.", "உறுப்பினர் கட்டணங்கள் இங்கே தெரியும்.", "सदस्यता भुगतान यहाँ दिखेंगे।")}
                         </p>
                       </div>
                     </div>
@@ -557,40 +563,40 @@ export function AccountView({
                   <div className="rounded-2xl bg-[#0b4f36] text-white p-5 flex flex-col justify-between gap-4">
                     <div>
                       <p className="text-[12px] font-semibold text-[#a8f2d1]">
-                        Monthly subscription
+                        {t("Monthly subscription", "மாதாந்திர உறுப்பினர் திட்டம்", "मासिक सदस्यता")}
                       </p>
                       <p className="font-display text-[22px] font-bold mt-1">
-                        Plans & pricing unavailable
+                        {t("Plans & pricing unavailable", "திட்டங்கள் இப்போது கிடைக்கவில்லை", "प्लान और कीमत अभी उपलब्ध नहीं")}
                       </p>
                       <p className="text-[13px] text-white/85 mt-1">
-                        Subscription activation requires live billing integration.
+                        {t("Subscription activation requires live billing integration.", "கட்டண சேவை இணைக்கப்பட்ட பிறகே திட்டத்தைச் செயல்படுத்த முடியும்.", "भुगतान सेवा जुड़ने के बाद ही सदस्यता शुरू होगी।")}
                       </p>
                     </div>
                     <div className="space-y-2.5">
                       <button
                         type="button"
                         onClick={() => {
-                          onShowToast('Live billing is not enabled in this build');
+                          onShowToast(t("Live billing is not enabled in this build", "கட்டண சேவை தற்போது செயல்படவில்லை", "इस संस्करण में भुगतान चालू नहीं है"));
                           setPanel('membership');
                         }}
                         className="w-full h-11 rounded-xl bg-white text-[#005b3f] font-semibold text-[14px] hover:bg-[#e7f7ed]"
                       >
-                        {subscribed ? 'Active Plan' : 'Back to Subscription'}
+                        {subscribed ? t("Active Plan", "செயலில் உள்ள திட்டம்", "सक्रिय प्लान") : t("Back to Subscription", "திட்டத்திற்குத் திரும்பு", "सदस्यता पर वापस")}
                       </button>
                       <p className="text-[11px] text-center underline text-white/80">
-                        Terms of Service
+                        {t("Terms of Service", "சேவை விதிமுறைகள்", "सेवा की शर्तें")}
                       </p>
                     </div>
                   </div>
 
                   <div className="rounded-2xl bg-[#e7f7ed] border border-[#dcece2] text-[#111e18] p-5 flex flex-col justify-between gap-4">
                     <div>
-                      <p className="text-[12px] font-semibold text-[#3e4943]">Wallet</p>
+                      <p className="text-[12px] font-semibold text-[#3e4943]">{t("Wallet", "பணப்பை", "वॉलेट")}</p>
                       <p className="font-display text-[24px] font-bold text-[#005b3f] mt-1">
-                        Pay from balance
+                        {t("Pay from balance", "இருப்பிலிருந்து செலுத்து", "बैलेंस से भुगतान")}
                       </p>
                       <p className="text-[13px] text-[#3e4943] mt-1">
-                        Pay per unlocked contact
+                        {t("Pay per unlocked contact", "ஒவ்வொரு தொடர்புக்கும் கட்டணம்", "हर खुले संपर्क पर भुगतान")}
                       </p>
                     </div>
                     <div className="space-y-2.5">
@@ -598,15 +604,15 @@ export function AccountView({
                         type="button"
                         onClick={() => {
                           setWalletBalance((b) => b + 500);
-                          onShowToast('₹500 added to wallet');
+                          onShowToast(t('₹500 added to wallet','₹500 பணப்பையில் சேர்க்கப்பட்டது','वॉलेट में ₹500 जुड़े'));
                           setPanel('wallet');
                         }}
                         className="w-full h-11 rounded-xl bg-white border border-[#005b3f] text-[#005b3f] font-semibold text-[14px] hover:bg-[#edfdf3]"
                       >
-                        Recharge
+                        {t("Recharge", "பணம் சேர்", "रीचार्ज")}
                       </button>
                       <p className="text-[11px] text-center underline text-[#3e4943]">
-                        Terms of Service
+                        {t("Terms of Service", "சேவை விதிமுறைகள்", "सेवा की शर्तें")}
                       </p>
                     </div>
                   </div>
@@ -622,20 +628,20 @@ export function AccountView({
                   ) : (
                     <ChevronDown className="w-4 h-4" />
                   )}
-                  <span>Compare plans</span>
+                  <span>{t("Compare plans", "திட்டங்களை ஒப்பிடு", "प्लान की तुलना करें")}</span>
                 </button>
 
                 {compareOpen && (
                   <div className="rounded-xl border border-[#dcece2] p-3.5 text-[13px] space-y-2 bg-[#edfdf3]/50">
                     <div className="flex justify-between">
-                      <span className="text-[#3e4943]">Contact unlocks</span>
+                      <span className="text-[#3e4943]">{t("Contact unlocks", "திறந்த தொடர்புகள்", "संपर्क खोलना")}</span>
                       <span className="font-semibold text-[#111e18]">
-                        Unlimited (Monthly) vs Pay per unlock (Wallet)
+                        {t("Unlimited (Monthly) vs Pay per unlock (Wallet)", "வரம்பற்ற மாதத் திட்டம் அல்லது ஒவ்வொரு தொடர்புக்கும் பணப்பைக் கட்டணம்", "असीमित मासिक प्लान या हर संपर्क का वॉलेट भुगतान")}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#3e4943]">First bid voucher</span>
-                      <span className="font-semibold text-[#005b3f]">Included free</span>
+                      <span className="text-[#3e4943]">{t("First bid voucher", "முதல் ஏல சலுகை", "पहली बोली का कूपन")}</span>
+                      <span className="font-semibold text-[#005b3f]">{t("Included free", "இலவசமாக உள்ளது", "मुफ़्त शामिल")}</span>
                     </div>
                   </div>
                 )}
@@ -647,7 +653,7 @@ export function AccountView({
               <div className="space-y-4">
                 <div className="rounded-2xl border border-[#dcece2] bg-[#edfdf3]/60 p-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[12px] font-semibold text-[#3e4943]">Available balance</p>
+                    <p className="text-[12px] font-semibold text-[#3e4943]">{t("Available balance", "கிடைக்கும் இருப்பு", "उपलब्ध बैलेंस")}</p>
                     <p className="font-display text-[26px] font-bold text-[#005b3f]">
                       ₹{walletBalance.toLocaleString('en-IN')}
                     </p>
@@ -656,25 +662,25 @@ export function AccountView({
                     type="button"
                     onClick={() => {
                       setWalletBalance((b) => b + 500);
-                      onShowToast('₹500 added to wallet');
+                      onShowToast(t('₹500 added to wallet','₹500 பணப்பையில் சேர்க்கப்பட்டது','वॉलेट में ₹500 जुड़े'));
                     }}
                     className="h-10 px-4 rounded-xl bg-[#005b3f] text-white text-[13px] font-semibold"
                   >
-                    + Add ₹500
+                    {t("+ Add ₹500", "+ ₹500 சேர்", "+ ₹500 जोड़ें")}
                   </button>
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-[14px] font-semibold text-[#111e18]">Transaction history</p>
+                  <p className="text-[14px] font-semibold text-[#111e18]">{t("Transaction history", "பரிவர்த்தனை வரலாறு", "लेनदेन इतिहास")}</p>
                   <div className="rounded-2xl border border-[#dcece2] p-3.5 flex items-center justify-between">
                     <div>
                       <p className="text-[14px] font-semibold text-[#111e18]">
-                        1 Free Contact Voucher
+                        {t("1 Free Contact Voucher", "1 இலவச தொடர்பு சலுகை", "1 मुफ़्त संपर्क कूपन")}
                       </p>
-                      <p className="text-[12px] text-[#3e4943]">Welcome reward · Ready to use</p>
+                      <p className="text-[12px] text-[#3e4943]">{t("Welcome reward · Ready to use", "வரவேற்பு சலுகை · பயன்படுத்தலாம்", "स्वागत कूपन · इस्तेमाल के लिए तैयार")}</p>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
-                      Available
+                      {t("Available", "கிடைக்கிறது", "उपलब्ध")}
                     </span>
                   </div>
                 </div>
@@ -683,21 +689,21 @@ export function AccountView({
 
             {panel === 'language' && (
               <div className="space-y-2">
-                {['English', 'தமிழ்', 'हिन्दी'].map((lang) => (
+                {(Object.keys(choices) as Array<keyof typeof choices>).map((lang) => (
                   <button
-                    key={lang}
+                    key={choices[lang]}
                     type="button"
                     onClick={() => {
-                      setLanguage(lang);
+                      changeLocale(lang);
                       setPanel(null);
                     }}
                     className={`w-full h-12 px-4 rounded-xl border text-left font-semibold text-[15px] ${
-                      language === lang
+                      locale === lang
                         ? 'border-[#005b3f] bg-[#e7f7ed] text-[#005b3f]'
                         : 'border-[#dcece2] text-[#111e18]'
                     }`}
                   >
-                    {lang}
+                    {choices[lang]}
                   </button>
                 ))}
               </div>
@@ -723,7 +729,7 @@ export function AccountView({
                         : 'border-[#dcece2] text-[#111e18]'
                     }`}
                   >
-                    {m === 'seller' ? 'Grower' : 'Buyer'}
+                    {m === 'seller' ? t('Grower','விவசாயி','उत्पादक') : t('Buyer','வாங்குபவர்','खरीदार')}
                   </button>
                 ))}
               </div>
@@ -756,23 +762,23 @@ export function AccountView({
             {panel === 'permissions' && (
               <div className="space-y-3 text-[14px] text-[#3e4943]">
                 <div className="flex items-center justify-between py-1.5 border-b border-[#e2f2e8]">
-                  <span className="text-[#111e18] font-medium">Location</span>
-                  <span>Not requested</span>
+                  <span className="text-[#111e18] font-medium">{t("Location", "இடம்", "स्थान")}</span>
+                  <span>{t("Not requested", "கோரப்படவில்லை", "नहीं माँगा गया")}</span>
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-[#e2f2e8]">
-                  <span className="text-[#111e18] font-medium">Device notifications</span>
-                  <span>Not used by this version</span>
+                  <span className="text-[#111e18] font-medium">{t("Device notifications", "சாதன அறிவிப்புகள்", "डिवाइस की सूचनाएँ")}</span>
+                  <span>{t("Not used by this version", "இந்தப் பதிப்பில் பயன்படுத்தவில்லை", "इस संस्करण में उपयोग नहीं")}</span>
                 </div>
                 <div className="flex items-center justify-between py-1.5">
-                  <span className="text-[#111e18] font-medium">Photos</span>
-                  <span>Not used by this version</span>
+                  <span className="text-[#111e18] font-medium">{t("Photos", "படங்கள்", "फ़ोटो")}</span>
+                  <span>{t("Not used by this version", "இந்தப் பதிப்பில் பயன்படுத்தவில்லை", "इस संस्करण में उपयोग नहीं")}</span>
                 </div>
               </div>
             )}
 
             {panel === 'about' && (
               <p className="text-[14px] text-[#3e4943]">
-                SWABHIMAAN · Grower &amp; Buyer Marketplace
+                {t("SWABHIMAAN · Grower &amp; Buyer Marketplace", "SWABHIMAAN · விவசாயி வாங்குபவர் சந்தை", "SWABHIMAAN · उत्पादक खरीदार बाज़ार")}
               </p>
             )}
 
@@ -783,18 +789,18 @@ export function AccountView({
                   onClick={() => setPanel(null)}
                   className="flex-1 h-12 rounded-xl border border-[#dcece2] font-semibold text-[#111e18]"
                 >
-                  Cancel
+                  {t("Cancel", "ரத்து", "रद्द करें")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     onResetDemoData();
                     setPanel(null);
-                    onShowToast('Demo data reset');
+                    onShowToast(t("Demo data reset", "மாதிரித் தரவு மீட்டமைக்கப்பட்டது", "डेमो डेटा रीसेट हुआ"));
                   }}
                   className="flex-1 h-12 rounded-xl bg-[#9D2F26] text-white font-semibold"
                 >
-                  Sign out
+                  {t("Sign out", "வெளியேறு", "साइन आउट")}
                 </button>
               </div>
             )}
