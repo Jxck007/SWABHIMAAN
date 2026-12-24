@@ -8,6 +8,9 @@ def edit(name, old, new):
 p=root/'mobile/app.json'
 d=json.loads(p.read_text()); expo=d['expo']; expo.update(name='SWABHIMAAN Review',slug='swabhimaan-review',scheme='swabhimaan-review')
 expo['android'].update(package='dev.jxcks.swabhimaan.review',blockedPermissions=['android.permission.INTERNET','android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.ACCESS_BACKGROUND_LOCATION','android.permission.CAMERA','android.permission.RECORD_AUDIO','android.permission.READ_CONTACTS','android.permission.CALL_PHONE','android.permission.SEND_SMS','android.permission.READ_SMS'])
+for plugin in expo.get('plugins',[]):
+ if isinstance(plugin,list) and plugin[0]=='expo-splash-screen':
+  plugin[1].update(image='./assets/mascot-fallback.png',imageWidth=180)
 p.write_text(json.dumps(d,indent=2)+'\n')
 edit('mobile/src/auth/service.ts',"__DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'","process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'")
 edit('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
