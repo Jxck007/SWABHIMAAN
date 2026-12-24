@@ -169,6 +169,21 @@ class Scheduling(unittest.TestCase):
 
 
 class WorkflowIsolation(unittest.TestCase):
+    def test_review_disclosure_is_access_only_and_offline_safety_is_retained(self):
+        root=Path(__file__).resolve().parents[2]
+        prepare=(root/"scripts/android-review/prepare.py").read_text()
+        phone=(root/"mobile/app/auth/mobile.tsx").read_text()
+        welcome=(root/"mobile/src/screens/WelcomeScreen.tsx").read_text()
+        self.assertIn('previewAuth && <Text testID="sample-welcome-note"',welcome)
+        self.assertNotIn("REVIEW ONLY · Synthetic data",prepare)
+        self.assertIn('previewAuth && !focused && <Text testID="sample-access-note"',phone)
+        self.assertIn("Review access-only disclosure is required",prepare)
+        self.assertIn("SWABHIMAAN Review",prepare)
+        self.assertIn("phone !== '+919000000005'",prepare)
+        self.assertIn("android.permission.INTERNET",prepare)
+        self.assertIn("allowFileAccess={false}",prepare)
+        self.assertIn("offline review: external navigation disabled",prepare)
+
     def test_cached_build_lane_has_no_publication_credentials_or_release_trigger(self):
         root = Path(__file__).resolve().parents[2]
         ci = (root / ".github/workflows/android-review-release.yml").read_text()

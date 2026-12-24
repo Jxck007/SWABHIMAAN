@@ -72,7 +72,7 @@ export default function MobileAuthRoute() {
   }
   if (marketReady) return <Redirect href={role === 'grower' ? '/grower' : '/market'} />;
   return (
-    <AuthLayout locale={locale} title={copy.phoneTitle} helper={copy.phoneHelp}
+    <AuthLayout locale={locale} title={copy.phoneTitle} helper={previewAuth ? copy.previewPhoneHelp : copy.phoneHelp}
       backLabel={entry === 'trade' ? copy.backTrade : onboardingCopy[locale].backWelcome}
       onBack={back} inputFocused={focused} footer={
         <OnboardingFooter>
@@ -103,6 +103,7 @@ export default function MobileAuthRoute() {
         }}
         onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); if (raw.trim()) setTouched(true); }}
         onSubmitEditing={submit} />
+      {previewAuth && !focused && <Text testID="sample-access-note" style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.preview}</Text>}
       {!previewAuth && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
     </AuthLayout>
   );

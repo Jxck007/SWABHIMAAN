@@ -796,7 +796,7 @@ export function AccountView({
                   onClick={() => {
                     onResetDemoData();
                     setPanel(null);
-                    onShowToast(t("Demo data reset", "மாதிரித் தரவு மீட்டமைக்கப்பட்டது", "डेमो डेटा रीसेट हुआ"));
+                    onShowToast(t("Signed out. Sample changes cleared.", "வெளியேறிவிட்டீர்கள். மாதிரி மாற்றங்கள் நீக்கப்பட்டன.", "साइन आउट। नमूना बदलाव मिट गए।"));
                   }}
                   className="flex-1 h-12 rounded-xl bg-[#9D2F26] text-white font-semibold"
                 >

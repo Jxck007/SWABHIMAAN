@@ -70,6 +70,9 @@ export default function ReviewSmoke() {
  return <View><Text>SWABHIMAAN Review - synthetic login only</Text></View>;
 }
 """)
-# Persistent visual disclosure prevents confusing this build with a production app.
-edit('mobile/app/_layout.tsx',"import { StatusBar } from 'expo-status-bar';","import { StatusBar } from 'expo-status-bar';\nimport { Text, View } from 'react-native';")
-edit('mobile/app/_layout.tsx','<StatusBar style="dark" />','<StatusBar style="dark" /><View style={{backgroundColor:"#133f30",paddingHorizontal:8,paddingVertical:3}}><Text style={{color:"#fff",textAlign:"center",fontSize:11}}>REVIEW ONLY · Synthetic data · No live identity, payments or contacts</Text></View>')
+# The review package label remains distinct. The source auth screen must retain a
+# truthful access-only disclosure rather than a persistent banner on every view.
+access=(root/'mobile/app/auth/mobile.tsx').read_text()
+welcome=(root/'mobile/src/screens/WelcomeScreen.tsx').read_text()
+if 'previewAuth && !focused && <Text testID="sample-access-note"' not in access or 'previewAuth && <Text testID="sample-welcome-note"' not in welcome:
+ raise RuntimeError('Review access-only disclosure is required')
