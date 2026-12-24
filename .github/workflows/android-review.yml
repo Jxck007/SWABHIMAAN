@@ -94,34 +94,7 @@ jobs:
           ep=$!
           for attempt in $(seq 1 84); do
             if ! kill -0 "$ep" 2>/dev/null; then tail -200 /tmp/emulator.log; exit 1; fi
-            if adb -s emulator-5554 get-state 2>/dev/null | grep -q '^device
-      - name: Real offline app and native grower smoke test
-        run: |
-          set -e
-          adb install android-review-evidence/SWABHIMAAN-review.apk
-          adb shell pm clear dev.jxcks.swabhimaan.review
-          adb shell am start -a android.intent.action.VIEW -d 'swabhimaan-review://review-smoke?role=buyer' dev.jxcks.swabhimaan.review
-          sleep 25
-          adb shell uiautomator dump /sdcard/buyer.xml
-          adb pull /sdcard/buyer.xml android-review-evidence/buyer.xml
-          adb exec-out screencap -p > android-review-evidence/buyer.png
-          grep -Ei 'Market|Dashboard|My Bids' android-review-evidence/buyer.xml >/dev/null
-          grep -E 'market-profile|market-notifications|Browse Market|Browse market|My Bids' android-review-evidence/buyer.xml >/dev/null
-          adb shell am force-stop dev.jxcks.swabhimaan.review
-          adb shell am start -a android.intent.action.VIEW -d 'swabhimaan-review://review-smoke?role=grower' dev.jxcks.swabhimaan.review
-          sleep 25
-          adb shell uiautomator dump /sdcard/grower.xml
-          adb pull /sdcard/grower.xml android-review-evidence/grower.xml
-          adb exec-out screencap -p > android-review-evidence/grower.png
-          grep -q 'android.webkit.WebView' android-review-evidence/grower.xml
-          grep -Ei 'Add Produce|Active Inventory|Stock in active bids|Incoming Bids' android-review-evidence/grower.xml >/dev/null
-      - name: Preserve verified review evidence only
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: SWABHIMAAN-Android-review
-          path: android-review-evidence/
-          retention-days: 1
-; then break; fi
+            if adb -s emulator-5554 get-state 2>/dev/null | grep -q '^device$'; then break; fi
             if [ "$attempt" -eq 84 ]; then tail -200 /tmp/emulator.log; adb devices -l; exit 1; fi
             sleep 5
           done
