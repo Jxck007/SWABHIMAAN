@@ -333,7 +333,9 @@ export default function Marketplace() {
 
     if (Platform.OS === 'web') {
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== 'Escape') return;
+        // React Native Web Modal owns Escape on keyup. Closing it on keydown too
+        // can queue a stale dismissal after unmount and immediately close the next open.
+        if (e.key !== 'Escape' || notificationsOpen) return;
         closeTopLayer();
       };
       window.addEventListener('keydown', onKeyDown);
@@ -1242,7 +1244,7 @@ export default function Marketplace() {
                       testID="market-notifications"
                       accessibilityRole="button"
                       accessibilityLabel={copy.notifications}
-                      onPress={() => setNotificationsOpen(true)}
+                      onPress={() => { setNotificationsClosing(false); setNotificationsOpen(true); }}
                       style={styles.bellIconBtn}
                     >
                       <BellIcon color={harvestTheme.primary} />
