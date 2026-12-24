@@ -110,6 +110,7 @@ export default function GrowerDashboardRoute() {
     if (Platform.OS === 'web') {
       if (!iframeRef.current?.contentWindow) return;
       const targetOrigin = GROWER_ORIGIN || '*';
+      iframeRef.current.contentWindow.postMessage({ type: 'agriconnect:locale', locale }, targetOrigin);
       if (savedName || savedCity) {
         iframeRef.current.contentWindow.postMessage(
           { type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity },
@@ -132,7 +133,7 @@ export default function GrowerDashboardRoute() {
     }
 
     if (webViewRef.current) {
-      const messages: Record<string, unknown>[] = [];
+      const messages: Record<string, unknown>[] = [{ type: 'agriconnect:locale', locale }];
       if (savedName || savedCity) {
         messages.push({ type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity });
       }
@@ -149,7 +150,7 @@ export default function GrowerDashboardRoute() {
         webViewRef.current.injectJavaScript(`(function(){${script}})();true;`);
       }
     }
-  }, [journey.accountName, journey.businessProfile]);
+  }, [journey.accountName, journey.businessProfile, locale]);
 
   useEffect(() => {
     void flushBuyerBids();
