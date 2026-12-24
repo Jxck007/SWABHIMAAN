@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { MascotGuide } from '../brand/MascotGuide';
 import type { MascotEvent } from '../brand/mascot-types';
 import { colors, space, type } from '../ui/tokens';
-import { useReducedMotion } from '../ui/useReducedMotion';
+import { useMotionPreference } from '../ui/useReducedMotion';
 import { languageFonts, type Locale } from './copy';
 
 const motion = require('../../assets/mascot/onboarding-player.json');
@@ -14,7 +14,7 @@ export type DialogueSample = { locale: Locale; text: string };
 export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, revision, availableHeight, samples }: {
   locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[];
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useMotionPreference();
   const { width, height, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
   const hideArtwork = compact && ((availableHeight ?? height) < 375 || fontScale > 1.35);
@@ -22,14 +22,15 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
   const key = `${width}:${fontScale}`;
   const sampleHeight = measurement.key === key ? measurement.max : 0;
   // Reserve the longest full caption before a choice swaps the typewriter text.
-  const fallback = Math.max(78, (width <= 365 ? 4 : 3) * styles.text.lineHeight * fontScale + 18);
+  const fallback = Math.max(68, (width <= 365 ? 3 : 2) * styles.text.lineHeight * fontScale + 18);
   const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + 18) } : undefined;
   return <View style={styles.guide} testID="mascot-dialogue">
     {!hideArtwork && <View testID={auth ? 'auth-mascot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.art}>
       <MascotGuide size={compact ? 58 : 85} source={focused ? motion : undefined} event={event} eventRevision={revision} />
     </View>}
     <View testID="mascot-bubble" style={[styles.bubble, compact && styles.compactBubble, bubbleMin]}>
-      <DialogueText key={text} text={text} locale={locale} immediate={reduced || compact} auth={auth} />
+      <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}
+        immediate={compact || !focused} speech={event === 'languageSpeak'} auth={auth} />
       {!compact && !!samples?.length && <View aria-hidden pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sizers}>
         {samples.map((sample, i) => <Text key={sample.locale + ':' + i}
           onLayout={event => {
@@ -47,33 +48,43 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
 type GraphemeSegmenter = new (locale: string, options: { granularity: 'grapheme' }) => {
   segment(text: string): Iterable<{ segment: string }>;
 };
-function DialogueText({ text, locale, immediate, auth }: { text: string; locale: Locale; immediate: boolean; auth: boolean }) {
-  const [visual, setVisual] = useState(immediate ? text : '');
+function DialogueText({ text, locale, motionPreference, immediate, speech, auth }: {
+  text: string; locale: Locale; motionPreference: boolean | null; immediate: boolean; speech: boolean; auth: boolean;
+}) {
+  // The keyed instance represents a single semantic message, not viewport state.
+  // Completing a reveal (keyboard, reduced motion, blur, or time) is irreversible.
+  const done = useRef(immediate || motionPreference === true);
+  const [visual, setVisual] = useState(done.current ? text : '');
   useEffect(() => {
+    if (done.current) return;
+    const finish = () => { done.current = true; setVisual(text); };
+    if (immediate || motionPreference === true) { finish(); return; }
+    if (motionPreference === null) return; // Wait briefly for the actual preference.
     const Segmenter = (Intl as typeof Intl & { Segmenter?: GraphemeSegmenter }).Segmenter;
-    // On runtimes without grapheme support, reveal instantly rather than split Tamil/Hindi characters.
-    if (immediate || !Segmenter) { setVisual(text); return; }
+    if (!Segmenter) { finish(); return; }
     const pieces = [...new Segmenter(locale, { granularity: 'grapheme' }).segment(text)].map(item => item.segment);
-    const duration = locale === 'en'
+    // Approved language-speaking Lottie clip is 40 frames at 30fps.
+    // Keep the typewriter within that one bounded mouth-gesture cue.
+    const duration = speech ? 1200 : locale === 'en'
       ? Math.min(460, Math.max(170, pieces.length * 13))
-      : Math.min(1050, Math.max(440, pieces.length * 24));
+      : Math.min(760, Math.max(320, pieces.length * 22));
     let frame = 0;
     let start: number | undefined;
     let last = -1;
-    setVisual('');
     const reveal = (time: number) => {
       start ??= time;
       const count = Math.min(pieces.length, Math.floor((time - start) * pieces.length / duration));
+      if (count >= pieces.length) { finish(); return; }
       if (last !== count) {
         last = count;
         setVisual(pieces.slice(0, count).join(''));
       }
-      if (count < pieces.length) frame = requestAnimationFrame(reveal);
+      frame = requestAnimationFrame(reveal);
     };
     frame = requestAnimationFrame(reveal);
     return () => cancelAnimationFrame(frame);
-  }, [immediate, locale, text]);
-  const complete = immediate || visual === text;
+  }, [immediate, locale, motionPreference, speech, text]);
+  const complete = done.current || immediate || motionPreference === true || visual === text;
   const font = { fontFamily: languageFonts(locale).regular };
   return <View>
     <Text testID={auth ? 'auth-helper' : 'dialogue-message'} accessibilityLanguage={locale} accessibilityLiveRegion="polite"
@@ -87,7 +98,7 @@ function DialogueText({ text, locale, immediate, auth }: { text: string; locale:
 const styles = StyleSheet.create({
   guide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   art: { overflow: 'hidden', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
-  bubble: { flex: 1, justifyContent: 'center', minHeight: 78, backgroundColor: colors.surface, borderColor: colors.border,
+  bubble: { flex: 1, justifyContent: 'center', minHeight: 68, backgroundColor: colors.surface, borderColor: colors.border,
     borderWidth: 1, borderRadius: 16, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: space.sm },
   compactBubble: { minHeight: 52, paddingVertical: 6 },
   sizers: { position: 'absolute', left: 13, right: 13, top: 8, opacity: 0, overflow: 'visible' },

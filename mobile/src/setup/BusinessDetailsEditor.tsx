@@ -11,7 +11,8 @@ import { emptyAddress, optionalAddressFields, requiredAddressFields, validAddres
 import { AddressCompletionSheet } from './AddressCompletionSheet';
 import { BusinessLocationPicker } from './BusinessLocationPicker';
 import { businessCopy } from './business-copy';
-import type { VerificationResult } from './business-verification';
+import { businessReviewEnabled, type VerificationResult } from './business-verification';
+import { identityReviewCopy } from './identity-review-copy';
 import { BusinessMap, initialCamera, type Camera } from './BusinessMap';
 import { setupCopy } from './copy';
 import { SetupField } from './SetupField';
@@ -132,6 +133,7 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
       labelFontFamily={font.strong} accessibilityLanguage={locale} />;
   const dirty=name!==(initial?.name??'') || market!==(initial?.market??'') || gst!==(initial?.gst??'') || saved!== (initial?.location??null);
   const form=<View style={styles.form}>
+      {!profile && businessReviewEnabled && <Text testID="business-review-notice" style={[styles.caption,bodyFont]}>{identityReviewCopy[locale].businessReview}</Text>}
       {!profile && <View style={styles.role}>
         <Text style={[styles.caption, bodyFont]}>{copy.role}</Text>
         <Text style={[styles.roleLabel, labelFont]}>{onboardingCopy[locale].roleLabels[role]}</Text>

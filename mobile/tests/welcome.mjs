@@ -139,13 +139,13 @@ try {
     await tamil.tap();
     await page.getByRole('heading', { name: 'மொழித் தேர்வு' }).waitFor();
     assert.equal(await tamil.getAttribute('aria-checked'), 'true');
-    assert.equal(await dialogueMessage.textContent(),'சரி! தமிழில் தொடரலாம்.');
+    assert.equal(await dialogueMessage.textContent(),'தமிழில் தொடரலாம்.');
     assert.equal(await primary.getAttribute('aria-label'), 'தொடரவும்');
     const tamilGeometry = await coordinates();
     await hindi.tap();
     await page.getByRole('heading', { name: 'भाषा चुनें' }).waitFor();
     assert.equal(await english.getAttribute('aria-checked'), 'false');
-    assert.equal(await dialogueMessage.textContent(),'बढ़िया! हिन्दी में आगे बढ़ते हैं।');
+    assert.equal(await dialogueMessage.textContent(),'हिन्दी में आगे बढ़ें।');
     assert.equal(await primary.getAttribute('aria-label'), 'जारी रखें');
     const hindiGeometry = await coordinates();
     for (const geometry of [tamilGeometry, hindiGeometry]) {
@@ -156,7 +156,7 @@ try {
     await primary.tap();
     await page.waitForURL('**/onboarding/trading-preference');
     await page.getByRole('heading', { name: 'व्यापार की पसंद' }).waitFor();
-    assert.equal(await dialogueMessage.textContent(),'आप किस तरह व्यापार करना चाहते हैं?');
+    assert.equal(await dialogueMessage.textContent(),'खरीदें, बेचें, या दोनों?');
     assert.equal(await page.getByTestId('onboarding-progress').filter({visible:true}).getAttribute('aria-valuenow'),'1');
     assert.equal(await page.getByRole('radio', { name: 'खरीदार' }).getAttribute('aria-checked'), 'true');
     await verifyHeader();
@@ -205,7 +205,7 @@ try {
     await page.screenshot({ path: resolve(out, `trading-${width}.png`) });
     await primary.tap();
     await page.waitForURL('**/auth/mobile?entry=trade');
-    await page.getByRole('heading', { name: 'மொபைல் எண்ணை உள்ளிடுங்கள்' }).waitFor();
+    await page.getByRole('heading', { name: 'உங்கள் மொபைல் எண்' }).waitFor();
     assert(await page.getByText('இந்தப் பதிப்பில் சரிபார்ப்புச் சேவை இணைக்கப்படவில்லை.').isVisible());
     await page.getByRole('button', { name: 'வர்த்தக விருப்பத்துக்குத் திரும்பு' }).tap();
     await page.waitForURL('**/onboarding/trading-preference');
@@ -221,7 +221,7 @@ try {
     await heading.waitFor();
     await signIn.tap();
     await page.waitForURL('**/auth/mobile');
-    await page.getByRole('heading', { name: 'மொபைல் எண்ணை உள்ளிடுங்கள்' }).waitFor();
+    await page.getByRole('heading', { name: 'உங்கள் மொபைல் எண்' }).waitFor();
     await page.getByTestId('phone-number').fill('9000000001');
     assert(await page.getByRole('button', { name: 'குறியீட்டை அனுப்பு' }).isDisabled(), 'Static production build must never enable the preview service');
     await page.goBack();
@@ -254,7 +254,7 @@ try {
   const signIn = page.getByRole('button', { name: 'Sign In', exact: true });
   assert(await signIn.evaluate(el => el === document.activeElement));
   await page.keyboard.press('Enter');
-  await page.getByRole('heading', { name: 'மொபைல் எண்ணை உள்ளிடுங்கள்' }).waitFor();
+  await page.getByRole('heading', { name: 'உங்கள் மொபைல் எண்' }).waitFor();
   console.log('PASS visible keyboard focus, focus order and activation');
   // Browser large-text stress test. Native font scaling remains a device QA item.
   const largeText = await browser.newPage({ viewport: { width: 320, height: 568 } });
@@ -264,7 +264,7 @@ try {
   const accessibleSignIn = largeText.getByRole('button', { name: 'Sign In', exact: true });
   await accessibleSignIn.scrollIntoViewIfNeeded();
   await accessibleSignIn.click();
-  await largeText.getByRole('heading', { name: 'Enter your mobile number' }).waitFor();
+  await largeText.getByRole('heading', { name: 'Your mobile number' }).waitFor();
   console.log('PASS 320×568 with enlarged text: scroll reaches Sign In');
   await largeText.close();
 
@@ -276,7 +276,7 @@ try {
   await constrained.getByRole('heading', { name: 'வர்த்தக விருப்பம்' }).waitFor();
   await constrained.getByRole('radio', { name: 'விவசாயி' }).click();
   await constrained.getByRole('button', { name: 'தொடரவும்' }).click();
-  await constrained.getByRole('heading', { name: 'மொபைல் எண்ணை உள்ளிடுங்கள்' }).waitFor();
+  await constrained.getByRole('heading', { name: 'உங்கள் மொபைல் எண்' }).waitFor();
   console.log('PASS 320px-tall viewport: content and shared footer remain scrollable');
   await constrained.close();
 
@@ -290,7 +290,7 @@ try {
   assert.equal(await zoomed.getByTestId('mascot-guide').filter({visible:true}).count(), 1);
   assert(await zoomed.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await zoomed.getByRole('button', { name: 'தொடரவும்' }).click();
-  await zoomed.getByRole('heading', { name: 'மொபைல் எண்ணை உள்ளிடுங்கள்' }).waitFor();
+  await zoomed.getByRole('heading', { name: 'உங்கள் மொபைல் எண்' }).waitFor();
   console.log('PASS enlarged Tamil text: options and footer remain reachable, no horizontal overflow');
   await zoomed.close();
 

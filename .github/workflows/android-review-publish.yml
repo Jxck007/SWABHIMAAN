@@ -1,0 +1,137 @@
+name: Publish Android review release
+on:
+  push:
+    branches: [releases]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-publication
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Determine exact release publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
+      validation_fingerprint: ${{ steps.plan.outputs.validation_fingerprint }}
+      ci_needed: ${{ steps.plan.outputs.ci_needed }}
+      full_checks: ${{ steps.plan.outputs.full_checks }}
+      validation_record: ${{ steps.plan.outputs.validation_record }}
+      release_safety: ${{ steps.plan.outputs.release_safety }}
+      build_needed: ${{ steps.plan.outputs.build_needed }}
+      publish_needed: ${{ steps.plan.outputs.publish_needed }}
+      run_id: ${{ steps.plan.outputs.run_id }}
+      source_sha: ${{ steps.plan.outputs.source_sha }}
+      validation_run_id: ${{ steps.plan.outputs.validation_run_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify pipeline policy
+        run: |
+          python3 -m unittest discover -s scripts/android-review -p 'test_*.py' -v
+          bash -n scripts/android-review/native-smoke.sh
+      - name: Plan exact inputs and promotion
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/releases
+          python3 scripts/android-review/policy.py
+
+  release_safety:
+    name: Release configuration and disposable backend checks
+    needs: plan
+    if: needs.plan.outputs.release_safety == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Validate local configuration and disposable API
+        env:
+          SWABHIMAAN_API_TOKEN: ''
+          SWABHIMAAN_BILLING_WEBHOOK_SECRET: ''
+          SWABHIMAAN_LIVE_BILLING_CONFIGURED: '0'
+          SWABHIMAAN_KYC_PROVIDER_URL: ''
+          SWABHIMAAN_KYC_API_KEY: ''
+        run: |
+          python3 scripts/android-review/release-safety.py
+          node --test server/tests/server.test.mjs
+
+  publish:
+    name: Publish exact verified review prerelease
+    needs: [plan, release_safety]
+    if: >-
+      needs.plan.outputs.publish_needed == 'true' && github.ref == 'refs/heads/releases' &&
+      github.ref_protected && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download exact protected-main native evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ needs.plan.outputs.fingerprint }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "review-$FP" --dir android-review-evidence
+          bash scripts/android-review/inspect-apk.sh android-review-evidence
+          python3 scripts/android-review/evidence.py verify android-review-evidence "$FP" "$SOURCE_SHA" "$RUN_ID"
+      - name: Create only review tag and publish selected assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FP: ${{ needs.plan.outputs.fingerprint }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          RUN_ID: ${{ needs.plan.outputs.run_id }}
+          VALIDATION_RUN: ${{ needs.plan.outputs.validation_run_id }}
+        run: |
+          python3 scripts/android-review/publish.py
+
+  publication_gate:
+    name: SWABHIMAAN publication outcome
+    if: always()
+    needs: [plan, release_safety, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PLAN: ${{ needs.plan.result }}
+      RELEASE_SAFETY: ${{ needs.release_safety.result }}
+      PUBLISH: ${{ needs.publish.result }}
+      WANT_RELEASE_SAFETY: ${{ needs.plan.outputs.release_safety }}
+      WANT_PUBLISH: ${{ needs.plan.outputs.publish_needed }}
+    steps:
+      - name: Verify mandatory publication outcomes
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys
+          if os.environ["PLAN"] != "success":
+              sys.exit("Release plan rejected or failed")
+          for job in ("RELEASE_SAFETY", "PUBLISH"):
+              want = os.environ["WANT_" + job] == "true"
+              actual = os.environ[job]
+              if actual != ("success" if want else "skipped"):
+                  sys.exit(f"{job}: unexpected outcome {actual}")
+          PYCODE

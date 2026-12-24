@@ -67,3 +67,16 @@ test('stock < 50 does not default to 50 and over-stock or own-listing bids are r
   });
   assert.equal(ownLot.ok, false);
 });
+
+import { validateExactStockQuantity } from '../../grower/src/domain/bidDomain.ts';
+test('inventory updates preserve exact kg and small box quantities without rounding', () => {
+  for (const qty of [1,2,3,4,49,74,500]) {
+    assert.equal(validateExactStockQuantity(String(qty),0),qty);
+    assert.equal(validateExactStockQuantity(qty,0),qty);
+  }
+  assert.equal(validateExactStockQuantity('74', 73),74);
+  assert.equal(validateExactStockQuantity('74', 75),null);
+  assert.equal(validateExactStockQuantity('1.5',0),null);
+  assert.equal(validateExactStockQuantity('',0),null);
+  assert.equal(validateExactStockQuantity(0,0),0);
+});

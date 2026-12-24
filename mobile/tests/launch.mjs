@@ -104,7 +104,7 @@ try {
     await welcome(page).waitFor();
     assert.equal(await page.getByTestId('launch-skip').count(), 0);
     await page.getByRole('button', { name: 'Sign In' }).tap();
-    await page.getByRole('heading', { name: 'Enter your mobile number' }).waitFor();
+    await page.getByRole('heading', { name: 'Your mobile number' }).waitFor();
   });
   await scenario({ viewport: { width: 320, height: 568 } }, async page => {
     await page.goto(base, { waitUntil: 'domcontentloaded' });

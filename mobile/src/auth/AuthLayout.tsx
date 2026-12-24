@@ -100,21 +100,23 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
               </View>
             )}
 
-            <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 44 * fontScale }]}>
+            <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 36 * fontScale }]}>
               <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>
                 {title}
               </Text>
             </View>
 
-            <MascotDialogue
-              locale={locale}
+            <View style={styles.guideColumn}>
+              <MascotDialogue
+                locale={locale}
               text={helper}
               auth
               event={isOtp ? 'otpArrival' : 'phoneGesture'}
               compact={keyboardOpen}
               availableHeight={webHeight}
               samples={onboardingDialogueSamples}
-            />
+              />
+            </View>
 
             <Animated.View style={[styles.card, keyboardOpen && styles.cardCompact, arrive]}>
               <View style={styles.cardBody}>
@@ -179,7 +181,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: space.base,
     paddingVertical: space.xl,
-    gap: space.base,
+    gap: space.md,
   },
   columnCompact: {
     paddingVertical: space.sm,
@@ -189,6 +191,8 @@ const styles = StyleSheet.create({
     paddingBottom: space.xs,
   },
   headingSlot: { justifyContent: 'center' },
+  // Match the 24dp inset / 480dp max onboarding guide without squeezing the form card.
+  guideColumn: { width: '100%', maxWidth: 448, alignSelf: 'center', paddingHorizontal: space.sm },
   heading: {
     ...type.headline,
     fontSize: 26,
@@ -201,8 +205,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: growerTheme.cardBorder,
-    padding: space.xl,
-    gap: space.lg,
+    padding: space.base,
+    gap: space.base,
     shadowColor: '#142b22',
     shadowOpacity: 0.05,
     shadowRadius: 8,

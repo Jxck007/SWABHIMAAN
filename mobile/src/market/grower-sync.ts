@@ -70,10 +70,17 @@ export interface SyncedBuyerBidAction {
 }
 
 export function resolveGrowerImageUrl(imageUrl: string): string {
-  if (!imageUrl) return '';
-  if (/^https?:\/\//i.test(imageUrl) || imageUrl.startsWith('data:')) return imageUrl;
-  const origin = GROWER_URL.replace(/\/$/, '');
-  return `${origin}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+  if (typeof imageUrl!=='string'||!imageUrl) return '';
+  // Accept only raster data; reject unbounded inline strings and arbitrary schemes.
+  if(imageUrl.startsWith('data:'))return imageUrl.length<=1_500_000 &&
+    /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(imageUrl)?imageUrl:'';
+  if(/^https?:\/\//i.test(imageUrl)){
+    try{return GROWER_ORIGIN&&new URL(imageUrl).origin===GROWER_ORIGIN?imageUrl:'';}catch{return '';}
+  }
+  // Preserve existing same-origin bundled assets under the Grower dashboard path.
+  if(!/^\/?src\/assets\/[A-Za-z0-9_./-]+$/.test(imageUrl)||imageUrl.includes('..'))return '';
+  const root=GROWER_URL.replace(/\/$/, '');
+  return `${root}${imageUrl.startsWith('/')?'':'/'}${imageUrl}`;
 }
 
 export async function saveGrowerListings(listings: SyncedGrowerListing[]): Promise<void> {

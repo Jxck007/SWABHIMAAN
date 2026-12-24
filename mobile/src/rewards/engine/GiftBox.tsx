@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createGiftScene } from './giftScene';
 import { createOpening, OPEN_END, TIMES } from './opening';
 import { createEntrance, ENTRANCE_SECONDS, sampleIdleHint } from './entrance';
+import { REWARD_PLAYBACK_RATE } from '../reward-motion';
 
 export interface GiftBoxHandle {
   open: () => void;
@@ -211,7 +212,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         const elapsed = last ? Math.max(0,(now - last)/1000) : 0;
         last = now;
         if (state === 'entering') {
-          entered = Math.min(ENTRANCE_SECONDS, entered + Math.min(0.050, elapsed));
+          entered = Math.min(ENTRANCE_SECONDS, entered + Math.min(0.050, elapsed) * REWARD_PLAYBACK_RATE);
           if (entered >= ENTRANCE_SECONDS) ready();
           else {
             entrance?.render(entered, fromFrame(), {width,height});
@@ -222,7 +223,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         }
         if (state === 'idle') {
           if (reduce) return;
-          idleTime += Math.min(0.06, elapsed);
+          idleTime += Math.min(0.06, elapsed) * REWARD_PLAYBACK_RATE;
           hintLift = sampleIdleHint(idleTime);
           if (hintLift > 0 && host.dataset.giftHint !== 'hopping') host.dataset.giftHint = 'hopping';
           if (hintLift === 0 && host.dataset.giftHint === 'hopping') host.dataset.giftHint = 'done';
@@ -232,7 +233,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         }
         if (state === 'opening') {
           // Preserve the original ribbon/lid timeline; the post-tap camera is stationary.
-          openTime += Math.min(0.034, elapsed);
+          openTime += Math.min(0.034, elapsed) * REWARD_PLAYBACK_RATE;
           const t = Math.min(openTime, OPEN_END + 0.1);
           opening.render(Math.min(t, OPEN_END));
           show(t);
