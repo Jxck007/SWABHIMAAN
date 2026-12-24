@@ -1,0 +1,157 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from policy import (
+    REPO, WORKFLOW, fingerprint, is_build_path, is_validation_path, promotion_source, trusted_metadata,
+    find_proof, plan, enforce_rules,
+)
+
+FP, VFP, SHA1, SHA2 = "a" * 64, "b" * 64, "1" * 40, "2" * 40
+
+
+def pr(base, head, repo=REPO, label=False):
+    return {"pull_request": {
+        "base": {"ref": base, "sha": SHA1},
+        "head": {"ref": head, "sha": SHA2, "repo": {"full_name": repo}},
+        "labels": [{"name": "android-native-check"}] if label else [],
+    }}
+
+
+def artifact(branch="main"):
+    return {"name": "review-" + FP, "expired": False,
+            "workflow_run": {"id": 99, "head_sha": SHA2}}
+
+
+def run(branch="main", **updates):
+    return dict(id=99, head_sha=SHA2, status="completed", conclusion="success",
+                head_branch=branch, event="push", head_repository={"full_name": REPO},
+                path=WORKFLOW, **{}) | updates
+
+
+class PathPolicy(unittest.TestCase):
+    def test_docs_only_do_not_rebuild(self):
+        for path in ("README.md", "docs/DESIGN.md", "mobile/docs/SETTINGS-RELEASE.md", "grower/README.md"):
+            self.assertFalse(is_build_path(path))
+            self.assertFalse(is_validation_path(path))
+
+    def test_runtime_assets_config_locks_and_workflow_rebuild(self):
+        for path in ("mobile/app/index.tsx", "mobile/assets/picture.png", "mobile/package-lock.json",
+                     "grower/package-lock.json", "grower/src/App.tsx", WORKFLOW, "scripts/android-review/policy.py"):
+            self.assertTrue(is_build_path(path), path)
+            self.assertTrue(is_validation_path(path), path)
+
+    def test_server_infra_only_revalidate_not_rebuild(self):
+        for path in ("server/index.mjs", "infra/main.tf", "database/migrations/0001.sql", "cloudbuild.yaml", "mobile/tests/journey.mjs", "scripts/android-review/test_policy.py"):
+            self.assertTrue(is_validation_path(path), path)
+            self.assertFalse(is_build_path(path), path)
+
+    def test_promotion_order(self):
+        for b, h in (("staging", "feature/foo"), ("staging","fix/client-review-ux"),
+                     ("main","staging"), ("releases","main")):
+            promotion_source(b,h,REPO)
+        for b,h,r in (("staging","main",REPO),("main","feature/foo",REPO),
+                      ("releases","staging",REPO),("main","staging","other/fork")):
+            with self.assertRaises(ValueError):
+                promotion_source(b,h,r)
+
+    def test_unprotected_branch_rejected(self):
+        with self.assertRaises(RuntimeError):
+            enforce_rules(lambda path:[{"type":"pull_request"}])
+
+
+class EvidencePolicy(unittest.TestCase):
+    def test_exact_successful_main_run_only(self):
+        self.assertTrue(trusted_metadata(artifact(), run()))
+        for invalid in (
+            run(branch="staging"), run(conclusion="failure"), run(status="in_progress"),
+            run(event="pull_request"), run(head_repository={"full_name":"other/fork"}),
+            run(head_sha=SHA1), run(path=".github/workflows/untrusted.yml"),
+        ):
+            self.assertFalse(trusted_metadata(artifact(), invalid))
+        self.assertFalse(trusted_metadata(artifact() | {"expired":True}, run()))
+        self.assertTrue(trusted_metadata(artifact("staging"),run("staging"),"staging"))
+
+    def test_artifact_same_name_wrong_source_rejected(self):
+        def read(path):
+            return {"artifacts":[artifact()]} if "/artifacts?" in path else run(event="pull_request")
+        self.assertIsNone(find_proof(FP,"main","review-",read,lambda _: FP,lambda _s,_b: True))
+
+    def test_artifact_wrong_fingerprint_rejected(self):
+        def read(path):
+            return {"artifacts":[artifact()]} if "/artifacts?" in path else run()
+        self.assertIsNone(find_proof(FP,"main","review-",read,lambda _: VFP,lambda _s,_b: True))
+
+    def test_matching_proof_selected(self):
+        def read(path):
+            return {"artifacts":[artifact()]} if "/artifacts?" in path else run()
+        self.assertEqual(find_proof(FP,"main","review-",read,lambda _: FP,lambda _s,_b: True), ("99",SHA2))
+
+
+class Scheduling(unittest.TestCase):
+    def setUp(self):
+        functions = {
+            "fingerprint": FP, "validation_fingerprint": VFP,
+            "released": False, "find_validation": None, "find_main": None,
+            "relevant_change": True, "enforce_rules": None,
+        }
+        self.mocks = {name: self.enterContext(patch("policy." + name, return_value=value))
+                      for name, value in functions.items()}
+
+    def test_feature_fast_only(self):
+        r = plan(pr("staging","feature/demo"),"refs/pull/7/merge",REPO,False)
+        self.assertEqual((r["ci_needed"],r["full_checks"],r["build_needed"],r["publish_needed"]),
+                         ("true","false","false","false"))
+
+    def test_docs_pr_stable_no_expensive_jobs(self):
+        self.mocks["relevant_change"].return_value = False
+        r=plan(pr("staging","docs/typo"),"refs/pull/7/merge",REPO,False)
+        self.assertEqual(r["ci_needed"],"false")
+
+    def test_stage_runs_full_once(self):
+        r=plan({},"refs/heads/staging",REPO,True)
+        self.assertEqual((r["ci_needed"],r["full_checks"],r["validation_record"]),("true","true","true"))
+        self.mocks["find_validation"].return_value=("55",SHA2)
+        r=plan({},"refs/heads/staging",REPO,True)
+        self.assertEqual((r["ci_needed"],r["validation_record"]),("false","false"))
+
+    def test_main_promotion_refuses_missing_staging_proof(self):
+        with self.assertRaises(RuntimeError):
+            plan(pr("main","staging"),"refs/pull/7/merge",REPO,False)
+
+    def test_main_builds_once_and_requires_stage(self):
+        self.mocks["find_validation"].return_value=("55",SHA2)
+        r=plan({},"refs/heads/main",REPO,True)
+        self.assertEqual(r["build_needed"],"true")
+        self.mocks["find_main"].return_value=("99",SHA2)
+        self.assertEqual(plan({},"refs/heads/main",REPO,True)["build_needed"],"false")
+
+    def test_release_never_recompiles(self):
+        self.mocks["find_validation"].return_value=("55",SHA2)
+        with self.assertRaises(RuntimeError):
+            plan({},"refs/heads/releases",REPO,True)
+        self.mocks["find_main"].return_value=("99",SHA2)
+        r=plan({},"refs/heads/releases",REPO,True)
+        self.assertEqual((r["build_needed"],r["publish_needed"],r["run_id"]),("false","true","99"))
+        self.assertEqual(r["release_safety"],"true")
+
+    def test_existing_release_skips_publish(self):
+        self.mocks["find_validation"].return_value=("55",SHA2)
+        self.mocks["released"].return_value=True
+        self.assertEqual(plan({},"refs/heads/releases",REPO,True)["publish_needed"],"false")
+
+    def test_unprotected_push_never_builds(self):
+        with self.assertRaises(RuntimeError):
+            plan({},"refs/heads/main",REPO,False)
+
+    def test_pr_label_never_publishes_even_same_repo(self):
+        r=plan(pr("fix/client-review-ux","ci/android-review-release",label=True),"refs/pull/7/merge",REPO,False)
+        self.assertEqual((r["build_needed"],r["publish_needed"]),("true","false"))
+        r=plan(pr("staging","feature/demo","fork/project",label=True),"refs/pull/7/merge",REPO,False)
+        self.assertEqual(r["build_needed"],"false")
+
+
+if __name__ == "__main__":
+    unittest.main()
