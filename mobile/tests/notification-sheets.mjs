@@ -64,7 +64,7 @@ try {
       await dashboard.waitFor({ timeout: 45000 });
 
       const c=notificationCopy[locale];
-      const bell=role==='buyer' ? page.getByTestId('market-notifications') : view.getByRole('button',{name:c.title,exact:true});
+      const bell=role==='buyer' ? page.getByTestId('market-notifications') : view.getByTestId('grower-notifications');
       const sheet=view.getByTestId(role==='buyer'?'app-bottom-sheet':'grower-notification-sheet');
       const mark=sheet.getByRole('button',{name:c.markRead,exact:true}),close=sheet.getByRole('button',{name:c.close,exact:true});
       for(const width of widths){

@@ -1,4 +1,4 @@
-import type { BidStatus } from '../types';
+import type { BidRecord, BidStatus } from '../types';
 
 export const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
@@ -21,7 +21,7 @@ export function canTransitionBidStatus(
   if (isTerminalBidStatus(from)) {
     return false;
   }
-  if (to === 'accepted' && isBidExpired(expiresAtMs, nowMs)) {
+  if ((to === 'accepted' || to === 'countered') && isBidExpired(expiresAtMs, nowMs)) {
     return false;
   }
   if (from === 'pending') {
@@ -71,4 +71,24 @@ export function validateExactStockQuantity(raw: string | number, reserved: numbe
   const value = Number(raw);
   return Number.isSafeInteger(value) && Number.isSafeInteger(reserved) &&
     reserved >= 0 && value >= reserved ? value : null;
+}
+
+/** Units are whole counts under the existing trading contract; never sanitize a fraction into a different quantity. */
+export function validateBidQuantity(raw: string | number, available: number, unit: string): number | null {
+  const quantity = validateExactStockQuantity(raw, getMinimumBidQuantity(available, unit));
+  return quantity !== null && quantity > 0 && Number.isSafeInteger(available) && quantity <= available ? quantity : null;
+}
+
+/** availableStockKg is the gross unsold count in the store, including units reserved by active bids. */
+export function getReadyStock(gross: number, reserved: number): number {
+  return Math.max(0, gross - Math.max(0, reserved));
+}
+
+export type ExpectedBidTerms = { expectedRate: number; requestedQtyKg: number; unit: string };
+/** Acceptance must refer to the exact current counteroffer or an already accepted replay. */
+export function matchesExpectedBidTerms(bid: BidRecord, terms: ExpectedBidTerms): boolean {
+  const rate = bid.counterPricePerKg ?? bid.offeredPricePerKg;
+  return (bid.status === 'countered' || bid.status === 'accepted') &&
+    Number.isSafeInteger(terms.expectedRate) && Number.isSafeInteger(terms.requestedQtyKg) &&
+    terms.expectedRate === rate && terms.requestedQtyKg === bid.requestedQtyKg && terms.unit === bid.unit;
 }

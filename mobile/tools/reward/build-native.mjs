@@ -15,6 +15,6 @@ const result=await vite.build({
 const script=(Array.isArray(result)?result[0]:result).output.find(chunk=>chunk.type==='chunk')?.code;
 if(!script)throw new Error('No native gift bundle was produced');
 const data = async name => 'data:image/webp;base64,'+ (await readFile('assets/rewards/'+name+'.webp')).toString('base64');
-const art = {gift:await data('gift-rest'),en:await data('voucher-en'),ta:await data('voucher-ta'),hi:await data('voucher-hi')};
+const art = {gift:await data('gift-rest'),sprite:await data('gift-unboxing-sprite'),en:await data('voucher-en'),ta:await data('voucher-ta'),hi:await data('voucher-hi')};
 await writeFile('src/rewards/native-scene.generated.ts',
   '// Generated offline scene. Rebuild with node tools/reward/build-native.mjs.\nexport const bundle = '+JSON.stringify(script)+';\nexport const art = '+JSON.stringify(art)+' as const;\n');

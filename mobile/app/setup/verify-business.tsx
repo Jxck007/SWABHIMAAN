@@ -8,6 +8,6 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 export default function RetiredBusinessReviewRoute() {
   const {marketReady}=useAuthDraft();
   const {journey}=useMarketJourney();
-  const {role}=useOnboardingPreferences();
-  return <Redirect href={!previewAuth||!marketReady?'/':journey.step==='business'?'/setup/business':role==='grower'?'/grower':'/market'} />;
+  const {activeMode}=useOnboardingPreferences();
+  return <Redirect href={!previewAuth||!marketReady?'/':journey.step==='business'?'/setup/business':activeMode==='grower'?'/grower':'/market'} />;
 }

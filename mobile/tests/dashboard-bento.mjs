@@ -91,7 +91,7 @@ try {
         assert(await stockLink.evaluate(el => el === document.activeElement));
         await page.keyboard.press('Enter');
         await dashboard.waitFor({ state:'hidden' });
-        const home = view.getByRole('button', { name: locale === 'en' ? 'Dashboard' : copy.home, exact:true });
+        const home = view.getByTestId('grower-nav-dashboard');
         await home.click();
         await dashboard.waitFor();
       }

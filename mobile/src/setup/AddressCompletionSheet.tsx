@@ -12,9 +12,9 @@ import { SetupField } from './SetupField';
 export function AddressCompletionSheet({locale,mode,address,original,hasPin,onChange,onClose,onSave,onMap,onClear}:{
   locale:Locale;mode:'manual'|'map'|'edit';address:BusinessAddress;original:BusinessAddress;hasPin:boolean;
   onChange:(address:BusinessAddress)=>void;onClose:()=>void;onSave:(address:BusinessAddress)=>void;
-  onMap:()=>void;onClear:()=>void;
+  onMap?:()=>void;onClear:()=>void;
 }) {
-  const copy=addressCopy[locale], details=businessCopy[locale], font=languageFonts(locale);
+  const copy=addressCopy[locale], details=businessCopy[locale], font=languageFonts(locale, Platform.OS === 'web');
   const missing=missingAddressFields(address);
   const initialMissing=useRef(missing);
   const [attempted,setAttempted]=useState(false);
@@ -31,7 +31,7 @@ export function AddressCompletionSheet({locale,mode,address,original,hasPin,onCh
     return <SetupField key={field} ref={ref=>{refs.current[field]=ref;}}
       id={field==='line'?'business-location-address':'business-location-'+field}
       locale={locale} label={label(field)} value={address[field]??''} keyboardType={field==='postcode'?'number-pad':'default'}
-      autoComplete={field==='postcode'?'postal-code':undefined}
+      autoComplete={field==='postcode'?'postal-code':field==='line'?'address-line1':undefined}
       onChangeText={value=>onChange({...address,[field]:field==='postcode'?editPinCode(value):value})}
       error={show?(field==='postcode' && !!address.postcode?copy.pinInvalid:copy.fieldRequired):undefined}/>;
   }
@@ -46,10 +46,11 @@ export function AddressCompletionSheet({locale,mode,address,original,hasPin,onCh
       }}/>}>
     {mode==='map' && <Text style={[styles.copy,{fontFamily:font.regular}]}>{copy.missing}</Text>}
     {requiredAddressFields.map(renderField)}
-    {expanded ? optionalAddressFields.map(renderField) :
-      <Pressable accessibilityRole="button" accessibilityState={{expanded:false}} testID="address-extras" onPress={()=>setExpanded(true)} style={styles.action}>
-        <Text style={[styles.link,{fontFamily:font.strong}]}>{copy.extras}</Text>
-      </Pressable>}
+    <Pressable accessibilityRole="button" accessibilityState={{expanded}} accessibilityLanguage={locale}
+      testID="address-extras" onPress={()=>setExpanded(value=>!value)} style={styles.action}>
+      <Text style={[styles.link,{fontFamily:font.strong}]}>{expanded?copy.hideExtras:copy.extras}</Text>
+    </Pressable>
+    {expanded && optionalAddressFields.map(renderField)}
     {(hasPin || cleared) && <View style={styles.pinNote}>
       <Text accessibilityLiveRegion="polite" testID="address-pin-status" style={[styles.copy,{fontFamily:font.regular}]}>
         {hasPin ? (mismatch?copy.pinChanged:copy.pinRetained) : copy.cleared}
@@ -58,14 +59,14 @@ export function AddressCompletionSheet({locale,mode,address,original,hasPin,onCh
         <Text style={[styles.link,{fontFamily:font.strong}]}>{copy.clearPin}</Text>
       </Pressable>}
     </View>}
-    <Pressable testID="business-location-choose" accessibilityRole="button" onPress={()=>{Keyboard.dismiss();onMap();}} style={styles.action}>
+    {!!onMap && <Pressable testID="business-location-choose" accessibilityRole="button" onPress={()=>{Keyboard.dismiss();onMap();}} style={styles.action}>
       <Text style={[styles.link,{fontFamily:font.strong}]}>{hasPin?copy.adjust:details.backToChooser}</Text>
-    </Pressable>
+    </Pressable>}
   </AppBottomSheet>;
 }
 const styles=StyleSheet.create({
   copy:{...type.caption,color:colors.secondary},
-  action:{minHeight:44,justifyContent:'center',alignSelf:'flex-start'},
+  action:{minHeight:48,justifyContent:'center',alignSelf:'flex-start'},
   link:{...type.caption,color:colors.primary,textDecorationLine:'underline'},
   pinNote:{backgroundColor:colors.primarySoft,padding:space.md,borderRadius:radius.control},
 });

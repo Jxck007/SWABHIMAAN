@@ -10,6 +10,8 @@ test('release mode does not expose fixtures even when caller requests them', asy
   process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW = '1';
   process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW = '1';
   assert.equal(getBillingConfig(true).source, 'unavailable');
+  assert.equal(getBillingConfig().monthlyAmountPaise, 49_900);
+  assert.equal(getBillingConfig().minimumRechargePaise, null);
   assert.equal(createDevelopmentPaymentAdapter(), null);
   assert.equal(developmentWalletQuote(5000), null);
   const disabled = createPaymentController(null);
@@ -31,7 +33,7 @@ test('require explicit development preview; clearly scoped V3 fixtures and no in
   assert.equal(getBillingConfig(true).source, 'unavailable');
   enablePreview();
   assert.deepEqual(getBillingConfig().suggestedRechargePaise, [5_000, 10_000, 20_000]);
-  assert.equal(getBillingConfig().monthlyAmountPaise, 65_000);
+  assert.equal(getBillingConfig().monthlyAmountPaise, 49_900);
   assert.equal(getBillingConfig().maximumRechargePaise, null);
 });
 

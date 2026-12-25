@@ -21,6 +21,8 @@ for name in ['mobile/src/setup/business-verification.ts','mobile/src/setup/ident
 p=root/'mobile/app/market/index.tsx'; data=p.read_text(); data,n=re.subn(r'void Linking\.openURL\([^;\n]+\);','void 0; // offline review: external navigation disabled',data)
 if n<1: raise RuntimeError('Expected contact/navigation callsites')
 p.write_text(data)
+# Map/geolocation are intentionally unavailable in this isolated native package.
+edit('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","false")
 # The only other external intents are static policies/map attribution. Prevent app switching in review.
 for name in ['mobile/src/profile/SettingsSheets.tsx','mobile/src/setup/BusinessMap.tsx']:
  p=root/name; data=p.read_text(); data,n=re.subn(r'Linking\.openURL\(url\)', 'Promise.resolve()',data)
@@ -30,6 +32,8 @@ for name in ['mobile/src/profile/SettingsSheets.tsx','mobile/src/setup/BusinessM
 for name in ['grower/src/data/seedData.ts','mobile/src/market/buyer-data.ts']:
  p=root/name; data=p.read_text(); data=re.sub(r"((?:\bphone|\bemail|\bsellerPhone|\bbuyerPhone|\bcontactPhone)\s*:\s*)['\"][^'\"]*['\"]",r"\1''",data); p.write_text(data)
 # Native review WebView has no remote network surface. Browser preview path remains untouched.
+# The synthetic document has its own exact trusted origin, not the production host.
+edit('mobile/app/grower/index.tsx','const nativeGrowerOrigin = GROWER_ORIGIN;',"const nativeGrowerOrigin = 'https://swabhimaan-review.invalid';")
 edit('mobile/app/grower/index.tsx',"import { WebView } from 'react-native-webview';","import { WebView } from 'react-native-webview';\nimport { reviewGrowerHtml } from '../../src/review/grower-html';")
 edit('mobile/app/grower/index.tsx','source={{ uri: GROWER_URL }}',"""source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' }}
               originWhitelist={['https://swabhimaan-review.invalid/*', 'about:blank']}
@@ -74,5 +78,5 @@ export default function ReviewSmoke() {
 # truthful access-only disclosure rather than a persistent banner on every view.
 access=(root/'mobile/app/auth/mobile.tsx').read_text()
 welcome=(root/'mobile/src/screens/WelcomeScreen.tsx').read_text()
-if 'previewAuth && <Text testID="sample-access-note"' not in access or 'previewAuth && <Text testID="sample-welcome-note"' not in welcome:
+if '!publicAccessOnly && previewAuth && <Text testID="sample-access-note"' not in access or 'testID="sample-welcome-note"' in welcome:
  raise RuntimeError('Review access-only disclosure is required')

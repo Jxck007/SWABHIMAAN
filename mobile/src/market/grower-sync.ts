@@ -22,8 +22,7 @@ export function isTrustedGrowerMessage(
   event: MessageEvent,
   expectedSource?: Window | null
 ): boolean {
-  if (GROWER_ORIGIN && event.origin !== GROWER_ORIGIN) return false;
-  if (expectedSource && event.source !== expectedSource) return false;
+  if (!GROWER_ORIGIN || event.origin !== GROWER_ORIGIN || !expectedSource || event.source !== expectedSource) return false;
   return true;
 }
 
@@ -33,15 +32,18 @@ export interface SyncedGrowerListing {
   name: string;
   category: string;
   grade: string;
+  harvestDate?: string;
   pricePerUnit: number;
   unit: string;
   availableStockKg: number;
+  reservedStockKg?: number;
+  unlockedStockKg?: number;
   status: 'active' | 'low_stock' | 'sold_out';
   imageUrl: string;
   imageUrls?: string[];
   storageNote?: string;
-  sellerName: string;
-  sellerLocation: string;
+  sellerName?: string;
+  sellerLocation?: string;
   isOwnListing?: boolean;
   isOwnFarm?: boolean;
   listedForBids?: boolean;
@@ -49,7 +51,7 @@ export interface SyncedGrowerListing {
 
 export interface SyncedGrowerBidStatus {
   id: string;
-  status: 'pending' | 'countered' | 'accepted' | 'rejected' | 'expired';
+  status: 'pending' | 'countered' | 'accepted' | 'rejected' | 'withdrawn' | 'expired';
   counterPricePerKg?: number;
   expiresAtMs?: number;
 }
@@ -59,6 +61,7 @@ export interface SyncedBuyerBid {
   listingId: string;
   offeredPricePerKg: number;
   requestedQtyKg: number;
+  unit?: 'kg' | 'box';
   buyerName: string;
   buyerLocation: string;
   expiresAtMs?: number;
@@ -68,6 +71,9 @@ export interface SyncedBuyerBidAction {
   id: string;
   action: 'accept' | 'decline' | 'withdraw';
   reason?: string;
+  expectedRate?: number;
+  requestedQtyKg?: number;
+  unit?: 'kg' | 'box';
 }
 
 export function resolveGrowerImageUrl(imageUrl: string): string {
@@ -84,25 +90,48 @@ export function resolveGrowerImageUrl(imageUrl: string): string {
   return `${root}${imageUrl.startsWith('/')?'':'/'}${imageUrl}`;
 }
 
+export function publicListingProjection(listings: SyncedGrowerListing[]): SyncedGrowerListing[] {
+  return listings.filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.category === 'string' &&
+    Number.isSafeInteger(item.pricePerUnit) && item.pricePerUnit >= 1 &&
+    Number.isSafeInteger(item.availableStockKg) && item.availableStockKg > 0 &&
+    (item.unit === 'kg' || item.unit === 'Kg' || item.unit === 'box' || item.unit === 'Box') &&
+    item.isOwnListing !== false && item.isOwnFarm !== false && item.listedForBids !== false &&
+    item.status !== 'sold_out' && readyStock(item) > 0
+  ).map(item => ({
+    id: item.id, lotCode: typeof item.lotCode === 'string' ? item.lotCode : '',
+    name: item.name, category: item.category, grade: typeof item.grade === 'string' ? item.grade : '',
+    harvestDate: typeof item.harvestDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.harvestDate) ? item.harvestDate : undefined,
+    pricePerUnit: item.pricePerUnit, unit: item.unit, availableStockKg: item.availableStockKg,
+    reservedStockKg: item.reservedStockKg, unlockedStockKg: readyStock(item), status: item.status,
+    imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
+    imageUrls: Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === 'string').slice(0, 3) : [],
+  }));
+}
+
+export function readyStock(item: SyncedGrowerListing): number {
+  if (Number.isSafeInteger(item.unlockedStockKg)) return Math.max(0, Math.min(item.availableStockKg, item.unlockedStockKg!));
+  const reserved = Number.isSafeInteger(item.reservedStockKg) ? Math.max(0, item.reservedStockKg!) : 0;
+  return Math.max(0, item.availableStockKg - reserved);
+}
+
+export function publicBidStatusProjection(bids: SyncedGrowerBidStatus[]): SyncedGrowerBidStatus[] {
+  return bids.filter(bid => bid && typeof bid.id === 'string' &&
+    ['pending','countered','accepted','rejected','withdrawn','expired'].includes(bid.status)
+  ).map(bid => ({
+    id: bid.id, status: bid.status,
+    counterPricePerKg: Number.isSafeInteger(bid.counterPricePerKg) && bid.counterPricePerKg! > 0 ? bid.counterPricePerKg : undefined,
+    expiresAtMs: Number.isFinite(bid.expiresAtMs) ? bid.expiresAtMs : undefined,
+  }));
+}
+
 export async function saveGrowerListings(listings: SyncedGrowerListing[]): Promise<void> {
-  try {
-    const activeOwn = listings.filter(
-      (item) =>
-        item.isOwnListing !== false &&
-        item.isOwnFarm !== false &&
-        item.listedForBids !== false &&
-        item.status !== 'sold_out' &&
-        item.availableStockKg > 0
-    );
-    await AsyncStorage.setItem(LISTINGS_KEY, JSON.stringify(activeOwn));
-  } catch {
-    // Ignore storage quota or serialization errors.
-  }
+  try { await AsyncStorage.setItem(LISTINGS_KEY, JSON.stringify(publicListingProjection(listings))); }
+  catch { /* unavailable local cache */ }
 }
 
 export async function saveGrowerBidStatuses(bids: SyncedGrowerBidStatus[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(GROWER_BID_STATUS_KEY, JSON.stringify(bids));
+    await AsyncStorage.setItem(GROWER_BID_STATUS_KEY, JSON.stringify(publicBidStatusProjection(bids)));
   } catch {
     // Ignore storage errors.
   }
@@ -113,7 +142,7 @@ export async function loadGrowerBidStatuses(): Promise<SyncedGrowerBidStatus[]> 
     const raw = await AsyncStorage.getItem(GROWER_BID_STATUS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? publicBidStatusProjection(parsed) : [];
   } catch {
     return [];
   }
@@ -143,20 +172,19 @@ export async function loadGrowerListings(): Promise<SyncedGrowerListing[]> {
     const raw = await AsyncStorage.getItem(LISTINGS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? publicListingProjection(parsed) : [];
   } catch {
     return [];
   }
 }
 
-export async function queueBuyerBid(bid: SyncedBuyerBid): Promise<void> {
+export async function queueBuyerBid(bid: SyncedBuyerBid): Promise<boolean> {
   try {
     const existing = await loadPendingBuyerBids();
     const next = [bid, ...existing.filter((item) => item.id !== bid.id)];
     await AsyncStorage.setItem(BIDS_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage errors.
-  }
+    return true;
+  } catch { return false; }
 }
 
 export async function loadPendingBuyerBids(): Promise<SyncedBuyerBid[]> {
@@ -182,14 +210,13 @@ export async function clearPendingBuyerBids(ids: string[]): Promise<void> {
   }
 }
 
-export async function queueBuyerBidAction(entry: SyncedBuyerBidAction): Promise<void> {
+export async function queueBuyerBidAction(entry: SyncedBuyerBidAction): Promise<boolean> {
   try {
     const existing = await loadPendingBuyerBidActions();
     const next = [entry, ...existing.filter((item) => item.id !== entry.id)];
     await AsyncStorage.setItem(BID_ACTIONS_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage errors.
-  }
+    return true;
+  } catch { return false; }
 }
 
 export async function loadPendingBuyerBidActions(): Promise<SyncedBuyerBidAction[]> {
@@ -263,8 +290,8 @@ export async function fetchAuthoritativeSync(
     return {
       version: typeof data.version === 'number' ? data.version : 0,
       serverTimeMs: typeof data.serverTimeMs === 'number' ? data.serverTimeMs : Date.now(),
-      listings: data.listings,
-      bids: data.bids,
+      listings: publicListingProjection(data.listings),
+      bids: publicBidStatusProjection(data.bids),
     };
   } catch {
     return null;
@@ -285,11 +312,12 @@ export async function submitBidToServer(
       body: JSON.stringify(bid),
       signal,
     });
-    const body = (await res.json().catch(() => ({}))) as { bid?: { id?: string }; error?: string };
+    const body = (await res.json().catch(() => ({}))) as { bid?: { id?: string; status?: string }; error?: string };
     if (!res.ok) {
       return { ok: false, status: res.status, error: body.error ?? 'Bid rejected by server.' };
     }
-    return { ok: true, bidId: body.bid?.id ?? bid.id };
+    if (body.bid?.id !== bid.id || body.bid.status !== 'pending') return { ok: false, status: 0, error: 'Bid confirmation unavailable.' };
+    return { ok: true, bidId: body.bid.id };
   } catch {
     return { ok: false, status: 0, error: 'Network unavailable while submitting bid.' };
   }
@@ -298,7 +326,7 @@ export async function submitBidToServer(
 export async function submitBidActionToServer(
   entry: SyncedBuyerBidAction,
   signal?: AbortSignal
-): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; acceptedRate?: number } | { ok: false; status: number; error: string }> {
   if (!isAuthoritativeSyncConfigured) {
     return { ok: false, status: 0, error: 'Authoritative sync API not configured.' };
   }
@@ -306,14 +334,16 @@ export async function submitBidActionToServer(
     const res = await fetch(`${API_BASE_URL}/api/bids/${encodeURIComponent(entry.id)}/action`, {
       method: 'POST',
       headers: apiHeaders(),
-      body: JSON.stringify({ action: entry.action, reason: entry.reason }),
+      body: JSON.stringify({ action: entry.action, reason: entry.reason, expectedRate: entry.expectedRate, requestedQtyKg: entry.requestedQtyKg, unit: entry.unit }),
       signal,
     });
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    const body = (await res.json().catch(() => ({}))) as { bid?: { id?: string; status?: string; counterPricePerKg?: number }; error?: string };
     if (!res.ok) {
       return { ok: false, status: res.status, error: body.error ?? 'Action rejected by server.' };
     }
-    return { ok: true };
+    const expectedStatus = entry.action === 'accept' ? 'accepted' : entry.action === 'withdraw' ? 'withdrawn' : 'rejected';
+    if (body.bid?.id !== entry.id || body.bid.status !== expectedStatus) return { ok: false, status: 0, error: 'Action confirmation unavailable.' };
+    return { ok: true, acceptedRate: body.bid.counterPricePerKg };
   } catch {
     return { ok: false, status: 0, error: 'Network unavailable while updating bid.' };
   }

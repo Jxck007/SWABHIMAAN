@@ -31,7 +31,7 @@ try{
  await page.goto(mobileOrigin,{waitUntil:'domcontentloaded',timeout:120000});
  await btn('Get Started').click();await page.getByRole('radio',{name:'English',exact:true}).click();await btn('Continue').click();
  await page.getByRole('radio',{name:'Grower',exact:true}).click();await btn('Continue').click();
- await by('phone-number').fill('9000000005');await btn('Send OTP').click();await by('otp-code').fill('024681');await btn('Verify').click();
+ await by('phone-number').fill('9000000005');await page.getByRole('button',{name:/^(Send OTP|Continue)$/}).filter({visible:true}).click();await by('otp-code').fill('024681');await page.getByRole('button',{name:/^(Verify|Verify OTP)$/}).filter({visible:true}).click();
  await by('grower-profile').waitFor();
  }
  const frame=growerOnly?page:page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
@@ -50,7 +50,8 @@ try{
  await photoError.getByText(/smaller than 10 MB/).waitFor();await waitSelected(0);
  // Synthetic raster made on the test device, no person/data; test exact aspect ratio and downsampling.
  const portrait=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1200;c.height=2400;const g=c.getContext('2d');g.fillStyle='#067647';g.fillRect(0,0,1200,2400);g.fillStyle='#F0BB3C';g.fillRect(0,1100,1200,200);return c.toDataURL('image/png').split(',')[1];});
- await input.setInputFiles({name:'synthetic-portrait.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')});
+ assert.equal(await picker.locator('#produce-sample-grid').count(),0);
+ const [chooser]=await Promise.all([page.waitForEvent('filechooser'),picker.getByTestId('produce-photo-add').click()]);await chooser.setFiles({name:'synthetic-portrait.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')});
  await waitSelected(1);
  const photo1=picker.getByRole('img',{name:'Photo 1',exact:true});
  await photo1.evaluate(img=>img.decode());
@@ -84,7 +85,7 @@ try{
  await frame.locator('#price-per-unit').fill('70');
  await frame.locator('#unit-select').selectOption('box');
  await frame.locator('#available-stock').fill('3');
- await frameBtn('Publish').click();
+ await frameBtn('Save to inventory').click();
  let row=frame.getByRole('article').filter({hasText:'Review Apple Lot'});await row.waitFor();
  assert.match(await row.innerText(),/3\s*box/i);assert.match(await row.innerText(),/70/);
  assert.equal(await row.getByRole('img',{name:'Review Apple Lot'}).getAttribute('src'),alternate);
@@ -93,7 +94,7 @@ try{
  if(!growerOnly){
  // Display the same local data through the existing authenticated host bridge
  // by switching from Grower to Buyer in the same app/session.
- await by('grower-profile').click();await by('profile-mode').click();
+ await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();await by('profile-mode').click();
  await page.getByRole('radio',{name:'Buyer',exact:true}).click();await btn('Apply').click();
  await by('market-profile').waitFor({timeout:45000});await btn('Market').click();
  const search=page.getByRole('textbox',{name:'Search produce or grower ID'});await search.fill('Review Apple Lot');
@@ -121,7 +122,7 @@ try{
  assert.deepEqual(untrustedImageRequests,[]);
  await bridge.evaluate(()=>{const state=JSON.parse(window.localStorage.getItem('agriconnect_state_v1')||'{}');window.parent.postMessage({type:'agriconnect:sync',listings:(state.listings||[]).filter(l=>l.listedForBids!==false),bids:state.bids||[]},'https://mobile-photo-test.invalid');});
  await search.fill('Review Apple Lot');await lot.waitFor();
- await lot.click();await by('buyer-lot-detail-photo').waitFor();
+ await lot.click();await by('lot-preview-sheet').waitFor();await by('lot-preview-details').click();await by('buyer-lot-detail-photo').waitFor();
  await btn('Next photo').click();
  const detail=by('buyer-lot-detail-photo');await detail.waitFor();
  await page.waitForFunction(expected=>{const e=document.querySelector('[data-testid=buyer-lot-detail-photo]');return e&&(e.querySelector('img')?.getAttribute('src')||e.getAttribute('src')||getComputedStyle(e).backgroundImage).includes(expected);},originalCover);

@@ -1,11 +1,13 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Map } from 'maplibre-gl';
+import { OfflineMapSurface } from './BusinessMapOfflineSurface.web';
+import { offlineMap } from './BusinessMap-offline';
 import { mapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
 
 export type MapHandle = { send: (command: MapCommand) => void };
 
-export function MapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   const latest = useRef(props);
@@ -73,4 +75,8 @@ export function MapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHa
   return <div ref={node} data-testid="business-map-pan" style={{ width: '100%', height: '100%' }}>
     <style>{'[data-testid="business-map-pan"] .maplibregl-canvas:focus:not(:focus-visible){outline:none}[data-testid="business-map-pan"] .maplibregl-canvas:focus-visible{outline:2px solid #235b42;outline-offset:-3px}'}</style>
   </div>;
+}
+
+export function MapSurface(props: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+  return offlineMap ? <OfflineMapSurface {...props} /> : <LiveMapSurface {...props} />;
 }

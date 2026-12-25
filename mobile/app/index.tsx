@@ -6,7 +6,7 @@ import { WelcomeScreen } from '../src/screens/WelcomeScreen';
 export default function WelcomeRoute() {
   const router = useRouter();
   const { marketReady } = useAuthDraft();
-  const { role } = useOnboardingPreferences();
-  if (marketReady) return <Redirect href={role === 'grower' ? '/grower' : '/market'} />;
+  const { activeMode } = useOnboardingPreferences();
+  if (marketReady) return <Redirect href={activeMode === 'grower' ? '/grower' : '/market'} />;
   return <WelcomeScreen onStart={() => router.navigate('/onboarding/language')} onSignIn={() => router.navigate('/auth/mobile')} />;
 }

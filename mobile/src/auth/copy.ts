@@ -14,18 +14,18 @@ const en = {
   expired: 'Code expired. Request a new one.',
   network: 'Couldn’t connect. Try again.',
   rateLimited: 'Too many attempts. Please try again shortly.',
-  unavailable: 'Verification isn’t connected in this build.',
-  preview: 'Sample access only · No SMS, live trades, payments or contacts.',
+  unavailable: 'Mobile verification is unavailable.',
+  preview: 'Use the provided access number. SMS, live trades, payments and contacts are unavailable.',
   backPhone: 'Back to mobile number', backTrade: 'Back to Trading preference',
-  next: 'Verification preview complete', nextBody: 'The test service selected the next step. No session or account was created.',
+  next: 'Access code confirmed', nextBody: 'No online account or session has been created.',
   home: 'Back to Welcome',
 };
 export const authCopy: Record<Locale, typeof en> = {
   en,
   ta: {
     phoneTitle: 'உங்கள் மொபைல் எண்', otpTitle: 'எண்ணைச் சரிபார்க்கவும்',
-    phoneHelp: '6 இலக்கக் குறியீட்டை அனுப்புவோம்.', phoneNote: '10 இலக்க இந்திய மொபைல் எண்.',
-    otpHelp: 'SMS குறியீட்டை உள்ளிடுங்கள்.', previewPhoneHelp: 'தொடர மொபைல் எண்ணை உள்ளிடுங்கள்.', previewOtpHelp: '6 இலக்க அணுகல் குறியீட்டை உள்ளிடுங்கள்.',
+    phoneHelp: '6 இலக்கக் குறியீடு அனுப்புவோம்.', phoneNote: '10 இலக்க இந்திய மொபைல் எண்.',
+    otpHelp: 'SMS குறியீட்டை உள்ளிடுங்கள்.', previewPhoneHelp: 'மொபைல் எண்ணை உள்ளிடவும்.', previewOtpHelp: '6 இலக்கக் குறியீட்டை உள்ளிடவும்.',
     phone: 'மொபைல் எண்', code: 'சரிபார்ப்புக் குறியீடு', country: 'இந்தியா, +91',
     send: 'குறியீட்டை அனுப்பு', sending: 'அனுப்புகிறது…', verify: 'சரிபார்', verifying: 'சரிபார்க்கிறது…', verified: 'சரிபார்க்கப்பட்டது',
     change: 'எண்ணை மாற்று', resend: 'மீண்டும் அனுப்பு', resending: 'மீண்டும் அனுப்புகிறது…',
@@ -36,10 +36,10 @@ export const authCopy: Record<Locale, typeof en> = {
     expired: 'குறியீடு காலாவதியானது. புதியதை கோருங்கள்.',
     network: 'இணைக்க முடியவில்லை. மீண்டும் முயலுங்கள்.',
     rateLimited: 'பலமுறை முயன்றுவிட்டீர்கள். சிறிது நேரம் கழித்து முயலுங்கள்.',
-    unavailable: 'இந்தப் பதிப்பில் சரிபார்ப்புச் சேவை இணைக்கப்படவில்லை.',
-    preview: 'மாதிரி அணுகல் · SMS, நேரடி வர்த்தகம், பணம் அல்லது தொடர்பு இல்லை.',
+    unavailable: 'மொபைல் எண் சரிபார்ப்பு கிடைக்கவில்லை.',
+    preview: 'வழங்கப்பட்ட அணுகல் எண்ணைப் பயன்படுத்தவும். SMS, நேரடி வர்த்தகம், பணம் செலுத்துதல், தொடர்புகள் கிடைக்காது.',
     backPhone: 'மொபைல் எண்ணுக்குத் திரும்பு', backTrade: 'வர்த்தக விருப்பத்துக்குத் திரும்பு',
-    next: 'சரிபார்ப்புச் சோதனை முடிந்தது', nextBody: 'சோதனைச் சேவை அடுத்த படியைத் தேர்ந்தெடுத்தது. கணக்கோ அமர்வோ உருவாக்கப்படவில்லை.',
+    next: 'அணுகல் குறியீடு உறுதியானது', nextBody: 'இணையக் கணக்கோ அமர்வோ உருவாக்கப்படவில்லை.',
     home: 'வரவேற்புத் திரைக்குத் திரும்பு',
   },
   hi: {
@@ -56,10 +56,10 @@ export const authCopy: Record<Locale, typeof en> = {
     expired: 'कोड की अवधि खत्म। नया कोड माँगें।',
     network: 'कनेक्शन नहीं हो सका। फिर कोशिश करें।',
     rateLimited: 'बहुत ज़्यादा कोशिशें हुई हैं। थोड़ी देर बाद फिर कोशिश करें।',
-    unavailable: 'इस बिल्ड में सत्यापन सेवा जुड़ी नहीं है।',
-    preview: 'नमूना प्रवेश · कोई SMS, वास्तविक व्यापार, भुगतान या संपर्क नहीं।',
+    unavailable: 'मोबाइल नंबर का सत्यापन उपलब्ध नहीं है।',
+    preview: 'दिया गया प्रवेश नंबर इस्तेमाल करें। SMS, वास्तविक व्यापार, भुगतान और संपर्क उपलब्ध नहीं हैं।',
     backPhone: 'मोबाइल नंबर पर लौटें', backTrade: 'व्यापार की पसंद पर लौटें',
-    next: 'सत्यापन का परीक्षण पूरा हुआ', nextBody: 'परीक्षण सेवा ने अगला चरण चुना। कोई सत्र या खाता नहीं बनाया गया।',
+    next: 'प्रवेश कोड की पुष्टि हुई', nextBody: 'कोई ऑनलाइन खाता या सत्र नहीं बनाया गया।',
     home: 'स्वागत स्क्रीन पर लौटें',
   },
 };
@@ -68,4 +68,40 @@ export const nextStepCopy = {
   en: { marketplace: 'Marketplace', businessProfile: 'Business profile', location: 'Location and address', identityVerification: 'Identity verification', recovery: 'Account recovery' },
   ta: { marketplace: 'சந்தை', businessProfile: 'வணிக விவரங்கள்', location: 'இடமும் முகவரியும்', identityVerification: 'அடையாளச் சரிபார்ப்பு', recovery: 'கணக்கை மீட்டெடுத்தல்' },
   hi: { marketplace: 'बाज़ार', businessProfile: 'व्यवसाय का विवरण', location: 'स्थान और पता', identityVerification: 'पहचान की पुष्टि', recovery: 'खाता वापस पाएँ' },
+};
+
+// The isolated web flow uses the familiar phone/OTP interface without sending SMS.
+const publicEn = {
+  phoneTitle:'Your mobile number', phoneHelp:'Enter your phone number.', phoneNote:'10-digit Indian mobile number.',
+  phone:'Mobile number', send:'Continue', sending:'Checking…',
+  invalidPhone:'Enter a valid 10-digit mobile number.',
+  unavailable:'Mobile number not recognized.',
+  otpTitle:'Verify OTP', otpHelp:'Enter the 6-digit OTP.', code:'OTP',
+  verify:'Verify OTP', verifying:'Verifying…', verified:'Verified',
+  change:'Change number', backPhone:'Back to mobile number',
+  resend:'Request new OTP', resending:'Requesting…', resendIn:'Request new OTP in {seconds}s',
+  otpUnavailable:'Unable to verify the OTP. Try again.',
+};
+export const publicAccessCopy: Record<Locale,typeof publicEn> = {
+ en:publicEn,
+ ta:{
+  phoneTitle:'உங்கள் மொபைல் எண்', phoneHelp:'உங்கள் மொபைல் எண்ணை உள்ளிடுங்கள்.', phoneNote:'10 இலக்க இந்திய மொபைல் எண்.',
+  phone:'மொபைல் எண்', send:'தொடரவும்', sending:'சரிபார்க்கிறது…',
+  invalidPhone:'சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடுங்கள்.', unavailable:'மொபைல் எண் அங்கீகரிக்கப்படவில்லை.',
+  otpTitle:'OTP-ஐ சரிபார்க்கவும்', otpHelp:'6 இலக்க OTP-ஐ உள்ளிடுங்கள்.', code:'OTP',
+  verify:'OTP-ஐ சரிபார்', verifying:'சரிபார்க்கிறது…', verified:'சரிபார்க்கப்பட்டது',
+  change:'எண்ணை மாற்று', backPhone:'மொபைல் எண்ணுக்குத் திரும்பு',
+  resend:'புதிய OTP கோரவும்', resending:'கோருகிறது…', resendIn:'{seconds} விநாடிகளில் புதிய OTP கோரலாம்',
+  otpUnavailable:'OTP-ஐ சரிபார்க்க முடியவில்லை. மீண்டும் முயலுங்கள்.',
+ },
+ hi:{
+  phoneTitle:'आपका मोबाइल नंबर', phoneHelp:'अपना मोबाइल नंबर डालें।', phoneNote:'10 अंकों का भारतीय मोबाइल नंबर।',
+  phone:'मोबाइल नंबर', send:'जारी रखें', sending:'जाँच रहे हैं…',
+  invalidPhone:'मान्य 10 अंकों का मोबाइल नंबर डालें।', unavailable:'मोबाइल नंबर पहचाना नहीं गया।',
+  otpTitle:'OTP की पुष्टि करें', otpHelp:'6 अंकों वाला OTP डालें।', code:'OTP',
+  verify:'OTP की पुष्टि करें', verifying:'पुष्टि कर रहे हैं…', verified:'सत्यापित',
+  change:'नंबर बदलें', backPhone:'मोबाइल नंबर पर लौटें',
+  resend:'नया OTP माँगें', resending:'अनुरोध कर रहे हैं…', resendIn:'{seconds} सेकंड में नया OTP माँगें',
+  otpUnavailable:'OTP की पुष्टि नहीं हुई। फिर कोशिश करें।',
+ },
 };

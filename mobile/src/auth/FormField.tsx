@@ -5,28 +5,28 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
 
 const indiaFlag = require('../../assets/phone/india.png');
-const errorColor = '#9D2F26';
+const errorColor = colors.danger;
 
 type Props = TextInputProps & { label: string; locale: Locale; focused: boolean; error?: string; help: string; prefix: string; fieldId: string };
 export const FormField = forwardRef<TextInput, Props>(function FormField(
   { label, locale, focused, error, help, prefix, fieldId, ...props }, ref,
 ) {
-  const fonts = languageFonts(locale);
+  const fonts = languageFonts(locale, Platform.OS === 'web');
   const transition = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
     transition.value = withTiming(focused ? 1 : 0, { duration: 175, reduceMotion: ReduceMotion.System });
   }, [focused, transition]);
   const focusStyle = useAnimatedStyle(() => ({
-    borderColor: error ? errorColor : interpolateColor(transition.value, [0, 1], [colors.controlBorder, '#005b3f']),
+    borderColor: error ? errorColor : interpolateColor(transition.value, [0, 1], [colors.controlBorder, colors.primary]),
   }), [error]);
   return (
     <View style={styles.group}>
       <Text nativeID={fieldId + '-label'} style={[styles.label, { fontFamily: fonts.strong }]}>{label}</Text>
       <Animated.View style={[styles.box, focusStyle, focused && styles.focused]}>
-        <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.prefixSlot}>
+        {!!prefix && <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.prefixSlot}>
           <Image testID="phone-india-flag" source={indiaFlag} style={styles.flag} accessible={false} />
           <Text maxFontSizeMultiplier={1.2} style={styles.prefix}>{prefix}</Text>
-        </View>
+        </View>}
         <TextInput ref={ref} {...props} testID={fieldId} accessibilityLabel={label} accessibilityLanguage={locale}
           {...(Platform.OS === 'web' ? { 'aria-invalid': !!error, 'aria-describedby': fieldId + '-note' } : {})}
           placeholder="00000 00000" placeholderTextColor={colors.secondary}
@@ -40,17 +40,17 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
 });
 const styles = StyleSheet.create({
   group: { gap: space.sm },
-  label: { ...type.button, color: '#111e18' },
+  label: { ...type.button, color: colors.text },
   box: { minHeight: 54, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control,
     backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'stretch' },
   focused: { outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
   prefixSlot: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, flexShrink: 0,
-    backgroundColor: '#e7f7ed', borderRightWidth: 1, borderRightColor: '#dcece2',
+    backgroundColor: colors.primarySoft, borderRightWidth: 1, borderRightColor: colors.border,
     borderTopLeftRadius: radius.control - 1, borderBottomLeftRadius: radius.control - 1 },
   flag: { width: 20, height: 13.33, borderRadius: 2 },
-  prefix: { ...type.button, fontSize: 14, color: '#005b3f' },
-  input: { ...type.body, color: '#111e18', flex: 1, minHeight: 52, minWidth: 0, paddingHorizontal: space.md, paddingVertical: space.sm,
+  prefix: { ...type.button, fontSize: 14, color: colors.primary },
+  input: { ...type.body, color: colors.text, flex: 1, minHeight: 52, minWidth: 0, paddingHorizontal: space.md, paddingVertical: space.sm,
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', fontVariant: ['tabular-nums'] },
-  note: { ...type.caption, color: '#3e4943' },
+  note: { ...type.caption, color: colors.secondary },
   error: { color: errorColor },
 });

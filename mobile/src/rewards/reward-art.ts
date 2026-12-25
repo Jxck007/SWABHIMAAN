@@ -1,3 +1,4 @@
+export const giftOpeningSprite = require('../../assets/rewards/gift-unboxing-sprite.webp') as number;
 export const giftArt = require('../../assets/rewards/gift-rest.webp') as number;
 export const voucherArt = {
   en: require('../../assets/rewards/voucher-en.webp') as number,

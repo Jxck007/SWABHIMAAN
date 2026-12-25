@@ -22,7 +22,7 @@ type InstallState = 'checking' | 'first' | 'returning' | 'unknown';
 export function LaunchGate({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const preference = useMotionPreference();
-  const { locale } = useOnboardingPreferences();
+  const { locale, preferencesReady } = useOnboardingPreferences();
   const [install, setInstall] = useState<InstallState>('checking');
   const [startupExpired, setStartupExpired] = useState(false);
   const [done, setDone] = useState(false);
@@ -56,7 +56,7 @@ export function LaunchGate({ children }: PropsWithChildren) {
     (install === 'first' || install === 'returning') ? install : null;
   const pending = pathname === '/' && !done && !startupExpired &&
     (install === 'checking' || preference === null) && preference !== true && install !== 'unknown';
-  const blocked = pending || selected !== null;
+  const blocked = pending || selected !== null || (!preferencesReady && !startupExpired);
   useEffect(() => {
     if (startupExpired && (install === 'checking' || preference === null)) finish();
     if (preference === true || install === 'unknown') finish();
@@ -81,9 +81,9 @@ export function LaunchGate({ children }: PropsWithChildren) {
         style={StyleSheet.absoluteFill} aria-hidden importantForAccessibility="no-hide-descendants">
         {selected && <LaunchPlayer variant={selected} ready={ready} finished={revealWelcome} failed={finish} />}
       </View>
-      <Pressable accessibilityRole="button" onPress={finish} testID="launch-skip" style={[styles.skip, { bottom: bottom + space.sm }]}>
+      {(preferencesReady||startupExpired)&&<Pressable accessibilityRole="button" onPress={finish} testID="launch-skip" style={[styles.skip, { bottom: bottom + space.sm }]}>
         <Text style={[styles.skipText, { fontFamily: languageFonts(locale).strong }]}>{skipCopy[locale]}</Text>
-      </Pressable>
+      </Pressable>}
       {handingOff && <View testID="launch-handoff" pointerEvents="none" aria-hidden collapsable={false}
         importantForAccessibility="no-hide-descendants" style={styles.handoff} />}
     </SafeAreaView>}

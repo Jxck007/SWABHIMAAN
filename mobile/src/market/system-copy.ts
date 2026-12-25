@@ -1,5 +1,11 @@
 import type { Locale } from '../onboarding/copy';
 const translations:Record<string,[string,string]> = {
+ 'Confirmation Pending':['உறுதி நிலுவையில்','पुष्टि बाकी'],
+ 'Action Not Accepted':['நடவடிக்கை ஏற்கப்படவில்லை','कार्रवाई स्वीकार नहीं हुई'],
+ 'Offer Recorded Locally':['இந்த சாதனத்தில் விலை பதிவு','डिवाइस पर प्रस्ताव दर्ज'],
+ 'Local submission could not be saved.':['இந்த சாதனத்தில் பதிவைச் சேமிக்க முடியவில்லை.','डिवाइस पर प्रस्ताव सहेजा नहीं जा सका।'],
+ 'Bid confirmation unavailable.':['விலை உறுதிப்படுத்தப்படவில்லை.','बोली की पुष्टि नहीं हुई।'],
+ 'Action confirmation unavailable.':['நடவடிக்கை உறுதிப்படுத்தப்படவில்லை.','कार्रवाई की पुष्टि नहीं हुई।'],
  'Counteroffer Received':['எதிர் விலை வந்துள்ளது','नई दर मिली'],
  'Deal Accepted':['ஒப்பந்தம் ஏற்கப்பட்டது','सौदा स्वीकार हुआ'],
  'Bid Rejected':['ஏலம் நிராகரிக்கப்பட்டது','बोली अस्वीकार हुई'],

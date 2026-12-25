@@ -6,6 +6,9 @@ import { useMarketJourney } from '../market/state';
 export function useRegistrationRewardGate(enabled: boolean) {
   const { dispatch } = useMarketJourney();
   useFocusEffect(useCallback(() => {
-    if (enabled) dispatch({ type: 'marketEntered' });
+    if (enabled) {
+      dispatch({ type: 'marketEntered' });
+      // Never present a registration gift before both post-login checks.
+    }
   }, [enabled, dispatch]));
 }

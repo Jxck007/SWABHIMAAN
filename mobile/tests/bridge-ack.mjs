@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {applyBridgeAcknowledgement as ack,validAckIds} from '../src/market/bridge-ack.ts';
+const base={id:'id',status:'awaiting',pendingOperation:'submission',contactConfirmed:false};
+assert.deepEqual(validAckIds(['id',null,'id',123,'']),['id']);
+assert.equal(ack([base],'submission',['id'],[])[0].status,'awaiting');
+assert.equal(ack([base],'submission',['id'],[])[0].confirmationSource,'bridge');
+assert.equal(ack([base],'submission',[],['id'])[0].status,'declined');
+const pending={...base,status:'counteroffer',pendingOperation:'accept'};
+assert.equal(ack([pending],'action',['id'],[])[0],pending);
+const rejected=ack([pending],'action',[],['id'])[0];
+assert.equal(rejected.status,'counteroffer');assert.equal(rejected.pendingOperation,undefined);assert.equal(rejected.contactConfirmed,false);
+const terminal={...pending,status:'accepted'};assert.equal(ack([terminal],'action',[],['id'])[0],terminal);
+console.log('PASS bridge ACK cache: no terminal reopening, no contact or acceptance from ACK, rejected operations restored');

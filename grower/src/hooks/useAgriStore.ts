@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INITIAL_STATE } from '../data/seedData';
+import { projectMarketSnapshot } from '../domain/marketSnapshot';
+import { reviewProducePhotosSessionOnly } from '../domain/producePhotos';
+import { splitProducePhotoState, restoreProducePhotoState } from '../domain/producePhotoSession';
 import {
   canTransitionBidStatus,
-  getMinimumBidQuantity,
+  getReadyStock,
+  matchesExpectedBidTerms,
+  type ExpectedBidTerms,
+  validateBidQuantity,
   validateExactStockQuantity,
   validateWholeRate,
   TWELVE_HOURS_MS,
@@ -18,6 +24,11 @@ import type {
 } from '../types';
 
 const STORAGE_KEY = 'agriconnect_state_v1';
+const PHOTO_SESSION_KEY = STORAGE_KEY + '_photo_session';
+function withSessionPhotos(state:AppState):AppState {
+ if(!reviewProducePhotosSessionOnly)return state;
+ try{return restoreProducePhotoState(state, JSON.parse(window.sessionStorage.getItem(PHOTO_SESSION_KEY)??'null'));}catch{return state;}
+}
 const API_BASE_URL = (
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL ?? ''
 ).replace(/\/$/, '');
@@ -49,7 +60,7 @@ const PARENT_ORIGIN = (() => {
 function isTrustedHostEvent(event: MessageEvent): boolean {
   if (typeof window === 'undefined') return false;
   if (window.parent !== window) {
-    return event.source === window.parent || event.source === window;
+    return event.source === window.parent && PARENT_ORIGIN !== '*' && event.origin === PARENT_ORIGIN;
   }
   const hasNativeBridge = Boolean(
     (window as unknown as { ReactNativeWebView?: { postMessage?: unknown } }).ReactNativeWebView
@@ -63,7 +74,7 @@ function isTrustedHostEvent(event: MessageEvent): boolean {
 
 function postToHost(payload: Record<string, unknown>) {
   if (typeof window === 'undefined') return;
-  if (window.parent !== window) {
+  if (window.parent !== window && PARENT_ORIGIN !== '*') {
     window.parent.postMessage(payload, PARENT_ORIGIN);
   }
   const rnBridge = (
@@ -113,7 +124,7 @@ function loadInitialState(): AppState {
     if (!parsed || !Array.isArray(parsed.listings) || !Array.isArray(parsed.bids)) {
       return { ...INITIAL_STATE, bids: ensureBidExpiry(INITIAL_STATE.bids) };
     }
-    return {
+    return withSessionPhotos({
       role: parsed.role === 'buyer' ? 'buyer' : 'seller',
       listings: parsed.listings,
       bids: ensureBidExpiry(parsed.bids),
@@ -127,7 +138,7 @@ function loadInitialState(): AppState {
         typeof parsed.historicalDealValue === 'number'
           ? parsed.historicalDealValue
           : INITIAL_STATE.historicalDealValue,
-    };
+    });
   } catch {
     return INITIAL_STATE;
   }
@@ -154,6 +165,7 @@ export interface PlaceBuyerBidInput {
 export function useAgriStore() {
   const [state, setState] = useState<AppState>(loadInitialState);
   const [notifications, setNotifications] = useState<AppNotification[]>(makeInitialNotifications);
+  const pendingHostActions = useRef(new Map<string, {action:'accept'|'decline'|'withdraw';terms?:ExpectedBidTerms}>());
 
   const pushNotification = useCallback(
     (kind: AppNotification['kind'], title: string, detail: string) => {
@@ -235,14 +247,17 @@ export function useAgriStore() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if(reviewProducePhotosSessionOnly){
+        const {metadata,photos}=splitProducePhotoState(state);
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(metadata));
+        try{window.sessionStorage.setItem(PHOTO_SESSION_KEY,JSON.stringify(photos));}catch{window.sessionStorage.removeItem(PHOTO_SESSION_KEY);}
+      } else window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Ignore quota errors in restricted browsing contexts
     }
     postToHost({
       type: 'agriconnect:sync',
-      listings: state.listings.filter((l) => l.listedForBids !== false),
-      bids: state.bids,
+      ...projectMarketSnapshot(state.listings, state.bids),
     });
   }, [state]);
 
@@ -294,6 +309,7 @@ export function useAgriStore() {
         buyerName: string;
         buyerLocation: string;
         expiresAtMs?: number;
+        unit?: string;
       }>;
       if (!Array.isArray(incoming) || incoming.length === 0) return;
       const acceptedIds: string[] = [];
@@ -311,25 +327,30 @@ export function useAgriStore() {
             continue;
           }
           const listing = prev.listings.find((l) => l.id === item.listingId);
-          if (!listing || listing.availableStockKg <= 0) {
+          if (!listing || listing.availableStockKg <= 0 || (item.unit !== undefined && item.unit !== listing.unit) ||
+              (item.expiresAtMs !== undefined && (!Number.isFinite(item.expiresAtMs) || item.expiresAtMs <= Date.now()))) {
             rejectedIds.push(item.id);
             continue;
           }
-          const qty = Number(item.requestedQtyKg);
-          const rate = Number(item.offeredPricePerKg);
-          const minQty = getMinimumBidQuantity(listing.availableStockKg, listing.unit);
+          if (typeof item.requestedQtyKg !== 'number' || typeof item.offeredPricePerKg !== 'number') {
+            rejectedIds.push(item.id);
+            continue;
+          }
+          const qty = item.requestedQtyKg;
+          const rate = item.offeredPricePerKg;
           const alreadyAdded = reservedAddedByListing.get(listing.id) ?? 0;
+          const ready = getReadyStock(listing.availableStockKg, listing.reservedStockKg + alreadyAdded);
+          const validatedRate = validateWholeRate(String(rate));
           if (
-            !Number.isFinite(qty) ||
-            qty < minQty ||
-            qty + alreadyAdded > listing.availableStockKg ||
-            !Number.isFinite(rate) ||
-            rate <= 0
+            validateBidQuantity(qty, ready, listing.unit) === null ||
+            !validatedRate.ok ||
+            !Number.isSafeInteger(qty * rate)
           ) {
             rejectedIds.push(item.id);
             continue;
           }
           acceptedIds.push(item.id);
+          existingIds.add(item.id);
           reservedAddedByListing.set(listing.id, alreadyAdded + qty);
           newBids.push({
             id: item.id,
@@ -353,7 +374,7 @@ export function useAgriStore() {
                 : Date.now() + TWELVE_HOURS_MS,
             requestedQtyKg: qty,
             unit: listing.unit,
-            offeredPricePerKg: Math.round(rate),
+            offeredPricePerKg: validatedRate.value,
             listedPricePerKg: listing.pricePerUnit,
             status: 'pending',
             originRole: 'incoming',
@@ -421,7 +442,7 @@ export function useAgriStore() {
         try {
           const parsed = JSON.parse(event.newValue) as AppState;
           if (parsed && Array.isArray(parsed.listings) && Array.isArray(parsed.bids)) {
-            setState(parsed);
+            setState(withSessionPhotos(parsed));
           }
         } catch {
           // Ignore malformed cross-tab state.
@@ -452,7 +473,7 @@ export function useAgriStore() {
       status: 'active',
       imageUrl: input.imageUrl,
       imageUrls: input.imageUrls?.length ? input.imageUrls : [input.imageUrl],
-      storageNote: input.storageNote || `Cold Storage Bay #GV-${num}`,
+      storageNote: input.storageNote || "",
       sellerName: state.profile.farmName,
       sellerLocation: state.profile.location,
       sellerPhone: state.profile.phone,
@@ -507,31 +528,32 @@ export function useAgriStore() {
   }, []);
 
   const toggleListInBids = useCallback(
-    (listingId: string): { ok: boolean; listed: boolean; reason?: string } => {
-      let result: { ok: boolean; listed: boolean; reason?: string } = { ok: false, listed: false };
-      setState((prev) => {
-        const target = prev.listings.find((l) => l.id === listingId);
-        if (!target) return prev;
-        const currentlyListed = target.listedForBids !== false;
-        const hasLiveBid = prev.bids.some(
-          (b) => b.listingId === listingId && (b.status === 'pending' || b.status === 'countered')
-        );
-        if (currentlyListed && hasLiveBid) {
-          result = { ok: false, listed: true, reason: 'Cannot unlist while active bids are open' };
-          return prev;
+    (listingId: string, nextListed: boolean, rawReason?: string): { ok: boolean; listed: boolean; reason?: string } => {
+      const reason = rawReason?.trim() ?? '';
+      // Require an explicit end state, never a stale toggle. A delayed repeated
+      // confirmation cannot relist a removed lot. Intent reason stays local.
+      const validate = (snapshot: AppState) => {
+        const target = snapshot.listings.find(l => l.id === listingId && l.isOwnFarm);
+        if (!target) return {ok:false,listed:false,reason:'missing'};
+        const listed = target.listedForBids !== false;
+        if (!nextListed && (!reason || reason.length>300)) return {ok:false,listed,reason:'required'};
+        if (!nextListed && snapshot.bids.some(b => b.listingId === listingId && (b.status==='pending'||b.status==='countered'))) {
+          return {ok:false,listed,reason:'active-bids'};
         }
-        const nextListed = !currentlyListed;
-        result = { ok: true, listed: nextListed };
-        return {
-          ...prev,
-          listings: prev.listings.map((item) =>
-            item.id === listingId ? { ...item, listedForBids: nextListed } : item
-          ),
-        };
+        return {ok:true,listed:nextListed,reason:undefined};
+      };
+      const result=validate(state);
+      if(!result.ok)return result;
+      setState(prev => {
+        if(!validate(prev).ok)return prev;
+        const target=prev.listings.find(l=>l.id===listingId);
+        if(!target||(target.listedForBids!==false)===nextListed)return prev;
+        return {...prev,listings:prev.listings.map(item=>item.id===listingId
+          ? {...item,listedForBids:nextListed,...(!nextListed?{lastUnlistReason:reason}:{})}:item)};
       });
       return result;
     },
-    []
+    [state],
   );
 
   const toggleListingStatus = useCallback((listingId: string) => {
@@ -544,13 +566,14 @@ export function useAgriStore() {
     }));
   }, []);
 
-  const acceptBid = useCallback((bidId: string): OrderRecord | null => {
+  const acceptBid = useCallback((bidId: string, expectedTerms?: ExpectedBidTerms): OrderRecord | null => {
     let createdOrder: OrderRecord | null = null;
     const now = Date.now();
     setState((prev) => {
       const target = prev.bids.find((b) => b.id === bidId);
       if (
         !target ||
+        (expectedTerms !== undefined && !matchesExpectedBidTerms(target, expectedTerms)) ||
         !canTransitionBidStatus(target.status, 'accepted', target.expiresAtMs, now) ||
         prev.orders.some((o) => o.bidId === target.id)
       ) {
@@ -566,6 +589,8 @@ export function useAgriStore() {
           ? target.counterPricePerKg
           : target.offeredPricePerKg;
       const totalValue = finalPrice * target.requestedQtyKg;
+      if (!validateWholeRate(String(finalPrice)).ok || !Number.isSafeInteger(target.requestedQtyKg) ||
+          target.requestedQtyKg <= 0 || !Number.isSafeInteger(totalValue)) return prev;
 
       const orderCode = `AC-${Math.floor(4100 + Math.random() * 5800)}`;
       const todayLabel = new Date().toLocaleDateString('en-US', {
@@ -671,12 +696,13 @@ export function useAgriStore() {
 
   const sendCounteroffer = useCallback(
     (bidId: string, counterRatePerKg: number) => {
-      if (!Number.isFinite(counterRatePerKg) || counterRatePerKg <= 0) return;
+      const rate = validateWholeRate(String(counterRatePerKg));
+      if (!rate.ok) return;
       const now = Date.now();
       let produceLabel = '';
       setState((prev) => {
         const target = prev.bids.find((b) => b.id === bidId);
-        if (!target || !canTransitionBidStatus(target.status, 'countered', target.expiresAtMs, now)) {
+        if (!target || !canTransitionBidStatus(target.status, 'countered', target.expiresAtMs, now) || !Number.isSafeInteger(rate.value * target.requestedQtyKg)) {
           return prev;
         }
         produceLabel = `${target.produceName} · ₹${counterRatePerKg}/${target.unit}`;
@@ -686,7 +712,7 @@ export function useAgriStore() {
             b.id === bidId
               ? {
                   ...b,
-                  counterPricePerKg: Math.round(counterRatePerKg),
+                  counterPricePerKg: rate.value,
                   status: 'countered' as const,
                 }
               : b
@@ -764,16 +790,9 @@ export function useAgriStore() {
     setState((prev) => {
       const listing = prev.listings.find((l) => l.id === input.listingId);
       if (!listing || listing.isOwnFarm || listing.availableStockKg <= 0) return prev;
-      const minQty = getMinimumBidQuantity(listing.availableStockKg, listing.unit);
-      if (
-        !Number.isFinite(input.requestedQtyKg) ||
-        input.requestedQtyKg < minQty ||
-        input.requestedQtyKg > listing.availableStockKg ||
-        !Number.isFinite(input.offeredPricePerKg) ||
-        input.offeredPricePerKg <= 0
-      ) {
-        return prev;
-      }
+      const quantity = validateBidQuantity(input.requestedQtyKg, getReadyStock(listing.availableStockKg, listing.reservedStockKg), listing.unit);
+      const rate = validateWholeRate(String(input.offeredPricePerKg));
+      if (quantity === null || !rate.ok || !Number.isSafeInteger(quantity * rate.value)) return prev;
       const code = `BID-${Math.floor(4200 + Math.random() * 5600)}`;
       const bid: BidRecord = {
         id: `bid-${Date.now()}`,
@@ -784,16 +803,16 @@ export function useAgriStore() {
         buyerName: `${prev.profile.farmName} (Procurement)`,
         buyerLocation: prev.profile.location,
         buyerPhone: prev.profile.phone,
-        buyerVerified: true,
+        buyerVerified: false,
         sellerName: listing.sellerName,
         sellerLocation: listing.sellerLocation,
         sellerPhone: listing.sellerPhone,
         timestamp: 'Just now',
         expiresIn: '12h 00m',
         expiresAtMs: Date.now() + TWELVE_HOURS_MS,
-        requestedQtyKg: input.requestedQtyKg,
+        requestedQtyKg: quantity,
         unit: listing.unit,
-        offeredPricePerKg: Math.round(input.offeredPricePerKg),
+        offeredPricePerKg: rate.value,
         listedPricePerKg: listing.pricePerUnit,
         status: 'pending',
         originRole: 'buyer-placed',
@@ -808,7 +827,7 @@ export function useAgriStore() {
                 ...item,
                 reservedStockKg: Math.min(
                   item.availableStockKg,
-                  item.reservedStockKg + input.requestedQtyKg
+                  item.reservedStockKg + quantity
                 ),
               }
             : item
@@ -828,24 +847,41 @@ export function useAgriStore() {
         id: string;
         action: 'accept' | 'decline' | 'withdraw';
         reason?: string;
+        expectedRate?: number;
+        requestedQtyKg?: number;
+        unit?: string;
       }>;
       if (!Array.isArray(actions) || actions.length === 0) return;
       const ackIds: string[] = [];
+      const rejectedIds: string[] = [];
       for (const item of actions) {
         if (!item?.id || typeof item.id !== 'string') continue;
-        ackIds.push(item.id);
+        if (pendingHostActions.current.has(item.id)) continue;
+        const bid = state.bids.find(b => b.id === item.id);
+        if (!bid || (item.action !== 'accept' && item.action !== 'decline' && item.action !== 'withdraw')) {
+          rejectedIds.push(item.id);
+          continue;
+        }
         if (item.action === 'accept') {
-          acceptBid(item.id);
+          if (typeof item.expectedRate !== 'number' || typeof item.requestedQtyKg !== 'number' || typeof item.unit !== 'string') {
+            rejectedIds.push(item.id); continue;
+          }
+          const terms = {expectedRate:item.expectedRate, requestedQtyKg:item.requestedQtyKg, unit:item.unit};
+          if (!matchesExpectedBidTerms(bid, terms)) {rejectedIds.push(item.id);continue;}
+          if (bid.status === 'accepted') {ackIds.push(item.id);continue;}
+          if (!canTransitionBidStatus(bid.status,'accepted',bid.expiresAtMs)) {rejectedIds.push(item.id);continue;}
+          pendingHostActions.current.set(item.id,{action:'accept',terms});
+          acceptBid(item.id, terms);
         } else {
-          rejectBid(
-            item.id,
-            item.action === 'withdraw' ? (typeof item.reason === 'string' && item.reason.trim() ? item.reason.trim().slice(0, 240) : 'Withdrawn by buyer') : 'Declined by buyer'
-          );
+          const reason = item.action === 'withdraw' && typeof item.reason === 'string' ? item.reason.trim() : '';
+          if (item.action === 'withdraw' && (!reason || reason.length > 240)) {rejectedIds.push(item.id);continue;}
+          if (bid.status === 'rejected') {ackIds.push(item.id);continue;}
+          if (!canTransitionBidStatus(bid.status, 'rejected',bid.expiresAtMs)) {rejectedIds.push(item.id);continue;}
+          pendingHostActions.current.set(item.id,{action:item.action});
+          rejectBid(item.id,item.action === 'withdraw' ? reason : 'Declined by buyer');
         }
       }
-      if (ackIds.length > 0) {
-        postToHost({ type: 'agriconnect:buyer-bid-actions-ack', ids: ackIds });
-      }
+      if (ackIds.length || rejectedIds.length) postToHost({type:'agriconnect:buyer-bid-actions-ack',ids:ackIds,rejectedIds});
     };
     window.addEventListener('message', onActionMessage);
     document.addEventListener('message', onActionMessage);
@@ -853,7 +889,22 @@ export function useAgriStore() {
       window.removeEventListener('message', onActionMessage);
       document.removeEventListener('message', onActionMessage);
     };
-  }, [acceptBid, rejectBid]);
+  }, [acceptBid, rejectBid, state.bids]);
+
+  // Acknowledge only committed state, never merely receiving a request.
+  useEffect(() => {
+    if (!pendingHostActions.current.size) return;
+    const ids:string[] = [], rejectedIds:string[] = [];
+    for (const [id, request] of pendingHostActions.current) {
+      const bid = state.bids.find(b => b.id === id);
+      if (bid && request.action === 'accept' && bid.status === 'accepted' && request.terms && matchesExpectedBidTerms(bid,request.terms)) ids.push(id);
+      else if (bid && request.action !== 'accept' && bid.status === 'rejected') ids.push(id);
+      else if (!bid || bid.status === 'accepted' || bid.status === 'expired' || bid.status === 'rejected' ||
+        (request.action === 'accept' && request.terms && !matchesExpectedBidTerms(bid,request.terms))) rejectedIds.push(id);
+    }
+    for(const id of [...ids,...rejectedIds]) pendingHostActions.current.delete(id);
+    if (ids.length || rejectedIds.length) postToHost({type:'agriconnect:buyer-bid-actions-ack',ids,rejectedIds});
+  }, [state.bids]);
 
   const toggleOrderStatus = useCallback((orderId: string) => {
     setState((prev) => ({
@@ -902,6 +953,7 @@ export function useAgriStore() {
     setState(INITIAL_STATE);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STATE));
+      if(reviewProducePhotosSessionOnly)window.sessionStorage.removeItem(PHOTO_SESSION_KEY);
     } catch {
       // Ignore storage errors
     }

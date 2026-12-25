@@ -3,14 +3,14 @@ import { Screen } from '../ui/Screen';
 import { ActionButton } from '../ui/ActionButton';
 import { colors, space, type } from '../ui/tokens';
 
-export function DevelopmentScreen({ title, message, onBack, badge = "Development placeholder", backLabel = "Back to Welcome", headingFont, bodyFont }: {
+export function DevelopmentScreen({ title, message, onBack, badge = "", backLabel = "Back to Welcome", headingFont, bodyFont }: {
   title: string; message: string; onBack: () => void; badge?: string; backLabel?: string; headingFont?: string; bodyFont?: string;
 }) {
   return (
     <Screen>
       <View style={styles.layout}>
         <View style={styles.copy}>
-          <Text style={[styles.marker, bodyFont && { fontFamily: bodyFont }]}>{badge}</Text>
+          {!!badge && <Text style={[styles.marker, bodyFont && { fontFamily: bodyFont }]}>{badge}</Text>}
           <Text accessibilityRole="header" style={[styles.heading, headingFont && { fontFamily: headingFont }]}>{title}</Text>
           <Text style={[styles.message, bodyFont && { fontFamily: bodyFont }]}>{message}</Text>
         </View>

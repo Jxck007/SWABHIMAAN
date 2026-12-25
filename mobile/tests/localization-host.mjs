@@ -91,14 +91,14 @@ try {
         assert(await stockLink.evaluate(el => el === document.activeElement));
         await page.keyboard.press('Enter');
         await dashboard.waitFor({ state:'hidden' });
-        const home = view.getByRole('button', { name: locale === 'en' ? 'Dashboard' : copy.home, exact:true });
+        const home = view.getByTestId('grower-nav-dashboard');
         await home.click();
         await dashboard.waitFor();
       }
       // Return to host profile and switch locale from the actual language settings.
       const next=locale==='ta'?'hi':'ta';
       if(role==='buyer') await page.getByTestId('market-profile').click();
-      else await page.getByTestId('grower-profile').click();
+      else await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();
       await page.getByTestId('profile-language').filter({visible:true}).click();
       await page.getByRole('radio',{name:locales[next].lang,exact:true}).click();
       await btn(locale==='en'?'Apply':locale==='ta'?'பயன்படுத்து':'लागू करें').click();

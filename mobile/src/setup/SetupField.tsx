@@ -6,7 +6,7 @@ import { colors, radius, space, type } from '../ui/tokens';
 type Props = TextInputProps & { id: string; label: string; locale: Locale; error?: string };
 
 export const SetupField = forwardRef<TextInput, Props>(function SetupField({ id, label, locale, error, maxLength, autoComplete, autoCorrect, onFocus, onBlur, ...props }, ref) {
-  const font = languageFonts(locale);
+  const font = languageFonts(locale, Platform.OS === 'web');
   const [focused, setFocused] = useState(false);
   return <View style={styles.group}>
     <Text nativeID={id + '-label'} style={[styles.label, { fontFamily: font.strong }]}>{label}</Text>
@@ -28,6 +28,6 @@ const styles = StyleSheet.create({
     minHeight: 54, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control,
     paddingHorizontal: space.md, paddingVertical: space.sm, outlineStyle: 'solid', outlineColor: 'transparent', outlineWidth: 0 },
   focus: { borderColor: colors.focus, outlineWidth: 2, outlineColor: colors.focus, outlineOffset: 2 },
-  invalid: { borderColor: '#9D2F26' },
-  error: { ...type.caption, color: '#9D2F26' },
+  invalid: { borderColor: colors.danger },
+  error: { ...type.caption, color: colors.danger },
 });
