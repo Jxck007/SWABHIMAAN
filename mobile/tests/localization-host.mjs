@@ -111,7 +111,11 @@ try {
         await page.getByTestId('dashboard-browse').click();
         const label=next==='ta'?'தேடல் மற்றும் வடிகட்டிகள்':'खोज और फ़िल्टर';
         await page.getByLabel(label,{exact:true}).click();
-        await page.getByText(next==='ta'?'வடிகட்டிகளைப் பயன்படுத்து':'फ़िल्टर लागू करें',{exact:true}).waitFor();
+        const applyFilters=page.getByTestId('apply-unit-filters');
+        await applyFilters.waitFor();
+        // The compact Tamil label retains a descriptive accessible name.
+        assert.equal(await applyFilters.getAttribute('aria-label'),next==='ta'?'வடிகட்டிகளைப் பயன்படுத்து':'फ़िल्टर लागू करें');
+        assert.equal((await applyFilters.textContent()).trim(),next==='ta'?'பயன்படுத்து':'फ़िल्टर लागू करें');
       }
       await page.reload();
       // The synthetic auth draft is intentionally in-memory, so test preference after reauthentication.
