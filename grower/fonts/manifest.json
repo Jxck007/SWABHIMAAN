@@ -1,0 +1,65 @@
+[
+  {
+    "name": "Manrope700",
+    "ttfBytes": 97520,
+    "woff2Bytes": 31284,
+    "glyphs": 742,
+    "coverage": 678,
+    "sourceSha256": "b82c5153e0a745d9b8346b996ba54a9938be63cc11d1f447d7e14f68421c9927",
+    "woff2Sha256": "1a6533c09e3a5dec100d8f63bf6f9c02d6b990464b59033ad99a6af27ade714a"
+  },
+  {
+    "name": "NotoSans400",
+    "ttfBytes": 646160,
+    "woff2Bytes": 198140,
+    "glyphs": 4515,
+    "coverage": 3094,
+    "sourceSha256": "c7f63cff70fce0c72e7288dadc5654583f85580b90fced165a9bd6357b574684",
+    "woff2Sha256": "fee7f116e42e9cd33460a8517493b2c5e90bb931bf69147cc7f5498678d86432"
+  },
+  {
+    "name": "NotoSans600",
+    "ttfBytes": 648648,
+    "woff2Bytes": 210884,
+    "glyphs": 4515,
+    "coverage": 3094,
+    "sourceSha256": "31a0c36470217c48e45fea3bc66a3273516946fa0f52c2c1cc1268ec5d4c80cb",
+    "woff2Sha256": "3dae7e6dc27f135844c31f8f15f22239fd0d0f1d405c2147bf3020d3c10fa857"
+  },
+  {
+    "name": "NotoSansTamil-Regular",
+    "ttfBytes": 72608,
+    "woff2Bytes": 29264,
+    "glyphs": 244,
+    "coverage": 147,
+    "sourceSha256": "a7bb7f92f165479af2f0556c4fd669b74c5959f464f603e18389b532f4d07a71",
+    "woff2Sha256": "9d63909ed6f95fed299b8eeb8954925417b0d8d9b9001f39905535545b69d693"
+  },
+  {
+    "name": "NotoSansTamil-Bold",
+    "ttfBytes": 75740,
+    "woff2Bytes": 30276,
+    "glyphs": 244,
+    "coverage": 147,
+    "sourceSha256": "7ef7071ba2fad67dcae397dc7f5bfd4dbce69d86cdc453c2cc4abe640df0b442",
+    "woff2Sha256": "eafc20b5392cda2504977caa000bbda4534754f5a341f2ef982ecc22a211d78b"
+  },
+  {
+    "name": "NotoSansDevanagari-Regular",
+    "ttfBytes": 229336,
+    "woff2Bytes": 70320,
+    "glyphs": 954,
+    "coverage": 272,
+    "sourceSha256": "79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f",
+    "woff2Sha256": "f487696f71a8bc832953b9cfa1ee7869b7caf3bf48913ca292167e72d966adbe"
+  },
+  {
+    "name": "NotoSansDevanagari-Bold",
+    "ttfBytes": 237660,
+    "woff2Bytes": 71448,
+    "glyphs": 954,
+    "coverage": 272,
+    "sourceSha256": "77ad688cfe1dc55185bf4edb4db3c614202c65dd23a1463ad0e23fc52bcc9a5c",
+    "woff2Sha256": "c952144dae4a34743bceb4ab3fe56cf0da5822038f0de3b2c25fb97b8706cfbb"
+  }
+]

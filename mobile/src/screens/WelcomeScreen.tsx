@@ -12,7 +12,6 @@ import { OnboardingLayout } from '../ui/OnboardingLayout';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, space, type } from '../ui/tokens';
-import { previewAuth } from '../auth/service';
 
 const welcomeMotion = require('../../assets/mascot/onboarding-player.json');
 let playedThisLaunch = false;
@@ -23,7 +22,6 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   const {locale}=useOnboardingPreferences();
   const copy=locale==='ta'?{...welcomeCopy,heading:'ஒன்றாக வளர்வோம்.',description:'விவசாயிகளையும் வாங்குபவர்களையும் இணைக்கிறோம்.',start:'தொடங்குங்கள்',signIn:'உள்நுழைக'}:locale==='hi'?{...welcomeCopy,heading:'मिलकर आगे बढ़ें।',description:'उत्पादकों और खरीदारों को जोड़ते हैं।',start:'शुरू करें',signIn:'साइन इन'}:welcomeCopy;
   const fonts=languageFonts(locale);
-  const sampleNotice=locale==='ta'?'மாதிரி அணுகல் · நேரடி சேவைகள் இல்லை':locale==='hi'?'नमूना प्रवेश · वास्तविक सेवाएँ नहीं':'Sample access · No live operations';
   const visible = useWelcomeVisible();
   const focused = useIsFocused();
   const [cue, setCue] = useState<'welcomeMount' | 'idle' | undefined>();
@@ -59,7 +57,6 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
         <View style={styles.intro}>
           <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact,{fontFamily:fonts.strong}]}>{copy.heading}</Text>
           <Text style={[styles.description,{fontFamily:fonts.regular}]}>{copy.description}</Text>
-          {previewAuth && <Text testID="sample-welcome-note" accessibilityLanguage={locale} style={[styles.sampleNotice,{fontFamily:fonts.regular}]}>{sampleNotice}</Text>}
         </View>
 
       </View>
@@ -75,5 +72,4 @@ const styles = StyleSheet.create({
   title: { ...type.display, color: colors.text, maxWidth: 360, textAlign: 'center' },
   titleCompact: { ...type.headline },
   description: { ...type.body, color: colors.secondary, textAlign: 'center' },
-  sampleNotice: { ...type.caption, color: colors.secondary, textAlign: 'center' },
 });

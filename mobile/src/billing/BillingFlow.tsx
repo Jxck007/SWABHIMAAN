@@ -4,6 +4,7 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { PrimaryButton } from '../ui/PrimaryButton';
+import { LoadingMotion } from '../ui/LoadingMotion';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
@@ -191,7 +192,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     </View>}
     {stage==='recharge'&&<View testID="wallet-recharge" style={s.stack}>
       {wallet.state==='confirmed'?line(c.available,money(wallet.balancePaise))
-        :wallet.state==='loading'?<View accessible accessibilityLabel={c.balanceLoading} style={s.balanceSkeleton}><View style={s.skeleton}/><View style={s.skeleton}/></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
+        :wallet.state==='loading'?<View style={s.balanceSkeleton}><LoadingMotion variant="treadmill" size={44}/><Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{c.balanceLoading}</Text></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
       {suggest&&<View style={s.shortfall}>
         <Text style={[s.heading,strong]}>{c.shortfall}</Text>
         {line(c.currentBalance,money(suggest.balancePaise))}{line(c.required,money(suggest.requiredPaise))}
@@ -285,7 +286,7 @@ const s=StyleSheet.create({
   outcome:{gap:space.md},
   resultIntro:{gap:space.sm,alignItems:'center'},
   resultNote:{...type.caption,textAlign:'center',color:colors.secondary},
-  balanceSkeleton:{minHeight:32,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},skeleton:{height:14,width:'32%',borderRadius:8,backgroundColor:colors.border},
+  balanceSkeleton:{minHeight:32,flexDirection:'row',alignItems:'center',gap:space.sm},
   result:{...type.headline,fontSize:24,lineHeight:30,color:colors.primary,textAlign:'center'},
   resultError:{color:colors.danger},
 });

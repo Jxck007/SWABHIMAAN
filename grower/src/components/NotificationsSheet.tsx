@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppNotification } from '../types';
+import { displayNotificationDetail, displayTime } from '../display-copy';
 import type { DashboardLocale } from '../dashboard-copy';
 
 const copy = {
@@ -79,14 +80,9 @@ export function NotificationsSheet({ open, locale, notifications, onClose, onMar
               expired:t('Bid Expired','ஏலம் காலாவதி','बोली समाप्त'),
               rejected:t('Bid Rejected','ஏலம் நிராகரிக்கப்பட்டது','बोली अस्वीकार हुई'),
             })[item.kind] ?? item.title}</h4>
-            <p>{item.detail
-              .replace('Waiting on buyer response.',t('Waiting on buyer response.','வாங்குபவர் பதில் நிலுவையில்.','खरीदार के जवाब का इंतज़ार।'))
-              .replace('12h timer ended.',t('12h timer ended.','12 மணி நேரம் முடிந்தது.','12 घंटे पूरे हुए।'))
-              .replace(/ accepted\.$/,t(' accepted.',' ஏற்கப்பட்டது.',' स्वीकार हुआ।'))
-              .replace(/\b(?:Kg|kg)\b/g,t('kg','கிலோ','किलो'))
-              .replace(/\bbox\b/g,t('box','பெட்டி','बक्सा'))}</p>
+            <p>{displayNotificationDetail(item.detail,locale)}</p>
             <footer>
-              <time>{item.timestamp==='Yesterday' ? t('Yesterday','நேற்று','कल') : item.timestamp==='Just now' ? t('Just now','இப்போது','अभी') : item.timestamp==='2h ago' ? t('2h ago','2 மணி நேரத்திற்கு முன்','2 घंटे पहले') : item.timestamp}</time>
+              <time>{displayTime(item.timestamp,locale)}</time>
               {!item.read && <strong>{c.unread}</strong>}
             </footer>
           </article>

@@ -24,6 +24,34 @@ function readStoredLocale(): DashboardLocale {
 }
 export default function App() {
   const store = useAgriStore();
+  // Host verification state is display-only and session scoped. Standalone
+  // grower fixtures never synthesize completed profile checks.
+  const [profileCompletion,setProfileCompletion] = useState<1|2|3|null>(null);
+  const profileHostOrigin=useRef<string|null>(null);
+  useEffect(()=>{
+    if(window.parent!==window){
+      try { const origin=new URL(document.referrer); if(origin.protocol==='https:'||origin.protocol==='http:')profileHostOrigin.current=origin.origin; }catch{/* no trusted referrer */}
+    }
+    const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:unknown}}).ReactNativeWebView;
+    const receive=(event:MessageEvent)=>{
+      const trusted=window.parent!==window
+        ? !!profileHostOrigin.current&&event.source===window.parent&&event.origin===profileHostOrigin.current
+        : typeof bridge?.postMessage==='function'&&event.source===window&&event.origin===window.location.origin;
+      if(!trusted)return;
+      const message=event.data;
+      if(message?.type!=='agriconnect:profile-progress'||typeof message.phoneConfirmed!=='boolean'||typeof message.businessVerified!=='boolean'||typeof message.identityVerified!=='boolean')return;
+      setProfileCompletion(!message.phoneConfirmed?null:!message.businessVerified?1:message.identityVerified?3:2);
+    };
+    window.addEventListener('message',receive);
+    return ()=>window.removeEventListener('message',receive);
+  },[]);
+  function continueProfileProgress(){
+    if(profileCompletion!==1&&profileCompletion!==2)return;
+    const message={type:'agriconnect:continue-profile'};
+    if(window.parent!==window&&profileHostOrigin.current){window.parent.postMessage(message,profileHostOrigin.current);return;}
+    const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
+    bridge?.postMessage?.(JSON.stringify(message));
+  }
   const [locale, setLocale] = useState<DashboardLocale>(() => parseDashboardLocale(new URLSearchParams(window.location.search).get('locale')) ?? readStoredLocale());
   useEffect(() => {
     const onLocale = (event: MessageEvent) => {
@@ -199,6 +227,8 @@ export default function App() {
                 onAddProduce={() => setIsAddProduceOpen(true)}
                 onOpenBids={handleOpenBids}
                 onOpenStock={() => setSellerTab('stock')}
+                profileCompletion={profileCompletion}
+                onContinueProfile={continueProfileProgress}
               />
             )}
 
@@ -208,10 +238,10 @@ export default function App() {
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => setIsAddProduceOpen(true)}
                 onUpdateStock={(listing) => setStockSheetListing(listing)}
-                onToggleListInBids={(listing) => {
-                  const res = store.toggleListInBids(listing.id);
+                onToggleListInBids={(listing, listed, reason) => {
+                  const res = store.toggleListInBids(listing.id, listed, reason);
                   if (!res.ok) {
-                    showToast(t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'));
+                    showToast(res.reason==='active-bids'?t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'):t('Could not update this listing.','பட்டியலைப் புதுப்பிக்க முடியவில்லை.','सूची अपडेट नहीं हुई।'));
                   } else if (res.listed) {
                     showToast(`${listing.name} · ${t('listed for bids','ஏலத்தில் சேர்க்கப்பட்டது','बोली सूची में जोड़ी गई')}`);
                     setBidListingFilter(null);

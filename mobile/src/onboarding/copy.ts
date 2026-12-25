@@ -14,7 +14,7 @@ export const onboardingCopy = {
     continue: 'Continue', backWelcome: 'Back to Welcome', backLanguage: 'Back to Language',
     backTrading: 'Back to Trading preference',
     roleLabels: { buyer: 'Buyer', grower: 'Grower', both: 'Both' },
-    introduction: 'Trading introduction', placeholder: 'Development placeholder',
+    introduction: 'Trading introduction', placeholder: '',
     next: 'Your preference is stored on this device, not in an account. Mobile verification is not connected yet.',
   },
   ta: {
@@ -23,7 +23,7 @@ export const onboardingCopy = {
     continue: 'தொடரவும்', backWelcome: 'வரவேற்புத் திரைக்குத் திரும்பு', backLanguage: 'மொழித் தேர்வுக்குத் திரும்பு',
     backTrading: 'வர்த்தக விருப்பத்துக்குத் திரும்பு',
     roleLabels: { buyer: 'வாங்குபவர்', grower: 'விவசாயி', both: 'இரண்டும்' },
-    introduction: 'வர்த்தக அறிமுகம்', placeholder: 'சோதனைத் திரை',
+    introduction: 'வர்த்தக அறிமுகம்', placeholder: '',
     next: 'உங்கள் விருப்பம் இந்தச் சாதனத்தில் மட்டுமே இருக்கும். மொபைல் எண் சரிபார்ப்பு இன்னும் இணைக்கப்படவில்லை.',
   },
   hi: {
@@ -32,13 +32,19 @@ export const onboardingCopy = {
     continue: 'जारी रखें', backWelcome: 'स्वागत स्क्रीन पर लौटें', backLanguage: 'भाषा चयन पर लौटें',
     backTrading: 'व्यापार की पसंद पर लौटें',
     roleLabels: { buyer: 'खरीदार', grower: 'उत्पादक', both: 'दोनों' },
-    introduction: 'व्यापार का परिचय', placeholder: 'परीक्षण स्क्रीन',
+    introduction: 'व्यापार का परिचय', placeholder: '',
     next: 'आपकी पसंद सिर्फ़ इस डिवाइस पर रहती है। मोबाइल नंबर की पुष्टि अभी उपलब्ध नहीं है।',
   },
 } satisfies Record<Locale, { roleLabels: Record<TradingRole, string> } & Record<string, unknown>>;
 
-export function languageFonts(locale: Locale) {
-  if (locale === 'ta') return { strong: 'NotoTamil700', regular: 'NotoTamil400' };
-  if (locale === 'hi') return { strong: 'NotoDevanagari700', regular: 'NotoDevanagari400' };
-  return { strong: 'Manrope700', regular: 'NotoSans400' };
+export function languageFonts(locale: Locale, webFallback = false) {
+  const fonts = locale === 'ta' ? { strong: 'NotoTamil700', regular: 'NotoTamil400' } :
+    locale === 'hi' ? { strong: 'NotoDevanagari700', regular: 'NotoDevanagari400' } :
+      { strong: 'Manrope700', regular: 'NotoSans400' };
+  // Use CSS font fallback only on web. Native takes the original registered family.
+  // Tamil/Hindi assets don't contain every Latin glyph, so mixed GST/address text
+  // must fall back to Noto Sans, not the browser's serif default.
+  return webFallback && locale !== 'en'
+    ? { strong: fonts.strong + ', NotoSans600, sans-serif', regular: fonts.regular + ', NotoSans400, sans-serif' }
+    : fonts;
 }

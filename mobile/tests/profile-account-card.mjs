@@ -35,8 +35,8 @@ try {
  assert.equal(await btn('Manage wallet').count(),0);
  assert.equal(await by('profile-business-action').count(),0);
  if(fixture==='none'){
-  await by('profile-primary-card').waitFor({state:'hidden'});
-  assert.equal(await by('benefit-flip').count(),0);await shot('01-profile-without-benefits-card');
+  await by('profile-primary-card').waitFor({state:'visible'});
+  await by('benefit-flip').waitFor();assert.match(await by('benefit-flip').getAttribute('aria-label'),/No membership yet/);await shot('01-profile-empty-benefits-card');
  }else {
  assert.equal(await by('benefit-visible-side').textContent(),'Subscription');
  const box0=await flip.boundingBox(); assert.ok(box0.x>=0&&box0.x+box0.width<=width);

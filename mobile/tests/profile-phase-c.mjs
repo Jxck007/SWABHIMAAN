@@ -53,10 +53,10 @@ try{
   await by('wallet-static-card').waitFor();
   assert.equal(await by('membership-face').count(),0);
  }else{
-  await by('profile-primary-card').waitFor({state:'hidden'});
+  await by('profile-primary-card').waitFor();assert.match(await by('benefit-flip').getAttribute('aria-label'),/No membership yet/);
   assert.equal(await by('profile-membership').count(),1);
   assert.deepEqual(errors,[]);
-  console.log('PASS',fixture,width,height,'no inactive placeholder card');
+  console.log('PASS',fixture,width,height,'honest inactive card without a fake balance');
   returnFromReview=true;
  }
  if(!returnFromReview){

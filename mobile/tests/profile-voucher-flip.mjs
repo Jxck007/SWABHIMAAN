@@ -30,13 +30,13 @@ try {
    await button('Get Started').waitFor({timeout:60000});await button('Get Started').click();await button('Continue').click();
    await page.getByRole('radio',{name:role,exact:true}).click();await button('Continue').click();
    await by('phone-number').fill(phone);await button('Send OTP').click();await by('otp-code').fill('024681');await button('Verify').click();
-   const profile=by(role==='Buyer'?'market-profile':'grower-profile');await profile.waitFor();
+   const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');await profile.waitFor();
    await profile.click();await by('profile-security').click();await by('profile-business-verification-action').click();
    await by('business-review-notice').waitFor();await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').click();
    for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+id).fill(value);
    await button('Save address').click();await button('Verify business').click();await by('aadhaar-verification').waitFor();await by('verify-sample-identity').click();
-   await by('first-bid-reward').waitFor();await by('reward-box-touch').click();await by('reward-voucher-save').click();await by('first-bid-reward').waitFor({state:'hidden'});
+   await by('first-bid-reward').waitFor();await by('reward-voucher-save').waitFor();assert.equal(await by('reward-box-touch').count(),0);await by('reward-voucher-save').click();await by('first-bid-reward').waitFor({state:'hidden'});
    await profile.click();await by('profile-voucher-flip').waitFor();
    const flip=by('profile-voucher-flip');const front=by('profile-voucher-front'), back=by('profile-voucher-back');
    await flip.scrollIntoViewIfNeeded();

@@ -1,11 +1,11 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   Platform,
   Pressable,
   ScrollView,
+  Text,
   StyleSheet,
   View,
 } from 'react-native';
@@ -22,31 +22,64 @@ import {
   isTrustedGrowerMessage,
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
+  loadBuyerBidsSnapshot,
+  saveBuyerBidsSnapshot,
   saveGrowerBidStatuses,
   saveGrowerListings,
   type SyncedGrowerBidStatus,
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
+import type { BuyerBid } from '../../src/market/buyer-data';
+import { applyBridgeAcknowledgement, validAckIds } from '../../src/market/bridge-ack';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
+import { languageFonts } from '../../src/onboarding/copy';
+import { TradingModeSwitch } from '../../src/onboarding/TradingModeSwitch';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
-import { rewardCopy } from '../../src/rewards/reward-copy';
-import { colors, radius, space } from '../../src/ui/tokens';
+import { colors, radius, size, space, type } from '../../src/ui/tokens';
+import { LoadingMotion } from '../../src/ui/LoadingMotion';
+import { useReducedMotion } from '../../src/ui/useReducedMotion';
+
+const nativeGrowerOrigin = GROWER_ORIGIN;
+const loadCopy={
+  en:{loading:'Loading your grower workspace…',failure:'Unable to load the grower workspace.',retry:'Try again',frame:'Grower workspace',back:'Back to grower workspace'},
+  ta:{loading:'விவசாயிப் பகுதி திறக்கப்படுகிறது…',failure:'விவசாயிப் பகுதியைத் திறக்க முடியவில்லை.',retry:'மீண்டும் முயலவும்',frame:'விவசாயிப் பகுதி',back:'விவசாயிப் பகுதிக்குத் திரும்பு'},
+  hi:{loading:'उत्पादक का कार्यक्षेत्र खुल रहा है…',failure:'उत्पादक का कार्यक्षेत्र नहीं खुल सका।',retry:'फिर कोशिश करें',frame:'उत्पादक कार्यक्षेत्र',back:'उत्पादक कार्यक्षेत्र पर लौटें'},
+};
+function growerEntry(locale:string){
+  try{const url=new URL(GROWER_URL);url.searchParams.set('locale',locale);return url.toString();}
+  catch{return GROWER_URL;}
+}
 
 export default function GrowerDashboardRoute() {
   const router = useRouter();
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits = reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
   const { marketReady } = useAuthDraft();
-  const { locale, role, setRole, setLocale } = useOnboardingPreferences();
+  const { locale, role, activeMode, setRole, setActiveMode, setLocale } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
   const rewardRouteFocused = useIsFocused();
-  useRegistrationRewardGate(previewAuth && marketReady && role === 'grower');
+  useRegistrationRewardGate(previewAuth && marketReady && activeMode === 'grower');
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed,setLoadFailed]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  const frameSource=useRef(growerEntry(locale));
+  const flushOnReady=useRef<()=>void>(()=>{});
+  const reduced=useReducedMotion();
+  const language=languageFonts(locale), statusCopy=loadCopy[locale];
+  const retryFrame=()=>{
+    frameSource.current=growerEntry(locale);
+    setLoaded(false);setLoadFailed(false);setAttempt(n=>n+1);
+  };
+  useEffect(()=>{
+    if(loaded||loadFailed||!marketReady||activeMode!=='grower')return;
+    const timer=setTimeout(()=>setLoadFailed(true),10000);
+    return ()=>clearTimeout(timer);
+  },[attempt,loaded,loadFailed,marketReady,activeMode]);
   const [showProfile, setShowProfile] = useState(false);
   const [profileOverlay, setProfileOverlay] = useState(false);
   const profileTarget = useRef<View>(null);
@@ -54,14 +87,17 @@ export default function GrowerDashboardRoute() {
   const webViewRef = useRef<WebView | null>(null);
   const webViewCanGoBack = useRef(false);
   const webViewNotificationsOpen = useRef(false);
-  const reward = rewardCopy[locale];
+  const closeProfile=useCallback(()=>{
+    setShowProfile(false);
+    if(Platform.OS==='web')requestAnimationFrame(()=>iframeRef.current?.focus({preventScroll:true}));
+  },[]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (showProfile) {
         if (profileOverlay) return false;
-        setShowProfile(false);
+        closeProfile();
         return true;
       }
       if (webViewNotificationsOpen.current && webViewRef.current) {
@@ -75,21 +111,13 @@ export default function GrowerDashboardRoute() {
       return false;
     });
     return () => sub.remove();
-  }, [showProfile, profileOverlay]);
+  }, [showProfile, profileOverlay, closeProfile]);
 
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
   }, [dispatch]);
 
-  // Seed locale in the iframe URL and replay it once the embedded React app announces readiness.
-  // This display-only message carries no profile or account information.
-  const localizedFrameUrl = (() => {
-    try {
-      const url = new URL(GROWER_URL);
-      url.searchParams.set('locale', locale);
-      return url.toString();
-    } catch { return GROWER_URL; }
-  })();
+  // Seed the selected language once, then update via the trusted bridge without reloading the Grower workspace.
 
   const sendGrowerLocale = useCallback(() => {
     const payload = { type: 'agriconnect:locale', locale };
@@ -105,11 +133,18 @@ export default function GrowerDashboardRoute() {
   const handleGrowerBridgePayload = useCallback(
     (data: Record<string, unknown> | null | undefined) => {
       if (!data || typeof data !== 'object') return;
-      if (data.type === 'agriconnect:locale-ready') sendGrowerLocale();
+      if (data.type === 'agriconnect:locale-ready') { setLoaded(true);setLoadFailed(false);sendGrowerLocale();flushOnReady.current(); }
       if (data.type === 'agriconnect:locale-change' && (data.locale === 'en' || data.locale === 'ta' || data.locale === 'hi')) setLocale(data.locale);
       if (data.type === 'open-profile') setShowProfile(true);
+      if (data.type === 'agriconnect:continue-profile' && marketReady && activeMode === 'grower' && journey.step === 'browse') {
+        if (!journey.businessVerified) {
+          dispatch({type:'beginProfileVerification'});
+          router.push('/setup/business');
+        } else if (journey.aadhaarIdentityConfirmed !== true) router.push('/setup/aadhaar');
+      }
       if (data.type === 'switch-role' && data.role === 'buyer') {
-        setRole('buyer');
+        if (role === 'both') setActiveMode('buyer');
+        else setRole('buyer');
       }
       if (data.type === 'agriconnect:sync' && Array.isArray(data.listings)) {
         void saveGrowerListings(data.listings as SyncedGrowerListing[]);
@@ -117,17 +152,27 @@ export default function GrowerDashboardRoute() {
           void saveGrowerBidStatuses(data.bids as SyncedGrowerBidStatus[]);
         }
       }
-      if (data.type === 'agriconnect:buyer-bids-ack' && Array.isArray(data.ids)) {
-        void clearPendingBuyerBids(data.ids as string[]);
-      }
-      if (data.type === 'agriconnect:buyer-bid-actions-ack' && Array.isArray(data.ids)) {
-        void clearPendingBuyerBidActions(data.ids as string[]);
+      if (data.type === 'agriconnect:buyer-bids-ack' || data.type === 'agriconnect:buyer-bid-actions-ack') {
+        // The buyer may not be mounted in the Both workspace. Reconcile its
+        // local cache before removing queued IDs; status snapshots remain the
+        // only evidence of a completed trade.
+        const kind=data.type === 'agriconnect:buyer-bids-ack'?'submission':'action';
+        const accepted=validAckIds(data.ids), rejected=validAckIds(data.rejectedIds);
+        void (async()=>{
+          const prior=await loadBuyerBidsSnapshot<BuyerBid>();
+          const next=applyBridgeAcknowledgement(prior,kind,accepted,rejected);
+          if(next.some((item,i)=>item!==prior[i])) await saveBuyerBidsSnapshot(next);
+          const done=[...accepted,...rejected];
+          if(kind==='submission') await clearPendingBuyerBids(done);
+          else await clearPendingBuyerBidActions(done);
+        })();
       }
     },
-    [setRole, setLocale, sendGrowerLocale]
+    [role, setRole, setActiveMode, setLocale, sendGrowerLocale, marketReady, activeMode, journey.step, journey.businessVerified, journey.aadhaarIdentityConfirmed, dispatch, router]
   );
 
   const flushBuyerBids = useCallback(async () => {
+    const progress = { type:'agriconnect:profile-progress', phoneConfirmed:marketReady, businessVerified:journey.businessVerified===true, identityVerified:journey.aadhaarIdentityConfirmed===true };
     const savedName = journey.accountName?.trim() || journey.businessProfile?.name?.trim();
     const savedCity = journey.businessProfile?.location.address.city?.trim();
     const [pending, pendingActions] = await Promise.all([
@@ -136,9 +181,10 @@ export default function GrowerDashboardRoute() {
     ]);
 
     if (Platform.OS === 'web') {
-      if (!iframeRef.current?.contentWindow) return;
-      const targetOrigin = GROWER_ORIGIN || '*';
+      if (!iframeRef.current?.contentWindow || !GROWER_ORIGIN) return;
+      const targetOrigin = GROWER_ORIGIN;
       iframeRef.current.contentWindow.postMessage({ type: 'agriconnect:locale', locale }, targetOrigin);
+      iframeRef.current.contentWindow.postMessage(progress,targetOrigin);
       if (savedName || savedCity) {
         iframeRef.current.contentWindow.postMessage(
           { type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity },
@@ -161,7 +207,7 @@ export default function GrowerDashboardRoute() {
     }
 
     if (webViewRef.current) {
-      const messages: Record<string, unknown>[] = [{ type: 'agriconnect:locale', locale }];
+      const messages: Record<string, unknown>[] = [{ type: 'agriconnect:locale', locale },progress];
       if (savedName || savedCity) {
         messages.push({ type: 'agriconnect:profile-sync', farmName: savedName, location: savedCity });
       }
@@ -178,8 +224,9 @@ export default function GrowerDashboardRoute() {
         webViewRef.current.injectJavaScript(`(function(){${script}})();true;`);
       }
     }
-  }, [journey.accountName, journey.businessProfile, locale]);
+  }, [journey.accountName, journey.businessProfile, locale, marketReady, journey.businessVerified, journey.aadhaarIdentityConfirmed]);
 
+  flushOnReady.current=()=>{void flushBuyerBids();};
   useEffect(() => {
     void flushBuyerBids();
   }, [flushBuyerBids]);
@@ -195,15 +242,15 @@ export default function GrowerDashboardRoute() {
   }, [handleGrowerBridgePayload]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
-  if (role !== 'grower') return <Redirect href="/market" />;
+  if (activeMode !== 'grower') return <Redirect href="/market" />;
 
   return (
     <View style={styles.container} testID="grower-dashboard">
-      {showProfile ? (
+      {showProfile && (
         <SafeAreaView style={styles.profileSurface}>
           <View style={styles.profileTopBar}>
             <View style={styles.profileTopInner}>
-              <OnboardingHeader locale={locale} backLabel={reward.done} onBack={() => setShowProfile(false)} />
+              <OnboardingHeader locale={locale} backLabel={statusCopy.back} onBack={closeProfile} />
             </View>
           </View>
           <ScrollView style={styles.profileScroll} contentContainerStyle={styles.profileScrollContent} keyboardShouldPersistTaps="handled">
@@ -217,51 +264,61 @@ export default function GrowerDashboardRoute() {
                   router.push('/setup/business');
                 }}
                 onOverlayChange={setProfileOverlay}
+                onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
               />
             </View>
           </ScrollView>
         </SafeAreaView>
-      ) : (
-        <>
+      )}
+      <View style={[styles.workspace,showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
+          {role === 'both' && <TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} />}
+          <View style={styles.dashboardFrame}>
           {!loaded && (
-            <View style={styles.loader} pointerEvents="none">
-              <ActivityIndicator size="large" color={colors.primary} />
+            <View style={styles.loader} testID="grower-load-state" accessibilityLiveRegion="polite">
+              {loadFailed?<><Text accessibilityRole="alert" style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.failure}</Text>
+                <Pressable accessibilityRole="button" testID="grower-retry" onPress={retryFrame} style={({pressed})=>[styles.retry,pressed&&{opacity:.82}]}><Text style={[styles.retryLabel,{fontFamily:language.strong}]}>{statusCopy.retry}</Text></Pressable></>:
+                <><LoadingMotion variant="treadmill" size={58}/><Text style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.loading}</Text></>}
             </View>
           )}
           {Platform.OS === 'web' ? (
             <iframe
+              key={attempt}
               ref={iframeRef}
-              src={localizedFrameUrl}
+              src={frameSource.current}
               title="SWABHIMAAN Grower Dashboard"
-              onLoad={() => {
-                setLoaded(true);
-                void flushBuyerBids();
-              }}
+              aria-label={statusCopy.frame}
+              tabIndex={loaded?0:-1}
+              onLoad={() => { void flushBuyerBids(); }}
               style={{
                 ...iframeStyle,
                 opacity: loaded ? 1 : 0,
-                transition: 'opacity 180ms ease-out',
+                transition: reduced?'none':'opacity 180ms ease-out',
               }}
             />
           ) : (
             <WebView
+              key={attempt}
               ref={webViewRef}
-              source={{ uri: GROWER_URL }}
+              source={{ uri: frameSource.current }}
+              onShouldStartLoadWithRequest={request=>{
+                try{return new URL(request.url).origin===nativeGrowerOrigin;}catch{return false;}
+              }}
+              onError={()=>setLoadFailed(true)}
+              onHttpError={()=>setLoadFailed(true)}
               style={styles.webview}
               onNavigationStateChange={(nav) => {
                 webViewCanGoBack.current = nav.canGoBack;
               }}
               onLoadStart={() => { webViewNotificationsOpen.current = false; }}
-              onLoadEnd={() => {
-                setLoaded(true);
-                void flushBuyerBids();
-              }}
+              onLoadEnd={() => { void flushBuyerBids(); }}
               onMessage={(event) => {
                 try {
+                  // A navigated/unrelated WebView document cannot mutate host state.
+                  if (!nativeGrowerOrigin || new URL(event.nativeEvent.url).origin !== nativeGrowerOrigin) return;
                   const parsed = JSON.parse(event.nativeEvent.data) as Record<string, unknown>;
                   if (parsed.type === 'agriconnect:notification-sheet') {
                     // Only the configured Grower document can report its modal state.
-                    if (new URL(event.nativeEvent.url).origin === GROWER_ORIGIN && typeof parsed.open === 'boolean') {
+                    if (typeof parsed.open === 'boolean') {
                       webViewNotificationsOpen.current = parsed.open;
                     }
                     return;
@@ -274,21 +331,24 @@ export default function GrowerDashboardRoute() {
             />
           )}
           {!profileOverlay && (
-            <Pressable
-              ref={profileTarget}
-              testID="grower-profile"
-              accessibilityRole="button"
-              accessibilityLabel={reward.profile}
-              onPress={() => setShowProfile(true)}
-              style={styles.voucherPill}
-            />
+            <View ref={profileTarget} testID="grower-profile" aria-hidden accessible={false}
+              importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.voucherPill}/>
           )}
-        </>
-      )}
+          </View>
+      </View>
       <FirstBidReward
+        key="earned-reward"
         visible={rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && journey.showReward}
         locale={locale}
         onDismiss={dismissReward}
+        profileTarget={profileTarget}
+      />
+      <FirstBidReward
+        key="review-reward"
+        visible={previewAuth && rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && !journey.showReward && journey.showRewardPresentation === true}
+        locale={locale}
+        presentationOnly
+        onDismiss={() => dispatch({ type:'dismissRewardPresentation' })}
         profileTarget={profileTarget}
       />
     </View>
@@ -305,29 +365,34 @@ const iframeStyle: React.CSSProperties = {
 
 const styles = StyleSheet.create({
   container: { flex: 1, width: '100%', height: '100%', backgroundColor: colors.canvas },
+  workspace: {flex:1,minHeight:0}, hiddenWorkspace:{display:'none'},
+  dashboardFrame: { flex:1, minHeight:0, position:'relative' },
   webview: { flex: 1, backgroundColor: colors.canvas },
   loader: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.canvas,
-    zIndex: 1,
+    zIndex: 1,gap:space.md,padding:space.xl,
   },
+  loadMessage:{...type.body,color:colors.text,textAlign:'center',maxWidth:320},
+  retry:{minHeight:size.touch,paddingHorizontal:space.xl,paddingVertical:space.sm,borderRadius:radius.control,backgroundColor:colors.primary,justifyContent:'center',alignItems:'center'},
+  retryLabel:{...type.button,color:colors.onPrimary},
   voucherPill: {
     position: 'absolute',
     top: 10,
     right: 16,
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: radius.pill,
     zIndex: 5,
   },
-  profileSurface: { flex: 1, backgroundColor: '#edfdf3' },
+  profileSurface: { flex: 1, backgroundColor: colors.canvas },
   profileTopBar: {
     width: '100%',
     backgroundColor: 'rgba(255,255,255,0.95)',
     borderBottomWidth: 1,
-    borderColor: '#dcece2',
+    borderColor: colors.border,
     paddingVertical: 10,
     paddingHorizontal: space.base,
   },

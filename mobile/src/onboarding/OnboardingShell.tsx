@@ -40,10 +40,10 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
     headerChrome={auth ? header : undefined}>
     <View style={[styles.content, (compact || height < 650) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
       {!auth && header}
-      <View style={[styles.headingSlot, !compact && { minHeight: 60 * fontScale }]}>
+      <View style={[styles.headingSlot, !compact && { minHeight: (height < 650 ? 36 : 60) * fontScale }]}>
         <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>{title}</Text>
       </View>
-      {dialogue && <MascotDialogue locale={locale} text={dialogue} auth={auth} event={event} compact={compact}
+      {dialogue && <MascotDialogue locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
         availableHeight={webHeight} revision={revision} samples={onboardingDialogueSamples} />}
       <Animated.View style={[styles.controls, arrive]}>{children}</Animated.View>
     </View>

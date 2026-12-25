@@ -84,7 +84,7 @@ try{
  await frame.locator('#price-per-unit').fill('70');
  await frame.locator('#unit-select').selectOption('box');
  await frame.locator('#available-stock').fill('3');
- await frameBtn('Publish').click();
+ await frameBtn('Save to inventory').click();
  let row=frame.getByRole('article').filter({hasText:'Review Apple Lot'});await row.waitFor();
  assert.match(await row.innerText(),/3\s*box/i);assert.match(await row.innerText(),/70/);
  assert.equal(await row.getByRole('img',{name:'Review Apple Lot'}).getAttribute('src'),alternate);
@@ -93,7 +93,7 @@ try{
  if(!growerOnly){
  // Display the same local data through the existing authenticated host bridge
  // by switching from Grower to Buyer in the same app/session.
- await by('grower-profile').click();await by('profile-mode').click();
+ await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();await by('profile-mode').click();
  await page.getByRole('radio',{name:'Buyer',exact:true}).click();await btn('Apply').click();
  await by('market-profile').waitFor({timeout:45000});await btn('Market').click();
  const search=page.getByRole('textbox',{name:'Search produce or grower ID'});await search.fill('Review Apple Lot');
@@ -121,7 +121,7 @@ try{
  assert.deepEqual(untrustedImageRequests,[]);
  await bridge.evaluate(()=>{const state=JSON.parse(window.localStorage.getItem('agriconnect_state_v1')||'{}');window.parent.postMessage({type:'agriconnect:sync',listings:(state.listings||[]).filter(l=>l.listedForBids!==false),bids:state.bids||[]},'https://mobile-photo-test.invalid');});
  await search.fill('Review Apple Lot');await lot.waitFor();
- await lot.click();await by('buyer-lot-detail-photo').waitFor();
+ await lot.click();await by('lot-preview-sheet').waitFor();await by('lot-preview-details').click();await by('buyer-lot-detail-photo').waitFor();
  await btn('Next photo').click();
  const detail=by('buyer-lot-detail-photo');await detail.waitFor();
  await page.waitForFunction(expected=>{const e=document.querySelector('[data-testid=buyer-lot-detail-photo]');return e&&(e.querySelector('img')?.getAttribute('src')||e.getAttribute('src')||getComputedStyle(e).backgroundImage).includes(expected);},originalCover);

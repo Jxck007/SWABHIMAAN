@@ -6,23 +6,27 @@ import { addressSummary, type BusinessAddress } from './address';
 import { addressCopy } from './address-copy';
 import { businessCopy } from './business-copy';
 
-export function BusinessLocationPicker({locale,address,openMap,openManual}:{
-  locale:Locale;address?:BusinessAddress;openMap:()=>void;openManual:()=>void;
+export function BusinessLocationPicker({locale,address,openMap,openManual,disabled=false}:{
+  locale:Locale;address?:BusinessAddress;openMap?:()=>void;openManual:()=>void;disabled?:boolean;
 }) {
-  const [focus,setFocus]=useState<'map'|'manual'|null>(null);
-  const details=businessCopy[locale], labels=addressCopy[locale], font=languageFonts(locale);
+  const [focus,setFocus]=useState<'map'|'manual'|'edit'|null>(null);
+  const details=businessCopy[locale], labels=addressCopy[locale], font=languageFonts(locale, Platform.OS === 'web');
   const strong={fontFamily:font.strong}, regular={fontFamily:font.regular};
   if(address) return <Pressable testID="business-location-edit" accessibilityRole="button"
-    accessibilityLabel={labels.edit+': '+addressSummary(address)} onPress={openManual} style={styles.summary}>
+    accessibilityLabel={labels.edit+': '+addressSummary(address)} accessibilityLanguage={locale} accessibilityState={{disabled}}
+    disabled={disabled} onPress={openManual} onFocus={e=>{if(Platform.OS!=='web'||(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocus('edit');}} onBlur={()=>setFocus(null)}
+    style={({pressed})=>[styles.summary,pressed&&styles.pressed,focus==='edit'&&styles.focus,disabled&&styles.disabled]}>
     <Text testID="business-location-summary" style={[styles.summaryText,regular]}>{addressSummary(address)}</Text>
     <Text aria-hidden style={styles.icon}>›</Text>
   </Pressable>;
-  return <View style={styles.card}>
-    <Pressable testID="business-map-expand" accessibilityRole="button" accessibilityLabel={labels.chooseMap}
-      onPress={openMap}
+  return <View style={styles.group}>
+    {!openMap && <Text testID="business-map-unavailable" style={[styles.note,regular]}>{details.offlineMap}</Text>}
+    <View style={styles.card}>
+    {!!openMap && <Pressable testID="business-map-expand" accessibilityRole="button" accessibilityLabel={labels.chooseMap}
+      onPress={openMap} disabled={disabled} accessibilityLanguage={locale} accessibilityState={{disabled}}
       onFocus={e=>{if(Platform.OS!=='web'||(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocus('map');}}
       onBlur={()=>setFocus(null)}
-      style={({pressed})=>[styles.mapControl,pressed&&styles.pressed,focus==='map'&&styles.focus]}>
+      style={({pressed})=>[styles.mapControl,pressed&&styles.pressed,focus==='map'&&styles.focus,disabled&&styles.disabled]}>
       <View testID="business-map-thumbnail" style={styles.preview} aria-hidden pointerEvents="none">
         <View style={styles.park}/><View style={styles.water}/>
         <View style={[styles.street,styles.main]}/><View style={[styles.street,styles.cross]}/>
@@ -31,17 +35,22 @@ export function BusinessLocationPicker({locale,address,openMap,openManual}:{
       </View>
       <Text style={[styles.choose,strong]}>{labels.chooseMap}</Text>
       <Text aria-hidden style={styles.icon}>⤢</Text>
-    </Pressable>
-    <Pressable testID="business-location-manual" accessibilityRole="button" accessibilityLabel={details.manual} onPress={openManual}
+    </Pressable>}
+    <Pressable testID="business-location-manual" accessibilityRole="button" accessibilityLabel={details.manual} onPress={openManual} disabled={disabled} accessibilityLanguage={locale} accessibilityState={{disabled}}
       onFocus={e=>{if(Platform.OS!=='web'||(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocus('manual');}}
       onBlur={()=>setFocus(null)}
-      style={({pressed})=>[styles.manual,pressed&&styles.pressed,focus==='manual'&&styles.focus]}>
+      style={({pressed})=>[styles.manual,!openMap&&styles.single,pressed&&styles.pressed,focus==='manual'&&styles.focus,disabled&&styles.disabled]}>
       <View style={styles.pencilBox} aria-hidden><View style={styles.pencil} /></View>
       <Text style={[styles.manualText,strong]}>{details.manual}</Text><Text aria-hidden style={styles.icon}>›</Text>
     </Pressable>
+    </View>
   </View>;
 }
 const styles=StyleSheet.create({
+  group:{gap:space.xs},
+  note:{...type.caption,color:colors.secondary},
+  single:{borderTopWidth:0,minHeight:56},
+  disabled:{opacity:0.6},
   card:{borderWidth:1,borderColor:colors.controlBorder,borderRadius:radius.control,backgroundColor:colors.surface,overflow:'hidden'},
   mapControl:{minHeight:68,paddingHorizontal:space.md,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.md},
   pressed:{backgroundColor:colors.primarySoft},

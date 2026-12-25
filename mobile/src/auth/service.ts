@@ -8,6 +8,8 @@ const unavailable: PhoneAuthService = {
 
 // Opt-in, dev-only. These fixtures never call an SMS or account service.
 export const previewAuth = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+// Enabled only by the isolated public web export transform, never production.
+export const publicAccessOnly = false;
 
 function mockService(): PhoneAuthService {
   const challenges = new Map<string, Challenge & { phone: string; cycle: number }>();
@@ -16,7 +18,7 @@ function mockService(): PhoneAuthService {
   let sequence = 0;
   const wait = async (signal?: AbortSignal) => {
     if (signal?.aborted) return false;
-    await new Promise<void>(resolve => setTimeout(resolve, 290));
+    await new Promise<void>(resolve => setTimeout(resolve, publicAccessOnly ? 450 : 290));
     return !signal?.aborted;
   };
   const issue = (phone: string, cycle = 0) => {

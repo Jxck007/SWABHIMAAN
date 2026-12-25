@@ -47,7 +47,7 @@ try{
  for(const action of ['counter','reject','accept']){
  await btn(c[action]).click();await title(c[action+'Header']);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.cancel,exact:true}).click();
  }
- await btn(c.notification).click();await title(c.notification);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.close,exact:true}).click();
+ await p.getByTestId('grower-notifications').click();await title(c.notification);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.close,exact:true}).click();
  await btn(c.profile).click();await geometry();
  if(process.env.CAPTURE==='1') await p.screenshot({path:resolve(out,locale+'-'+width+'.png')});
  console.log('PASS locale stock/bids/dialogs/account',locale,width);

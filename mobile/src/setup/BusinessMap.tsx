@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { addressCopy } from './address-copy';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
 import { OnboardingHeader } from '../onboarding/OnboardingHeader';
+import { LoadingMotion } from '../ui/LoadingMotion';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { businessCopy } from './business-copy';
@@ -25,15 +26,15 @@ type Props = {
 
 const mapSearchCopy = {
   en: { title: 'Find a place', field: 'Area, market or landmark', search: 'Search',
-    none: 'No places found. Try a nearby landmark or market.', failed: 'Search is unavailable. You can still move the map to set your pin.',
+    none: 'No places found. Try a nearby landmark or market.', failed: 'Search is unavailable. Try again or enter your address.',
     loading: 'Loading map…', searching: 'Searching…' },
   ta: { title: 'இடத்தைத் தேடுங்கள்', field: 'பகுதி, சந்தை அல்லது அடையாள இடம்', search: 'தேடு',
     none: 'இடங்கள் கிடைக்கவில்லை. அருகிலுள்ள சந்தை அல்லது அடையாள இடத்தைத் தேடுங்கள்.',
-    failed: 'தேடல் கிடைக்கவில்லை. வரைபடத்தை நகர்த்தி இடத்தைத் தேர்வு செய்யலாம்.',
+    failed: 'தேடல் கிடைக்கவில்லை. மீண்டும் முயலவும் அல்லது முகவரியை உள்ளிடவும்.',
     loading: 'வரைபடம் ஏற்றப்படுகிறது…', searching: 'தேடுகிறது…' },
   hi: { title: 'जगह खोजें', field: 'इलाका, बाज़ार या पहचान वाली जगह', search: 'खोजें',
     none: 'कोई जगह नहीं मिली। पास का बाज़ार या कोई पहचान वाली जगह खोजें।',
-    failed: 'खोज अभी उपलब्ध नहीं है। पिन लगाने के लिए नक्शा खिसकाएँ।',
+    failed: 'खोज अभी उपलब्ध नहीं है। फिर कोशिश करें या पता डालें।',
     loading: 'नक्शा लोड हो रहा है…', searching: 'खोज रहे हैं…' },
 };
 
@@ -47,11 +48,18 @@ function samePoint(a: Camera, b: Camera) {
 export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManual }: Props) {
   const label = businessCopy[locale];
   const copy = mapSearchCopy[locale];
-  const fonts = languageFonts(locale);
+  const fonts = languageFonts(locale, Platform.OS === 'web');
   const strong = { fontFamily: fonts.strong };
   const regular = { fontFamily: fonts.regular };
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(1);
+  // A tile/style failure may never emit a usable error event. Bound each map attempt
+  // so the address fallback remains reachable on weak or offline connections.
+  useEffect(() => {
+    if (status !== 'loading') return;
+    const timeout = setTimeout(() => setStatus(current => current === 'loading' ? 'failed' : current), 10000);
+    return () => clearTimeout(timeout);
+  }, [status, attempt]);
   const [hasSelection,setHasSelection] = useState(!!camera.address || !!camera.fields);
   const [addressStatus,setAddressStatus] = useState<'idle'|'loading'|'failed'>('idle');
   const reverseRequest=useRef<AbortController|null>(null);
@@ -69,11 +77,6 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   const live = useRef(camera);
   live.current = camera;
 
-  useEffect(() => {
-    if (status !== 'loading') return;
-    const timer = setTimeout(() => setStatus('failed'), 24000);
-    return () => clearTimeout(timer);
-  }, [attempt, status]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; currentRequest.current?.abort(); reverseRequest.current?.abort(); }; }, []);
 
   function setCamera(point:Camera) {
@@ -219,7 +222,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
         {status !== 'failed' && <MapSurface key={attempt} ref={surface} camera={camera} mapLabel={label.map}
           onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
           onFailure={() => { setMoving(false); setStatus('failed'); }} onMoving={() => setMoving(true)} onMove={publishCamera} />}
-        {status === 'loading' && <View style={styles.cover}><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
+        {status === 'loading' && <View style={styles.cover}><LoadingMotion variant="treadmill" size={46} /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
         {mapReady && <>
           <View style={styles.pinAnchor} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
             <View style={styles.pinShadow} /><View style={styles.pin}><View style={styles.pinDot} /></View>
@@ -241,9 +244,9 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
           </View>
         </>}
-        <View style={styles.gps}><MapControl text="◎" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>
+        {mapReady && <View style={styles.gps}><MapControl text="◎" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>}
         {status === 'failed' && <View style={styles.cover} accessibilityLiveRegion="polite">
-          <Text style={[styles.message, strong]}>{label.unavailable}</Text>
+          <Text style={[styles.message, strong]}>{label.fallback}</Text>
           <SecondaryButton label={label.retry} labelFontFamily={fonts.strong}
             onPress={() => { setStatus('loading'); setAttempt(value=>value+1); }} />
         </View>}
@@ -261,6 +264,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
         {camera.postcode ? `${label.postalCode} ${camera.postcode}` : label.postalUnknown}
       </Text>}
     </View>}
+    {mapReady && !hasSelection && <Text style={[styles.message,regular]}>{label.pickHint}</Text>}
     {(mapReady || hasSelection) && <PrimaryButton label={addressCopy[locale].confirmLocation} labelFontFamily={fonts.strong} accessibilityLanguage={locale}
       onPress={() => { Keyboard.dismiss(); onConfirm(live.current); }}
       disabled={moving||addressStatus==='loading'||!hasSelection} />}
@@ -296,7 +300,7 @@ function SearchButton({ label, locale, pending, disabled, onPress }:
     accessibilityState={{ disabled, busy: pending }} testID="business-location-search-submit"
     disabled={disabled} onPress={onPress} onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)}
     style={({ pressed }) => [styles.searchButton, disabled && styles.searchDisabled, pressed && styles.resultActive, focused && styles.focus]}>
-    {pending ? <ActivityIndicator size="small" color={colors.primary} accessibilityElementsHidden /> :
+    {pending ? <LoadingMotion variant="bouncy" size={24} /> :
       <View style={styles.searchIcon} pointerEvents="none" aria-hidden>
         <View style={styles.searchLoop} /><View style={styles.searchHandle} />
       </View>}
@@ -305,7 +309,7 @@ function SearchButton({ label, locale, pending, disabled, onPress }:
 
 function PlaceRow({ result, locale, onPress }: { result: Place; locale: Locale; onPress: () => void }) {
   const [focused, setFocused] = useState(false);
-  const font = languageFonts(locale);
+  const font = languageFonts(locale, Platform.OS === 'web');
   return <Pressable accessibilityRole="button" accessibilityLanguage={locale} testID="business-location-result"
     onPress={onPress} onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)}
     style={({ pressed }) => [styles.result, (pressed || focused) && styles.resultActive, focused && styles.focus]}>
@@ -346,9 +350,9 @@ const styles = StyleSheet.create({
   searchHeader: { padding: space.sm, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   searchBar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: radius.control,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  searchField: { ...type.body, flex: 1, minWidth: 0, minHeight: 46, color: colors.text,
+  searchField: { ...type.body, flex: 1, minWidth: 0, minHeight: 48, color: colors.text,
     paddingHorizontal: space.md, paddingVertical: space.sm },
-  searchButton: { width: 46, height: 46, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  searchButton: { width: 48, height: 48, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
   searchDisabled: { opacity: 0.55 },
   searchIcon: { width: 24, height: 24, position: 'relative' },
   searchLoop: { width: 14, height: 14, position: 'absolute', top: 3, left: 3, borderWidth: 2,
@@ -360,12 +364,12 @@ const styles = StyleSheet.create({
   results: { maxHeight: 186, flexGrow:0, flexShrink:1, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   result: { minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm, justifyContent: 'center',
     gap: 2, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border },
-  resultActive: { backgroundColor: '#EDF2E7' },
+  resultActive: { backgroundColor: colors.primarySoft },
   resultName: { ...type.body, color: colors.text },
   frame: { height: 250, position: 'relative', backgroundColor: '#EDF0E7', overflow: 'hidden' },
   controls: { position: 'absolute', right: space.sm, top: space.sm, gap: space.xs },
   gps:{position:'absolute',right:space.sm,bottom:24,zIndex:3},
-  control: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
+  control: { width: 48, height: 48, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' },
   controlText: { color: colors.primary, fontSize: 22, fontWeight: '700', lineHeight: 26 },
   focus: { borderColor: colors.focus, borderWidth: 2 },

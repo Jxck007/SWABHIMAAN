@@ -1,4 +1,5 @@
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { LoadingMotion } from '../ui/LoadingMotion';
 import { colors } from '../ui/tokens';
 
 const poses={
@@ -24,7 +25,7 @@ export function PaymentIllustration({state,reducedMotion}:{state:keyof typeof po
     <View style={[s.ring,{backgroundColor:tint,borderColor:ink+'45'}]}>
       <Image source={poses[state]} style={s.mascot} resizeMode="contain" fadeDuration={0}/>
       <View testID="billing-status-symbol" style={[s.badge,{backgroundColor:tint,borderColor:ink}]}>
-        {state==='processing'&&!reducedMotion?<ActivityIndicator size="small" color={ink}/>:<Text allowFontScaling={false} style={[s.mark,{color:ink}]}>{mark}</Text>}
+        {state==='processing'&&!reducedMotion?<LoadingMotion variant="bouncy" size={22} color={ink}/>:<Text allowFontScaling={false} style={[s.mark,{color:ink}]}>{mark}</Text>}
       </View>
     </View>
   </View>;

@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  ChevronRight,
   Gavel,
   MapPin,
   MessageCircle,
@@ -11,6 +13,9 @@ import {
 } from 'lucide-react';
 import { formatINR, formatNumberIN, getTelUrl, getWhatsAppUrl } from '../data/seedData';
 import type { OrderRecord, ProduceListing } from '../types';
+import { displayTime } from '../display-copy';
+import { useGrowerLocale } from '../locale';
+import { useDialogScope } from '../hooks/useDialogScope';
 import { ProduceImage } from './ProduceImage';
 import { dashboardCopy, type DashboardLocale } from '../dashboard-copy';
 
@@ -26,6 +31,8 @@ interface SellerDashboardProps {
   onAddProduce: () => void;
   onOpenBids: (listingId?: string) => void;
   onOpenStock: () => void;
+  profileCompletion?: 1|2|3|null;
+  onContinueProfile?: () => void;
 }
 
 export function SellerDashboard({
@@ -40,6 +47,8 @@ export function SellerDashboard({
   onAddProduce,
   onOpenBids,
   onOpenStock,
+  profileCompletion,
+  onContinueProfile,
 }: SellerDashboardProps) {
   const dealsToShow = (recentOrders && recentOrders.length > 0
     ? recentOrders
@@ -48,8 +57,10 @@ export function SellerDashboard({
       : []
   ).slice(0, 4);
   const [selectedDeal, setSelectedDeal] = useState<OrderRecord | null>(null);
+  const dialogRef = useDialogScope(Boolean(selectedDeal), () => setSelectedDeal(null));
   const orders = recentOrders ?? (recentOrder ? [recentOrder] : []);
   const c = dashboardCopy[locale];
+  const { category, grade } = useGrowerLocale();
   // availableStock includes reserved stock in the existing store. Split it, never count it twice.
   const quantities = (unit: 'kg' | 'box') => {
     const lots = ownListings.filter(l => l.unit === unit);
@@ -60,7 +71,8 @@ export function SellerDashboard({
   };
   const kg = quantities('kg');
   const boxes = quantities('box');
-  const units = boxes.ready || boxes.reserved || boxes.sold ? [kg, boxes] : [kg];
+  const unitsWithData = [kg, boxes].filter(item => item.ready || item.reserved || item.sold);
+  const units = unitsWithData.length ? unitsWithData : [kg];
   // Use exact order records rather than untraceable historical fixture aggregates.
   const dealValue = orders.reduce((sum, order) => sum + order.totalValue, 0);
   const displayUnit = (unit: string) => unit === 'kg' || unit === 'box' ? c[unit] : unit;
@@ -71,6 +83,25 @@ export function SellerDashboard({
         <p className="flex items-center gap-1.5 text-sm text-on-surface-variant"><MapPin aria-hidden="true" className="w-4 h-4 shrink-0 text-primary" />{location}</p>
         <h1 className="font-display text-[28px] font-bold text-on-surface break-words">{farmName}</h1>
       </div>
+      {(profileCompletion===1||profileCompletion===2)&&onContinueProfile&&(
+        <section data-testid="dashboard-profile-progress" aria-labelledby="profile-progress-title" className="rounded-2xl bg-surface-container-lowest border border-surface-container-high p-4 space-y-2">
+          <h2 id="profile-progress-title" className="font-display font-bold text-[16px] text-on-surface">{c.completeProfile}</h2>
+          <div role="progressbar" aria-label={c.profileProgress} aria-valuemin={0} aria-valuemax={3} aria-valuenow={profileCompletion}
+            aria-valuetext={c.profileStep(profileCompletion+1)} data-testid="profile-progress">
+            <div aria-hidden="true" className="flex items-center gap-[7px]">
+              {[0,1,2].map(i=><Fragment key={i}>
+                {i>0&&<div className="flex-1 h-0.5 rounded-full bg-surface-container-high overflow-hidden"><div className={`h-full rounded-full bg-primary transition-transform duration-[240ms] ease-out origin-left motion-reduce:transition-none ${i<=profileCompletion?'scale-x-100':'scale-x-0'}`}/></div>}
+                <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[12px] font-semibold ${i<=profileCompletion?'bg-primary text-on-primary':'bg-surface-container-high text-on-surface-variant'}`}>
+                  {i<profileCompletion?<Check aria-hidden="true" size={14} strokeWidth={2.3}/>:i+1}
+                </span>
+              </Fragment>)}
+            </div>
+          </div>
+          <button type="button" data-testid="dashboard-profile-next" onClick={onContinueProfile} className="w-full min-h-12 flex items-center justify-between gap-2 text-left rounded-xl font-semibold text-[14px] text-primary active:opacity-75 transition-opacity motion-reduce:transition-none">
+            <span>{profileCompletion===1?c.verifyBusiness:c.verifyIdentity}</span><ChevronRight aria-hidden="true" size={18} className="shrink-0"/>
+          </button>
+        </section>
+      )}
       <button
         type="button"
         onClick={onAddProduce}
@@ -81,7 +112,7 @@ export function SellerDashboard({
         <span className="min-w-0 flex-1 font-semibold text-base break-words">{c.add}</span>
         <span aria-hidden="true" className="text-2xl leading-none">›</span>
       </button>
-      <section aria-label={c.stockSummary} className="grid grid-cols-2 gap-2.5">
+      <section aria-label={c.overview} className="grid grid-cols-2 gap-2.5">
         <button type="button" data-testid="seller-stock-link" onClick={onOpenStock}
           className="text-left min-w-0 rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest tactile-card flex flex-col items-start gap-2 min-h-[120px] focus-visible:ring-2 focus-visible:ring-primary transition-opacity active:opacity-80 motion-reduce:transition-none">
           <span className="w-8 h-8 rounded-lg bg-secondary-container flex items-center justify-center"><Package aria-hidden="true" className="w-4 h-4 text-primary" /></span>
@@ -94,28 +125,40 @@ export function SellerDashboard({
           <span className="text-[13px] font-semibold text-on-surface-variant leading-relaxed break-words">{c.openBids}</span>
           <span className="text-3xl font-display font-bold tabular-nums leading-none">{pendingBidsCount}</span>
         </button>
-        <div className="col-span-2 min-w-0 bg-surface-container-lowest border border-surface-container-high rounded-2xl p-3.5 space-y-3">
-          <h2 className="text-sm font-semibold text-on-surface-variant">{c.stockSummary}</h2>
-          {units.map(item => (
-            <div key={item.unit} className="space-y-1.5" data-testid={`seller-stock-${item.unit}`}>
-              <h3 className="text-xs font-semibold text-on-surface-variant">{c[item.unit]}</h3>
-              <div aria-hidden="true" className="w-full h-2 rounded-full overflow-hidden bg-surface-container flex">
-                {item.ready > 0 && <div style={{ flex: item.ready }} className="bg-primary" />}
-                {item.reserved > 0 && <div style={{ flex: item.reserved }} className="bg-amber-600" />}
+        <section aria-labelledby="stock-chart-title" className="col-span-2 min-w-0 bg-surface-container-lowest border border-surface-container-high rounded-2xl p-4 space-y-4">
+          <h2 id="stock-chart-title" className="font-display text-[16px] font-bold text-on-surface">{c.stockSummary}</h2>
+          {units.map((item, index) => {
+            const total = item.ready + item.reserved;
+            const share = (value: number) => total > 0 ? `${100 * value / total}%` : '0%';
+            return (
+            <div key={item.unit} className={`${index > 0 ? 'border-t border-surface-container-high pt-4 ' : ''}min-w-0 space-y-3`} data-testid={`seller-stock-${item.unit}`}>
+              <div>
+                <h3 className="text-[13px] font-semibold text-on-surface-variant">{c.inventoryTotal}</h3>
+                <p data-testid="seller-stock-total" className="font-display text-[25px] leading-tight font-bold text-on-surface tabular-nums break-words">{formatQty(total, item.unit)}</p>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-[12px] leading-relaxed">
-                <div className="min-w-0">
-                  <span className="flex items-start gap-1.5 text-on-surface-variant"><span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full bg-primary shrink-0" />{c.ready}</span>
-                  <p className="font-semibold text-on-surface break-words tabular-nums text-[15px]">{formatQty(item.ready, item.unit)}</p>
-                </div>
-                <div className="min-w-0">
-                  <span className="flex items-start gap-1.5 text-on-surface-variant"><span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full bg-amber-600 shrink-0" />{c.reserved}</span>
-                  <p className="font-semibold text-on-surface break-words tabular-nums text-[15px]">{formatQty(item.reserved, item.unit)}</p>
-                </div>
+              {/* Only real inventory. Both bars share the same total for this
+                  unit; actual quantities are readable without color or a legend. */}
+              <div className="space-y-3">
+                {([
+                  ['ready', c.unreserved, item.ready, 'bg-primary'],
+                  ['reserved', c.reserved, item.reserved, 'bg-pending'],
+                ] as const).map(([key, label, value, color]) => (
+                  <div key={key} className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <span className="text-[13px] font-semibold text-on-surface-variant break-words">{label}</span>
+                      <span data-testid={`seller-stock-${key}-value`} className="text-[14px] font-bold text-on-surface tabular-nums break-words">{formatQty(value, item.unit)}</span>
+                    </div>
+                    <div aria-hidden="true" className="h-3 rounded-full overflow-hidden bg-surface-container-high">
+                      <div data-testid={`seller-stock-${key}-bar`} style={{width:share(value)}} className={`h-full rounded-full ${color}`} />
+                    </div>
+                  </div>
+                ))}
               </div>
+              {total === 0 && <p className="text-[13px] text-on-surface-variant">{c.noStock}</p>}
             </div>
-          ))}
-        </div>
+            );
+          })}
+        </section>
         <div data-testid="seller-deal-summary" className="col-span-2 min-w-0 rounded-2xl border border-surface-container-high bg-surface-container-lowest p-3.5 space-y-2">
           <h2 className="text-[13px] font-semibold text-on-surface-variant">{c.dealValue}</h2>
           <p data-testid="seller-deal-value" className="font-display text-[28px] font-bold tabular-nums text-primary break-words">{formatINR(dealValue)}</p>
@@ -136,7 +179,7 @@ export function SellerDashboard({
               const matchedLot = ownListings.find((l) => l.id === order.listingId);
               return (
                 <button key={order.id} type="button" onClick={() => setSelectedDeal(order)}
-                  aria-label={`${order.produceName}, ${c.accepted}, ${formatINR(order.totalValue)}`}
+                  aria-description={c.accepted}
                   className="text-left min-w-0 bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 flex items-center gap-3 tactile-card focus-visible:ring-2 focus-visible:ring-primary transition-opacity active:opacity-85 motion-reduce:transition-none">
                   {matchedLot?.imageUrl && <ProduceImage src={matchedLot.imageUrl} alt="" className="w-14 h-14 rounded-lg shrink-0" />}
                   <div className="flex-1 min-w-0">
@@ -156,12 +199,16 @@ export function SellerDashboard({
 
       {selectedDeal && (() => {
         const matchedLot = ownListings.find((l) => l.id === selectedDeal.listingId);
+        const hasPhone = /^\d{10,15}$/.test((selectedDeal.buyerPhone ?? "").replace(/\D/g,""));
         return (
           <div
             className="fixed inset-0 z-50 bg-inverse-surface/65 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
             onClick={() => setSelectedDeal(null)}
           >
             <section
+              ref={dialogRef}
+              tabIndex={-1}
+              aria-labelledby="recent-deal-title"
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
@@ -169,18 +216,18 @@ export function SellerDashboard({
             >
               <div className="px-5 py-3.5 flex items-center justify-between border-b border-surface-container-high">
                 <div>
-                  <h3 className="font-display text-[17px] font-bold text-on-surface">
+                  <h3 id="recent-deal-title" className="font-display text-[17px] font-bold text-on-surface">
                     {selectedDeal.produceName}
                   </h3>
                   <p className="text-[12px] text-on-surface-variant">
-                    {selectedDeal.orderCode} · {selectedDeal.acceptedDate}
+                    {selectedDeal.orderCode} · {displayTime(selectedDeal.acceptedDate,locale)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedDeal(null)}
                   aria-label={c.close}
-                  className="min-w-11 min-h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low"
+                  className="min-w-12 min-h-12 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -200,8 +247,8 @@ export function SellerDashboard({
                     {c.item}
                   </p>
                   <p className="text-[13px] font-semibold text-on-surface">
-                    {selectedDeal.produceName} · {matchedLot?.category ?? c.produce} ·{' '}
-                    {selectedDeal.grade}
+                    {selectedDeal.produceName} · {matchedLot?.category ? category(matchedLot.category) : c.produce} ·{' '}
+                    {grade(selectedDeal.grade)}
                   </p>
                   <p className="text-[12px] text-on-surface-variant">
                     {matchedLot?.storageNote || selectedDeal.deliveryNote}
@@ -213,11 +260,12 @@ export function SellerDashboard({
                     {c.contact}
                   </p>
                   <p className="text-[15px] font-bold text-on-surface">{selectedDeal.buyerName}</p>
+                  {selectedDeal.buyerLocation?.trim() && (
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedDeal.buyerLocation)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[13px] text-on-surface-variant hover:text-primary flex items-center justify-between gap-2 group"
+                    className="text-[13px] text-on-surface-variant hover:text-primary flex min-h-12 items-center justify-between gap-2 group"
                   >
                     <span className="flex items-center gap-1.5 min-w-0 group-hover:underline">
                       <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -227,13 +275,16 @@ export function SellerDashboard({
                       <MapPin className="w-3.5 h-3.5" />
                     </span>
                   </a>
+                  )}
+                  {hasPhone ? (
                   <a
                     href={getTelUrl(selectedDeal.buyerPhone)}
-                    className="text-[13px] font-semibold text-primary hover:underline flex items-center gap-1.5 tabular-nums w-fit"
+                    className="text-[13px] min-h-12 font-semibold text-primary hover:underline flex items-center gap-1.5 tabular-nums w-fit"
                   >
                     <Phone className="w-3.5 h-3.5 shrink-0" />
                     <span>{selectedDeal.buyerPhone}</span>
                   </a>
+                  ) : <p className="text-sm text-on-surface-variant">{c.phoneUnavailable}</p>}
                 </div>
 
                 <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3.5 space-y-3">
@@ -243,13 +294,13 @@ export function SellerDashboard({
                         {c.rate}
                       </p>
                       <p className="font-display text-[17px] font-bold text-primary tabular-nums mt-0.5">
-                        {formatINR(selectedDeal.acceptedPricePerKg)}/{selectedDeal.unit}
+                        {formatINR(selectedDeal.acceptedPricePerKg)}/{displayUnit(selectedDeal.unit)}
                       </p>
                     </div>
                     <div>
                       <p className="text-[11px] font-semibold text-on-surface-variant">{c.quantity}</p>
                       <p className="font-display text-[17px] font-bold text-on-surface tabular-nums mt-0.5">
-                        {formatNumberIN(selectedDeal.confirmedQtyKg)} {selectedDeal.unit}
+                        {formatNumberIN(selectedDeal.confirmedQtyKg)} {displayUnit(selectedDeal.unit)}
                       </p>
                     </div>
                   </div>
@@ -264,10 +315,11 @@ export function SellerDashboard({
                 </div>
               </div>
 
+              {hasPhone && (
               <div className="px-5 py-3.5 border-t border-surface-container-high flex items-center gap-2.5">
                 <a
                   href={getTelUrl(selectedDeal.buyerPhone)}
-                  className="flex-1 min-h-11 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="flex-1 min-h-12 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Phone className="w-4 h-4" />
                   <span>{c.call}</span>
@@ -279,12 +331,13 @@ export function SellerDashboard({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 min-h-11 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-primary-container text-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="flex-1 min-h-12 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-primary-container text-primary text-[13px] font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>{c.message}</span>
                 </a>
               </div>
+              )}
             </section>
           </div>
         );

@@ -59,14 +59,14 @@ export function BottomNav({
                 }`}
               >
                 <span className="relative">
-                  <Icon className="w-[21px] h-[21px]" strokeWidth={isActive ? 2.4 : 1.9} />
+                  <Icon aria-hidden="true" className="w-[21px] h-[21px]" strokeWidth={isActive ? 2.4 : 1.9} />
                   {item.badge !== undefined && (
                     <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-primary-container text-on-primary text-[10px] font-bold flex items-center justify-center tabular-nums">
                       {item.badge}
                     </span>
                   )}
                 </span>
-                <span className="text-[12px] font-bold leading-relaxed mt-0.5 break-words text-center">
+                <span className="text-[12px] font-bold leading-tight mt-0.5 whitespace-nowrap text-center">
                   {item.label}
                 </span>
               </button>
@@ -102,7 +102,7 @@ export function BottomNav({
               key={item.id}
               type="button"
               aria-current={isActive ? "page" : undefined}
-              aria-label={item.id === "dashboard" ? c.dashboardA11y : item.id === "stock" ? c.stockA11y : c.bidsA11y}
+              data-testid={`grower-nav-${item.id}`}
               onClick={() => onSelectSellerTab(item.id)}
               className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 min-h-[50px] transition-colors duration-150 active:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 isActive
@@ -111,14 +111,14 @@ export function BottomNav({
               }`}
             >
               <span className="relative">
-                <Icon className="w-[21px] h-[21px]" strokeWidth={isActive ? 2.4 : 1.9} />
+                <Icon aria-hidden="true" className="w-[21px] h-[21px]" strokeWidth={isActive ? 2.4 : 1.9} />
                 {item.badge !== undefined && (
                   <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-primary-container text-on-primary text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {item.badge}
                   </span>
                 )}
               </span>
-              <span className="text-[12px] font-bold leading-relaxed mt-0.5 break-words text-center">
+              <span className="text-[12px] font-bold leading-tight mt-0.5 whitespace-nowrap text-center">
                 {item.label}
               </span>
             </button>

@@ -1,4 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
+import { colors } from '../ui/tokens';
 
 export type ProduceCategory = 'All' | 'Fruits' | 'Vegetables' | 'Grains';
 export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
@@ -25,6 +26,10 @@ export interface ProduceLot {
   title: string;
   category: Exclude<ProduceCategory, 'All'>;
   location?: string;
+  grade?: string;
+  variety?: string;
+  harvestDate?: string;
+  quality?: string;
   askingRate: number;
   availableKg: number;
   unit?: TradeUnit;
@@ -50,6 +55,11 @@ export interface BuyerBid {
   quantityKg: number;
   unit?: TradeUnit;
   sellerContact?: SellerContact;
+  /** No contact or entitlement is released without an explicit provider confirmation. */
+  contactConfirmed?: boolean;
+  sellerVerified?: boolean;
+  confirmationSource?: 'local' | 'bridge' | 'server';
+  pendingOperation?: 'submission' | 'accept' | 'decline' | 'withdraw';
   updatedAt: string;
   withdrawalReason?: string;
   expiresAtMs?: number;
@@ -57,6 +67,7 @@ export interface BuyerBid {
 
 export interface FilterState {
   category: ProduceCategory;
+  unit: TradeUnit | 'all';
   minPrice: string;
   maxPrice: string;
   minQuantity: string;
@@ -65,6 +76,7 @@ export interface FilterState {
 
 export const defaultFilters: FilterState = {
   category: 'All',
+  unit: 'all',
   minPrice: '',
   maxPrice: '',
   minQuantity: '',
@@ -72,29 +84,29 @@ export const defaultFilters: FilterState = {
 };
 
 export const harvestTheme = {
-  primary: '#005b3f',
-  primaryContainer: '#087653',
-  bg: '#edfdf3',
-  surface: '#ffffff',
-  surfaceLow: '#e7f7ed',
-  surfaceContainer: '#e2f2e8',
-  surfaceHigh: '#dcece2',
-  border: '#dcece2',
-  borderSubtle: '#bec9c1',
-  divider: '#dcece2',
-  text: '#111e18',
-  muted: '#3e4943',
-  outline: '#6e7a72',
-  softMint: '#a8f2d1',
-  onSoftMint: '#277156',
-  tabPill: '#a8f2d1',
-  tabPillSoft: '#e7f7ed',
-  amberBg: '#fef3c7',
-  amberText: '#92400e',
-  coralBg: '#ffdad6',
-  coralText: '#93000a',
-  neutralBg: '#d4e7dd',
-  neutralText: '#3a4a43',
+  primary: colors.primary,
+  primaryContainer: colors.primary,
+  bg: colors.canvas,
+  surface: colors.surface,
+  surfaceLow: colors.primarySoft,
+  surfaceContainer: colors.primarySoft,
+  surfaceHigh: colors.border,
+  border: colors.border,
+  borderSubtle: colors.controlBorder,
+  divider: colors.border,
+  text: colors.text,
+  muted: colors.secondary,
+  outline: colors.controlBorder,
+  softMint: colors.primarySoft,
+  onSoftMint: colors.primary,
+  tabPill: colors.primarySoft,
+  tabPillSoft: colors.primarySoft,
+  amberBg: '#F8EDD3',
+  amberText: '#684B0B',
+  coralBg: colors.dangerSoft,
+  coralText: colors.danger,
+  neutralBg: colors.border,
+  neutralText: colors.secondary,
 } as const;
 
 export function formatPricePerKg(price: number, unit: TradeUnit = 'kg'): string {
@@ -189,6 +201,7 @@ export const initialBuyerBids: BuyerBid[] = [
     growerCode: 'Grower #G-402',
     image: require('../../assets/market/stitch_tomatoes.png'),
     status: 'counteroffer',
+    confirmationSource: 'local',
     offerPrice: 27,
     counterPrice: 28,
     quantityKg: 1000,
@@ -206,6 +219,7 @@ export const initialBuyerBids: BuyerBid[] = [
       require('../../assets/market/alphonso_mangoes.jpg'),
     ],
     status: 'awaiting',
+    confirmationSource: 'local',
     offerPrice: 118,
     quantityKg: 500,
     updatedAt: '2h ago',
@@ -217,7 +231,8 @@ export const initialBuyerBids: BuyerBid[] = [
     title: 'Crisp Shimla Apples',
     growerCode: 'Grower #G-205',
     image: require('../../assets/market/stitch_apples.png'),
-    status: 'top_bidder',
+    status: 'awaiting',
+    confirmationSource: 'local',
     offerPrice: 96,
     quantityKg: 800,
     updatedAt: '4h ago',
@@ -233,11 +248,7 @@ export const initialBuyerBids: BuyerBid[] = [
     status: 'accepted',
     offerPrice: 28,
     quantityKg: 1000,
-    sellerContact: {
-      name: 'Green Valley Farms',
-      address: 'Plot 14, Nashik APMC, MH',
-      phone: '+91 98230 11223',
-    },
+    confirmationSource: 'local',
     updatedAt: 'Yesterday',
   },
   {
@@ -250,11 +261,7 @@ export const initialBuyerBids: BuyerBid[] = [
     status: 'accepted',
     offerPrice: 80,
     quantityKg: 3200,
-    sellerContact: {
-      name: 'Haryana Grain Producers',
-      address: 'Bay 9, New Anaj Mandi, Karnal, HR',
-      phone: '+91 98120 55219',
-    },
+    confirmationSource: 'local',
     updatedAt: '2d ago',
   },
 ];

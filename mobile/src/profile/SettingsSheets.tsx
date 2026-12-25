@@ -82,7 +82,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
         </View>
       </>}
       {panel==='permissions'&&<>
-        <View style={styles.group}>{line(s.location,s[loc])}{line(s.notificationPermission,s.notUsed)}{line(s.photos,s.notUsed)}</View>
+        <View style={styles.group}>{line(s.location,s[loc])}{line(s.notificationPermission,s.notUsed)}{line(s.photos,Platform.OS==='web'?s.photoFilePicker:s.notUsed)}</View>
         <Text style={[styles.detail,regular]}>{c.permissionHelp}</Text>
         {Platform.OS==='web'?<Text style={[styles.detail,regular]}>{s.browserHelp}</Text>:
           <SecondaryButton {...button} label={s.settings} onPress={()=>{setError(false);void Linking.openSettings().catch(()=>setError(true));}}/>}
@@ -102,9 +102,9 @@ const styles=StyleSheet.create({
   content:{gap:space.md},
   group:{paddingHorizontal:space.base,paddingVertical:space.sm,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,backgroundColor:colors.surface},
   heading:{...type.button,color:colors.text,marginVertical:space.xs},
-  row:{minHeight:46,paddingVertical:space.xs,flexDirection:'row',flexWrap:'wrap',gap:space.sm,justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border},
+  row:{minHeight:48,paddingVertical:space.xs,flexDirection:'row',flexWrap:'wrap',gap:space.sm,justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border},
   label:{...type.body,color:colors.text,flexShrink:1},
   detail:{...type.caption,color:colors.secondary,flexShrink:1,marginVertical:space.xs},
-  link:{paddingVertical:space.sm,minHeight:44,justifyContent:'center'},
+  link:{paddingVertical:space.sm,minHeight:48,justifyContent:'center'},
   linkText:{...type.body,color:colors.primary,textDecorationLine:'underline'},
 });
