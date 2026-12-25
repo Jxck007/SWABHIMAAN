@@ -72,7 +72,7 @@ try{
  assert.match(proof,/Business verified/);
  await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});
  if(fixture==='no-reward') {
-   assert.equal(await by('profile-primary-card').count(),0);
+   await by('profile-primary-card').waitFor();assert.match(await by('benefit-flip').getAttribute('aria-label'),/No membership yet/);
    assert.equal(await by('profile-voucher').count(),0);
    await capture('B02-verified-no-reward');
  }

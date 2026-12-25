@@ -47,13 +47,19 @@ try{
  for(const action of ['counter','reject','accept']){
  await btn(c[action]).click();await title(c[action+'Header']);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.cancel,exact:true}).click();
  }
- await btn(c.notification).click();await title(c.notification);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.close,exact:true}).click();
+ await p.getByTestId('grower-notifications').click();await title(c.notification);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.close,exact:true}).click();
  await btn(c.profile).click();await geometry();
  if(process.env.CAPTURE==='1') await p.screenshot({path:resolve(out,locale+'-'+width+'.png')});
  console.log('PASS locale stock/bids/dialogs/account',locale,width);
  }
  await p.goto(origin+'/');await p.getByTestId('seller-dashboard').waitFor();assert.equal(await p.locator('html').getAttribute('lang'),locale);
- await btn(c.profile).click();await p.getByText(c.language,{exact:true}).click();await btn(locale==='ta'?'हिन्दी':'தமிழ்').click();
+ await btn(c.profile).click();await p.getByText(c.language,{exact:true}).click();
+ const apply=p.getByTestId('grower-profile-apply');assert.equal(await apply.isDisabled(),true);
+ const choice=btn(locale==='ta'?'हिन्दी':'தமிழ்');await choice.click();
+ assert.equal(await choice.getAttribute('aria-pressed'),'true');
+ // The language sheet intentionally uses an uncommitted draft and Apply.
+ assert.equal(await p.locator('html').getAttribute('lang'),locale);
+ assert.equal(await apply.isEnabled(),true);await apply.click();
  const next=locale==='ta'?'hi':'ta';await p.waitForFunction(x=>document.documentElement.lang===x,next);await p.reload();await p.getByTestId('seller-dashboard').waitFor();assert.equal(await p.locator('html').getAttribute('lang'),next);assert.deepEqual(errors,[]);
  await ctx.close();
  }

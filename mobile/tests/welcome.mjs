@@ -206,7 +206,7 @@ try {
     await primary.tap();
     await page.waitForURL('**/auth/mobile?entry=trade');
     await page.getByRole('heading', { name: 'உங்கள் மொபைல் எண்' }).waitFor();
-    assert(await page.getByText('இந்தப் பதிப்பில் சரிபார்ப்புச் சேவை இணைக்கப்படவில்லை.').isVisible());
+    assert(await page.getByText('மொபைல் எண் சரிபார்ப்பு கிடைக்கவில்லை.').isVisible());
     await page.getByRole('button', { name: 'வர்த்தக விருப்பத்துக்குத் திரும்பு' }).tap();
     await page.waitForURL('**/onboarding/trading-preference');
     await langBack.tap();

@@ -1,12 +1,18 @@
 import { type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, space } from './tokens';
+import { colors, size, space } from './tokens';
 
-export function OnboardingLayout({ children, footer, webHeight, compactKeyboard = false, previewChrome, headerChrome }: PropsWithChildren<{
-  footer: ReactNode; webHeight?: number; compactKeyboard?: boolean; previewChrome?: ReactNode; headerChrome?: ReactNode;
+export function OnboardingLayout({ children, footer, webHeight, compactKeyboard = false, dockFooter = false, revealEnd = 0, previewChrome, headerChrome }: PropsWithChildren<{
+  footer: ReactNode; webHeight?: number; compactKeyboard?: boolean; dockFooter?: boolean; revealEnd?: number; previewChrome?: ReactNode; headerChrome?: ReactNode;
 }>) {
   const scroll = useRef<ScrollView>(null);
+  const fixedFooter = compactKeyboard || dockFooter;
+  useEffect(() => {
+    if (!revealEnd) return;
+    const timer=setTimeout(()=>scroll.current?.scrollToEnd({animated:false}),80);
+    return ()=>clearTimeout(timer);
+  }, [revealEnd]);
   useEffect(() => {
     if (!compactKeyboard) return;
     const timer = setTimeout(() => {
@@ -30,10 +36,10 @@ export function OnboardingLayout({ children, footer, webHeight, compactKeyboard 
           keyboardDismissMode={compactKeyboard ? 'none' : Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <View style={[styles.column, styles.grow]}>
             {children}
-            {!compactKeyboard && <View style={styles.footer}>{footer}</View>}
+            {!fixedFooter && <View style={styles.footer}>{footer}</View>}
           </View>
         </ScrollView>
-        {compactKeyboard && <View testID="keyboard-action-region" style={[styles.column, styles.compactFooter]}>{footer}</View>}
+        {fixedFooter && <View testID={compactKeyboard ? "keyboard-action-region" : "setup-action-region"} style={[styles.column, styles.compactFooter]}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -43,7 +49,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minHeight: 0 },
   scrollViewport: { overflow: 'hidden' },
   scrollContent: { flexGrow: 1 },
-  column: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.xl },
+  column: { width: '100%', maxWidth: size.contentMax, alignSelf: 'center', paddingHorizontal: space.xl },
   grow: { flexGrow: 1 },
   headerChrome: { backgroundColor: colors.canvas, paddingTop: space.lg },
   compactHeader: { paddingTop: space.xs },

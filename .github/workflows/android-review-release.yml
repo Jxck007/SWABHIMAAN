@@ -83,8 +83,8 @@ jobs:
           npm run lint --prefix grower
           npm run build --prefix grower
           EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1 npm run export:web --prefix mobile
-          (cd mobile && node tests/dependency-security-interop.mjs && node tests/phone-editor.mjs && node tests/journey.mjs && node --test tests/billing-domain.mjs tests/trading-domain.mjs)
-          node --test grower/src/domain/producePhotos.test.mjs
+          (cd mobile && node tests/dependency-security-interop.mjs && node tests/phone-editor.mjs && node tests/journey.mjs && node tests/shared-design-system.mjs && node tests/bridge-ack.mjs && node --test tests/billing-domain.mjs tests/trading-domain.mjs)
+          node --test grower/src/domain/producePhotos.test.mjs grower/tests/trading-validation.mjs grower/tests/display-copy.mjs
       - name: Full verification and server regression
         if: needs.plan.outputs.full_checks == 'true'
         run: |
@@ -141,6 +141,10 @@ jobs:
           DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/dashboard-bento.mjs
           node tests/profile-voucher-flip-focused.mjs
           REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/integrated-client-journey.mjs
+          REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/both-workspaces.mjs
+          REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" HOST_POLISH_EVIDENCE="$RUNNER_TEMP/host-polish" node tests/host-workspace-polish.mjs
+          PHASE34_STATIC_DIR="$RUNNER_TEMP/review-fixture-dist" PHASE34_STRICT=1 node tests/phase34-compact.mjs
+          (cd .. && node grower/tests/browser-bridge.mjs)
           REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/bid-withdrawal.mjs
           DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/notification-sheets.mjs
           ROLE_ARTWORK_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/trading-role-artwork.mjs

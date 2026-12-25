@@ -38,7 +38,7 @@ try{
  await by('phone-number').fill('9000000005');await btn('Send OTP').tap();
  await by('otp-code').fill('024681');await btn('Verify').tap();await by('market-profile').tap();
  await by('profile-security').waitFor();
- await by('profile-primary-card').waitFor({state:fixture==='none'?'hidden':'visible'});
+ await by('profile-primary-card').waitFor({state:'visible'});
  const state=fixture==='expired'?'Expired':fixture==='financial-history'?'Active':'No membership yet';
  assert.doesNotMatch(await by('profile-experience').textContent(),/preview data/i);
  const firstFace=by('membership-face');
@@ -46,8 +46,8 @@ try{
  const accountText=await by('profile-experience').textContent();
  for(const option of ['Account','Preferences','Language','Default trading mode','Notifications','Privacy and security','App permissions','Support','About SWABHIMAAN','Sign out'])assert.ok(accountText.includes(option),option);
  if(fixture==='none'||fixture==='wallet'){
-  assert.equal(await by('membership-face').count(),0);
-  assert.equal(await by('benefit-flip').count(),0);
+  assert.equal(await by('membership-face').count(),fixture==='none'?1:0);
+  assert.equal(await by('benefit-flip').count(),fixture==='none'?1:0);
   assert.equal(await by('profile-membership').count(),1);
   if(fixture==='none'){assert.equal(await by('wallet-static-card').count(),0);}
   else{

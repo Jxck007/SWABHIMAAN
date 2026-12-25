@@ -42,7 +42,7 @@ try{
  await open();
  assert.equal(page.url(),url);
  assert.match(await by('security-masked-phone').textContent(),/^\+91 ••• ••• 0005$/);
- assert.match(await by('security-mobile').textContent(),/Number verified/);
+ assert.match(await by('security-mobile').textContent(),/Access code confirmed · number not verified/);
  assert.match(await by('security-phone-readonly').textContent(),/OTP sent to the new number/);
  assert.equal(await by('security-phone-readonly').getByRole('button').count(),0);
  assert.doesNotMatch(await sheet.textContent(),/9000000005|024681|account recovery/i);

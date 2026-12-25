@@ -13,7 +13,7 @@ assert(mouth&&mouth.ip===486&&mouth.op===526&&mouth.ks.s.a===1&&mouth.ks.s.k.len
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
 const locales = [
   {locale:'en',width:390,height:844,radio:'English',go:'Continue',buyer:'Buyer',send:'Send OTP',verify:'Verify',rejected:'Incorrect code. Try again.',confirmed:'Verified',helper:'Enter your mobile number to continue.',reduced:false},
-  {locale:'ta',width:320,height:680,radio:'தமிழ்',go:'தொடரவும்',buyer:'வாங்குபவர்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',rejected:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.',confirmed:'சரிபார்க்கப்பட்டது',helper:'தொடர மொபைல் எண்ணை உள்ளிடுங்கள்.',reduced:false},
+  {locale:'ta',width:320,height:680,radio:'தமிழ்',go:'தொடரவும்',buyer:'வாங்குபவர்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',rejected:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.',confirmed:'சரிபார்க்கப்பட்டது',helper:'மொபைல் எண்ணை உள்ளிடவும்.',reduced:false},
   {locale:'hi',width:412,height:844,radio:'हिन्दी',go:'जारी रखें',buyer:'खरीदार',send:'कोड भेजें',verify:'पुष्टि करें',rejected:'गलत कोड। फिर कोशिश करें।',confirmed:'सत्यापित',helper:'आगे बढ़ने के लिए मोबाइल नंबर भरें।',reduced:true},
 ];
 try {

@@ -1,7 +1,9 @@
 import { useGrowerLocale } from '../locale';
-import { useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Receipt, X } from 'lucide-react';
-import voucherEnImg from '../assets/images/voucher-en.webp';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, Pencil, Receipt, X } from 'lucide-react';
+import voucherEn from '../assets/images/voucher-en.webp';
+import voucherTa from '../../../mobile/assets/rewards/voucher-ta.webp';
+import voucherHi from '../../../mobile/assets/rewards/voucher-hi.webp';
 import type { FarmProfile, OrderRecord, UserRole } from '../types';
 
 interface AccountViewProps {
@@ -19,794 +21,95 @@ interface AccountViewProps {
   onSubscribe?: () => void;
 }
 
-type ActivePanel =
-  | null
-  | 'edit'
-  | 'security'
-  | 'membership'
-  | 'plans'
-  | 'wallet'
-  | 'language'
-  | 'mode'
-  | 'notifications'
-  | 'permissions'
-  | 'about'
-  | 'signout';
-
-function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  const tail = digits.slice(-4) || '0000';
-  return `+91 ••• ••• ${tail}`;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '·';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
-export function AccountView({
-  profile,
-  role,
-  onToggleRole,
-  onUpdateProfile,
-  onResetDemoData,
-  onShowToast,
-  subscribed: externalSubscribed,
-  freeBidUsed = false,
-  onSubscribe,
-}: AccountViewProps) {
-  const { t, locale, changeLocale } = useGrowerLocale();
-  const [panel, setPanel] = useState<ActivePanel>(null);
-  const [nameDraft, setNameDraft] = useState(profile.farmName);
-  const [editingPhone, setEditingPhone] = useState(false);
-  const [phoneDraft, setPhoneDraft] = useState(profile.phone);
-  const [editingBusiness, setEditingBusiness] = useState(false);
-  const [businessDraft, setBusinessDraft] = useState({
-    farmName: profile.farmName,
-    location: profile.location,
-    acreage: profile.acreage,
-    storageCapacity: profile.storageCapacity,
-  });
-
-  const subscribed = externalSubscribed ?? false;
-  const [walletBalance, setWalletBalance] = useState(0);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const choices = {en:'English',ta:'தமிழ்',hi:'हिन्दी'} as const;
-  const language = choices[locale];
-  const [notifPrefs, setNotifPrefs] = useState({
-    trading: true,
-    deals: true,
-    renewals: true,
-  });
-
-  const initials = getInitials(profile.farmName);
-  const isBuyerMode = role === 'buyer';
-
-  const rowClass =
-    'w-full min-h-[52px] flex items-center justify-between gap-3 py-2.5 border-t border-[#e2f2e8] hover:bg-[#e7f7ed] px-1 -mx-1 rounded-lg transition-colors text-left';
-
-  const openAccountPanel = () => {
-    setEditingPhone(false);
-    setEditingBusiness(false);
-    setPhoneDraft(profile.phone);
-    setBusinessDraft({
-      farmName: profile.farmName,
-      location: profile.location,
-      acreage: profile.acreage,
-      storageCapacity: profile.storageCapacity,
-    });
-    setPanel('security');
-  };
-
-  return (
-    <div className="space-y-4 pb-8">
-      <div className="px-1">
-        <h1 className="font-display text-[24px] leading-8 font-bold text-[#111e18]">{t("Profile", "விவரம்", "प्रोफ़ाइल")}</h1>
-      </div>
-
-      {/* Identity Card */}
-      <div className="bg-white rounded-2xl border border-[#dcece2] p-4 flex items-center gap-3 shadow-[0_2px_6px_rgba(20,43,34,0.05)]">
-        <div className="relative w-14 h-14 rounded-full bg-[#a8f2d1] border border-[#dcece2] flex items-center justify-center shrink-0">
-          <span className="font-display text-[22px] font-bold text-[#005b3f]">{initials}</span>
-          <span className="absolute -right-0.5 -bottom-0.5 w-[18px] h-[18px] rounded-full border-2 border-white bg-[#005b3f] flex items-center justify-center">
-            <span className="w-[5px] h-[8px] border-r-[1.5px] border-b-[1.5px] border-white rotate-45 -translate-y-[0.5px]" />
-          </span>
-        </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="font-display text-[20px] leading-7 font-bold text-[#111e18] truncate">
-            {profile.farmName || t('Your account','உங்கள் கணக்கு','आपका खाता')}
-          </h2>
-          <p className="text-[14px] text-[#3e4943]">{maskPhone(profile.phone)}</p>
-        </div>
-        <button
-          type="button"
-          aria-label={t("Edit name", "பெயரை மாற்று", "नाम बदलें")}
-          onClick={() => {
-            setNameDraft(profile.farmName);
-            setPanel('edit');
-          }}
-          className="w-11 h-11 rounded-full bg-[#e7f7ed] hover:bg-[#dcece2] text-[#005b3f] flex items-center justify-center shrink-0 transition-colors"
-        >
-          <Pencil className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* 1 Free Contact Voucher Ticket */}
-      <div className="w-full max-w-[360px] mx-auto space-y-1.5">
-        <div className="relative">
-          {locale === "en" ? <img
-            src={voucherEnImg}
-            alt="1 free contact. Use it on one bid."
-            className={`w-full h-auto rounded-xl object-contain block transition-all ${
-              freeBidUsed && !subscribed ? 'opacity-60 grayscale' : ''
-            }`}
-          /> : <div className="min-h-[120px] rounded-xl border border-[#bad6c7] bg-[#e7f7ed] p-5 flex flex-col justify-center gap-2 text-[#005b3f]">
-              <p className="text-[20px] font-bold">{t('1 Free Contact Voucher','1 இலவச தொடர்பு சலுகை','1 मुफ़्त संपर्क कूपन')}</p>
-              <p className="text-[14px]">{t('Use it on one bid','ஒரு ஏலத்தில் பயன்படுத்தலாம்','एक बोली पर इस्तेमाल करें')}</p>
-            </div>}
-          {subscribed ? (
-            <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#005b3f] text-white text-[11px] font-semibold shadow-xs">
-              {t("Trade Pass Active", "வணிகத் திட்டம் செயலில்", "ट्रेड पास सक्रिय")}
-            </span>
-          ) : freeBidUsed ? (
-            <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#111e18]/80 text-white text-[11px] font-semibold">
-              {t("Used", "பயன்படுத்தப்பட்டது", "इस्तेमाल हुआ")}
-            </span>
-          ) : null}
-        </div>
-        {freeBidUsed && !subscribed && (
-          <p className="text-[12px] text-center font-medium text-[#3e4943]">
-            {t("1 free bid used · Subscribe for unlimited bids", "இலவச சலுகை பயன்படுத்தப்பட்டது", "मुफ़्त बोली इस्तेमाल हुई")}
-          </p>
-        )}
-      </div>
-
-      {/* 2-Column Section Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-        {/* Manage */}
-        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            {t("Manage", "நிர்வகி", "प्रबंधित करें")}
-          </h3>
-          <div>
-            <button type="button" onClick={openAccountPanel} className={rowClass}>
-              <div className="min-w-0">
-                <p className="text-[15px] text-[#111e18]">{t("Account", "கணக்கு", "खाता")}</p>
-                <p className="text-[13px] text-[#3e4943]">{t("Mobile number and business details", "தொலைபேசி எண் மற்றும் வணிக விவரம்", "मोबाइल नंबर और व्यवसाय का विवरण")}</p>
-              </div>
-              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-            </button>
-            <button type="button" onClick={() => setPanel('membership')} className={rowClass}>
-              <div className="min-w-0">
-                <p className="text-[15px] text-[#111e18]">{t("Subscription", "உறுப்பினர் திட்டம்", "सदस्यता")}</p>
-                <p className="text-[13px] text-[#3e4943]">{t("Plan and payment history", "திட்டம் மற்றும் கட்டண வரலாறு", "प्लान और भुगतान इतिहास")}</p>
-              </div>
-              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-            </button>
-            <button type="button" onClick={() => setPanel('wallet')} className={rowClass}>
-              <div className="min-w-0">
-                <p className="text-[15px] text-[#111e18]">{t("Wallet", "பணப்பை", "वॉलेट")}</p>
-                <p className="text-[13px] text-[#3e4943]">{t("Balance and transactions", "இருப்பு மற்றும் பரிவர்த்தனைகள்", "बैलेंस और लेनदेन")}</p>
-              </div>
-              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-            </button>
-          </div>
-        </section>
-
-        {/* Preferences */}
-        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            {t("Preferences", "விருப்பங்கள்", "पसंद")}
-          </h3>
-          <div>
-            <button type="button" onClick={() => setPanel('language')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">{t("Language", "மொழி", "भाषा")}</p>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[13px] text-[#005b3f]">{language}</span>
-                <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-              </div>
-            </button>
-            <button type="button" onClick={() => setPanel('mode')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">{t("Default trading mode", "இயல்பான வணிக முறை", "डिफ़ॉल्ट व्यापार मोड")}</p>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[13px] text-[#005b3f]">
-                  {isBuyerMode ? 'Buyer' : 'Grower'}
-                </span>
-                <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-              </div>
-            </button>
-            <button type="button" onClick={() => setPanel('notifications')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">{t("Notifications", "அறிவிப்புகள்", "सूचनाएँ")}</p>
-              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-            </button>
-          </div>
-        </section>
-
-        {/* Privacy and security */}
-        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            {t("Privacy and security", "தனியுரிமை மற்றும் பாதுகாப்பு", "गोपनीयता और सुरक्षा")}
-          </h3>
-          <div>
-            <button type="button" onClick={() => setPanel('permissions')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">{t("App permissions", "செயலி அனுமதிகள்", "ऐप अनुमतियाँ")}</p>
-              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-            </button>
-          </div>
-        </section>
-
-        {/* Support */}
-        <section className="bg-white rounded-2xl border border-[#dcece2] px-4 pt-4 pb-1.5 shadow-[0_1px_5px_rgba(20,43,34,0.04)]">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-[#3e4943] mb-1">
-            {t("Support", "உதவி", "सहायता")}
-          </h3>
-          <div>
-            <button type="button" onClick={() => setPanel('about')} className={rowClass}>
-              <p className="text-[15px] text-[#111e18]">{t("About SWABHIMAAN", "SWABHIMAAN பற்றி", "SWABHIMAAN के बारे में")}</p>
-              <span className="text-[18px] font-semibold text-[#005b3f]">›</span>
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {/* Sign out */}
-      <div className="pt-1">
-        <button
-          type="button"
-          onClick={() => setPanel('signout')}
-          className="w-full h-14 rounded-xl bg-white hover:bg-[#e7f7ed] border-2 border-[#dcece2] text-[#005b3f] font-semibold text-[16px] transition-colors"
-        >
-          {t("Sign out", "வெளியேறு", "साइन आउट")}
-        </button>
-      </div>
-
-      {/* Larger, Clearer Modal Sheets */}
-      {panel && (
-        <div
-          className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
-          onClick={() => setPanel(null)}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full md:max-w-xl bg-white rounded-t-3xl md:rounded-2xl border border-[#dcece2] p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                {panel === 'plans' && (
-                  <button
-                    type="button"
-                    aria-label={t("Back to Subscription", "திட்டத்திற்குத் திரும்பு", "सदस्यता पर वापस")}
-                    onClick={() => setPanel('membership')}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#005b3f] hover:bg-[#e7f7ed]"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                  </button>
-                )}
-                <h3 className="font-display text-[20px] font-bold text-[#111e18]">
-                  {panel === 'edit'
-                    ? t("Edit name", "பெயரை மாற்று", "नाम बदलें")
-                    : panel === 'signout'
-                      ? t("Sign out?", "வெளியேறவா?", "साइन आउट करें?")
-                      : panel === 'security'
-                        ? t("Account", "கணக்கு", "खाता")
-                        : panel === 'membership'
-                          ? t("Subscription", "உறுப்பினர் திட்டம்", "सदस्यता")
-                          : panel === 'plans'
-                            ? t("Plans & pricing", "திட்டங்கள் மற்றும் விலை", "प्लान और कीमत")
-                            : panel === 'wallet'
-                              ? t("Wallet", "பணப்பை", "वॉलेट")
-                              : panel === 'language'
-                                ? t("Language", "மொழி", "भाषा")
-                                : panel === 'mode'
-                                  ? t("Default trading mode", "இயல்பான வணிக முறை", "डिफ़ॉल्ट व्यापार मोड")
-                                  : panel === 'notifications'
-                                    ? t("Notifications", "அறிவிப்புகள்", "सूचनाएँ")
-                                    : panel === 'permissions'
-                                      ? t("App permissions", "செயலி அனுமதிகள்", "ऐप अनुमतियाँ")
-                                      : t("About SWABHIMAAN", "SWABHIMAAN பற்றி", "SWABHIMAAN के बारे में")}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPanel(null)}
-                aria-label={t("Close", "மூடு", "बंद करें")}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-[#3e4943] hover:bg-[#e7f7ed]"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {panel === 'edit' && (
-              <div className="space-y-4">
-                <input
-                  type="text"
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl border border-[#dcece2] text-[15px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (nameDraft.trim()) {
-                      onUpdateProfile({ farmName: nameDraft.trim() });
-                      onShowToast(t("Name updated", "பெயர் புதுப்பிக்கப்பட்டது", "नाम अपडेट हुआ"));
-                    }
-                    setPanel(null);
-                  }}
-                  className="w-full h-12 rounded-xl bg-[#005b3f] text-white font-semibold text-[15px]"
-                >
-                  {t("Save", "சேமி", "सहेजें")}
-                </button>
-              </div>
-            )}
-
-            {/* Account Panel with Pencil Edit for Mobile Number & Business Details */}
-            {panel === 'security' && (
-              <div className="space-y-4">
-                {/* Mobile Number Card */}
-                <div className="rounded-2xl border border-[#dcece2] bg-[#edfdf3]/50 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-[#3e4943]">{t("Mobile number", "தொலைபேசி எண்", "मोबाइल नंबर")}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
-                        {t("Number verified", "எண் சரிபார்க்கப்பட்டது", "नंबर सत्यापित")}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={t("Edit mobile number", "தொலைபேசி எண்ணை மாற்று", "मोबाइल नंबर बदलें")}
-                        onClick={() => {
-                          setPhoneDraft(profile.phone);
-                          setEditingPhone((v) => !v);
-                        }}
-                        className="w-8 h-8 rounded-full bg-white border border-[#dcece2] text-[#005b3f] flex items-center justify-center hover:bg-[#e7f7ed]"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {editingPhone ? (
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        type="tel"
-                        value={phoneDraft}
-                        onChange={(e) => setPhoneDraft(e.target.value)}
-                        placeholder="+91 98765 43210"
-                        className="flex-1 h-11 px-3 rounded-xl border border-[#dcece2] bg-white text-[15px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (phoneDraft.trim()) {
-                            onUpdateProfile({ phone: phoneDraft.trim() });
-                            onShowToast(t("Mobile number updated", "தொலைபேசி எண் புதுப்பிக்கப்பட்டது", "मोबाइल नंबर अपडेट हुआ"));
-                          }
-                          setEditingPhone(false);
-                        }}
-                        className="h-11 px-4 rounded-xl bg-[#005b3f] text-white text-[13px] font-semibold"
-                      >
-                        {t("Save", "சேமி", "सहेजें")}
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="text-[18px] font-bold text-[#111e18] tracking-wide">
-                        {maskPhone(profile.phone)}
-                      </p>
-                      <p className="text-[12px] text-[#3e4943]">
-                        {t("Used for login verification and buyer/grower deal alerts.", "உள்நுழைவு சரிபார்ப்பு மற்றும் ஒப்பந்த அறிவிப்புகளுக்கு.", "लॉगिन सत्यापन और सौदे की सूचनाओं के लिए।")}
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                {/* Business Details Card */}
-                <div className="rounded-2xl border border-[#dcece2] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[14px] font-bold text-[#111e18]">{t("Business details", "வணிக விவரம்", "व्यवसाय का विवरण")}</span>
-                    <button
-                      type="button"
-                      aria-label={t("Edit business details", "வணிக விவரத்தை மாற்று", "व्यवसाय विवरण बदलें")}
-                      onClick={() => {
-                        setBusinessDraft({
-                          farmName: profile.farmName,
-                          location: profile.location,
-                          acreage: profile.acreage,
-                          storageCapacity: profile.storageCapacity,
-                        });
-                        setEditingBusiness((v) => !v);
-                      }}
-                      className="w-8 h-8 rounded-full bg-[#e7f7ed] text-[#005b3f] flex items-center justify-center hover:bg-[#dcece2]"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {editingBusiness ? (
-                    <div className="space-y-2.5 pt-1">
-                      <input
-                        type="text"
-                        value={businessDraft.farmName}
-                        onChange={(e) =>
-                          setBusinessDraft((d) => ({ ...d, farmName: e.target.value }))
-                        }
-                        placeholder={t("Farm / Business Name", "பண்ணை / வணிகப் பெயர்", "खेत / व्यवसाय का नाम")}
-                        className="w-full h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={businessDraft.location}
-                        onChange={(e) =>
-                          setBusinessDraft((d) => ({ ...d, location: e.target.value }))
-                        }
-                        placeholder={t("City, State", "நகரம், மாநிலம்", "शहर, राज्य")}
-                        className="w-full h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
-                      />
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={businessDraft.acreage}
-                          onChange={(e) =>
-                            setBusinessDraft((d) => ({ ...d, acreage: e.target.value }))
-                          }
-                          placeholder={t("Acreage", "நிலப்பரப்பு", "भूमि का क्षेत्रफल")}
-                          className="h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          value={businessDraft.storageCapacity}
-                          onChange={(e) =>
-                            setBusinessDraft((d) => ({ ...d, storageCapacity: e.target.value }))
-                          }
-                          placeholder={t("Storage Capacity", "சேமிப்பு கொள்ளளவு", "भंडारण क्षमता")}
-                          className="h-11 px-3 rounded-xl border border-[#dcece2] text-[14px] text-[#111e18] focus:border-[#005b3f] focus:outline-none"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onUpdateProfile(businessDraft);
-                          setEditingBusiness(false);
-                          onShowToast(t("Business details updated", "வணிக விவரம் புதுப்பிக்கப்பட்டது", "व्यवसाय विवरण अपडेट हुआ"));
-                        }}
-                        className="w-full h-11 rounded-xl bg-[#005b3f] text-white text-[14px] font-semibold"
-                      >
-                        {t("Save business details", "வணிக விவரத்தைச் சேமி", "व्यवसाय विवरण सहेजें")}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-1 text-[14px] text-[#3e4943]">
-                      <p className="font-semibold text-[#111e18]">{profile.farmName}</p>
-                      <p>{profile.location}</p>
-                      <p className="text-[12px]">
-                        {profile.acreage} · {profile.storageCapacity}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Subscription Modal */}
-            {panel === 'membership' && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-[#dcece2] p-4 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[17px] font-bold text-[#111e18]">
-                      {subscribed ? t("Monthly Trade Pass", "மாதாந்திர வணிகத் திட்டம்", "मासिक ट्रेड पास") : t("No membership yet", "இன்னும் உறுப்பினர் திட்டம் இல்லை", "अभी कोई सदस्यता नहीं")}
-                    </p>
-                    {subscribed && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
-                        {t("Active", "செயலில்", "सक्रिय")}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[13px] text-[#3e4943]">
-                    {subscribed
-                      ? t('₹499/month · Unlimited buyer & seller contact unlocks included.','₹499/மாதம் · வரம்பற்ற தொடர்புகள்.','₹499/माह · असीमित संपर्क।')
-                      : t('Unlock unlimited buyer & seller contacts with a monthly plan.','மாதாந்திர திட்டத்தில் தொடர்புகளைத் திறக்கலாம்.','मासिक प्लान में संपर्क खोलें।')}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setPanel('plans')}
-                  className="w-full h-12 rounded-xl border-2 border-[#005b3f] text-[#005b3f] font-semibold text-[15px] hover:bg-[#e7f7ed] transition-colors"
-                >
-                  {t("Plans & pricing", "திட்டங்கள் மற்றும் விலை", "प्लान और कीमत")}
-                </button>
-
-                <div className="space-y-2.5 pt-1">
-                  <p className="text-[14px] font-semibold text-[#111e18]">{t("Transaction history", "பரிவர்த்தனை வரலாறு", "लेनदेन इतिहास")}</p>
-                  {subscribed ? (
-                    <div className="rounded-2xl border border-[#dcece2] p-3.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <span className="w-10 h-10 rounded-xl bg-[#e7f7ed] text-[#005b3f] flex items-center justify-center">
-                          <Receipt className="w-4 h-4" />
-                        </span>
-                        <div>
-                          <p className="text-[14px] font-semibold text-[#111e18]">
-                            {t("Monthly Trade Pass", "மாதாந்திர வணிகத் திட்டம்", "मासिक ट्रेड पास")}
-                          </p>
-                          <p className="text-[12px] text-[#3e4943]">{t("Today · UPI", "இன்று · UPI", "आज · UPI")}</p>
-                        </div>
-                      </div>
-                      <span className="font-display text-[15px] font-bold text-[#005b3f]">₹499</span>
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-[#dcece2] p-4 flex items-center gap-3">
-                      <span className="w-10 h-10 rounded-xl bg-[#e7f7ed] text-[#005b3f] flex items-center justify-center shrink-0">
-                        <Receipt className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <p className="text-[14px] font-semibold text-[#111e18]">
-                          {t("No transactions yet.", "இன்னும் பரிவர்த்தனை இல்லை.", "अभी कोई लेनदेन नहीं।")}
-                        </p>
-                        <p className="text-[12px] text-[#3e4943]">
-                          {t("Membership payments will appear here.", "உறுப்பினர் கட்டணங்கள் இங்கே தெரியும்.", "सदस्यता भुगतान यहाँ दिखेंगे।")}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Plans & Pricing View */}
-            {panel === 'plans' && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="rounded-2xl bg-[#0b4f36] text-white p-5 flex flex-col justify-between gap-4">
-                    <div>
-                      <p className="text-[12px] font-semibold text-[#a8f2d1]">
-                        {t("Monthly subscription", "மாதாந்திர உறுப்பினர் திட்டம்", "मासिक सदस्यता")}
-                      </p>
-                      <p className="font-display text-[22px] font-bold mt-1">
-                        {t("Plans & pricing unavailable", "திட்டங்கள் இப்போது கிடைக்கவில்லை", "प्लान और कीमत अभी उपलब्ध नहीं")}
-                      </p>
-                      <p className="text-[13px] text-white/85 mt-1">
-                        {t("Subscription activation requires live billing integration.", "கட்டண சேவை இணைக்கப்பட்ட பிறகே திட்டத்தைச் செயல்படுத்த முடியும்.", "भुगतान सेवा जुड़ने के बाद ही सदस्यता शुरू होगी।")}
-                      </p>
-                    </div>
-                    <div className="space-y-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onShowToast(t("Live billing is not enabled in this build", "கட்டண சேவை தற்போது செயல்படவில்லை", "इस संस्करण में भुगतान चालू नहीं है"));
-                          setPanel('membership');
-                        }}
-                        className="w-full h-11 rounded-xl bg-white text-[#005b3f] font-semibold text-[14px] hover:bg-[#e7f7ed]"
-                      >
-                        {subscribed ? t("Active Plan", "செயலில் உள்ள திட்டம்", "सक्रिय प्लान") : t("Back to Subscription", "திட்டத்திற்குத் திரும்பு", "सदस्यता पर वापस")}
-                      </button>
-                      <p className="text-[11px] text-center underline text-white/80">
-                        {t("Terms of Service", "சேவை விதிமுறைகள்", "सेवा की शर्तें")}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#e7f7ed] border border-[#dcece2] text-[#111e18] p-5 flex flex-col justify-between gap-4">
-                    <div>
-                      <p className="text-[12px] font-semibold text-[#3e4943]">{t("Wallet", "பணப்பை", "वॉलेट")}</p>
-                      <p className="font-display text-[24px] font-bold text-[#005b3f] mt-1">
-                        {t("Pay from balance", "இருப்பிலிருந்து செலுத்து", "बैलेंस से भुगतान")}
-                      </p>
-                      <p className="text-[13px] text-[#3e4943] mt-1">
-                        {t("Pay per unlocked contact", "ஒவ்வொரு தொடர்புக்கும் கட்டணம்", "हर खुले संपर्क पर भुगतान")}
-                      </p>
-                    </div>
-                    <div className="space-y-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setWalletBalance((b) => b + 500);
-                          onShowToast(t('₹500 added to wallet','₹500 பணப்பையில் சேர்க்கப்பட்டது','वॉलेट में ₹500 जुड़े'));
-                          setPanel('wallet');
-                        }}
-                        className="w-full h-11 rounded-xl bg-white border border-[#005b3f] text-[#005b3f] font-semibold text-[14px] hover:bg-[#edfdf3]"
-                      >
-                        {t("Recharge", "பணம் சேர்", "रीचार्ज")}
-                      </button>
-                      <p className="text-[11px] text-center underline text-[#3e4943]">
-                        {t("Terms of Service", "சேவை விதிமுறைகள்", "सेवा की शर्तें")}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setCompareOpen((v) => !v)}
-                  className="w-full py-2 flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#3e4943] hover:text-[#005b3f]"
-                >
-                  {compareOpen ? (
-                    <ChevronUp className="w-4 h-4" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4" />
-                  )}
-                  <span>{t("Compare plans", "திட்டங்களை ஒப்பிடு", "प्लान की तुलना करें")}</span>
-                </button>
-
-                {compareOpen && (
-                  <div className="rounded-xl border border-[#dcece2] p-3.5 text-[13px] space-y-2 bg-[#edfdf3]/50">
-                    <div className="flex justify-between">
-                      <span className="text-[#3e4943]">{t("Contact unlocks", "திறந்த தொடர்புகள்", "संपर्क खोलना")}</span>
-                      <span className="font-semibold text-[#111e18]">
-                        {t("Unlimited (Monthly) vs Pay per unlock (Wallet)", "வரம்பற்ற மாதத் திட்டம் அல்லது ஒவ்வொரு தொடர்புக்கும் பணப்பைக் கட்டணம்", "असीमित मासिक प्लान या हर संपर्क का वॉलेट भुगतान")}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[#3e4943]">{t("First bid voucher", "முதல் ஏல சலுகை", "पहली बोली का कूपन")}</span>
-                      <span className="font-semibold text-[#005b3f]">{t("Included free", "இலவசமாக உள்ளது", "मुफ़्त शामिल")}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Wallet Modal */}
-            {panel === 'wallet' && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-[#dcece2] bg-[#edfdf3]/60 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[12px] font-semibold text-[#3e4943]">{t("Available balance", "கிடைக்கும் இருப்பு", "उपलब्ध बैलेंस")}</p>
-                    <p className="font-display text-[26px] font-bold text-[#005b3f]">
-                      ₹{walletBalance.toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWalletBalance((b) => b + 500);
-                      onShowToast(t('₹500 added to wallet','₹500 பணப்பையில் சேர்க்கப்பட்டது','वॉलेट में ₹500 जुड़े'));
-                    }}
-                    className="h-10 px-4 rounded-xl bg-[#005b3f] text-white text-[13px] font-semibold"
-                  >
-                    {t("+ Add ₹500", "+ ₹500 சேர்", "+ ₹500 जोड़ें")}
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-[14px] font-semibold text-[#111e18]">{t("Transaction history", "பரிவர்த்தனை வரலாறு", "लेनदेन इतिहास")}</p>
-                  <div className="rounded-2xl border border-[#dcece2] p-3.5 flex items-center justify-between">
-                    <div>
-                      <p className="text-[14px] font-semibold text-[#111e18]">
-                        {t("1 Free Contact Voucher", "1 இலவச தொடர்பு சலுகை", "1 मुफ़्त संपर्क कूपन")}
-                      </p>
-                      <p className="text-[12px] text-[#3e4943]">{t("Welcome reward · Ready to use", "வரவேற்பு சலுகை · பயன்படுத்தலாம்", "स्वागत कूपन · इस्तेमाल के लिए तैयार")}</p>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#a8f2d1] text-[#005b3f] text-[11px] font-semibold">
-                      {t("Available", "கிடைக்கிறது", "उपलब्ध")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {panel === 'language' && (
-              <div className="space-y-2">
-                {(Object.keys(choices) as Array<keyof typeof choices>).map((lang) => (
-                  <button
-                    key={choices[lang]}
-                    type="button"
-                    onClick={() => {
-                      changeLocale(lang);
-                      setPanel(null);
-                    }}
-                    className={`w-full h-12 px-4 rounded-xl border text-left font-semibold text-[15px] ${
-                      locale === lang
-                        ? 'border-[#005b3f] bg-[#e7f7ed] text-[#005b3f]'
-                        : 'border-[#dcece2] text-[#111e18]'
-                    }`}
-                  >
-                    {choices[lang]}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {panel === 'mode' && (
-              <div className="space-y-2">
-                {(['seller', 'buyer'] as UserRole[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      if (m === 'buyer' && window.parent !== window) {
-                        window.parent.postMessage({ type: 'switch-role', role: 'buyer' }, '*');
-                      } else {
-                        onToggleRole(m);
-                      }
-                      setPanel(null);
-                    }}
-                    className={`w-full h-12 px-4 rounded-xl border text-left font-semibold text-[15px] ${
-                      role === m
-                        ? 'border-[#005b3f] bg-[#e7f7ed] text-[#005b3f]'
-                        : 'border-[#dcece2] text-[#111e18]'
-                    }`}
-                  >
-                    {m === 'seller' ? t('Grower','விவசாயி','उत्पादक') : t('Buyer','வாங்குபவர்','खरीदार')}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {panel === 'notifications' && (
-              <div className="space-y-3 text-[15px]">
-                {(
-                  [
-                    ['trading', 'Bid & counteroffer alerts'],
-                    ['deals', 'Accepted deal updates'],
-                    ['renewals', 'Membership reminders'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="flex items-center justify-between py-1">
-                    <span className="text-[#111e18]">{label}</span>
-                    <input
-                      type="checkbox"
-                      checked={notifPrefs[key]}
-                      onChange={(e) =>
-                        setNotifPrefs((prev) => ({ ...prev, [key]: e.target.checked }))
-                      }
-                      className="w-4 h-4 accent-[#005b3f]"
-                    />
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {panel === 'permissions' && (
-              <div className="space-y-3 text-[14px] text-[#3e4943]">
-                <div className="flex items-center justify-between py-1.5 border-b border-[#e2f2e8]">
-                  <span className="text-[#111e18] font-medium">{t("Location", "இடம்", "स्थान")}</span>
-                  <span>{t("Not requested", "கோரப்படவில்லை", "नहीं माँगा गया")}</span>
-                </div>
-                <div className="flex items-center justify-between py-1.5 border-b border-[#e2f2e8]">
-                  <span className="text-[#111e18] font-medium">{t("Device notifications", "சாதன அறிவிப்புகள்", "डिवाइस की सूचनाएँ")}</span>
-                  <span>{t("Not used by this version", "இந்தப் பதிப்பில் பயன்படுத்தவில்லை", "इस संस्करण में उपयोग नहीं")}</span>
-                </div>
-                <div className="flex items-center justify-between py-1.5">
-                  <span className="text-[#111e18] font-medium">{t("Photos", "படங்கள்", "फ़ोटो")}</span>
-                  <span>{t("Not used by this version", "இந்தப் பதிப்பில் பயன்படுத்தவில்லை", "इस संस्करण में उपयोग नहीं")}</span>
-                </div>
-              </div>
-            )}
-
-            {panel === 'about' && (
-              <p className="text-[14px] text-[#3e4943]">
-                {t("SWABHIMAAN · Grower &amp; Buyer Marketplace", "SWABHIMAAN · விவசாயி வாங்குபவர் சந்தை", "SWABHIMAAN · उत्पादक खरीदार बाज़ार")}
-              </p>
-            )}
-
-            {panel === 'signout' && (
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPanel(null)}
-                  className="flex-1 h-12 rounded-xl border border-[#dcece2] font-semibold text-[#111e18]"
-                >
-                  {t("Cancel", "ரத்து", "रद्द करें")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetDemoData();
-                    setPanel(null);
-                    onShowToast(t("Signed out. Sample changes cleared.", "வெளியேறிவிட்டீர்கள். மாதிரி மாற்றங்கள் நீக்கப்பட்டன.", "साइन आउट। नमूना बदलाव मिट गए।"));
-                  }}
-                  className="flex-1 h-12 rounded-xl bg-[#9D2F26] text-white font-semibold"
-                >
-                  {t("Sign out", "வெளியேறு", "साइन आउट")}
-                </button>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+type Panel='edit'|'security'|'membership'|'wallet'|'language'|'mode'|'notifications'|'permissions'|'about'|'signout';
+const choices={en:'English',ta:'தமிழ்',hi:'हिन्दी'} as const;
+const initialPrefs={trading:true,deals:true,renewals:true};
+const prefsKey='swabhimaan.grower.notificationPreferences.v1';
+function readPrefs(){try {const data=JSON.parse(localStorage.getItem(prefsKey)??'{}');return {trading:typeof data.trading==='boolean'?data.trading:true,deals:typeof data.deals==='boolean'?data.deals:true,renewals:typeof data.renewals==='boolean'?data.renewals:true};} catch {return initialPrefs;}}
+function maskPhone(phone:string){const digits=phone.replace(/\D/g,'');return digits.length>=4?`+91 ••• ••• ${digits.slice(-4)}`:null;}
+const focus='focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24558A]';
+const card='bg-white rounded-2xl border border-[#DCE3DB] p-4 min-w-0';
+const icon=`w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-[#18543C] bg-[#E5F0E8] hover:bg-[#DCE3DB] ${focus}`;
+const action=`w-full min-h-14 px-4 py-3 rounded-xl bg-[#18543C] text-white font-semibold text-[15px] disabled:opacity-50 ${focus}`;
+const secondary=`w-full min-h-14 px-4 py-3 rounded-xl bg-white border border-[#77867B] text-[#18543C] font-semibold text-[15px] ${focus}`;
+const field=`w-full min-w-0 min-h-12 px-3 py-2 rounded-xl border border-[#77867B] text-[16px] text-[#17251E] ${focus}`;
+const Row=({label,detail,onClick}:{label:string;detail?:string;onClick:()=>void})=><button type="button" className={`w-full min-h-12 flex items-center gap-2 py-2 border-t border-[#DCE3DB] text-left hover:bg-[#F8F8F3] ${focus}`} onClick={onClick}><span className="flex-1 min-w-0 break-words">{label}</span>{detail&&<span className="text-[13px] text-[#526158] text-right max-w-[40%] break-words">{detail}</span>}<ChevronRight aria-hidden className="w-4 h-4 shrink-0 text-[#18543C]"/></button>;
+const Group=({label,children}:{label:string;children:React.ReactNode})=><section className="bg-white rounded-2xl border border-[#DCE3DB] p-3 min-w-0"><h2 className="font-semibold text-[14px] text-[#526158] mb-1">{label}</h2>{children}</section>;
+export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDemoData,onShowToast,subscribed=false,freeBidUsed=false}:AccountViewProps){
+  const {t,locale,changeLocale}=useGrowerLocale();
+  const [panel,setPanel]=useState<Panel|null>(null);
+  const [draftLanguage,setDraftLanguage]=useState(locale);
+  const [draftMode,setDraftMode]=useState(role);
+  const [name,setName]=useState(profile.farmName);
+  const [editingBusiness,setEditingBusiness]=useState(false);
+  const businessFields=['farmName','location','acreage','storageCapacity'] as const;
+  const saved=()=>({farmName:profile.farmName,location:profile.location,acreage:profile.acreage,storageCapacity:profile.storageCapacity});
+  const [draft,setDraft]=useState(saved);
+  const [prefs,setPrefs]=useState(readPrefs);
+  const dialog=useRef<HTMLElement>(null);
+  const opener=useRef<HTMLElement|null>(null);
+  const close=()=>{setPanel(null);requestAnimationFrame(()=>opener.current?.focus({preventScroll:true}));};
+  const open=(next:Panel)=>{opener.current=document.activeElement as HTMLElement;setName(profile.farmName);setDraft(saved());setEditingBusiness(false);setDraftLanguage(locale);setDraftMode(role);setPanel(next);};
+  useEffect(()=>{
+    if(!panel)return;
+    dialog.current?.querySelector<HTMLElement>(panel==='signout'?'[data-dialog-safe]':'[data-dialog-close]')?.focus({preventScroll:true});
+    const keyboard=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){event.preventDefault();setPanel(null);requestAnimationFrame(()=>opener.current?.focus({preventScroll:true}));}
+      if(event.key==='Tab'){
+        const controls=Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),a[href]')??[]);
+        if(!controls.length)return;
+        if(event.shiftKey&&document.activeElement===controls[0]){event.preventDefault();controls.at(-1)?.focus();}
+        else if(!event.shiftKey&&document.activeElement===controls.at(-1)){event.preventDefault();controls[0]?.focus();}
+      }
+    };
+    window.addEventListener('keydown',keyboard);
+    return ()=>window.removeEventListener('keydown',keyboard);
+  },[panel]);
+  useEffect(()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{/* local preference remains in memory */}},[prefs]);
+  const updatePref=(key:keyof typeof prefs,value:boolean)=>setPrefs(previous=>({...previous,[key]:value}));
+  const initials=profile.farmName.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase()||'·';
+  const title={edit:t('Edit name','பெயரை மாற்று','नाम बदलें'),security:t('Account','கணக்கு','खाता'),membership:t('Subscription','சந்தா','सदस्यता'),wallet:t('Wallet','பணப்பை','वॉलेट'),language:t('Language','மொழி','भाषा'),mode:t('Default trading mode','இயல்புநிலை வர்த்தக முறை','व्यापार का डिफ़ॉल्ट तरीका'),notifications:t('Notification preferences','அறிவிப்பு விருப்பங்கள்','सूचना प्राथमिकताएँ'),permissions:t('App permissions','செயலி அனுமதிகள்','ऐप की अनुमतियाँ'),about:t('About SWABHIMAAN','SWABHIMAAN பற்றி','SWABHIMAAN के बारे में'),signout:t('Sign out','வெளியேறு','साइन आउट')};
+  const businessLabel=t('Business details','வணிக விவரங்கள்','व्यवसाय का विवरण');
+  const unavailable=t('Payments are not available yet.','பணம் செலுத்தும் வசதி இன்னும் கிடைக்கவில்லை.','भुगतान अभी उपलब्ध नहीं है।');
+  const verifyUnavailable=t('Verification not available','சரிபார்ப்பு வசதி இல்லை','सत्यापन उपलब्ध नहीं');
+  const phone=maskPhone(profile.phone)??t('No mobile number','கைப்பேசி எண் இல்லை','मोबाइल नंबर नहीं है');
+  const roleLabel=(value:UserRole)=>value==='buyer'?t('Buyer','வாங்குபவர்','खरीदार'):t('Grower','விவசாயி','उत्पादक');
+  const EmptyHistory=()=> <div className="flex items-center gap-3 border-t border-[#DCE3DB] pt-4"><Receipt aria-hidden className="w-6 h-6 shrink-0 text-[#526158]"/><div><h4 className="text-[14px] font-semibold">{t('Transaction history','பரிவர்த்தனை வரலாறு','लेनदेन इतिहास')}</h4><p className="text-[13px] text-[#526158]">{t('No transactions to show.','பரிவர்த்தனைகள் இல்லை.','दिखाने के लिए कोई लेनदेन नहीं।')}</p></div></div>;
+  return <div data-testid="grower-profile-main" className="space-y-3 pb-8 px-2 text-[#17251E]" lang={locale}>
+    <h1 className="text-2xl font-bold">{t('Profile','சுயவிவரம்','प्रोफ़ाइल')}</h1>
+    <div className={`${card} flex flex-wrap items-center gap-2 !p-3`}>
+      <div aria-hidden className="w-11 h-11 rounded-full bg-[#E5F0E8] flex items-center justify-center shrink-0 font-bold text-xl text-[#18543C]">{initials}</div>
+      <div className="flex-1 min-w-0"><h2 className="font-bold text-[16px] leading-snug break-words">{profile.farmName||t('Your account','உங்கள் கணக்கு','आपका खाता')}</h2><p className="text-[13px] text-[#526158] break-words">{phone}</p></div>
+      <button type="button" className={icon} aria-label={title.edit} onClick={()=>open('edit')}><Pencil aria-hidden size={18}/></button>
+      <button type="button" onClick={()=>open('security')} className={"w-full min-h-12 border-t border-[#DCE3DB] flex items-center justify-between text-left gap-2 text-sm text-[#526158] "+focus}>{verifyUnavailable}<ChevronRight aria-hidden className="w-4 h-4 shrink-0 text-[#18543C]"/></button>
     </div>
-  );
+    {subscribed&&<div className="rounded-2xl border border-[#8B7545] bg-[#0D3124] text-[#FFEDC7] p-4"><p className="text-sm">{title.membership}</p><h2 className="text-xl font-semibold">{t('Monthly membership','மாதாந்திர உறுப்பினர் திட்டம்','मासिक सदस्यता')}</h2><p className="text-sm">{t('Active in this session','இந்த அமர்வில் செயலில்','इस सत्र में सक्रिय')}</p></div>}
+    <div data-testid="grower-local-voucher" className="relative w-full max-w-[360px] mx-auto">
+      <img src={{en:voucherEn,ta:voucherTa,hi:voucherHi}[locale]} width={640} height={400} alt={t('1 free contact. Use it on one bid.','1 இலவச தொடர்பு. ஒரு ஏலத்தில் பயன்படுத்தலாம்.','1 मुफ़्त संपर्क। एक बोली पर इस्तेमाल करें।')} className={`w-full h-auto rounded-xl block ${freeBidUsed?'opacity-60 grayscale':''}`}/>
+      <p className="text-xs font-semibold text-center mt-1 text-[#526158]">{freeBidUsed?t('Contact reward · Used on this device','தொடர்புச் சலுகை · இந்தச் சாதனத்தில் பயன்படுத்தப்பட்டது','संपर्क इनाम · इस डिवाइस पर इस्तेमाल हुआ'):t('Contact reward · Available on this device','தொடர்புச் சலுகை · இந்தச் சாதனத்தில் கிடைக்கிறது','संपर्क इनाम · इस डिवाइस पर उपलब्ध')}</p>
+    </div>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <Group label={t('Manage','நிர்வகி','प्रबंधित करें')}><Row label={businessLabel} detail={profile.location} onClick={()=>open('security')}/><Row label={title.security} onClick={()=>open('security')}/><Row label={title.membership} onClick={()=>open('membership')}/><Row label={title.wallet} onClick={()=>open('wallet')}/></Group>
+      <Group label={t('Preferences','விருப்பங்கள்','प्राथमिकताएँ')}><Row label={title.language} detail={choices[locale]} onClick={()=>open('language')}/><Row label={title.mode} detail={roleLabel(role)} onClick={()=>open('mode')}/><Row label={title.notifications} onClick={()=>open('notifications')}/></Group>
+      <Group label={t('Privacy and security','தனியுரிமை மற்றும் பாதுகாப்பு','गोपनीयता और सुरक्षा')}><Row label={title.permissions} onClick={()=>open('permissions')}/></Group>
+      <Group label={t('Support','உதவி','सहायता')}><Row label={title.about} onClick={()=>open('about')}/></Group>
+    </div><button type="button" data-testid="grower-profile-signout" className={secondary.replace("border-[#77867B] text-[#18543C]", "border-[#9D2F26] text-[#9D2F26] hover:bg-[#F8E9E6]")} onClick={()=>open('signout')}>{title.signout}</button>
+    {panel&&<div className="fixed inset-0 z-50 bg-[#17251E]/45 flex items-end justify-center" onClick={close}>
+      <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby="account-panel-title" onClick={e=>e.stopPropagation()} className="bg-white w-full max-w-xl rounded-t-2xl border border-[#DCE3DB] max-h-[90dvh] overflow-y-auto p-5 space-y-3 shadow-xl motion-safe:transition-opacity motion-safe:duration-200">
+        <div className="flex justify-between items-center gap-3"><h3 id="account-panel-title" className="text-xl font-bold break-words min-w-0">{title[panel]}</h3><button data-dialog-close="true" type="button" aria-label={t('Close','மூடு','बंद करें')} className={icon} onClick={close}><X aria-hidden size={20}/></button></div>
+        {panel==='edit'&&<div className="space-y-3"><label className="block text-sm font-semibold">{t('Account name','கணக்குப் பெயர்','खाते का नाम')}<input className={`${field} mt-2`} value={name} onChange={e=>setName(e.target.value)}/></label><button type="button" className={action} disabled={!name.trim()||name.trim()===profile.farmName.trim()} onClick={()=>{onUpdateProfile({farmName:name.trim()});onShowToast(t('Name saved','பெயர் சேமிக்கப்பட்டது','नाम सहेजा गया'));close();}}>{t('Save','சேமி','सहेजें')}</button></div>}
+        {panel==='security'&&<><section className={card}><h4 className="font-semibold">{t('Mobile number','கைப்பேசி எண்','मोबाइल नंबर')}</h4><p className="mt-2">{phone}</p><p className="text-sm text-[#526158] mt-2">{t('Changing your number requires OTP verification.','எண்ணை மாற்ற OTP சரிபார்ப்பு தேவை.','नंबर बदलने के लिए OTP सत्यापन ज़रूरी है।')}</p><p className="text-sm text-[#526158] mt-1">{verifyUnavailable}</p></section>
+          <section className={card}><div className="flex items-center justify-between gap-2"><h4 className="font-semibold">{businessLabel}</h4><button type="button" className={icon} aria-label={t('Edit business details','வணிக விவரங்களைத் திருத்து','व्यवसाय विवरण बदलें')} onClick={()=>{setDraft(saved());setEditingBusiness(v=>!v);}}><Pencil aria-hidden size={18}/></button></div>
+            {editingBusiness?<div className="space-y-3 mt-2">{businessFields.map((key,index)=><label key={key} className="block text-sm font-semibold">{[t('Farm / business name','பண்ணை / வணிகப் பெயர்','खेत / व्यवसाय का नाम'),t('City, state','நகரம், மாநிலம்','शहर, राज्य'),t('Acreage','நிலப்பரப்பு','भूमि का क्षेत्रफल'),t('Storage capacity','சேமிப்பு கொள்ளளவு','भंडारण क्षमता')][index]}<input className={`${field} mt-1`} value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}<button type="button" disabled={!draft.farmName.trim()||!draft.location.trim()} className={action} onClick={()=>{onUpdateProfile({...draft,kycStatus:'Pending'});setEditingBusiness(false);onShowToast(t('Business details saved, not verified','வணிக விவரங்கள் சேமிக்கப்பட்டன, சரிபார்க்கப்படவில்லை','व्यवसाय विवरण सहेजा गया, सत्यापित नहीं'));}}>{t('Save business details','வணிக விவரங்களைச் சேமி','व्यवसाय विवरण सहेजें')}</button></div>:<div className="text-sm text-[#526158] break-words mt-2"><p className="font-semibold text-[#17251E]">{profile.farmName}</p><p>{profile.location}</p><p>{profile.acreage} · {profile.storageCapacity}</p></div>}</section></>}
+        {panel==='membership'&&<><div className={card}><h4 className="font-semibold">{subscribed?t('Monthly membership','மாதாந்திர உறுப்பினர் திட்டம்','मासिक सदस्यता'):t('No membership yet','இன்னும் உறுப்பினர் திட்டம் இல்லை','अभी कोई सदस्यता नहीं')}</h4>{subscribed&&<p className="text-sm text-[#526158]">{t('Active in this session','இந்த அமர்வில் செயலில்','इस सत्र में सक्रिय')}</p>}<p className="text-sm text-[#526158] mt-2">{unavailable}</p></div><EmptyHistory/></>}
+        {panel==='wallet'&&<><div className={card}><h4 className="font-semibold">{t('Wallet not enabled','பணப்பை இயக்கப்படவில்லை','वॉलेट चालू नहीं है')}</h4><p className="text-sm text-[#526158] mt-2">{unavailable}</p></div><EmptyHistory/></>}
+        {panel==='language'&&<div className="space-y-2" role="group" aria-label={title.language}>{(Object.keys(choices) as Array<keyof typeof choices>).map(lang=><button key={lang} type="button" aria-pressed={draftLanguage===lang} className={`${secondary} text-left ${draftLanguage===lang?'bg-[#E5F0E8] border-[#18543C]':''}`} onClick={()=>setDraftLanguage(lang)}>{choices[lang]}</button>)}<button data-testid="grower-profile-apply" type="button" className={action} disabled={draftLanguage===locale} onClick={()=>{changeLocale(draftLanguage);close();}}>{t('Apply','பயன்படுத்து','लागू करें')}</button></div>}
+        {panel==='mode'&&<div role="group" aria-label={title.mode} className="space-y-2">{(['seller','buyer'] as UserRole[]).map(mode=><button key={mode} type="button" aria-pressed={draftMode===mode} className={`${secondary} text-left ${draftMode===mode?'bg-[#E5F0E8] border-[#18543C]':''}`} onClick={()=>setDraftMode(mode)}>{roleLabel(mode)}</button>)}<button data-testid="grower-profile-apply" type="button" className={action} disabled={draftMode===role} onClick={()=>{if(draftMode==='buyer'&&window.parent!==window&&document.referrer){try{window.parent.postMessage({type:'switch-role',role:'buyer'},new URL(document.referrer).origin);}catch{onToggleRole(draftMode);}}else onToggleRole(draftMode);close();}}>{t('Apply','பயன்படுத்து','लागू करें')}</button></div>}
+        {panel==='notifications'&&<><div>{(['trading','deals','renewals'] as const).map((key,index)=><label className="flex items-center justify-between gap-3 min-h-12 py-2 border-b border-[#DCE3DB]" key={key}><span>{[t('Trading updates','வர்த்தக அறிவிப்புகள்','व्यापार अपडेट'),t('Deal updates','ஒப்பந்த அறிவிப்புகள்','सौदे के अपडेट'),t('Subscription reminders','சந்தா நினைவூட்டல்கள்','सदस्यता की याद')][index]}</span><input type="checkbox" className={`w-5 h-5 shrink-0 accent-[#18543C] ${focus}`} checked={prefs[key]} onChange={e=>updatePref(key,e.target.checked)}/></label>)}</div><p className="text-sm text-[#526158]">{t('Preferences are stored on this device. Push delivery is not connected.','விருப்பங்கள் இந்தச் சாதனத்தில் சேமிக்கப்படும். புஷ் அறிவிப்புகள் இணைக்கப்படவில்லை.','प्राथमिकताएँ इस डिवाइस पर सहेजी जाती हैं। पुश सूचनाएँ जुड़ी नहीं हैं।')}</p></>}
+        {panel==='permissions'&&<p className="text-sm text-[#526158]">{t('Manage permissions in your browser settings. This screen does not request device permissions.','உலாவி அமைப்புகளில் அனுமதிகளை நிர்வகிக்கலாம். இத்திரை சாதன அனுமதிகளைக் கோராது.','ब्राउज़र की सेटिंग में अनुमतियाँ प्रबंधित करें। यह स्क्रीन डिवाइस की अनुमति नहीं माँगती।')}</p>}
+        {panel==='about'&&<p className="text-sm text-[#526158]">{t('SWABHIMAAN · Grower and buyer marketplace','SWABHIMAAN · விவசாயி மற்றும் வாங்குபவர் சந்தை','SWABHIMAAN · उत्पादक और खरीदार बाज़ार')}</p>}
+        {panel==='signout'&&<div className="space-y-3"><p className="text-sm text-[#526158]">{t('Sign out and clear this device’s local trading changes? No account will be deleted.','வெளியேறி இந்தச் சாதனத்தின் வர்த்தக மாற்றங்களை அழிக்கவா? கணக்கு நீக்கப்படாது.','साइन आउट करके इस डिवाइस के व्यापार बदलाव मिटाएँ? कोई खाता नहीं हटेगा।')}</p><button type="button" className={action.replace('bg-[#18543C]','bg-[#9D2F26]')} onClick={()=>{onResetDemoData();close();onShowToast(t('Local session reset','அமர்வு மீட்டமைக்கப்பட்டது','स्थानीय सत्र रीसेट हुआ'));}}>{title.signout}</button><button data-dialog-safe type="button" className={secondary} onClick={close}>{t('Cancel','ரத்து','रद्द करें')}</button></div>}
+      </section>
+    </div>}
+  </div>;
 }

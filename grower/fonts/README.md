@@ -1,0 +1,2 @@
+# Local web fonts
+These WOFF2 files are lossless compressed derivatives of the already-approved TTF files in `mobile/assets/`, not new font families or cut-down subsets. Original font names, glyph order, cmap, and horizontal metrics were compared after decoding. `manifest.json` records counts, SHA-256 and byte lengths. OFL license texts are copied into `grower/public/font-licenses/` for the web distribution. Native still uses the existing TTFs. No new application dependency.

@@ -753,7 +753,9 @@ export const createGiftScene = ({
   const key = new THREE.DirectionalLight(look.keyColor, look.key);
   key.position.set(-3.3, 3.6, 1.5);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  // The gift is never shown larger than 340dp in the app. A 1024 texel
+  // shadow map is still comfortably oversampled at the capped DPR.
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -1;
   key.shadow.camera.right = 1;
   key.shadow.camera.top = 1;
@@ -870,9 +872,10 @@ export const createGiftScene = ({
 
   let renderer: any = null;
   let pmrem: any = null;
-  const attach = (canvas: any) => {
+  const attach = (canvas: HTMLCanvasElement, context?: WebGL2RenderingContext) => {
     renderer = new THREE.WebGLRenderer({
       canvas,
+      ...(context ? {context} : {}),
       alpha: true,
       antialias: true,
       premultipliedAlpha: true,
@@ -884,7 +887,7 @@ export const createGiftScene = ({
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = look.exposure;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(studioEnvironment(look), 0.035).texture;
     scene.environmentIntensity = look.env;
@@ -939,6 +942,7 @@ export const createGiftScene = ({
     render,
     placeCamera,
     theme,
+    disposeEnvironment:()=>{scene.environment?.dispose();scene.environment=null;pmrem?.dispose();pmrem=null;},
     getRenderer: () => renderer
   };
 };

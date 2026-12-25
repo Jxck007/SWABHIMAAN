@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, findNodeHandle, KeyboardAvoidingVi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useMotionPreference } from './useReducedMotion';
-import { colors, space, type } from './tokens';
+import { colors, motion as motionTokens, size, space, type } from './tokens';
 
 export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false, stableRatio, onDismissRequest, overlay, scrollKey, billingMotion }: {
   locale: Locale; title: string; closeLabel: string; onClose: () => void;
@@ -37,7 +37,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   useEffect(()=>{
     if(!animatedBilling||preference==null)return;
     if(preference){sheetMotion.setValue(closing?0:1);if(closing)afterClose.current?.();return;}
-    const animation=Animated.timing(sheetMotion,{toValue:closing?0:1,duration:closing?245:290,
+    const animation=Animated.timing(sheetMotion,{toValue:closing?0:1,duration:closing?motionTokens.sheetClose:motionTokens.sheetOpen,
       easing:closing?Easing.out(Easing.quad):Easing.out(Easing.cubic),useNativeDriver});
     animation.start(({finished})=>{if(finished&&closing)afterClose.current?.();});
     return ()=>animation.stop();
@@ -56,7 +56,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   useEffect(()=>{
     if(!isPricing) return;
     if(reduced) { sheetHeight.setValue(target); return; }
-    const motion=Animated.timing(sheetHeight,{toValue:target,duration:275,easing:Easing.out(Easing.cubic),useNativeDriver:false});
+    const motion=Animated.timing(sheetHeight,{toValue:target,duration:motionTokens.sheetResize,easing:Easing.out(Easing.cubic),useNativeDriver:false});
     motion.start();return ()=>motion.stop();
   },[isPricing,reduced,sheetHeight,target]);
   const mode = useRef(pricing);mode.current=pricing;
@@ -68,7 +68,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   const restoreHeight=()=>{
     const {target:next,reduced:skip}=dimensions.current;
     if(skip)sheetHeight.setValue(next);
-    else Animated.timing(sheetHeight,{toValue:next,duration:275,easing:Easing.out(Easing.cubic),useNativeDriver:false}).start();
+    else Animated.timing(sheetHeight,{toValue:next,duration:motionTokens.sheetResize,easing:Easing.out(Easing.cubic),useNativeDriver:false}).start();
   };
   const heading = useRef<Text>(null);
   const hasOverlay=!!overlay;
@@ -150,7 +150,9 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
     onPointerCancel:()=>{if(webStart.current!=null){webStart.current=null;if(mode.current)restoreHeight();}},
   };
   const font = languageFonts(locale);
-  return <Modal transparent visible={!animatedBilling||preference!=null} animationType={animatedBilling||reduced ? 'none' : 'fade'} onRequestClose={onDismissRequest??onClose}
+  // RN Web's ModalContent already supplies role=dialog and aria-modal; name
+  // that native web dialog instead of creating a second modal on the panel.
+  return <Modal {...(Platform.OS==='web'?{accessibilityLabel:title}:{})} transparent visible={!animatedBilling||preference!=null} animationType={animatedBilling||reduced ? 'none' : 'fade'} onRequestClose={()=>{if(!lockPassiveDismiss&&!closing)(onDismissRequest??onClose)();}}
     onShow={() => {
       if (Platform.OS !== 'web') {
         const node = findNodeHandle(heading.current);
@@ -163,7 +165,8 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
         <Pressable testID="sheet-backdrop" style={styles.shade} onPress={()=>{if(!lockPassiveDismiss&&!closing)(onDismissRequest??onClose)();}} accessible={false} importantForAccessibility="no"
           focusable={false} tabIndex={-1} aria-hidden />
       </Animated.View>
-      <Animated.View testID="app-bottom-sheet" accessibilityViewIsModal aria-modal aria-label={title} aria-hidden={!!overlay||closing} pointerEvents={closing?'none':'auto'}
+      <Animated.View testID="app-bottom-sheet" accessibilityViewIsModal={Platform.OS!=='web'}
+        {...(Platform.OS==='web'?{role:'group' as const}:{'aria-modal':true})} aria-label={title} aria-hidden={!!overlay||closing} pointerEvents={closing?'none':'auto'}
         accessibilityElementsHidden={!!overlay||closing} importantForAccessibility={overlay||closing?"no-hide-descendants":"auto"}
         style={[styles.sheet,expanded&&expansion&&styles.expanded,{maxHeight:pricing?available:fullScreen?height:expanded?'97%':'90%',paddingBottom:Math.max(inset.bottom,space.md)},pricing&&{height:sheetHeight,borderTopLeftRadius:edgeRadius,borderTopRightRadius:edgeRadius},!!stableRatio&&{height:Math.round(available*stableRatio)},fullScreen&&!pricing&&[styles.full,{paddingTop:inset.top}],animatedBilling&&{transform:[{translateY:sheetMotion.interpolate({inputRange:[0,1],outputRange:[openingDistance.current,0]})}]}]}>
         {(!fullScreen||pricing)&&<View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,(pricing||onDismissRequest)&&styles.dragHandle]} {...((pricing||onDismissRequest)&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
@@ -222,7 +225,7 @@ const styles = StyleSheet.create({
   header:{paddingHorizontal:space.xl, flexDirection:'row', alignItems:'center',gap:space.base},
   expansionHeader:{gap:space.xs},
   title:{...type.headline,color:colors.text,fontSize:23,lineHeight:30,flex:1},
-  close:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center'},
+  close:{width:size.touch,height:size.touch,borderRadius:size.touch/2,alignItems:'center',justifyContent:'center'},
   closeIcon:{fontSize:27,lineHeight:32,color:colors.primary},
   scroll:{flexGrow:0,flexShrink:1,minHeight:0},
   content:{paddingHorizontal:space.xl,paddingTop:space.sm,paddingBottom:space.md,gap:space.md},

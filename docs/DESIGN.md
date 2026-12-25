@@ -315,7 +315,7 @@ Tokens: backgroundColor {colors.membershipBase}, textColor {colors.onPrimary}, t
 
 ### monthly-expired
 
-**`monthly-expired`** — Preserve the ring and geometry in gray. One confirmed Expired on date; no active benefits. Hide the entire card for never subscribed.
+**`monthly-expired`** — Preserve the ring and geometry in gray. One confirmed Expired on date; no active benefits. For never subscribed, show the neutral Trading benefits face without inventing an active plan or balance.
 
 Tokens: backgroundColor {colors.expiredBase}, textColor {colors.onPrimary}, typography {typography.action}, rounded {rounded.panel}, borderColor {colors.expiredRim}. States: expired.
 
@@ -382,19 +382,19 @@ The market/lot rules above describe approved gate behavior and recommended detai
 | Preferences | Individual actions, not another Manage block | Language, trading mode, notifications, app permissions and About. Distinguish app preference from OS permission and actual delivery. |
 
 - Use the established expandable sheet. Make title and Close visible and support hardware back; contain focus while open and restore it to the activating row. Expansion buttons and touch dismissal supplement drag, not the other way round.
-- A signed-out session exits Settings. **Sign out** is a standalone button with a confirmation dialog: “Are you sure?”, red **Sign out** above neutral **Cancel**. **Delete account stays out of this UI until placement is decided.** It is not a replacement for any applicable release obligation; handle that separately.
+- A signed-out session exits Settings. **Sign out** is a standalone destructive red-outline button with a confirmation dialog: “Are you sure?”, red **Sign out** above neutral **Cancel**. **Delete account stays out of this UI until placement is decided.** It is not a replacement for any applicable release obligation; handle that separately.
 - No duplicate “Manage subscription” or “Manage wallet” elsewhere. Use honest row labels if the sheet is read-only. Do not expose billing, upgrade, cancellation, top-up or renewal actions before they exist and are approved.
 
 ### Monthly card, wallet face and one-time voucher
 
 | State | What to display |
 | --- | --- |
-| Never subscribed | Omit the monthly card; the Subscription row remains discoverable and opens a truthful empty state. Do not show a yearly/member-years card. |
+| Never subscribed | Show the neutral forest-green Trading benefits card with a truthful no-membership state and the corresponding wallet face; no invented balance, plan, dates or voucher. The Subscription row opens the existing empty state. Do not show a yearly/member-years card. |
 | Active monthly | Green/gold foil with ring; “Expires on” and the confirmed date. Show active wallet coverage copy only if active and actually applicable. |
 | Expired monthly | Same ring, layout, size and geometry, rendered in gray. “Expired on” and the confirmed date only. No active badge, benefits, duplicate dates or wallet coverage claims. |
 | Unknown / loading | Reserved space or skeleton if needed; never infer active, expired, balance, or transaction state. |
 | Wallet available | Cool foil design, clear balance where appropriate. When both card faces exist, use the same bounds, insets, title baseline, and “Tap to turn” position. If only one face is shown, omit the flip hint. |
-| Registration voucher unused / used | One seller-contact voucher after confirmed new registration, never on returning sign-in or when business verification passes. Show it directly in profile, without a Rewards section. Color when unused, monochrome when used, with meaning available to assistive tech. Saving/collecting is not spending; only use it after the server confirms a qualifying contact unlock attached to a submitted bid. |
+| Registration voucher unused / used | One seller-contact voucher following eligible new registration and both required business and identity checks; business approval alone and returning sign-in do not grant one. The public synthetic review may show a post-login animation preview and explicit replay, neither changes the voucher ledger. Show it directly in profile, without a Rewards section. Color when unused, monochrome when used, with meaning available to assistive tech. Saving/collecting is not spending; only use it after the server confirms a qualifying contact unlock attached to a submitted bid. |
 
 The foil is a decorative layer, not the status system. Do not treat the light divider token as the only visible boundary of an input. Keep all statuses available as text or accessible state, and the Manage rows reachable independently of the visible face. Display no fake dates, transactions or names to fill empty space.
 
@@ -463,3 +463,11 @@ No backend, payment or verification status should be inferred from the frontend.
 
 - Documentation format: [getdesign.md format guide](https://getdesign.md/what-is-design-md). The supplied /News URL did not open during review. The palette, dimensions and behavior describe SWABHIMAAN, not any reference site.
 - The YAML uses native units (dp/sp). The companion JSON is a SWABHIMAAN design contract, not an official Stitch import format. Use this Markdown for design intent and the JSON for implementation checks.
+
+### Phone review corrections — v32
+
+- Match the onboarding segmented profile progress in both dashboards; derive each step from actual phone, business and identity confirmation. Hide only when all three complete; Grower host sync carries booleans, not personal details.
+- Keep the existing notification inbox on the trading dashboard and one notification preference entry in Profile. Restore the premium entitlement card in empty states. Edit name and local avatar together in one sheet; web review supports user-initiated local photo selection and cropping, strips metadata on re-encode and does not transmit or persist personal pictures.
+- Keep one semantically editable OTP field with six decorative slots, invisible native paint and real editable selection; middle-digit replacement/deletion and paste must not show duplicate text.
+- Use red only for destructive actions; bid withdrawal and rejection require an explicit reason, with cancel preserving the original state. Inventory saves do not publish listings. Separate kg and box quantities in charts; their sub-bars communicate actual available and reserved stock.
+- The public review has synthetic session data, no real contact, payment, identity or trading operations; a hard reload starts the sign-in journey again. It is not evidence of native app session persistence.

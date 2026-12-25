@@ -24,9 +24,19 @@ try {
     await page.waitForFunction(()=>window.messages?.some(x=>x.state==='sealed'),{},{timeout:28000});
     await page.evaluate(()=>window.swabhimaanReveal());
     const revealed=await page.waitForFunction(()=>window.messages.find(x=>x.state==='revealed'),{},{timeout:24000});
-    if(!reduced)assert((await revealed.jsonValue()).rect.every(Number.isFinite),'3D rect passed through the native bridge');
+    const message=await revealed.jsonValue();
+    const expectedModes=reduced?['reduced']:['3d','poster'];
+    assert(expectedModes.includes(message.mode),'Reported actual renderer mode');
+    {
+      const rect=message.rect;
+      assert(rect.every(Number.isFinite),'Actual UI rectangle passed through native bridge');
+      assert(rect[2]>=Math.min(276,viewport.width-52)-1,'Readable voucher handoff width');
+      assert(rect[0]>=0&&rect[1]>=0&&rect[0]+rect[2]<=viewport.width&&rect[1]+rect[3]+60<=viewport.height,'Voucher and prompt remain inside viewport');
+    }
     assert.deepEqual(errors,[]);
+    if(message.mode!=='3d')assert.equal(await page.locator('canvas[data-testid="reward-gift-3d"]').count(),0,'Fallback never allocates a persistent scene');
+    if(message.mode==='3d')await page.locator('canvas[data-testid="reward-gift-3d"]').waitFor({state:'detached',timeout:2000});
     await page.close();
-    console.log('PASS offline WebView payload in browser standby: '+locale+(reduced?' (reduced motion)':' (WebGL)'));
+    console.log('PASS offline WebView payload: '+locale+' actual mode '+message.mode+' rect '+JSON.stringify(message.rect));
   }
 } finally {await browser.close();}

@@ -5,22 +5,22 @@ import Animated, { Easing, ReduceMotion, type SharedValue, useAnimatedStyle, use
 import { colors, type } from '../ui/tokens';
 import type { Locale } from './copy';
 
-export type ProgressFlow = 'onboarding' | 'returning';
+export type ProgressFlow = 'onboarding' | 'returning' | 'profile';
 const ProgressMemory = createContext<React.MutableRefObject<Record<ProgressFlow, number>> | null>(null);
 
 export function StepProgressProvider({ children }: PropsWithChildren) {
-  const memory = useRef<Record<ProgressFlow, number>>({ onboarding: 0, returning: 0 });
+  const memory = useRef<Record<ProgressFlow, number>>({ onboarding: 0, returning: 0, profile: 0 });
   return <ProgressMemory.Provider value={memory}>{children}</ProgressMemory.Provider>;
 }
 
 const progressCopy = {
-  en: { onboarding: 'Onboarding progress', returning: 'Sign-in progress', step: (n: number, total: number) => `Step ${n} of ${total}`, done: 'Verified' },
-  ta: { onboarding: 'தொடக்க முன்னேற்றம்', returning: 'உள்நுழைவு முன்னேற்றம்', step: (n: number, total: number) => `${total} படிகளில் ${n}வது படி`, done: 'சரிபார்க்கப்பட்டது' },
-  hi: { onboarding: 'शुरुआत की प्रगति', returning: 'साइन इन की प्रगति', step: (n: number, total: number) => `${total} में से चरण ${n}`, done: 'सत्यापित' },
+  en: { onboarding: 'Onboarding progress', returning: 'Sign-in progress', profile: 'Profile progress', step: (n: number, total: number) => `Step ${n} of ${total}`, done: 'Verified' },
+  ta: { onboarding: 'தொடக்க முன்னேற்றம்', returning: 'உள்நுழைவு முன்னேற்றம்', profile: 'சுயவிவர முன்னேற்றம்', step: (n: number, total: number) => `${total} படிகளில் ${n}வது படி`, done: 'சரிபார்க்கப்பட்டது' },
+  hi: { onboarding: 'शुरुआत की प्रगति', returning: 'साइन इन की प्रगति', profile: 'प्रोफ़ाइल प्रगति', step: (n: number, total: number) => `${total} में से चरण ${n}`, done: 'सत्यापित' },
 };
 export function StepProgress({ flow, completed, locale }: { flow: ProgressFlow; completed: number; locale: Locale }) {
   const memory = useContext(ProgressMemory);
-  const total = flow === 'onboarding' ? 4 : 2;
+  const total = flow === 'onboarding' ? 4 : flow === 'profile' ? 3 : 2;
   const count = Math.min(total, Math.max(0, completed));
   const cursor = useSharedValue(memory?.current[flow] ?? count);
   useFocusEffect(useCallback(() => {
@@ -34,7 +34,7 @@ export function StepProgress({ flow, completed, locale }: { flow: ProgressFlow; 
     accessibilityValue={{ min: 0, max: total, now: count, text: statement }}
     aria-valuemin={0} aria-valuemax={total} aria-valuenow={count} aria-valuetext={statement}
     {...(Platform.OS === 'web' ? { role: 'progressbar' as const } : {})}
-    testID="onboarding-progress">
+    testID={flow === 'profile' ? 'profile-progress' : 'onboarding-progress'}>
     <View style={styles.row} aria-hidden importantForAccessibility="no-hide-descendants">
       {Array.from({length: total}, (_, i) => (
         <Fragment key={i}>

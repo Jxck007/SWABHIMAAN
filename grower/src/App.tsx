@@ -24,6 +24,34 @@ function readStoredLocale(): DashboardLocale {
 }
 export default function App() {
   const store = useAgriStore();
+  // Host verification state is display-only and session scoped. Standalone
+  // grower fixtures never synthesize completed profile checks.
+  const [profileCompletion,setProfileCompletion] = useState<1|2|3|null>(null);
+  const profileHostOrigin=useRef<string|null>(null);
+  useEffect(()=>{
+    if(window.parent!==window){
+      try { const origin=new URL(document.referrer); if(origin.protocol==='https:'||origin.protocol==='http:')profileHostOrigin.current=origin.origin; }catch{/* no trusted referrer */}
+    }
+    const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:unknown}}).ReactNativeWebView;
+    const receive=(event:MessageEvent)=>{
+      const trusted=window.parent!==window
+        ? !!profileHostOrigin.current&&event.source===window.parent&&event.origin===profileHostOrigin.current
+        : typeof bridge?.postMessage==='function'&&event.source===window&&event.origin===window.location.origin;
+      if(!trusted)return;
+      const message=event.data;
+      if(message?.type!=='agriconnect:profile-progress'||typeof message.phoneConfirmed!=='boolean'||typeof message.businessVerified!=='boolean'||typeof message.identityVerified!=='boolean')return;
+      setProfileCompletion(!message.phoneConfirmed?null:!message.businessVerified?1:message.identityVerified?3:2);
+    };
+    window.addEventListener('message',receive);
+    return ()=>window.removeEventListener('message',receive);
+  },[]);
+  function continueProfileProgress(){
+    if(profileCompletion!==1&&profileCompletion!==2)return;
+    const message={type:'agriconnect:continue-profile'};
+    if(window.parent!==window&&profileHostOrigin.current){window.parent.postMessage(message,profileHostOrigin.current);return;}
+    const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
+    bridge?.postMessage?.(JSON.stringify(message));
+  }
   const [locale, setLocale] = useState<DashboardLocale>(() => parseDashboardLocale(new URLSearchParams(window.location.search).get('locale')) ?? readStoredLocale());
   useEffect(() => {
     const onLocale = (event: MessageEvent) => {
@@ -131,9 +159,11 @@ export default function App() {
     };
   }, []);
 
-  // Scroll to top when switching views
+  // Only the content pane scrolls. Reset that pane when changing tabs;
+  // the bottom navigation and top bar remain outside the scrolling region.
+  const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [sellerTab, buyerTab, store.state.role]);
 
   const handleOpenBids = (listingId?: string) => {
@@ -162,11 +192,52 @@ export default function App() {
     notificationsOpen,
   ]);
 
+  // Embedded host owns system Back. Report only the current local layer
+  // depth; no private listing/contact data is sent.
+  const postBackDepth=(depth:number)=>{
+    const message={type:'agriconnect:back-depth',depth};
+    if(window.parent!==window&&profileHostOrigin.current)window.parent.postMessage(message,profileHostOrigin.current);
+    else {
+      const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
+      bridge?.postMessage?.(JSON.stringify(message));
+    }
+  };
+  useEffect(()=>{
+    const currentTabDepth=store.state.role==='seller'?(sellerTab==='dashboard'?0:1):(buyerTab==='marketplace'?0:1);
+    let lastDepth=-1;
+    const report=()=>{
+      const dialogs=[...document.querySelectorAll<HTMLElement>('[aria-modal="true"],dialog[open]')].filter(el=>el.getClientRects().length>0);
+      const next=currentTabDepth+dialogs.length;
+      if(lastDepth!==next){lastDepth=next;postBackDepth(next);}
+    };
+    const observer=new MutationObserver(report);
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','aria-modal']});
+    report();
+    return()=>observer.disconnect();
+  },[sellerTab,buyerTab,store.state.role,notificationsOpen]);
+  useEffect(()=>{
+    const receive=(event:MessageEvent)=>{
+      const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:unknown}}).ReactNativeWebView;
+      const trusted=window.parent!==window
+        ?!!profileHostOrigin.current&&event.source===window.parent&&event.origin===profileHostOrigin.current
+        :typeof bridge?.postMessage==='function'&&event.source===window&&event.origin===window.location.origin;
+      if(!trusted||event.data?.type!=='agriconnect:back')return;
+      if(notificationsOpen){setNotificationsOpen(false);return;}
+      const handled=!document.dispatchEvent(new Event('swabhimaan:back',{cancelable:true}));
+      if(handled)return;
+      if(subscribePromptOpen){setSubscribePromptOpen(false);return;}
+      if(store.state.role==='seller'&&sellerTab!=='dashboard'){setBidListingFilter(null);setSellerTab('dashboard');return;}
+      if(store.state.role==='buyer'&&buyerTab!=='marketplace')setBuyerTab('marketplace');
+    };
+    window.addEventListener('message',receive);
+    return()=>window.removeEventListener('message',receive);
+  },[notificationsOpen,subscribePromptOpen,sellerTab,buyerTab,store.state.role]);
+
   const recentSellerOrder = store.sellerOrders[0] ?? null;
 
   return (
     <GrowerLocaleContext.Provider value={{locale,changeLocale}}>
-    <div className="min-h-dvh bg-background text-on-surface flex flex-col">
+    <div className="grower-app-shell bg-background text-on-surface flex flex-col">
       <TopBar
         locale={locale}
         farmName={store.state.profile.farmName}
@@ -183,7 +254,8 @@ export default function App() {
         onSelectBuyerTab={setBuyerTab}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28">
+      <main ref={mainRef} data-testid="grower-scroll-content" className="grower-scroll-content w-full">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-6">
         {store.state.role === 'seller' ? (
           <>
             {sellerTab === 'dashboard' && (
@@ -193,12 +265,15 @@ export default function App() {
                 location={store.state.profile.location}
                 activeListingsCount={store.activeListingsCount}
                 pendingBidsCount={store.pendingIncomingCount}
+                negotiatingLotsCount={store.ownListings.filter(lot=>store.getActiveBidCountForListing(lot.id)>0).length}
                 recentOrder={recentSellerOrder}
                 recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}
                 onAddProduce={() => setIsAddProduceOpen(true)}
                 onOpenBids={handleOpenBids}
                 onOpenStock={() => setSellerTab('stock')}
+                profileCompletion={profileCompletion}
+                onContinueProfile={continueProfileProgress}
               />
             )}
 
@@ -208,10 +283,10 @@ export default function App() {
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => setIsAddProduceOpen(true)}
                 onUpdateStock={(listing) => setStockSheetListing(listing)}
-                onToggleListInBids={(listing) => {
-                  const res = store.toggleListInBids(listing.id);
+                onToggleListInBids={(listing, listed, reason) => {
+                  const res = store.toggleListInBids(listing.id, listed, reason);
                   if (!res.ok) {
-                    showToast(t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'));
+                    showToast(res.reason==='active-bids'?t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'):t('Could not update this listing.','பட்டியலைப் புதுப்பிக்க முடியவில்லை.','सूची अपडेट नहीं हुई।'));
                   } else if (res.listed) {
                     showToast(`${listing.name} · ${t('listed for bids','ஏலத்தில் சேர்க்கப்பட்டது','बोली सूची में जोड़ी गई')}`);
                     setBidListingFilter(null);
@@ -317,6 +392,7 @@ export default function App() {
             )}
           </>
         )}
+        </div>
       </main>
 
       <BottomNav

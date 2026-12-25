@@ -5,15 +5,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { CodeSlots } from '../../src/auth/CodeSlots';
-import { authCopy } from '../../src/auth/copy';
-import { completeOtp, editOtp, maskPhone } from '../../src/auth/format';
-import { authService, previewAuth } from '../../src/auth/service';
+import { authCopy, publicAccessCopy } from '../../src/auth/copy';
+import { completeOtp, maskPhone } from '../../src/auth/format';
+import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
 import { languageFonts } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
+import { LoadingMotion } from '../../src/ui/LoadingMotion';
 import { colors, radius, space, type } from '../../src/ui/tokens';
 
 type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailable';
@@ -21,9 +22,9 @@ type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailabl
 export default function OtpRoute() {
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
-  const { locale, role } = useOnboardingPreferences();
-  const copy = authCopy[locale];
-  const fonts = languageFonts(locale);
+  const { locale, activeMode } = useOnboardingPreferences();
+  const copy = publicAccessOnly ? { ...authCopy[locale], ...publicAccessCopy[locale], unavailable:publicAccessCopy[locale].otpUnavailable } : authCopy[locale];
+  const fonts = languageFonts(locale, Platform.OS === 'web');
   const { verification, setVerification, next, setNext, marketReady, openMarket } = useAuthDraft();
   const { dispatch } = useMarketJourney();
   const { pending, run } = useOperation<'verify' | 'resend'>();
@@ -34,7 +35,6 @@ export default function OtpRoute() {
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(Date.now);
   const input = useRef<TextInput>(null);
-  const selected = useRef<{ start: number; end: number }>(undefined);
   const focusAfter = useRef(false);
   const generation = useRef(0);
   const openMarketRef = useRef(openMarket);
@@ -64,7 +64,7 @@ export default function OtpRoute() {
     if (!verified || !previewAuth) return;
     // Backend sends the next step. Phone verification lets both signup and sign-in
     // browse; the registration voucher separately requires both post-login checks.
-    const timeout = setTimeout(() => { openMarketRef.current(); }, 620);
+    const timeout = setTimeout(() => { openMarketRef.current(); }, 1000);
     return () => clearTimeout(timeout);
   }, [verified]);
 
@@ -136,17 +136,17 @@ export default function OtpRoute() {
     copy.resendIn.replace('{seconds}', String(seconds)) : copy.resend;
   const resendAction = verification && !verified
     ? <TextAction label={resendLabel} font={fonts.strong} onPress={resend}
-        countdown={seconds > 0 && pending !== 'resend'} disabled={seconds > 0 || !!pending} />
+        countdown={seconds > 0 && pending !== 'resend'} loading={pending==='resend'} disabled={seconds > 0 || !!pending} />
     : undefined;
   if (marketReady) {
-    if (role === 'grower') return <Redirect href="/grower" />;
+    if (activeMode === 'grower') return <Redirect href="/grower" />;
     const fixture = reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }
   return (
-    <AuthLayout locale={locale} title={copy.otpTitle} helper={previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
-      inputFocused={focused} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
-        <PrimaryButton label={pending === 'verify' ? copy.verifying : copy.verify}
+    <AuthLayout locale={locale} title={copy.otpTitle} helper={publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
+      inputFocused={focused} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
+        <PrimaryButton label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
           onPress={verify}
           disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
@@ -161,27 +161,27 @@ export default function OtpRoute() {
           verifiedLabel={copy.verified}
           error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending && !verified}
           inputMode="numeric" keyboardType="number-pad"
-          {...(Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
+          {...(publicAccessOnly ? {autoComplete:'off' as const} : Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
-          onSelectionChange={event => { selected.current = event.nativeEvent.selection; }}
-          onChangeText={value => { setOtp(previous => editOtp(previous, value, selected.current)); if (error !== 'expired') setError(null); }}
+          onChangeText={value => { setOtp(value); if (error !== 'expired') setError(null); }}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={verify} />
       </> : <TextAction label={copy.backPhone} font={fonts.strong} onPress={change} />}
     </AuthLayout>
   );
 }
 
-function TextAction({ label, font, onPress, disabled = false, countdown = false }: { label: string; font: string; onPress: () => void; disabled?: boolean; countdown?: boolean }) {
+function TextAction({ label, font, onPress, disabled = false, countdown = false, loading = false }: { label: string; font: string; onPress: () => void; disabled?: boolean; countdown?: boolean; loading?: boolean }) {
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   if (countdown) return <View style={styles.action}>
     <Text accessibilityRole="timer" style={[styles.actionText, { fontFamily: font }, styles.disabled]}>{label}</Text>
   </View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, busy:loading }} disabled={disabled} onPress={onPress}
     onFocus={event => {
       const target = event.target as unknown as HTMLElement;
       setKeyboardFocus(Platform.OS !== 'web' || !!target?.matches?.(':focus-visible'));
     }} onBlur={() => setKeyboardFocus(false)}
     style={[styles.action, !disabled && keyboardFocus && styles.focus]}>
+    {loading && <LoadingMotion />}
     <Text style={[styles.actionText, { fontFamily: font }, disabled && styles.disabled]}>{label}</Text>
   </Pressable>;
 }
@@ -191,17 +191,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    columnGap: space.md,
-    backgroundColor: '#e7f7ed',
+    columnGap: space.xs,
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#dcece2',
+    borderColor: colors.border,
     borderRadius: radius.control,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: 0,
   },
-  number: { ...type.body, color: '#111e18' },
-  action: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
-  actionText: { ...type.caption, color: '#005b3f', textDecorationLine: 'underline' },
-  disabled: { color: '#3e4943', textDecorationLine: 'none' },
+  number: { ...type.caption, fontSize: 14, lineHeight: 20, color: colors.text },
+  action: { minHeight: 48, alignSelf: 'flex-start', flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
+  actionText: { ...type.caption, color: colors.primary, textDecorationLine: 'underline' },
+  disabled: { color: colors.secondary, textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
 });

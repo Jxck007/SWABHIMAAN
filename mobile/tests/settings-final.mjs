@@ -41,7 +41,7 @@ try {
   for(const id of ['profile-security','profile-membership','profile-wallet'])assert.equal(await group.getByTestId(id).count(),1);
   assert.equal(await by('benefit-details').count(),0);
   if(fixture==='none'){
-    assert.equal(await by('benefit-flip').count(),0);assert.equal(await by('wallet-static-card').count(),0);
+    await by('benefit-flip').waitFor();assert.match(await by('benefit-flip').getAttribute('aria-label'),/No membership yet/);assert.equal(await by('wallet-static-card').count(),0);
     await shot('no-membership');
     await tap('profile-membership');await by('subscription-summary').waitFor();
     assert.match(await by('subscription-summary').textContent(),/No membership yet/);
