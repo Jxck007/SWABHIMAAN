@@ -46,8 +46,15 @@ export function useDialogScope<T extends HTMLElement = HTMLElement>(open: boolea
         e.preventDefault(); first.focus();
       }
     };
+    const handleBack=(event:Event)=>{
+      if(!isTop())return;
+      event.preventDefault();
+      closeRef.current();
+    };
+    document.addEventListener('swabhimaan:back',handleBack);
     document.addEventListener('keydown', handleKey, true);
     return () => {
+      document.removeEventListener('swabhimaan:back',handleBack);
       document.removeEventListener('keydown', handleKey, true);
       queueMicrotask(() => {
         if (prior?.isConnected && !document.querySelector('[role="dialog"],dialog[open]')) prior.focus({ preventScroll: true });

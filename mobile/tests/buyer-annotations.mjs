@@ -35,6 +35,12 @@ try{
  async function exerciseGallery(id,photoCount=2){
    const g=by(id),drag=by(id+'-drag');await g.waitFor();
    await g.getByText(`1 / ${photoCount}`,{exact:true}).waitFor();
+   const next=g.getByRole('button',{name:'Next photo',exact:true}),previous=g.getByRole('button',{name:'Previous photo',exact:true});
+   for(const control of [next,previous]){
+     assert(await control.evaluate(el=>[...el.querySelectorAll('div')].some(n=>parseFloat(getComputedStyle(n).borderTopWidth)>=2&&parseFloat(getComputedStyle(n).borderRightWidth)>=2)));
+   }
+   await next.tap();await g.getByText(`2 / ${photoCount}`,{exact:true}).waitFor();
+   await previous.tap();await g.getByText(`1 / ${photoCount}`,{exact:true}).waitFor();
    await swipe(drag,-Math.min(64,(await drag.boundingBox()).width*.45));
    await g.getByText(`2 / ${photoCount}`,{exact:true}).waitFor();
    await g.getByRole('button',{name:'Previous photo',exact:true}).focus();

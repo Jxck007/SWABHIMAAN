@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BillingFlow, makeBillingController } from '../billing/BillingFlow';
 import { useAuthDraft } from '../auth/state';
@@ -41,8 +41,8 @@ function Row({label, subtitle, detail, onPress, chosen, testID, locale}: {label:
   </Pressable>;
 }
 
-export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward}: {
-  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;
+export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange}: {
+  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
   const router=useRouter();
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
@@ -103,6 +103,21 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       if(matchMedia('(pointer:fine)').matches) document.querySelector<HTMLElement>('[data-testid="'+source+'"]')?.focus({preventScroll:true});
     });
   };
+  const billingBack=useRef<(()=>void)|null>(null);
+  const businessBack=useRef<(()=>boolean)|null>(null);
+  const [businessDepth,setBusinessDepth]=useState(0);
+  const updateBusinessBack=useCallback((depth:number,back:()=>boolean)=>{businessBack.current=back;setBusinessDepth(depth);},[]);
+  const updateBillingBack=useCallback((back:()=>void)=>{billingBack.current=back;},[]);
+  useLayoutEffect(()=>{
+    if(!onBackStateChange)return;
+    const depth=(panel?1:0)+(panel==='business'?1+businessDepth:0)+(billing?1:0);
+    onBackStateChange(depth,()=>{
+      if(billing){billingBack.current?.();return true;}
+      if(panel==='business'){if(businessDepth>0&&businessBack.current?.())return true;returnToAccount('profile-business-action');return true;}
+      if(panel){close();return true;}
+      return false;
+    });
+  });
   const sampleBenefits=Boolean(fixture&&account&&(account.membership.status!=='none'||account.wallet.enabled||account.transactions.length));
   const row=(label:string,p:Panel,detail?:string)=> <Row label={label} detail={detail} onPress={()=>open(p)} testID={'profile-'+p} locale={locale}/>;
   const header=(text:string)=> <Text accessibilityRole="header" style={[styles.heading,strong]}>{text}</Text>;
@@ -189,14 +204,14 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     </View>
     {panel==='edit'&&<EditProfileSheet locale={locale} accountName={actualName} accountPhoto={journey.accountPhoto}
       onSave={(name,photo)=>{dispatch({type:'editAccount',name,photo});close();}} onClose={close}/>}
-    {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onClose={()=>returnToAccount('profile-business-action')}
+    {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={()=>returnToAccount('profile-business-action')}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
     {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
     {!billing && panel==='wallet' && <WalletManagementSheet locale={locale} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('recharge')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
     {billing&&<BillingFlow locale={locale} entry={billing} controller={billingController}
-      activeMonthly={account?.membership.status==='active'} onClose={()=>setBilling(null)}
+      activeMonthly={account?.membership.status==='active'} onBackRequest={updateBillingBack} onClose={()=>setBilling(null)}
       wallet={error?{state:'unavailable'}:!account?{state:'loading'}:account.wallet.enabled
         ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
           ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}

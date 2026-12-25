@@ -43,10 +43,10 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
             <View style={[s.arc,monthly?s.arcDark:s.arcLight]}/><View style={[s.arc,s.arcInner,monthly?s.arcDark:s.arcLight]}/>
           </View>
           <Text accessibilityRole="header" style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text>
-          <Text style={[s.price,strong,monthly&&s.onDark]}>{monthly
+          <Text style={[s.price,(!monthly&&min==null)&&s.walletPrice,strong,monthly&&s.onDark]}>{monthly
             ? config.monthlyAmountPaise==null?c.pricingMissing:money(config.monthlyAmountPaise)
             : min==null?c.walletPay:money(min)}</Text>
-          {config.source==='development'&&<Text style={[s.unit,regular,monthly&&s.softDark]}>{monthly?c.perMonth:c.minimum}</Text>}
+          {(monthly?config.monthlyAmountPaise!=null:min!=null)&&<Text style={[s.unit,regular,monthly&&s.softDark]}>{monthly?c.perMonth:c.minimum}</Text>}
           <Text style={[s.benefit,regular,monthly&&s.softDark]}>{monthly?c.monthlyCopy:c.walletCopy}</Text>
           <View style={s.cardActions}>
             <Pressable testID={'pricing-'+kind} accessibilityRole="button" onPress={()=>onSelect(kind)}
@@ -89,6 +89,7 @@ const s=StyleSheet.create({
   arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#18543C24'},
   plan:{fontSize:13,lineHeight:19,color:colors.text},
   price:{fontSize:25,lineHeight:30,color:colors.primary,marginTop:space.sm,fontVariant:['tabular-nums']},
+  walletPrice:{fontSize:20,lineHeight:25},
   benefit:{fontSize:13,lineHeight:18,color:colors.secondary,marginTop:space.xs,marginBottom:space.sm},
   unit:{fontSize:12,lineHeight:16,color:colors.secondary},
   onDark:{color:colors.onPrimary},softDark:{color:colors.primarySoft},

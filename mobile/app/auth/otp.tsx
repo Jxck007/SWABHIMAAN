@@ -181,7 +181,7 @@ function TextAction({ label, font, onPress, disabled = false, countdown = false,
       setKeyboardFocus(Platform.OS !== 'web' || !!target?.matches?.(':focus-visible'));
     }} onBlur={() => setKeyboardFocus(false)}
     style={[styles.action, !disabled && keyboardFocus && styles.focus]}>
-    {loading && <LoadingMotion variant="bouncy" size={24} />}
+    {loading && <LoadingMotion />}
     <Text style={[styles.actionText, { fontFamily: font }, disabled && styles.disabled]}>{label}</Text>
   </Pressable>;
 }

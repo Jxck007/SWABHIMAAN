@@ -40,6 +40,7 @@ import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
+import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
 import { colors, radius, size, space, type } from '../../src/ui/tokens';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
 import { useReducedMotion } from '../../src/ui/useReducedMotion';
@@ -82,36 +83,41 @@ export default function GrowerDashboardRoute() {
   },[attempt,loaded,loadFailed,marketReady,activeMode]);
   const [showProfile, setShowProfile] = useState(false);
   const [profileOverlay, setProfileOverlay] = useState(false);
+  const [profileBackDepth,setProfileBackDepth]=useState(0);
+  const profileBack=useRef<(()=>boolean)|null>(null);
+  const onProfileBackState=useCallback((depth:number,back:()=>boolean)=>{profileBack.current=back;setProfileBackDepth(depth);},[]);
+  const [growerBackDepth,setGrowerBackDepth]=useState(0);
   const profileTarget = useRef<View>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const webViewRef = useRef<WebView | null>(null);
-  const webViewCanGoBack = useRef(false);
-  const webViewNotificationsOpen = useRef(false);
   const closeProfile=useCallback(()=>{
     setShowProfile(false);
     if(Platform.OS==='web')requestAnimationFrame(()=>iframeRef.current?.focus({preventScroll:true}));
   },[]);
 
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (showProfile) {
-        if (profileOverlay) return false;
-        closeProfile();
-        return true;
+  const closeWorkspaceLayer=()=>{
+    if(showProfile){
+      if(profileBackDepth>0&&profileBack.current?.())return true;
+      if(profileOverlay)return false;
+      closeProfile();return true;
+    }
+    if(growerBackDepth>0){
+      const message={type:'agriconnect:back'};
+      if(Platform.OS==='web'&&iframeRef.current?.contentWindow&&GROWER_ORIGIN){
+        iframeRef.current.contentWindow.postMessage(message,GROWER_ORIGIN);return true;
       }
-      if (webViewNotificationsOpen.current && webViewRef.current) {
-        webViewRef.current.injectJavaScript("window.postMessage({type:'agriconnect:close-notification-sheet'},window.location.origin);true;");
-        return true;
+      if(webViewRef.current){
+        webViewRef.current.injectJavaScript(`window.postMessage(${JSON.stringify(message)},window.location.origin);true;`);return true;
       }
-      if (webViewCanGoBack.current && webViewRef.current) {
-        webViewRef.current.goBack();
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [showProfile, profileOverlay, closeProfile]);
+    }
+    return false;
+  };
+  useLocalBackHistory(rewardRouteFocused && marketReady && activeMode === 'grower',growerBackDepth+(showProfile?1+profileBackDepth:0),closeWorkspaceLayer);
+  useEffect(()=>{
+    if(Platform.OS!=='android'||!rewardRouteFocused)return;
+    const sub=BackHandler.addEventListener('hardwareBackPress',closeWorkspaceLayer);
+    return()=>sub.remove();
+  });
 
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
@@ -133,6 +139,7 @@ export default function GrowerDashboardRoute() {
   const handleGrowerBridgePayload = useCallback(
     (data: Record<string, unknown> | null | undefined) => {
       if (!data || typeof data !== 'object') return;
+      if(data.type==='agriconnect:back-depth'&&typeof data.depth==='number'&&Number.isInteger(data.depth)&&data.depth>=0&&data.depth<=8)setGrowerBackDepth(data.depth);
       if (data.type === 'agriconnect:locale-ready') { setLoaded(true);setLoadFailed(false);sendGrowerLocale();flushOnReady.current(); }
       if (data.type === 'agriconnect:locale-change' && (data.locale === 'en' || data.locale === 'ta' || data.locale === 'hi')) setLocale(data.locale);
       if (data.type === 'open-profile') setShowProfile(true);
@@ -263,7 +270,7 @@ export default function GrowerDashboardRoute() {
                   dispatch({ type: 'beginProfileVerification' });
                   router.push('/setup/business');
                 }}
-                onOverlayChange={setProfileOverlay}
+                onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}
                 onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
               />
             </View>
@@ -277,7 +284,7 @@ export default function GrowerDashboardRoute() {
             <View style={styles.loader} testID="grower-load-state" accessibilityLiveRegion="polite">
               {loadFailed?<><Text accessibilityRole="alert" style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.failure}</Text>
                 <Pressable accessibilityRole="button" testID="grower-retry" onPress={retryFrame} style={({pressed})=>[styles.retry,pressed&&{opacity:.82}]}><Text style={[styles.retryLabel,{fontFamily:language.strong}]}>{statusCopy.retry}</Text></Pressable></>:
-                <><LoadingMotion variant="treadmill" size={58}/><Text style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.loading}</Text></>}
+                <><LoadingMotion/><Text style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.loading}</Text></>}
             </View>
           )}
           {Platform.OS === 'web' ? (
@@ -306,23 +313,12 @@ export default function GrowerDashboardRoute() {
               onError={()=>setLoadFailed(true)}
               onHttpError={()=>setLoadFailed(true)}
               style={styles.webview}
-              onNavigationStateChange={(nav) => {
-                webViewCanGoBack.current = nav.canGoBack;
-              }}
-              onLoadStart={() => { webViewNotificationsOpen.current = false; }}
               onLoadEnd={() => { void flushBuyerBids(); }}
               onMessage={(event) => {
                 try {
                   // A navigated/unrelated WebView document cannot mutate host state.
                   if (!nativeGrowerOrigin || new URL(event.nativeEvent.url).origin !== nativeGrowerOrigin) return;
                   const parsed = JSON.parse(event.nativeEvent.data) as Record<string, unknown>;
-                  if (parsed.type === 'agriconnect:notification-sheet') {
-                    // Only the configured Grower document can report its modal state.
-                    if (typeof parsed.open === 'boolean') {
-                      webViewNotificationsOpen.current = parsed.open;
-                    }
-                    return;
-                  }
                   handleGrowerBridgePayload(parsed);
                 } catch {
                   // Ignore non-JSON WebView messages.

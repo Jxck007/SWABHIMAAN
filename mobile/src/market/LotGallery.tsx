@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
 import { LotPhoto } from './LotPhoto';
 import { galleryIndex, gallerySwipeDirection } from './gallery-navigation';
 import { harvestTheme } from './buyer-data';
@@ -40,16 +39,21 @@ export function LotGallery({
   countRef.current = count;
   const change = (direction: number) => setIndex(current => galleryIndex(current,countRef.current,direction));
   const [drag, setDrag] = useState(0);
+  // RN Web can deliver the nested Pressable click after a pointer drag terminates.
+  // Reset at the beginning of the next deliberate press, not on release.
+  const suppressPressUntil=useRef(0);
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, gesture) =>
       countRef.current > 1 && Math.abs(gesture.dx) > 10 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.35,
-    onPanResponderMove: (_, gesture) => setDrag(Math.max(-36, Math.min(36, gesture.dx * .25))),
+    onPanResponderGrant:()=>{suppressPressUntil.current=Infinity;},
+    onPanResponderMove: (_, gesture) => {suppressPressUntil.current=Infinity;setDrag(Math.max(-36, Math.min(36, gesture.dx * .25)));},
     onPanResponderRelease: (_, gesture) => {
       const direction = gallerySwipeDirection(gesture.dx,gesture.dy);
       if(direction) change(direction);
+      suppressPressUntil.current=Date.now()+350;
       setDrag(0);
     },
-    onPanResponderTerminate: () => setDrag(0),
+    onPanResponderTerminate: () => {suppressPressUntil.current=Date.now()+350;setDrag(0);},
     onPanResponderTerminationRequest: (_, gesture) => Math.abs(gesture.dy) > Math.abs(gesture.dx),
   })).current;
 
@@ -63,7 +67,7 @@ export function LotGallery({
     <View testID={galleryTestID ? `${galleryTestID}-drag` : undefined}
       style={[styles.photo, touchStyle]} {...pan.panHandlers}>
       {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={openLabel ?? label}
-        style={styles.photo} onPress={onOpen}>{photo}</Pressable> : photo}
+        style={styles.photo} onPressIn={()=>{suppressPressUntil.current=0;}} onPress={()=>{if(Date.now()>=suppressPressUntil.current)onOpen();}}>{photo}</Pressable> : photo}
     </View>
     {count > 1 && <>
       <View pointerEvents="none" style={styles.counter}>
@@ -72,11 +76,11 @@ export function LotGallery({
       <View pointerEvents="box-none" style={styles.controls}>
         <Pressable testID={previousTestID} accessibilityRole="button" accessibilityLabel={previousLabel}
           onPress={() => change(-1)} style={styles.hit}>
-          <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><Feather aria-hidden accessible={false} name="chevron-left" color={harvestTheme.text} size={compact ? 18 : 22}/></View>
+          <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronLeft]} /></View>
         </Pressable>
         <Pressable testID={nextTestID} accessibilityRole="button" accessibilityLabel={nextLabel}
           onPress={() => change(1)} style={styles.hit}>
-          <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><Feather aria-hidden accessible={false} name="chevron-right" color={harvestTheme.text} size={compact ? 18 : 22}/></View>
+          <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronRight]} /></View>
         </Pressable>
       </View>
     </>}
@@ -93,4 +97,9 @@ const styles = StyleSheet.create({
   hit: { width:44,height:44,alignItems:'center',justifyContent:'center' },
   arrow: { width:40,height:40,borderRadius:20,backgroundColor:'rgba(255,255,255,.94)',alignItems:'center',justifyContent:'center' },
   smallArrow: { width:26,height:26,borderRadius:13 },
+  // Draw the chevron rather than relying on a downloadable icon-font glyph.
+  chevron:{width:12,height:12,borderTopWidth:2.5,borderRightWidth:2.5,borderColor:harvestTheme.text},
+  compactChevron:{width:9,height:9,borderTopWidth:2,borderRightWidth:2},
+  chevronLeft:{transform:[{rotate:'-135deg'},{translateX:1},{translateY:-1}]},
+  chevronRight:{transform:[{rotate:'45deg'},{translateX:-1},{translateY:1}]},
 });

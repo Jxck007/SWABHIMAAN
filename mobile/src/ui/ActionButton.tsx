@@ -20,7 +20,7 @@ export function ActionButton({ label, onPress, variant = 'primary', arrow, testI
         focused && !disabled && styles.focused,
         disabled && styles.disabled,
       ]}>
-      {loading && <LoadingMotion testID="action-loading-indicator" variant="bouncy" size={30} color={filled ? colors.onPrimary : colors.primary} />}
+      {loading && <LoadingMotion testID="action-loading-indicator" color={filled ? colors.onPrimary : colors.primary} />}
       <Text style={[styles.label, labelFontFamily && { fontFamily: labelFontFamily }, filled && styles.onPrimary]}>{label}</Text>
       {arrow && <Text accessible={false} importantForAccessibility="no" aria-hidden style={[styles.arrow, filled && styles.onPrimary]}>→</Text>}
     </Pressable>

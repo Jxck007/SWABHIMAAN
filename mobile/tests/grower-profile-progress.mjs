@@ -39,13 +39,13 @@ try {
    await page.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});
    await btn('Get Started').click();await page.getByRole('radio',{name:c.lang,exact:true}).click();await btn(c.next).click();
    await page.getByRole('radio',{name:c.grower,exact:true}).click();await btn(c.next).click();
-   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await btn(c.verify).click();
+   await by('phone-number').fill('9000000005');await page.getByRole('button',{name:new RegExp('^('+c.send+'|'+c.next+')$')}).filter({visible:true}).click();await by('otp-code').fill('024681');await page.getByRole('button',{name:new RegExp('^('+c.verify+'|Verify OTP|OTP-ஐ சரிபார்|OTP की पुष्टि करें)$')}).filter({visible:true}).click();
    await dismissReviewPresentation(page);
    const frame=page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
    const card=frame.getByTestId('dashboard-profile-progress'), progress=frame.getByTestId('profile-progress'), action=frame.getByTestId('dashboard-profile-next');
    await card.waitFor();
    assert.equal(await progress.getAttribute('aria-valuenow'),'1');assert.equal(await progress.getAttribute('aria-valuemax'),'3');
-   assert.equal((await action.innerText()).trim(),c.business);assert.equal(await progress.locator('span.rounded-full').count(),3);
+   assert.equal((await action.getByTestId('dashboard-profile-action-label').innerText()).trim(),c.business);assert.equal(await progress.getByTestId('progress-step').count(),3);
    for (const width of [320,390]) {
     await page.setViewportSize({width,height:width===320?568:844});assert(await fits());assert((await action.boundingBox()).height>=48);await screenshot(`initial-${width}`);
    }
@@ -55,7 +55,7 @@ try {
    for(const [field,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+field).fill(value);
    await btn(c.save).click();await btn(c.business).click();await by('aadhaar-verification').waitFor();
    await btn(c.back).click();await card.waitFor();assert.equal(await progress.getAttribute('aria-valuenow'),'2');
-   assert.equal((await action.innerText()).trim(),c.identity);
+   assert.equal((await action.getByTestId('dashboard-profile-action-label').innerText()).trim(),c.identity);
    for (const width of [320,390]) {
     await page.setViewportSize({width,height:width===320?568:844});assert(await fits());await screenshot(`identity-pending-${width}`);
    }

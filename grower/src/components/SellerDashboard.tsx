@@ -1,12 +1,9 @@
 import { Fragment, useState } from 'react';
 import {
-  Check,
   CheckCircle2,
   ChevronRight,
-  Gavel,
   MapPin,
   MessageCircle,
-  Package,
   Phone,
   Plus,
   X,
@@ -25,6 +22,7 @@ interface SellerDashboardProps {
   location: string;
   activeListingsCount: number;
   pendingBidsCount: number;
+  negotiatingLotsCount: number;
   recentOrder: OrderRecord | null;
   recentOrders?: OrderRecord[];
   ownListings: ProduceListing[];
@@ -41,6 +39,7 @@ export function SellerDashboard({
   location,
   activeListingsCount,
   pendingBidsCount,
+  negotiatingLotsCount,
   recentOrder,
   recentOrders,
   ownListings,
@@ -66,113 +65,106 @@ export function SellerDashboard({
     const lots = ownListings.filter(l => l.unit === unit);
     const ready = lots.reduce((sum, l) => sum + Math.max(0, l.availableStockKg - l.reservedStockKg), 0);
     const reserved = lots.reduce((sum, l) => sum + Math.max(0, Math.min(l.availableStockKg, l.reservedStockKg)), 0);
-    const sold = orders.filter(o => o.unit === unit).reduce((sum, o) => sum + o.confirmedQtyKg, 0);
-    return { unit, ready, reserved, sold };
+    return { unit, ready, reserved };
   };
   const kg = quantities('kg');
   const boxes = quantities('box');
-  const unitsWithData = [kg, boxes].filter(item => item.ready || item.reserved || item.sold);
-  const units = unitsWithData.length ? unitsWithData : [kg];
+  const unitsWithData = [kg, boxes].filter(item => item.ready || item.reserved);
+  const units = unitsWithData.length ? unitsWithData : ownListings.some(lot=>lot.unit==='box')&&!ownListings.some(lot=>lot.unit==='kg')?[boxes]:[kg];
   // Use exact order records rather than untraceable historical fixture aggregates.
   const dealValue = orders.reduce((sum, order) => sum + order.totalValue, 0);
   const displayUnit = (unit: string) => unit === 'kg' || unit === 'box' ? c[unit] : unit;
   const formatQty = (qty: number, unit: string) => `${formatNumberIN(qty)} ${displayUnit(unit)}`;
   return (
-    <div className="space-y-4" data-testid="seller-dashboard">
+    <div className="space-y-3" data-testid="seller-dashboard">
       <div className="hidden md:block min-w-0">
         <p className="flex items-center gap-1.5 text-sm text-on-surface-variant"><MapPin aria-hidden="true" className="w-4 h-4 shrink-0 text-primary" />{location}</p>
         <h1 className="font-display text-[28px] font-bold text-on-surface break-words">{farmName}</h1>
       </div>
       {(profileCompletion===1||profileCompletion===2)&&onContinueProfile&&(
-        <section data-testid="dashboard-profile-progress" aria-labelledby="profile-progress-title" className="rounded-2xl bg-surface-container-lowest border border-surface-container-high p-4 space-y-2">
-          <h2 id="profile-progress-title" className="font-display font-bold text-[16px] text-on-surface">{c.completeProfile}</h2>
+        <section data-testid="dashboard-profile-progress" aria-labelledby="profile-progress-title" className="rounded-[14px] bg-surface-container-lowest border border-surface-container-high px-3 pt-1 pb-2 space-y-px">
+          <button type="button" data-testid="dashboard-profile-next" onClick={onContinueProfile}
+            className="w-full min-h-12 flex items-center gap-2 text-left rounded-[10px] font-display font-bold text-primary active:opacity-75 transition-opacity motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <span className="min-w-0 flex-1 flex flex-col gap-px">
+              <span id="profile-progress-title" className="text-[14px] leading-[19px] text-on-surface">{c.completeProfile}</span>
+              <span data-testid="dashboard-profile-action-label" className="text-[12px] leading-[17px] text-primary">{profileCompletion===1?c.verifyBusiness:c.verifyIdentity}</span>
+            </span>
+            <ChevronRight aria-hidden="true" size={20} className="shrink-0"/>
+          </button>
           <div role="progressbar" aria-label={c.profileProgress} aria-valuemin={0} aria-valuemax={3} aria-valuenow={profileCompletion}
             aria-valuetext={c.profileStep(profileCompletion+1)} data-testid="profile-progress">
-            <div aria-hidden="true" className="flex items-center gap-[7px]">
+            <div aria-hidden="true" className="flex items-center justify-between gap-[7px]">
               {[0,1,2].map(i=><Fragment key={i}>
                 {i>0&&<div className="flex-1 h-0.5 rounded-full bg-surface-container-high overflow-hidden"><div className={`h-full rounded-full bg-primary transition-transform duration-[240ms] ease-out origin-left motion-reduce:transition-none ${i<=profileCompletion?'scale-x-100':'scale-x-0'}`}/></div>}
-                <span className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-[12px] font-semibold ${i<=profileCompletion?'bg-primary text-on-primary':'bg-surface-container-high text-on-surface-variant'}`}>
-                  {i<profileCompletion?<Check aria-hidden="true" size={14} strokeWidth={2.3}/>:i+1}
+                <span data-testid="progress-step" className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-body text-[12px] leading-4 font-semibold ${i<=profileCompletion?'bg-primary text-on-primary':'bg-surface-container-high text-on-surface-variant'}`}>
+                  {i<profileCompletion?<span aria-hidden="true" className="block w-[5px] h-[9px] border-b-[1.7px] border-r-[1.7px] border-white -translate-y-px rotate-45"/>:i+1}
                 </span>
               </Fragment>)}
             </div>
           </div>
-          <button type="button" data-testid="dashboard-profile-next" onClick={onContinueProfile} className="w-full min-h-12 flex items-center justify-between gap-2 text-left rounded-xl font-semibold text-[14px] text-primary active:opacity-75 transition-opacity motion-reduce:transition-none">
-            <span>{profileCompletion===1?c.verifyBusiness:c.verifyIdentity}</span><ChevronRight aria-hidden="true" size={18} className="shrink-0"/>
-          </button>
         </section>
       )}
-      <button
-        type="button"
-        onClick={onAddProduce}
-        data-testid="seller-add-produce"
-        className="btn-primary-depress w-full min-h-[62px] p-3 rounded-2xl bg-primary text-on-primary flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity active:opacity-85 motion-reduce:transition-none"
-      >
-        <span className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0"><Plus aria-hidden="true" className="w-5 h-5" strokeWidth={2.5} /></span>
-        <span className="min-w-0 flex-1 font-semibold text-base break-words">{c.add}</span>
-        <span aria-hidden="true" className="text-2xl leading-none">›</span>
-      </button>
-      <section aria-label={c.overview} className="grid grid-cols-2 gap-2.5">
-        <button type="button" data-testid="seller-stock-link" onClick={onOpenStock}
-          className="text-left min-w-0 rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest tactile-card flex flex-col items-start gap-2 min-h-[120px] focus-visible:ring-2 focus-visible:ring-primary transition-opacity active:opacity-80 motion-reduce:transition-none">
-          <span className="w-8 h-8 rounded-lg bg-secondary-container flex items-center justify-center"><Package aria-hidden="true" className="w-4 h-4 text-primary" /></span>
-          <span className="text-[13px] font-semibold text-on-surface-variant leading-relaxed break-words">{c.active}</span>
-          <span className="text-3xl font-display font-bold tabular-nums leading-none">{activeListingsCount}</span>
-        </button>
-        <button type="button" data-testid="seller-bids-link" onClick={() => onOpenBids()}
-          className="text-left min-w-0 rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest tactile-card flex flex-col items-start gap-2 min-h-[120px] focus-visible:ring-2 focus-visible:ring-primary transition-opacity active:opacity-80 motion-reduce:transition-none">
-          <span className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center"><Gavel aria-hidden="true" className="w-4 h-4 text-amber-700" /></span>
-          <span className="text-[13px] font-semibold text-on-surface-variant leading-relaxed break-words">{c.openBids}</span>
-          <span className="text-3xl font-display font-bold tabular-nums leading-none">{pendingBidsCount}</span>
-        </button>
-        <section aria-labelledby="stock-chart-title" className="col-span-2 min-w-0 bg-surface-container-lowest border border-surface-container-high rounded-2xl p-4 space-y-4">
-          <h2 id="stock-chart-title" className="font-display text-[16px] font-bold text-on-surface">{c.stockSummary}</h2>
-          {units.map((item, index) => {
-            const total = item.ready + item.reserved;
-            const share = (value: number) => total > 0 ? `${100 * value / total}%` : '0%';
-            return (
-            <div key={item.unit} className={`${index > 0 ? 'border-t border-surface-container-high pt-4 ' : ''}min-w-0 space-y-3`} data-testid={`seller-stock-${item.unit}`}>
-              <div>
-                <h3 className="text-[13px] font-semibold text-on-surface-variant">{c.inventoryTotal}</h3>
-                <p data-testid="seller-stock-total" className="font-display text-[25px] leading-tight font-bold text-on-surface tabular-nums break-words">{formatQty(total, item.unit)}</p>
-              </div>
-              {/* Only real inventory. Both bars share the same total for this
-                  unit; actual quantities are readable without color or a legend. */}
-              <div className="space-y-3">
-                {([
-                  ['ready', c.unreserved, item.ready, 'bg-primary'],
-                  ['reserved', c.reserved, item.reserved, 'bg-pending'],
-                ] as const).map(([key, label, value, color]) => (
-                  <div key={key} className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <span className="text-[13px] font-semibold text-on-surface-variant break-words">{label}</span>
-                      <span data-testid={`seller-stock-${key}-value`} className="text-[14px] font-bold text-on-surface tabular-nums break-words">{formatQty(value, item.unit)}</span>
-                    </div>
-                    <div aria-hidden="true" className="h-3 rounded-full overflow-hidden bg-surface-container-high">
-                      <div data-testid={`seller-stock-${key}-bar`} style={{width:share(value)}} className={`h-full rounded-full ${color}`} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {total === 0 && <p className="text-[13px] text-on-surface-variant">{c.noStock}</p>}
-            </div>
-            );
-          })}
-        </section>
-        <div data-testid="seller-deal-summary" className="col-span-2 min-w-0 rounded-2xl border border-surface-container-high bg-surface-container-lowest p-3.5 space-y-2">
-          <h2 className="text-[13px] font-semibold text-on-surface-variant">{c.dealValue}</h2>
-          <p data-testid="seller-deal-value" className="font-display text-[28px] font-bold tabular-nums text-primary break-words">{formatINR(dealValue)}</p>
-          <div className="pt-2 border-t border-surface-container-high">
-            <span className="text-[13px] text-on-surface-variant font-semibold">{c.sold}</span>
-            <div className="flex flex-wrap gap-3 pt-1 font-display text-base font-bold tabular-nums">
-              {units.map(item => <span key={item.unit}>{formatQty(item.sold, item.unit)}</span>)}
-            </div>
+      <section aria-labelledby="grower-work-heading" className="space-y-3" data-testid="seller-today-work">
+        <h2 id="grower-work-heading" className="font-display text-[23px] leading-tight font-bold text-on-surface">{c.todayWork}</h2>
+        <div className="rounded-2xl border border-surface-container-high bg-surface-container-lowest p-3 space-y-2" data-testid="seller-offer-action">
+          {pendingBidsCount>0&&<span data-testid="seller-new-offers-count" className="inline-flex rounded-full px-2.5 py-1 bg-pending-surface text-pending text-[12px] font-semibold tabular-nums">{c.newOffers(pendingBidsCount)}</span>}
+          <p className="font-display text-[16px] font-bold leading-snug text-on-surface">{pendingBidsCount>0?c.offersNeedReply:c.offersClear}</p>
+          <button type="button" data-testid="seller-bids-link" onClick={()=>onOpenBids()}
+            className={`w-full min-h-12 px-3 rounded-xl flex gap-2 items-center justify-between font-semibold text-[14px] leading-snug text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-85 motion-reduce:transition-none ${pendingBidsCount>0?'bg-primary text-on-primary':'border border-outline-variant text-primary bg-surface-container-lowest'}`}>
+            <span>{c.reviewOffers}</span><ChevronRight size={18} className="shrink-0" aria-hidden="true"/>
+          </button>
+        </div>
+        <div aria-label={c.overview} className="grid grid-cols-2 gap-2">
+          <button type="button" data-testid="seller-stock-link" onClick={onOpenStock}
+            className="text-left min-w-0 min-h-[84px] rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest flex flex-col items-start justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-80">
+            <span data-testid="seller-active-lots-count" className="text-[26px] font-display font-bold tabular-nums leading-tight text-primary">{formatNumberIN(activeListingsCount)}</span>
+            <span className="text-[13px] font-semibold leading-snug text-on-surface-variant break-words">{c.active}</span>
+          </button>
+          <div data-testid="seller-negotiating-lots"
+            className="min-w-0 min-h-[84px] rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest flex flex-col items-start justify-center gap-1">
+            <span data-testid="seller-negotiating-lots-count" className="text-[26px] font-display font-bold tabular-nums leading-tight text-primary">{formatNumberIN(negotiatingLotsCount)}</span>
+            <span className="text-[13px] font-semibold leading-snug text-on-surface-variant [overflow-wrap:anywhere]">{c.negotiation}</span>
           </div>
         </div>
       </section>
-
-      <section className="space-y-2.5">
-        <h2 className="font-display text-[18px] font-semibold text-on-surface">{c.recent}</h2>
+      <section aria-labelledby="stock-chart-title" className="min-w-0 bg-surface-container-lowest border border-surface-container-high rounded-2xl p-3 space-y-3">
+        <h2 id="stock-chart-title" className="font-display text-[18px] font-bold leading-snug text-on-surface">{c.stockSummary}</h2>
+        {units.map((item,index)=>{
+          const total=item.ready+item.reserved;
+          const share=(value:number)=>total>0?`${100*value/total}%`:'0%';
+          return <div key={item.unit} data-testid={`seller-stock-${item.unit}`} className={`min-w-0 space-y-2 ${index>0?'border-t border-surface-container-high pt-3':''}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+              <h3 className="text-[13px] font-semibold text-on-surface-variant">{item.unit==='kg'?c.stockKg:c.stockBoxes}</h3>
+              <p data-testid="seller-stock-total" className="text-[14px] font-display font-bold text-on-surface tabular-nums whitespace-nowrap">{formatQty(total,item.unit)}</p>
+            </div>
+            <div data-testid="seller-stock-segmented" className="flex h-3 rounded-full overflow-hidden bg-surface-container-high" aria-hidden="true">
+              <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready),borderRight:item.ready&&item.reserved?'3px solid var(--color-surface-container-lowest)':'none'}} className="h-full flex-none bg-primary"/>
+              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-[#EBC36B]"/>
+            </div>
+            <dl className="space-y-1">
+              {([
+                ['ready',c.available,item.ready,'bg-primary'],
+                ['reserved',c.stockReserved,item.reserved,'bg-[#EBC36B]'],
+              ] as const).map(([key,label,value,color])=><div key={key} className="flex items-baseline justify-between gap-2">
+                <dt className="flex items-baseline gap-1.5 min-w-0 text-[13px] text-on-surface-variant break-words"><span aria-hidden="true" className={`inline-block self-center w-2 h-2 rounded-full shrink-0 ${color}`}/>{label}</dt>
+                <dd data-testid={`seller-stock-${key}-value`} className="font-semibold text-[13px] text-on-surface tabular-nums whitespace-nowrap">{formatQty(value,item.unit)}</dd>
+              </div>)}
+            </dl>
+            {total===0&&<p className="text-[13px] text-on-surface-variant">{c.noStock}</p>}
+          </div>;
+        })}
+      </section>
+      <button type="button" onClick={onAddProduce} data-testid="seller-add-produce"
+        className="w-full min-h-12 px-3 rounded-xl border border-outline bg-surface-container-lowest text-primary flex items-center justify-center gap-2 text-left font-semibold text-[14px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container">
+        <Plus aria-hidden="true" size={19}/><span>{c.add}</span>
+      </button>
+      <section className="space-y-2.5" data-testid="seller-deal-summary">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-[18px] font-semibold text-on-surface">{c.recent}</h2>
+          <p className="flex flex-wrap gap-1.5 items-baseline text-[12px] text-on-surface-variant">{c.dealValue}
+            <span data-testid="seller-deal-value" className="text-[16px] font-display font-bold text-primary tabular-nums">{formatINR(dealValue)}</span>
+          </p>
+        </div>
         {dealsToShow.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {dealsToShow.map((order) => {

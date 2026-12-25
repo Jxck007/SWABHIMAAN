@@ -11,16 +11,19 @@ export type BillingConfig = Readonly<{
   maximumRechargePaise: number | null;
 }>;
 
+// Owner-approved display price only; live totals must still come from a server quote.
+const monthlyDisplayAmountPaise = 49_900;
+
 const unavailableConfig: BillingConfig = Object.freeze({
   source: 'unavailable',
-  monthlyAmountPaise: null,
+  monthlyAmountPaise: monthlyDisplayAmountPaise,
   minimumRechargePaise: null,
   suggestedRechargePaise: Object.freeze([]),
   maximumRechargePaise: null,
 });
 const developmentConfig: BillingConfig = Object.freeze({
   source: 'development',
-  monthlyAmountPaise: 65_000, // V3 concept fixture; not an approved commercial price.
+  monthlyAmountPaise: monthlyDisplayAmountPaise,
   minimumRechargePaise: 5_000,
   suggestedRechargePaise: Object.freeze([5_000, 10_000, 20_000]),
   maximumRechargePaise: null, // Never infer a policy/provider cap.

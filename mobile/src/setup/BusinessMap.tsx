@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { offlineMap, offlineCopy, offlineInitialCamera, searchOfflinePlaces } from './BusinessMap-offline';
+import { offlineMap, offlineCopy, offlineInitialCamera, offlineMinZoom, offlineMaxZoom, searchOfflinePlaces } from './BusinessMap-offline';
 import { addressCopy } from './address-copy';
-import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
@@ -48,6 +48,8 @@ function samePoint(a: Camera, b: Camera) {
 
 export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManual }: Props) {
   const label = businessCopy[locale];
+  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
+  const offlineMapHeight=Math.max(160,Math.min(580,screenHeight-(screenWidth<=360?390:350)));
   const copy = mapSearchCopy[locale];
   const local = offlineCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
@@ -226,14 +228,14 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
         {status !== 'failed' && <MapSurface key={attempt} ref={surface} camera={camera} locale={locale} mapLabel={label.map}
           onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
           onFailure={() => { setMoving(false); setStatus('failed'); }} onMoving={() => setMoving(true)} onMove={publishCamera} />}
-        {status === 'loading' && <View style={styles.cover}><LoadingMotion variant="treadmill" size={46} /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
+        {status === 'loading' && <View style={styles.cover}><LoadingMotion /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
         {mapReady && <>
           <View style={styles.pinAnchor} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
             <View style={styles.pinShadow} /><View style={styles.pin}><View style={styles.pinDot} /></View>
           </View>
           <View style={styles.controls}>
-            <MapControl text="+" label={label.zoomIn} id="business-map-zoom-in" onPress={() => surface.current?.send({ action: 'zoom', amount: 1 })} />
-            <MapControl text="−" label={label.zoomOut} id="business-map-zoom-out" onPress={() => surface.current?.send({ action: 'zoom', amount: -1 })} />
+            <MapControl kind="plus" disabled={offlineMap&&camera.zoom>=offlineMaxZoom} label={label.zoomIn} id="business-map-zoom-in" onPress={() => surface.current?.send({ action: 'zoom', amount: 1 })} />
+            <MapControl kind="minus" disabled={offlineMap&&camera.zoom<=offlineMinZoom} label={label.zoomOut} id="business-map-zoom-out" onPress={() => surface.current?.send({ action: 'zoom', amount: -1 })} />
             {Platform.OS !== 'web' && <Pressable style={styles.srPan} accessible accessibilityLabel={label.map}
               accessibilityRole="adjustable" accessibilityActions={directions.map(name => ({ name, label: label[name] }))}
               onAccessibilityAction={event => {
@@ -250,7 +252,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             </>}
           </View>
         </>}
-        {mapReady && !offlineMap && <View style={styles.gps}><MapControl text="◎" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>}
+        {mapReady && !offlineMap && <View style={styles.gps}><MapControl kind="location" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>}
         {status === 'failed' && <View style={styles.cover} accessibilityLiveRegion="polite">
           <Text style={[styles.message, strong]}>{label.fallback}</Text>
           <SecondaryButton label={label.retry} labelFontFamily={fonts.strong}
@@ -277,20 +279,26 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     <SecondaryButton label={label.manual} labelFontFamily={fonts.strong}
       onPress={() => {Keyboard.dismiss();onManual(hasSelection ? live.current : undefined);}} />
   </>;
-  return <Modal visible onRequestClose={close} presentationStyle="fullScreen" animationType="none">
-      <SafeAreaView style={styles.fullRoot} testID="business-map-fullscreen">
-        <KeyboardAvoidingView style={styles.fullRoot} behavior={Platform.OS==='ios'?'padding':undefined}>
-          <View style={styles.fullTop}>
+  const header=<View style={[styles.fullTop,offlineMap&&styles.offlineTop]}>
             <View style={styles.fullBrand}><OnboardingHeader locale={locale} backLabel={label.closeMap} onBack={close} focusOnlyKeyboard /></View>
             <Text accessibilityRole="header" style={[styles.fullTitle,strong]}>{label.location}</Text>
             {search}
             {offlineMap && <Text testID="business-map-offline-scope" style={[styles.offlineScope,regular]}>{local.scope}</Text>}
-          </View>
-          <View style={styles.fullBody}>
-            {editor}
-          </View>
-          <ScrollView style={styles.fullFooter} contentContainerStyle={[styles.footerContent,offlineMap&&styles.offlineFooter]}
-            keyboardShouldPersistTaps="handled">{confirmation}</ScrollView>
+          </View>;
+  return <Modal visible onRequestClose={close} presentationStyle="fullScreen" animationType="none">
+      <SafeAreaView style={styles.fullRoot} testID="business-map-fullscreen">
+        <KeyboardAvoidingView style={styles.fullRoot} behavior={Platform.OS==='ios'?'padding':undefined}>
+          {offlineMap ? <ScrollView testID="business-map-scroll" style={styles.fullRoot} contentContainerStyle={styles.offlineScrollContent}
+            keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+            {header}
+            <View style={[styles.fullBody,styles.offlineBody,{height:offlineMapHeight}]}>{editor}</View>
+            <View style={[styles.fullFooter,styles.offlineFooterFrame,styles.footerContent,styles.offlineFooter]}>{confirmation}</View>
+          </ScrollView> : <>
+            {header}
+            <View style={styles.fullBody}>{editor}</View>
+            <ScrollView style={styles.fullFooter} contentContainerStyle={styles.footerContent}
+              keyboardShouldPersistTaps="handled">{confirmation}</ScrollView>
+          </>}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>;
@@ -307,7 +315,7 @@ function SearchButton({ label, locale, pending, disabled, onPress }:
     accessibilityState={{ disabled, busy: pending }} testID="business-location-search-submit"
     disabled={disabled} onPress={onPress} onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)}
     style={({ pressed }) => [styles.searchButton, disabled && styles.searchDisabled, pressed && styles.resultActive, focused && styles.focus]}>
-    {pending ? <LoadingMotion variant="bouncy" size={24} /> :
+    {pending ? <LoadingMotion /> :
       <View style={styles.searchIcon} pointerEvents="none" aria-hidden>
         <View style={styles.searchLoop} /><View style={styles.searchHandle} />
       </View>}
@@ -325,11 +333,17 @@ function PlaceRow({ result, locale, onPress }: { result: Place; locale: Locale; 
   </Pressable>;
 }
 
-function MapControl({ text, label, id, onPress }: { text: string; label: string; id: string; onPress: () => void }) {
+function MapControl({ kind, label, id, onPress, disabled=false }: { kind:'plus'|'minus'|'location'; label: string; id: string; onPress: () => void; disabled?:boolean }) {
   const [focused, setFocused] = useState(false);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} testID={id} onPress={onPress}
-    onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)} style={[styles.control, focused && styles.focus]}>
-    <Text style={styles.controlText} aria-hidden>{text}</Text>
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} testID={id}
+    disabled={disabled} onPress={onPress} onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)}
+    style={({pressed})=>[styles.control,focused&&styles.focus,pressed&&styles.controlPressed,disabled&&styles.controlDisabled]}>
+    <View pointerEvents="none" aria-hidden accessible={false} style={styles.controlSymbol}>
+      {kind==='location'?<View style={styles.locationRing}><View style={styles.locationDot}/></View>:<>
+        <View style={styles.symbolHorizontal}/>
+        {kind==='plus'&&<View style={styles.symbolVertical}/>}
+      </>}
+    </View>
   </Pressable>;
 }
 
@@ -338,6 +352,10 @@ function Credit({ title, url }: { title: string; url: string }) {
 }
 
 const styles = StyleSheet.create({
+  offlineScrollContent:{flexGrow:1},
+  offlineTop:{flexShrink:0},
+  offlineBody:{flex:0,flexShrink:0,minHeight:160},
+  offlineFooterFrame:{maxHeight:undefined,flexShrink:0},
   offlineScope:{...type.caption,color:colors.secondary,paddingHorizontal:space.xl,paddingVertical:space.xs},
   offlineSearch:{paddingBottom:space.xs},
   offlineFooter:{paddingVertical:space.sm,gap:space.xs},
@@ -378,11 +396,17 @@ const styles = StyleSheet.create({
   resultActive: { backgroundColor: colors.primarySoft },
   resultName: { ...type.body, color: colors.text },
   frame: { height: 250, position: 'relative', backgroundColor: '#EDF0E7', overflow: 'hidden' },
-  controls: { position: 'absolute', right: space.sm, top: space.sm, gap: space.xs },
+  controls: { position: 'absolute', right: space.sm, top: space.sm, gap: space.xs, zIndex:4 },
   gps:{position:'absolute',right:space.sm,bottom:24,zIndex:3},
   control: { width: 48, height: 48, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center' },
-  controlText: { color: colors.primary, fontSize: 22, fontWeight: '700', lineHeight: 26 },
+  controlPressed:{backgroundColor:colors.primarySoft},
+  controlDisabled:{opacity:.45},
+  controlSymbol:{width:22,height:22,alignItems:'center',justifyContent:'center'},
+  symbolHorizontal:{width:18,height:2.5,borderRadius:2,backgroundColor:colors.primary,position:'absolute'},
+  symbolVertical:{width:2.5,height:18,borderRadius:2,backgroundColor:colors.primary,position:'absolute'},
+  locationRing:{width:18,height:18,borderRadius:9,borderWidth:2,borderColor:colors.primary,alignItems:'center',justifyContent:'center'},
+  locationDot:{width:6,height:6,borderRadius:3,backgroundColor:colors.primary},
   focus: { borderColor: colors.focus, borderWidth: 2 },
   srPan: { width: 44, height: 12 },
   pinAnchor: { position: 'absolute', left: '50%', top: '50%' },

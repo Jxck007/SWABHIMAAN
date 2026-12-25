@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { useLocalBackHistory } from '../navigation/useLocalBackHistory';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { SavedBusiness } from '../market/journey';
 import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
@@ -24,10 +26,10 @@ import { SetupLayout } from './SetupLayout';
 const gstFormat = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
 const normalizeGst = (value: string) => value.toUpperCase().replace(/\s/g, '');
 
-export function BusinessDetailsEditor({locale,initial,profile=false,verification,onSave,onClose}:{
+export function BusinessDetailsEditor({locale,initial,profile=false,verification,onSave,onClose,onBackStateChange}:{
   locale:Locale;role:TradingRole;initial?:SavedBusiness;profile?:boolean;
   verification?:{pending:boolean;error:Exclude<VerificationResult,'approved'>|null};
-  onSave:(value:SavedBusiness)=>void;onClose:()=>void;
+  onSave:(value:SavedBusiness)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [market, setMarket] = useState(initial?.market ?? '');
@@ -141,6 +143,15 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
       onPress={submit} disabled={locked} loading={locked}
       labelFontFamily={font.strong} accessibilityLanguage={locale} />;
   const dirty=name!==(initial?.name??'') || market!==(initial?.market??'') || gst!==(initial?.gst??'') || saved!== (initial?.location??null);
+  const dismissOverlay=()=>{
+    if(overlay==='map'){closeMap();return true;}
+    if(overlay==='address'){setOverlay(null);restoreFocus(origin.current);return true;}
+    return false;
+  };
+  const overlayDepth=overlay?1+(overlay==='map'&&returnToAddress.current?1:0):0;
+  const editorFocused=useIsFocused();
+  useLocalBackHistory(editorFocused&&!profile,overlayDepth,dismissOverlay);
+  useEffect(()=>{onBackStateChange?.(overlayDepth,dismissOverlay);});
   const form=<View style={styles.form}>
       {!profile && businessReviewEnabled && <Text testID="business-review-notice" style={[styles.caption,bodyFont]}>{identityReviewCopy[locale].businessReview}</Text>}
       <SetupField ref={first} id="business-full-name" locale={locale} autoComplete="name" editable={!locked} label={copy.yourName} value={name}

@@ -46,7 +46,7 @@ export default function AadhaarVerificationRoute() {
       labelFontFamily={fonts.strong} accessibilityLanguage={locale} disabled={!!pending} onPress={identityReviewEnabled?verify:close}/></OnboardingFooter>}>
     <View style={styles.card} testID="aadhaar-verification">
       <View style={styles.statusLine}>
-        {pending ? <LoadingMotion variant="bouncy" size={28} /> :
+        {pending ? <LoadingMotion /> :
           <View style={styles.statusMark} aria-hidden><View style={styles.statusDot}/></View>}
         <Text accessibilityLiveRegion="polite" style={[styles.notice,{fontFamily:fonts.strong}]}>{pending?copy.checking:identityReviewEnabled?copy.review:copy.pending}</Text>
       </View>

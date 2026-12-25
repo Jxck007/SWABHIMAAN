@@ -1,10 +1,11 @@
 import type { ImageSourcePropType } from 'react-native';
 import { colors } from '../ui/tokens';
 
-export type ProduceCategory = 'All' | 'Fruits' | 'Vegetables' | 'Grains';
+import type { ProduceCategory } from './category';
+export type { ProduceCategory } from './category';
 export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
 export type TradeUnit = 'kg' | 'box';
-export type BuyerTab = 'dashboard' | 'market' | 'bids';
+export type BuyerTab = 'dashboard' | 'market' | 'saved' | 'bids';
 export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';
 export type BidStatus =
   | 'counteroffer'

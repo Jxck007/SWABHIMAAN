@@ -192,6 +192,47 @@ export default function App() {
     notificationsOpen,
   ]);
 
+  // Embedded host owns system Back. Report only the current local layer
+  // depth; no private listing/contact data is sent.
+  const postBackDepth=(depth:number)=>{
+    const message={type:'agriconnect:back-depth',depth};
+    if(window.parent!==window&&profileHostOrigin.current)window.parent.postMessage(message,profileHostOrigin.current);
+    else {
+      const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
+      bridge?.postMessage?.(JSON.stringify(message));
+    }
+  };
+  useEffect(()=>{
+    const currentTabDepth=store.state.role==='seller'?(sellerTab==='dashboard'?0:1):(buyerTab==='marketplace'?0:1);
+    let lastDepth=-1;
+    const report=()=>{
+      const dialogs=[...document.querySelectorAll<HTMLElement>('[aria-modal="true"],dialog[open]')].filter(el=>el.getClientRects().length>0);
+      const next=currentTabDepth+dialogs.length;
+      if(lastDepth!==next){lastDepth=next;postBackDepth(next);}
+    };
+    const observer=new MutationObserver(report);
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','aria-modal']});
+    report();
+    return()=>observer.disconnect();
+  },[sellerTab,buyerTab,store.state.role,notificationsOpen]);
+  useEffect(()=>{
+    const receive=(event:MessageEvent)=>{
+      const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:unknown}}).ReactNativeWebView;
+      const trusted=window.parent!==window
+        ?!!profileHostOrigin.current&&event.source===window.parent&&event.origin===profileHostOrigin.current
+        :typeof bridge?.postMessage==='function'&&event.source===window&&event.origin===window.location.origin;
+      if(!trusted||event.data?.type!=='agriconnect:back')return;
+      if(notificationsOpen){setNotificationsOpen(false);return;}
+      const handled=!document.dispatchEvent(new Event('swabhimaan:back',{cancelable:true}));
+      if(handled)return;
+      if(subscribePromptOpen){setSubscribePromptOpen(false);return;}
+      if(store.state.role==='seller'&&sellerTab!=='dashboard'){setBidListingFilter(null);setSellerTab('dashboard');return;}
+      if(store.state.role==='buyer'&&buyerTab!=='marketplace')setBuyerTab('marketplace');
+    };
+    window.addEventListener('message',receive);
+    return()=>window.removeEventListener('message',receive);
+  },[notificationsOpen,subscribePromptOpen,sellerTab,buyerTab,store.state.role]);
+
   const recentSellerOrder = store.sellerOrders[0] ?? null;
 
   return (
@@ -224,6 +265,7 @@ export default function App() {
                 location={store.state.profile.location}
                 activeListingsCount={store.activeListingsCount}
                 pendingBidsCount={store.pendingIncomingCount}
+                negotiatingLotsCount={store.ownListings.filter(lot=>store.getActiveBidCountForListing(lot.id)>0).length}
                 recentOrder={recentSellerOrder}
                 recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}

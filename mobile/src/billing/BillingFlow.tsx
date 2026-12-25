@@ -23,9 +23,9 @@ export function makeBillingController() {
   return createPaymentController(createDevelopmentPaymentAdapter(scenario&&devScenarios.includes(scenario)?scenario:'successful'));
 }
 export type BillingController=ReturnType<typeof makeBillingController>;
-type Props={locale:Locale;entry:'pricing'|'recharge';wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall};
+type Props={locale:Locale;entry:'pricing'|'recharge';wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void};
 
-export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controller,shortfall}:Props) {
+export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controller,shortfall,onBackRequest}:Props) {
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
@@ -114,6 +114,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     else if(stage==='pricing'&&expanded)setExpanded(false);
     else requestDismiss();
   };
+  useEffect(()=>{onBackRequest?.(back);});
   const terms=(v:PaymentKind,from:Stage)=>{Keyboard.dismiss();setKind(v);setTermsFrom(from);setStage('terms');};
   const review=(v:PaymentKind,from:'pricing'|'recharge')=>{
     Keyboard.dismiss();
@@ -192,7 +193,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     </View>}
     {stage==='recharge'&&<View testID="wallet-recharge" style={s.stack}>
       {wallet.state==='confirmed'?line(c.available,money(wallet.balancePaise))
-        :wallet.state==='loading'?<View style={s.balanceSkeleton}><LoadingMotion variant="treadmill" size={44}/><Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{c.balanceLoading}</Text></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
+        :wallet.state==='loading'?<View style={s.balanceSkeleton}><LoadingMotion/><Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{c.balanceLoading}</Text></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
       {suggest&&<View style={s.shortfall}>
         <Text style={[s.heading,strong]}>{c.shortfall}</Text>
         {line(c.currentBalance,money(suggest.balancePaise))}{line(c.required,money(suggest.requiredPaise))}

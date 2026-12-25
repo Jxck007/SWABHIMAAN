@@ -36,7 +36,10 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind,sam
   const isWallet=kind==='wallet';
   const title=isWallet?c.wallet:c.subscription;
   const billing=billingCopy[locale];
-  const billingAvailable=getBillingConfig().source==='development';
+  const billingConfig=getBillingConfig();
+  const billingAvailable=billingConfig.source==='development';
+  // Viewing an owner-approved display price is not a payment operation.
+  const showPlans=!isWallet&&billingConfig.monthlyAmountPaise!=null;
   const showRecharge=isWallet&&billingAvailable;
   const dateFormat=new Intl.DateTimeFormat(localeTags[locale],{dateStyle:'medium',timeZone:'UTC'});
   const moneyFormat=new Intl.NumberFormat(localeTags[locale],{style:'currency',currency:'INR'});
@@ -99,7 +102,7 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,kind,sam
             {label(billing.renewal+': '+(plan.renewal??billing.unknownRenewal))}
           </>}
         </View>}
-        {(billingAvailable&&(!isWallet||showRecharge))&&<SecondaryButton testID="billing-entry"
+        {(showPlans||showRecharge)&&<SecondaryButton testID="billing-entry"
           label={isWallet?billing.recharge:billing.plans} onPress={onPricing}
           labelFontFamily={fonts.strong} accessibilityLanguage={locale}/>}
         {!billingAvailable&&<Text testID="billing-unavailable" style={[ui.label,regular]}>{c.paymentsOff}</Text>}

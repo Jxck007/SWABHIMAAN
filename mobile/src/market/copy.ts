@@ -9,7 +9,7 @@ const en = {
   badBid: 'Enter a whole amount between ₹1 and ₹999,999.', unlock: 'Use free contact unlock',
   unlocked: 'Contact unlocked', unlockedHelp: 'Your voucher was used on this bid.',
   rewardAvailable: '1 free contact available', lotStatus: 'Available', quantity: 'Quantity',
-  dashboardTab: 'Home', marketTab: 'Market', offersTab: 'My Offers', makeOffer: 'Make an offer',
+  tradingDesk: 'Your trading desk', savedLots: 'Saved lots', saveLot: 'Save lot', removeSavedLot: 'Remove saved lot', noSavedLots: 'No saved lots yet', savedUnavailable: 'This lot is no longer available', viewLot: 'View lot', filtersLabel: 'Filters', allCategories: 'All', priorityReply: 'Needs your reply', recordedDeals: 'Recorded deals', recentActivity: 'Recent activity', dashboardTab: 'Home', marketTab: 'Market', offersTab: 'My Offers', makeOffer: 'Make an offer',
   roleBuyer: 'Buyer', notifications: 'Notifications', markRead: 'Mark read', noNotifications: 'No notifications yet',
   activeBids: 'Open bids', acceptedDeals: 'Deals', purchaseVolume: 'Purchased', dealValue: 'Deal value',
   browseMarket: 'Browse market', completeProfile: 'Complete profile', withdrawalReason: 'Withdrawal reason',
@@ -34,7 +34,7 @@ const en = {
   agreedRate: 'Agreed Rate', totalDealValue: 'Total Deal Value', unlockedSeller: 'Unlocked Seller',
   addressPending: 'Address shared after seller confirmation', phoneUnavailable: 'Phone unavailable',
   callSeller: 'Call Seller', whatsapp: 'WhatsApp',
-  dealDetails: 'Deal details', produceDetails: 'Produce details', categoryLabel: 'Category', fruitsLabel: 'Fruit', vegetablesLabel: 'Vegetables', grainsLabel: 'Grain', gradeLabel: 'Grade', gradeUnspecified: 'Not specified', varietyLabel: 'Variety', harvestDateLabel: 'Harvest date', originLabel: 'Origin', qualityLabel: 'Quality',
+  dealDetails: 'Deal details', produceDetails: 'Produce details', categoryLabel: 'Category', fruitsLabel: 'Fruit', vegetablesLabel: 'Vegetables', grainsLabel: 'Grain', spicesLabel: 'Spices', pulsesLabel: 'Pulses', otherCategoryLabel: 'Other', gradeLabel: 'Grade', gradeUnspecified: 'Not specified', varietyLabel: 'Variety', harvestDateLabel: 'Harvest date', originLabel: 'Origin', qualityLabel: 'Quality',
   lotDetails: 'Lot Details', photoUnavailable: 'Photo unavailable', previousPhoto: 'Previous photo', nextPhoto: 'Next photo', askingRate: 'Asking Rate', availableStock: 'Available Stock',
   verifiedGrower: 'Verified Grower', growerLot: 'Grower Lot',
   privacyNote: 'Contact is shared only after access is confirmed', minLabel: 'Min',
@@ -62,7 +62,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     badBid: '₹1 முதல் ₹999,999 வரை முழு எண்ணை உள்ளிடவும்.', unlock: 'இலவச தொடர்பைப் பயன்படுத்து',
     unlocked: 'தொடர்பு திறக்கப்பட்டது', unlockedHelp: 'இந்த விலைக்கு உங்கள் வவுச்சர் பயன்படுத்தப்பட்டது.',
     rewardAvailable: '1 இலவச தொடர்பு உள்ளது', lotStatus: 'கிடைக்கிறது', quantity: 'அளவு',
-    dashboardTab: 'முகப்பு', marketTab: 'சந்தை', offersTab: 'என் விலைகள்', makeOffer: 'விலை முன்வை',
+    tradingDesk: 'உங்கள் வர்த்தகம்', savedLots: 'சேமித்த சரக்குகள்', saveLot: 'சரக்கைச் சேமி', removeSavedLot: 'சேமித்த சரக்கை நீக்கு', noSavedLots: 'சேமித்த சரக்குகள் இல்லை', savedUnavailable: 'இந்தச் சரக்கு இப்போது கிடைக்கவில்லை', viewLot: 'சரக்கைப் பார்', filtersLabel: 'வடிகட்டு', allCategories: 'அனைத்தும்', priorityReply: 'உங்கள் பதில் தேவை', recordedDeals: 'பதிவான ஒப்பந்தங்கள்', recentActivity: 'சமீப செயல்பாடு', dashboardTab: 'முகப்பு', marketTab: 'சந்தை', offersTab: 'என் விலைகள்', makeOffer: 'விலை முன்வை',
     roleBuyer: 'வாங்குபவர்', notifications: 'அறிவிப்புகள்', markRead: 'படித்ததாகக் குறி', noNotifications: 'அறிவிப்புகள் இல்லை',
     activeBids: 'நிலுவை ஏலம்', acceptedDeals: 'ஒப்பந்தங்கள்', purchaseVolume: 'கொள்முதல்', dealValue: 'ஒப்பந்த மதிப்பு',
     browseMarket: 'சந்தைக்குச் செல்', completeProfile: 'சுயவிவரத்தை நிறைவு செய்', withdrawalReason: 'திரும்பப் பெற்றதற்கான காரணம்',
@@ -87,7 +87,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     agreedRate: 'ஏற்றுக்கொண்ட விலை', totalDealValue: 'மொத்த ஒப்பந்த மதிப்பு', unlockedSeller: 'திறக்கப்பட்ட விற்பனையாளர்',
     addressPending: 'விற்பனையாளர் உறுதிப்படுத்திய பின் முகவரி பகிரப்படும்', phoneUnavailable: 'தொலைபேசி எண் இல்லை',
     callSeller: 'விற்பனையாளரை அழை', whatsapp: 'வாட்ஸ்அப்',
-    dealDetails: 'ஒப்பந்த விவரங்கள்', produceDetails: 'விளைபொருள் விவரங்கள்', categoryLabel: 'வகை', fruitsLabel: 'பழங்கள்', vegetablesLabel: 'காய்கறிகள்', grainsLabel: 'தானியங்கள்', gradeLabel: 'தரம்', gradeUnspecified: 'குறிப்பிடப்படவில்லை', varietyLabel: 'இனம்', harvestDateLabel: 'அறுவடை தேதி', originLabel: 'விளைவித்த இடம்', qualityLabel: 'தர விவரம்',
+    dealDetails: 'ஒப்பந்த விவரங்கள்', produceDetails: 'விளைபொருள் விவரங்கள்', categoryLabel: 'வகை', fruitsLabel: 'பழங்கள்', vegetablesLabel: 'காய்கறிகள்', grainsLabel: 'தானியங்கள்', spicesLabel: 'மசாலாப் பொருட்கள்', pulsesLabel: 'பருப்பு வகைகள்', otherCategoryLabel: 'மற்றவை', gradeLabel: 'தரம்', gradeUnspecified: 'குறிப்பிடப்படவில்லை', varietyLabel: 'இனம்', harvestDateLabel: 'அறுவடை தேதி', originLabel: 'விளைவித்த இடம்', qualityLabel: 'தர விவரம்',
     lotDetails: 'சரக்கு விவரங்கள்', photoUnavailable: 'படம் கிடைக்கவில்லை', previousPhoto: 'முந்தைய படம்', nextPhoto: 'அடுத்த படம்', askingRate: 'கேட்கும் விலை', availableStock: 'கிடைக்கும் இருப்பு',
     verifiedGrower: 'சரிபார்க்கப்பட்ட விவசாயி', growerLot: 'விவசாயி சரக்கு',
     privacyNote: 'தொடர்பு அணுகல் உறுதிப்படுத்திய பின் மட்டுமே பகிரப்படும்', minLabel: 'குறைந்தது',
@@ -112,7 +112,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     badBid: '₹1 से ₹999,999 के बीच पूर्ण राशि डालें।', unlock: 'मुफ़्त संपर्क अनलॉक इस्तेमाल करें',
     unlocked: 'संपर्क अनलॉक हुआ', unlockedHelp: 'आपका वाउचर इस बोली पर इस्तेमाल हो गया।',
     rewardAvailable: '1 मुफ़्त संपर्क उपलब्ध', lotStatus: 'उपलब्ध', quantity: 'मात्रा',
-    dashboardTab: 'होम', marketTab: 'बाज़ार', offersTab: 'मेरे प्रस्ताव', makeOffer: 'प्रस्ताव भेजें',
+    tradingDesk: 'आपका कारोबार', savedLots: 'सहेजी खेपें', saveLot: 'खेप सहेजें', removeSavedLot: 'सहेजी खेप हटाएँ', noSavedLots: 'अभी कोई सहेजी खेप नहीं', savedUnavailable: 'यह खेप अब उपलब्ध नहीं है', viewLot: 'खेप देखें', filtersLabel: 'फ़िल्टर', allCategories: 'सभी', priorityReply: 'आपका जवाब चाहिए', recordedDeals: 'दर्ज सौदे', recentActivity: 'हाल की गतिविधि', dashboardTab: 'होम', marketTab: 'बाज़ार', offersTab: 'मेरे प्रस्ताव', makeOffer: 'प्रस्ताव भेजें',
     roleBuyer: 'खरीदार', notifications: 'सूचनाएँ', markRead: 'पढ़ा हुआ चिह्नित करें', noNotifications: 'अभी कोई सूचना नहीं',
     activeBids: 'खुली बोलियाँ', acceptedDeals: 'सौदे', purchaseVolume: 'खरीद', dealValue: 'सौदे का मूल्य',
     browseMarket: 'बाज़ार देखें', completeProfile: 'प्रोफ़ाइल पूरी करें', withdrawalReason: 'वापसी का कारण',
@@ -137,7 +137,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     agreedRate: 'तय की गई दर', totalDealValue: 'कुल सौदा मूल्य', unlockedSeller: 'अनलॉक विक्रेता',
     addressPending: 'विक्रेता की पुष्टि के बाद पता साझा किया जाएगा', phoneUnavailable: 'फ़ोन उपलब्ध नहीं',
     callSeller: 'विक्रेता को कॉल करें', whatsapp: 'व्हाट्सऐप',
-    dealDetails: 'सौदे की जानकारी', produceDetails: 'उपज की जानकारी', categoryLabel: 'श्रेणी', fruitsLabel: 'फल', vegetablesLabel: 'सब्ज़ियाँ', grainsLabel: 'अनाज', gradeLabel: 'ग्रेड', gradeUnspecified: 'नहीं बताया गया', varietyLabel: 'किस्म', harvestDateLabel: 'कटाई की तारीख', originLabel: 'उत्पादन स्थान', qualityLabel: 'गुणवत्ता',
+    dealDetails: 'सौदे की जानकारी', produceDetails: 'उपज की जानकारी', categoryLabel: 'श्रेणी', fruitsLabel: 'फल', vegetablesLabel: 'सब्ज़ियाँ', grainsLabel: 'अनाज', spicesLabel: 'मसाले', pulsesLabel: 'दालें', otherCategoryLabel: 'अन्य', gradeLabel: 'ग्रेड', gradeUnspecified: 'नहीं बताया गया', varietyLabel: 'किस्म', harvestDateLabel: 'कटाई की तारीख', originLabel: 'उत्पादन स्थान', qualityLabel: 'गुणवत्ता',
     lotDetails: 'खेप विवरण', photoUnavailable: 'फ़ोटो उपलब्ध नहीं', previousPhoto: 'पिछली फ़ोटो', nextPhoto: 'अगली फ़ोटो', askingRate: 'माँगी गई दर', availableStock: 'उपलब्ध स्टॉक',
     verifiedGrower: 'सत्यापित उत्पादक', growerLot: 'उत्पादक खेप',
     privacyNote: 'संपर्क की पुष्टि के बाद ही जानकारी साझा होगी', minLabel: 'न्यूनतम',
@@ -154,3 +154,8 @@ export const marketCopy: Record<Locale, typeof en> = {
     },
   },
 };
+
+export function categoryLabel(category:import('./category').ProduceCategory,locale:Locale):string {
+ const c=marketCopy[locale];
+ return {All:c.allCategories,Fruits:c.fruitsLabel,Vegetables:c.vegetablesLabel,Grains:c.grainsLabel,Spices:c.spicesLabel,Pulses:c.pulsesLabel,Other:c.otherCategoryLabel}[category];
+}

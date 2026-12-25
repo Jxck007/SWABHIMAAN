@@ -88,7 +88,7 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
             style={({pressed})=>[styles.photoAction,pressed&&styles.pressed]}>
             <View style={styles.avatarWrap}><AccountAvatar name={name} photo={photo} locale={locale} large/></View>
             <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.icon}/>
-            <View style={{flexDirection:'row',alignItems:'center',gap:space.xs}}>{busy&&<LoadingMotion variant="bouncy" size={24}/>}<Text style={[styles.actionText,{fontFamily:fonts.strong}]}>{busy?c.photoLoading:action}</Text></View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:space.xs}}>{busy&&<LoadingMotion/>}<Text style={[styles.actionText,{fontFamily:fonts.strong}]}>{busy?c.photoLoading:action}</Text></View>
           </Pressable>:<View style={styles.photoAction}><AccountAvatar name={name} photo={photo} locale={locale} large/><Text style={[styles.helper,{fontFamily:fonts.regular}]}>{c.nativePhotoHelp}</Text></View>}
           {!!photo&&<Pressable testID="profile-remove-photo" accessibilityRole="button" accessibilityLabel={c.removePhoto}
             onPress={remove} style={({pressed})=>[styles.removeAction,pressed&&styles.pressed]}>
