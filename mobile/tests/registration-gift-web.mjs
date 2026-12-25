@@ -16,10 +16,29 @@ try {
    assert.equal(await by('first-bid-reward').count(),0);
    await by('phone-number').fill(phone);await button('Send OTP').tap();await by('otp-code').fill('024681');
    await button('Verify').tap();await by('otp-verified-status').waitFor();assert.equal(await by('first-bid-reward').count(),0);
-   const profile=by(role==='Buyer'?'market-profile':'grower-profile');
+   const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');
    await profile.waitFor({timeout:45000});assert.equal(await by('first-bid-reward').count(),0);
-   await profile.tap();await by('profile-security').tap();await by('profile-business-verification-action').tap();
+   await profile.tap();await by('profile-security').tap();
+   // The separate identity route uses the same account-sheet navigation.
+   // Cancel without a local identity confirmation or any reward.
+   await by('profile-aadhaar-verification-action').tap();await by('aadhaar-verification').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0);
+   assert.equal(await by('first-bid-reward').count(),0);
+   await page.goBack({waitUntil:'domcontentloaded'});await by('account-security-sheet').waitFor();
+   assert.equal(await by('aadhaar-verification').count(),0);
+   await by('profile-business-verification-action').tap();
    await by('business-review-notice').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0,'Profile sheet must close visually while the verification route owns focus');
+   assert.match(new URL(page.url()).pathname,/^\/setup\/business\/?$/);
+   // User Back must restore the originating account sheet, not sign out or
+   // leave stale verification state. Then re-enter the same real route.
+   await page.goBack({waitUntil:'domcontentloaded'});
+   await by('account-security-sheet').waitFor();
+   assert.equal(await by('business-review-notice').count(),0);
+   assert.equal(await by('first-bid-reward').count(),0);
+   await by('profile-business-verification-action').tap();
+   await by('business-review-notice').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0);
    await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').tap();
    for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']]) await by('business-location-'+id).fill(value);
@@ -28,7 +47,8 @@ try {
    assert.equal(await by('first-bid-reward').count(),0,'Business approval cannot unlock the gift alone');
    assert.equal(await page.locator('input[type=file]').count(),0,'Preview accepts no identity document');
    await by('verify-sample-identity').tap();await by('first-bid-reward').waitFor({timeout:45000});
-   await by('reward-box-touch').tap({timeout:45000});await by('reward-voucher-save').tap({timeout:45000});
+   if(reduced==='reduce'){await by('reward-voucher-save').waitFor({timeout:45000});assert.equal(await by('reward-box-touch').count(),0);assert.equal(await by('reward-gift-3d').count(),0);}else{await by('reward-box-touch').waitFor({timeout:45000});assert.equal(await by('reward-open-prompt').count(),0);assert.equal(await by('reward-skip-animation').count(),0);await by('reward-box-touch').tap({timeout:45000});}
+   await by('reward-save-prompt').waitFor({timeout:45000});await by('reward-voucher-save').tap({timeout:45000});
    await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
    if(process.env.GIFT_EVIDENCE) await page.screenshot({path:process.env.GIFT_EVIDENCE+'-'+role+'-'+width+'.png'});
    assert.deepEqual(errors,[]);

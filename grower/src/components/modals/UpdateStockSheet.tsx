@@ -1,8 +1,9 @@
+import { useDialogScope } from '../../hooks/useDialogScope';
 import { useGrowerLocale } from '../../locale';
 import { useEffect, useState } from 'react';
 import { Lock, Minus, Package, Plus, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
-import { validateExactStockQuantity, validateWholeRate } from '../../domain/bidDomain';
+import { getReadyStock, validateExactStockQuantity, validateWholeRate } from '../../domain/bidDomain';
 import type { ProduceListing } from '../../types';
 
 interface UpdateStockSheetProps {
@@ -33,12 +34,13 @@ export function UpdateStockSheet({
     }
   }, [listing]);
 
+  const dialogRef = useDialogScope(Boolean(listing), onClose);
   if (!listing) return null;
 
   const minAllowed = listing.reservedStockKg;
   const parsedStock = validateExactStockQuantity(value, minAllowed);
   const parsedRate = validateWholeRate(rate);
-  const applyValue = (next: number) => setValue(String(Math.max(minAllowed, next)));
+  const applyValue = (next: number) => setValue(String(Math.min(Number.MAX_SAFE_INTEGER, Math.max(minAllowed, next))));
   const handleSave = () => {
     if (!parsedRate.ok || parsedStock === null) return;
     onSave(listing.id, parsedStock, parsedRate.value);
@@ -51,6 +53,8 @@ export function UpdateStockSheet({
       onClick={onClose}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="update-stock-title"
@@ -74,7 +78,7 @@ export function UpdateStockSheet({
             type="button"
             onClick={onClose}
             aria-label={t("Close", "மூடு", "बंद करें")}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors"
+            className="w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -90,13 +94,13 @@ export function UpdateStockSheet({
             <div className="flex items-center justify-between text-on-surface-variant text-[12px]">
               <span className="inline-flex items-center gap-1.5">
                 <Package className="w-4 h-4 text-primary shrink-0" />
-                {t("Available:", "கிடைக்கிறது:", "उपलब्ध:")}{' '}
+                {t("Total stock:", "மொத்த இருப்பு:", "कुल स्टॉक:")}{' '}
                 <strong className="text-on-surface tabular-nums">
                   {formatNumberIN(listing.availableStockKg)} {unit(listing.unit)}
                 </strong>
               </span>
-
             </div>
+            <p className="text-[12px] text-on-surface-variant">{t("Ready", "விற்கத் தயார்", "तैयार")}: {formatNumberIN(getReadyStock(listing.availableStockKg, listing.reservedStockKg))} {unit(listing.unit)} · {t("Reserved", "ஒதுக்கியது", "आरक्षित")}: {formatNumberIN(listing.reservedStockKg)} {unit(listing.unit)}</p>
           </div>
 
           {/* Live Bid Lock / Queue Notice */}
@@ -124,7 +128,7 @@ export function UpdateStockSheet({
                 htmlFor="stock-stepper-input"
                 className="block text-[12px] font-semibold text-on-surface"
               >
-                {t("Available stock (", "கிடைக்கும் இருப்பு (", "उपलब्ध स्टॉक (")}{unit(listing.unit)})
+                {t("Total stock (", "மொத்த இருப்பு (", "कुल स्टॉक (")}{unit(listing.unit)})
               </label>
               <span className="text-[11px] text-on-surface-variant font-medium">
                 {t("Custom buyer qty allowed", "தேவையான அளவை வாங்கலாம்", "खरीदार अपनी मात्रा चुन सकते हैं")}
@@ -139,13 +143,12 @@ export function UpdateStockSheet({
               >
                 <Minus className="w-5 h-5" aria-hidden="true" />
               </button>
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <input
                   id="stock-stepper-input"
-                  type="number"
-                  min={minAllowed}
-                  step={step}
+                  type="text"
                   inputMode="numeric"
+                  aria-invalid={parsedStock === null}
                   onChange={e => setValue(e.target.value)}
                   value={value}
                   className="w-full h-12 pl-4 pr-12 rounded-xl bg-surface-container-low/60 border border-outline-variant font-display text-[22px] font-bold text-on-surface tabular-nums "
@@ -184,9 +187,9 @@ export function UpdateStockSheet({
               </span>
               <input
                 id="stock-rate-input"
-                type="number"
-                min={1}
-                step={1}
+                type="text"
+                inputMode="numeric"
+                aria-invalid={!parsedRate.ok}
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
                 className="w-full h-12 pl-8 pr-14 rounded-xl bg-surface-container-lowest border border-outline-variant focus:border-2 focus:border-primary focus:outline-none font-display text-[18px] font-bold text-on-surface tabular-nums"
@@ -195,6 +198,7 @@ export function UpdateStockSheet({
                 /{unit(listing.unit)}
               </span>
             </div>
+            {!parsedRate.ok && <p role="alert" className="text-[12px] text-error">{t("Use a whole price of ₹1 to ₹9,99,999.", "₹1 முதல் ₹9,99,999 வரை முழு ரூபாய் விலை.", "₹1 से ₹9,99,999 तक पूरे रुपये भरें।")}</p>}
           </div>
         </div>
 
@@ -203,7 +207,7 @@ export function UpdateStockSheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
+            className="flex-1 min-w-0 min-h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
           >
             {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
@@ -211,7 +215,7 @@ export function UpdateStockSheet({
             type="button"
             disabled={!parsedRate.ok || parsedStock === null}
             onClick={handleSave}
-            className="flex-1 h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs disabled:opacity-50"
+            className="flex-1 min-w-0 min-h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs disabled:opacity-50"
           >
             {hasActiveBids ? t("Queue Stock Update", "இருப்பு மாற்றத்தை ஒதுக்கு", "बदलाव कतार में रखें") : t("Save Changes", "மாற்றங்களைச் சேமி", "बदलाव सहेजें")}
           </button>

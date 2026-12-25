@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { completeOtp, editNationalPhone, editOtp, normalizePhone } from '../src/auth/format.ts';
 globalThis.__DEV__=true;
 process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW='1';
-const { contactBenefit, emptyBenefits, previewBenefitsService, reviewBenefits }=await import('../src/profile/benefits.ts');
+const { contactBenefit, emptyBenefits, previewBenefitsService, reviewBenefits, primaryBenefitFace }=await import('../src/profile/benefits.ts');
 const account=reviewBenefits('both');
 const service=previewBenefitsService('both');
 assert.deepEqual(await service.read(),account);
@@ -23,6 +23,10 @@ assert.equal(contactBenefit(reviewBenefits('expired'),{hasVoucher:false}).kind,'
 const expiredWallet=reviewBenefits('expired-wallet');
 assert.equal(expiredWallet.membership.status,'expired');
 assert.equal(expiredWallet.wallet.enabled,true);
+assert.equal(primaryBenefitFace(expiredWallet),'wallet');
+assert.equal(primaryBenefitFace(account),'membership');
+assert.equal(primaryBenefitFace(wallet),'wallet');
+assert.equal(primaryBenefitFace(reviewBenefits('expired')),'membership');
 assert.equal(contactBenefit(expiredWallet,{hasVoucher:false}).kind,'unavailable');
 
 const retry=previewBenefitsService('error');

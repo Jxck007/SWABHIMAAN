@@ -13,3 +13,16 @@ test('aspect ratio and local size limits remain bounded',()=>{
  assert.throws(()=>fitProducePhoto(10000,10000));
  assert.equal(MAX_ENCODED_BYTES,262144);assert.equal(MAX_PRODUCE_PHOTOS,3);
 });
+
+import {splitProducePhotoState,restoreProducePhotoState} from './producePhotoSession.ts';
+test('hosted review keeps personal JPEGs out of durable inventory, bid and order records',()=>{
+ const jpeg='data:image/jpeg;base64,/9j/AA==',jpeg2='data:image/jpeg;base64,/9j/BA==';
+ const state={listings:[{id:'real',name:'Actual produce',imageUrl:jpeg,imageUrls:[jpeg,jpeg2]},{id:'seed',imageUrl:'/assets/seed.jpg',imageUrls:['/assets/seed.jpg']}],bids:[{id:'bid',imageUrls:[jpeg]}],orders:[{id:'order',imageUrls:[jpeg2]}]};
+ const {metadata,photos}=splitProducePhotoState(state);
+ assert(!JSON.stringify(metadata).includes('data:image'));
+ assert.equal(metadata.listings[0].name,'Actual produce');assert.equal(metadata.listings[1].imageUrl,'/assets/seed.jpg');
+ assert.deepEqual(restoreProducePhotoState(metadata,photos),state);
+ assert.equal(restoreProducePhotoState(metadata,null).listings[0].imageUrl,'');
+ const invalid={listings:{real:{imageUrl:'https://outside.invalid/track.jpg',imageUrls:['data:image/svg+xml,abc']}}};
+ assert.equal(restoreProducePhotoState(metadata,invalid).listings[0].imageUrl,'');
+});

@@ -4,7 +4,7 @@ import { BrandWordmark } from '../brand/BrandWordmark';
 import { colors, radius } from '../ui/tokens';
 import type { Locale } from './copy';
 
-export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=false }: {
+export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=true }: {
   locale: Locale; backLabel: string; onBack: () => void; focusOnlyKeyboard?:boolean;
 }) {
   const [focused, setFocused] = useState(false);

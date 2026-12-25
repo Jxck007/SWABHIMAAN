@@ -3,25 +3,25 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, TextInput } from 'react-native';
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { FormField } from '../../src/auth/FormField';
-import { authCopy } from '../../src/auth/copy';
+import { authCopy, publicAccessCopy } from '../../src/auth/copy';
 import { displayNationalPhone, editPhoneField, normalizePhone, PHONE_PREFIX } from '../../src/auth/format';
-import { authService, previewAuth } from '../../src/auth/service';
+import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
 import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
-import { type } from '../../src/ui/tokens';
+import { colors, type } from '../../src/ui/tokens';
 
 export default function MobileAuthRoute() {
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
-  const { locale, role } = useOnboardingPreferences();
+  const { locale, activeMode } = useOnboardingPreferences();
   const { raw, setRaw, setVerification, setNext, marketReady } = useAuthDraft();
   const { pending, run } = useOperation<'send'>();
-  const copy = authCopy[locale];
-  const fonts = languageFonts(locale);
+  const copy = publicAccessOnly ? { ...authCopy[locale], ...publicAccessCopy[locale] } : authCopy[locale];
+  const fonts = languageFonts(locale, Platform.OS === 'web');
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<'network' | 'rateLimited' | 'unavailable' | null>(null);
@@ -70,19 +70,19 @@ export default function MobileAuthRoute() {
       } catch { if (!signal.aborted) setFailure('network'); }
     });
   }
-  if (marketReady) return <Redirect href={role === 'grower' ? '/grower' : '/market'} />;
+  if (marketReady) return <Redirect href={activeMode === 'grower' ? '/grower' : '/market'} />;
   return (
-    <AuthLayout locale={locale} title={copy.phoneTitle} helper={previewAuth ? copy.previewPhoneHelp : copy.phoneHelp}
+    <AuthLayout locale={locale} title={copy.phoneTitle} helper={publicAccessOnly ? copy.phoneHelp : previewAuth ? copy.previewPhoneHelp : copy.phoneHelp}
       backLabel={entry === 'trade' ? copy.backTrade : onboardingCopy[locale].backWelcome}
       onBack={back} inputFocused={focused} footer={
         <OnboardingFooter>
-          <PrimaryButton label={pending ? copy.sending : copy.send} accessibilityLanguage={locale}
+          <PrimaryButton label={pending ? copy.sending : copy.send} loading={!!pending} accessibilityLanguage={locale}
             labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !previewAuth} />
         </OnboardingFooter>
       }>
       <FormField ref={input} fieldId="phone-number" locale={locale} focused={focused} label={copy.phone}
         error={error} help={copy.phoneNote} accessibilityHint={copy.country} prefix={PHONE_PREFIX}
-        keyboardType="phone-pad" inputMode="tel" autoComplete="tel-national" returnKeyType="go"
+        keyboardType={publicAccessOnly ? "number-pad" : "phone-pad"} inputMode={publicAccessOnly ? "numeric" : "tel"} autoComplete={publicAccessOnly ? "off" : "tel-national"} returnKeyType="go"
         value={display} editable={!pending}
         onSelectionChange={event => { selection.current = event.nativeEvent.selection; }}
         onKeyPress={() => {
@@ -103,9 +103,9 @@ export default function MobileAuthRoute() {
         }}
         onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); if (raw.trim()) setTouched(true); }}
         onSubmitEditing={submit} />
-      {previewAuth && <Text testID="sample-access-note" style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.preview}</Text>}
+      {!publicAccessOnly && previewAuth && <Text testID="sample-access-note" style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.preview}</Text>}
       {!previewAuth && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
     </AuthLayout>
   );
 }
-const styles = StyleSheet.create({ notice: { ...type.caption, color: '#3e4943' } });
+const styles = StyleSheet.create({ notice: { ...type.caption, color: colors.secondary } });

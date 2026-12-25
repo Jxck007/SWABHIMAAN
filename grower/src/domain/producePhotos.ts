@@ -1,3 +1,5 @@
+/** The static review keeps real produce images in local tab-session storage only. */
+export const reviewProducePhotosSessionOnly=false;
 export const MAX_PRODUCE_PHOTOS = 3;
 export const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 export const MAX_ENCODED_BYTES = 256 * 1024;
@@ -64,5 +66,5 @@ export async function prepareProducePhoto(file:File):Promise<string> {
       }
       throw new ProducePhotoError('compress');
     }finally{canvas.width=1;canvas.height=1;}
-  }finally{URL.revokeObjectURL(url);}
+  }finally{img.onload=null;img.onerror=null;URL.revokeObjectURL(url);}
 }

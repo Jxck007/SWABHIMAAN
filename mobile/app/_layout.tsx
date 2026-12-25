@@ -2,9 +2,9 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
-import { OnboardingPreferences } from '../src/onboarding/preferences';
+import { OnboardingPreferences, useOnboardingPreferences } from '../src/onboarding/preferences';
 import { MarketJourneyProvider } from '../src/market/state';
-import { AuthDraftProvider } from '../src/auth/state';
+import { AuthDraftProvider, useAuthDraft } from '../src/auth/state';
 import { StepProgressProvider } from '../src/onboarding/StepProgress';
 import { colors } from '../src/ui/tokens';
 import { LaunchGate } from '../src/launch/LaunchGate';
@@ -20,6 +20,29 @@ const fonts = {
   NotoSans600: require('../assets/NotoSans600.ttf'),
 };
 
+function AppRoutes({reduced}:{reduced:boolean}){
+  const {marketReady,authReady}=useAuthDraft();
+  const {preferencesReady}=useOnboardingPreferences();
+  if(!authReady || (marketReady && !preferencesReady)) return null;
+  return <Stack screenOptions={{ headerShown:false, animation:reduced?'none':'default', contentStyle:{backgroundColor:colors.canvas} }}>
+    <Stack.Protected guard={!marketReady}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="onboarding/language" options={{animation:reduced?'none':'fade'}} />
+      <Stack.Screen name="onboarding/trading-introduction" />
+      <Stack.Screen name="onboarding/trading-preference" options={{animation:reduced?'none':'fade'}} />
+      <Stack.Screen name="auth/mobile" />
+      <Stack.Screen name="auth/otp" />
+    </Stack.Protected>
+    <Stack.Protected guard={marketReady}>
+      <Stack.Screen name="market/index" />
+      <Stack.Screen name="grower/index" />
+      <Stack.Screen name="setup/business" />
+      <Stack.Screen name="setup/verify-business" />
+      <Stack.Screen name="setup/aadhaar" />
+    </Stack.Protected>
+  </Stack>;
+}
+
 export default function RootLayout() {
   // Render immediately with system fallbacks if local fonts are unavailable.
   useFonts(fonts);
@@ -28,10 +51,7 @@ export default function RootLayout() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
       <OnboardingPreferences><AuthDraftProvider><MarketJourneyProvider><StepProgressProvider><LaunchGate>
-        <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'default', contentStyle: { backgroundColor: colors.canvas } }}>
-          <Stack.Screen name="onboarding/language" options={{ animation: reduced ? 'none' : 'fade' }} />
-          <Stack.Screen name="onboarding/trading-preference" options={{ animation: reduced ? 'none' : 'fade' }} />
-        </Stack>
+        <AppRoutes reduced={reduced}/>
       </LaunchGate></StepProgressProvider></MarketJourneyProvider></AuthDraftProvider></OnboardingPreferences>
     </SafeAreaProvider>
   );

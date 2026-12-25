@@ -1,7 +1,9 @@
+import { useDialogScope } from '../../hooks/useDialogScope';
 import { useGrowerLocale } from '../../locale';
 import { useEffect, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
+import { validateWholeRate } from '../../domain/bidDomain';
 import type { BidRecord } from '../../types';
 
 interface CounterofferSheetProps {
@@ -26,19 +28,17 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
     }
   }, [bid]);
 
+  const dialogRef = useDialogScope(Boolean(bid), onClose);
   if (!bid) return null;
 
-  const hasDecimal = rateRaw.includes('.');
-  const rate = /^[0-9]+$/.test(rateRaw.trim()) ? Number(rateRaw.trim()) : 0;
-  const recalculatedTotal = rate * bid.requestedQtyKg;
+  const parsedRate = validateWholeRate(rateRaw);
+  const rate = parsedRate.ok ? parsedRate.value : null;
+  const validTotal = rate !== null && Number.isSafeInteger(rate * bid.requestedQtyKg);
+  const recalculatedTotal = validTotal ? rate! * bid.requestedQtyKg : null;
 
   const handleConfirm = () => {
-    if (hasDecimal) {
-      setRateError(t("Enter a whole ₹ amount (decimals are not supported).", "முழு ரூபாய் தொகையை உள்ளிடு. தசம எண் வேண்டாம்.", "पूरे रुपये भरें। दशमलव नहीं।"));
-      return;
-    }
-    if (!Number.isSafeInteger(rate) || rate < 1) {
-      setRateError(t("Enter a valid counter rate of at least ₹1.", "குறைந்தது ₹1 எதிர் விலையை உள்ளிடு.", "कम से कम ₹1 की वैध दर भरें।"));
+    if (rate === null || !validTotal) {
+      setRateError(t("Enter a whole rate of ₹1 to ₹9,99,999.", "₹1 முதல் ₹9,99,999 வரை முழு ரூபாய் விலையை உள்ளிடுங்கள்.", "₹1 से ₹9,99,999 तक पूरे रुपये में दर भरें।"));
       return;
     }
     onSubmit(bid.id, rate);
@@ -51,11 +51,13 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
       onClick={onClose}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="counteroffer-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:max-w-md bg-surface-container-lowest rounded-t-3xl md:rounded-2xl sheet-elevation md:modal-elevation flex flex-col max-h-[90vh] animate-sheet-up"
+        className="w-full md:max-w-md bg-surface-container-lowest rounded-t-3xl md:rounded-2xl sheet-elevation md:modal-elevation flex flex-col max-h-[90dvh] animate-sheet-up"
       >
         {/* Drag Handle (Mobile) */}
         <div className="w-full flex justify-center pt-3 pb-1 md:hidden">
@@ -74,7 +76,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
             type="button"
             onClick={onClose}
             aria-label={t("Close", "மூடு", "बंद करें")}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-transform"
+            className="w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-transform"
           >
             <X className="w-5 h-5" />
           </button>
@@ -130,17 +132,18 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
               >
                 <Minus className="w-5 h-5" />
               </button>
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 font-display text-[20px] font-bold text-on-surface-variant pointer-events-none">
                   ₹
                 </span>
                 <input
                   id="counter-rate-input"
                   type="text"
-                  inputMode="decimal"
+                  inputMode="numeric"
+                  aria-invalid={!parsedRate.ok}
                   value={rateRaw}
                   onChange={(e) => {
-                    setRateRaw(e.target.value.replace(/[^0-9.]/g, ''));
+                    setRateRaw(e.target.value);
                     setRateError(null);
                   }}
                   className="w-full h-12 pl-9 pr-4 rounded-xl bg-surface-container-lowest border border-surface-container-high focus:border-2 focus:border-primary-container font-display text-[22px] font-bold text-on-surface text-center outline-none tabular-nums"
@@ -150,7 +153,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
                 type="button"
                 aria-label={t("Increase rate", "விலையை உயர்த்து", "दर बढ़ाएँ")}
                 onClick={() => {
-                  setRateRaw(String(Math.max(1, rate) + 1));
+                  setRateRaw(String(Math.min(999999, Math.max(1, rate ?? 0) + 1)));
                   setRateError(null);
                 }}
                 className="w-12 h-12 flex items-center justify-center rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface hover:bg-surface-container-low active:scale-95 transition-transform shrink-0"
@@ -158,7 +161,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
                 <Plus className="w-5 h-5" />
               </button>
             </div>
-            {rateError && <p className="text-[12px] font-medium text-error">{rateError}</p>}
+            {(rateError || !parsedRate.ok) && <p role="alert" className="text-[12px] font-medium text-error">{rateError ?? t("Use whole rupees (₹1–₹9,99,999).", "முழு ரூபாய் விலையை உள்ளிடுங்கள்.", "पूरे रुपये में दर भरें।")}</p>}
           </div>
 
           {/* Recalculated Total Offer Value Box */}
@@ -168,12 +171,12 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
                 {t("Total Offer", "மொத்த தொகை", "कुल पेशकश")}
               </span>
               <span className="block text-[12px] text-on-secondary-container mt-0.5 tabular-nums">
-                {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)} × {formatINR(rate)}/{unit(bid.unit)}
+                {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)} × {rate !== null ? formatINR(rate) : "—"}/{unit(bid.unit)}
               </span>
             </div>
             <div className="text-right shrink-0">
               <span className="font-display text-[24px] sm:text-[26px] font-bold text-primary tabular-nums">
-                {formatINR(recalculatedTotal)}
+                {recalculatedTotal !== null ? formatINR(recalculatedTotal) : "—"}
               </span>
             </div>
           </div>
@@ -184,14 +187,15 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 h-12 rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
+            className="flex-1 min-w-0 min-h-12 rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
           >
             {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
           <button
             type="button"
+            disabled={!validTotal}
             onClick={handleConfirm}
-            className="flex-[1.5] h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs"
+            className="flex-[1.5] min-w-0 min-h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs disabled:opacity-50"
           >
             {t("Send Counteroffer", "எதிர் விலை அனுப்பு", "नई दर भेजें")}
           </button>

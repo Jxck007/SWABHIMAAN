@@ -21,6 +21,16 @@ function localizedDetail(text: string, locale: Locale) {
     .replace(/\bbox\b/g,t('பெட்டி','बक्सा'));
 }
 
+function ScriptDetail({text,locale}:{text:string;locale:Locale}) {
+  const font=languageFonts(locale);
+  if(locale==='en')return <Text style={[styles.detail,{fontFamily:font.regular}]}>{text}</Text>;
+  // Product names are often still Latin while quantities and status text are
+  // localized. Separate script runs so a script-specific font never falls
+  // back to a browser's unrelated serif default for an English name.
+  const runs=text.split(/([\u0B80-\u0BFF]+|[\u0900-\u097F]+)/u).filter(Boolean);
+  return <Text style={[styles.detail,{fontFamily:font.regular}]}>{runs.map((run,index)=><Text key={index} style={{fontFamily:/[\u0B80-\u0BFF\u0900-\u097F]/u.test(run)?font.regular:'NotoSans400'}}>{run}</Text>)}</Text>;
+}
+
 export function BuyerNotificationsSheet({ locale, notifications, closing, onClose, onClosed, onMarkRead }: {
   locale: Locale;
   notifications: { id: string; title: string; detail: string; time: string; read: boolean }[];
@@ -51,7 +61,7 @@ export function BuyerNotificationsSheet({ locale, notifications, closing, onClos
           <View testID={item.read ? 'notification-read' : 'notification-unread'} key={item.id}
             style={[styles.item, !item.read && styles.unread]}>
             <Text style={[strong,styles.title]}>{localizeBuyerSystemText(item.title,locale)}</Text>
-            <Text style={[regular,styles.detail]}>{localizedDetail(item.detail,locale)}</Text>
+            <ScriptDetail text={localizedDetail(item.detail,locale)} locale={locale} />
             <View style={styles.metadata}>
               <Text style={[regular,styles.time]}>{localizeBuyerSystemText(item.time,locale)}</Text>
               {!item.read && <Text style={[strong,styles.unreadLabel]}>{c.unread}</Text>}

@@ -1,5 +1,6 @@
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { maskPhone } from '../auth/format';
+import { previewAuth } from '../auth/service';
 import { type SavedBusiness } from '../market/journey';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { addressSummary } from '../setup/address';
@@ -38,7 +39,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
       <View style={[ui.panel,styles.group]} testID="security-mobile">
         <View style={ui.header}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.mobileNumber}</Text>
-          {status(phoneVerified&&!!maskedNumber?c.phoneVerified:c.phoneNotVerified,phoneVerified&&!!maskedNumber)}
+          {status(phoneVerified&&!!maskedNumber?(previewAuth?c.phonePreviewConfirmed:c.phoneVerified):c.phoneNotVerified,phoneVerified&&!!maskedNumber&&!previewAuth)}
         </View>
         <Text testID="security-masked-phone" style={[ui.heading,strong]}>{maskedNumber??c.unverifiedPhone}</Text>
         <Text style={[ui.divider,ui.label,regular]} testID="security-phone-readonly">{c.phoneReadOnly}</Text>
@@ -63,7 +64,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
         {business ? <View style={styles.businessFields}>
           <View style={styles.businessIdentity}>
             <Text testID="account-business-name" style={[ui.heading,strong]}>{business.market}</Text>
-            {businessVerified&&<View testID="profile-business-verified">{status(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified,true)}</View>}
+            {businessVerified&&<View testID="profile-business-verified">{status(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified,!businessReviewEnabled)}</View>}
           </View>
           <View style={styles.fields}>
             <View style={[ui.divider,styles.field]}>
@@ -88,13 +89,13 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
 }
 
 const styles=StyleSheet.create({
-  group:{gap:space.md},
-  businessFields:{gap:space.md},
+  group:{gap:space.sm},
+  businessFields:{gap:space.sm},
   businessIdentity:{gap:space.xs},
-  fields:{gap:space.md},
+  fields:{gap:space.sm},
   field:{gap:space.xs},
   actions:{marginVertical:-space.sm},
-  editIconButton:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:radius.control},
+  editIconButton:{width:48,height:48,alignItems:'center',justifyContent:'center',borderRadius:radius.control},
   editIcon:{width:19,height:19,tintColor:colors.primary},
   editPressed:{backgroundColor:colors.primarySoft},
 });

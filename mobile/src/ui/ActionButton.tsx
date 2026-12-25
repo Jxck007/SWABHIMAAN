@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { colors, radius, size, space, type } from './tokens';
+import { LoadingMotion } from './LoadingMotion';
 
-export type ActionButtonProps = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; arrow?: boolean; disabled?: boolean; labelFontFamily?: string; accessibilityLanguage?: string };
+export type ActionButtonProps = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; arrow?: boolean; disabled?: boolean; loading?: boolean; labelFontFamily?: string; accessibilityLanguage?: string };
 
-export function ActionButton({ label, onPress, variant = 'primary', arrow, testID, disabled = false, labelFontFamily, accessibilityLanguage }: ActionButtonProps) {
+export function ActionButton({ label, onPress, variant = 'primary', arrow, testID, disabled = false, loading = false, labelFontFamily, accessibilityLanguage }: ActionButtonProps) {
   const [focused, setFocused] = useState(false);
   const filled = variant !== 'secondary';
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityLanguage={accessibilityLanguage} {...(Platform.OS === "web" && accessibilityLanguage ? { lang: accessibilityLanguage } : {})} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityLanguage={accessibilityLanguage} {...(Platform.OS === "web" && accessibilityLanguage ? { lang: accessibilityLanguage } : {})} accessibilityState={{ disabled, busy: loading }} disabled={disabled} onPress={onPress}
       onFocus={event => {
         const target = event.target as unknown as HTMLElement;
         setFocused(Platform.OS !== 'web' || !!target?.matches?.(':focus-visible'));
@@ -19,6 +20,7 @@ export function ActionButton({ label, onPress, variant = 'primary', arrow, testI
         focused && !disabled && styles.focused,
         disabled && styles.disabled,
       ]}>
+      {loading && <LoadingMotion testID="action-loading-indicator" color={filled ? colors.onPrimary : colors.primary} />}
       <Text style={[styles.label, labelFontFamily && { fontFamily: labelFontFamily }, filled && styles.onPrimary]}>{label}</Text>
       {arrow && <Text accessible={false} importantForAccessibility="no" aria-hidden style={[styles.arrow, filled && styles.onPrimary]}>→</Text>}
     </Pressable>

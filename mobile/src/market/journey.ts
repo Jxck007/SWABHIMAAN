@@ -1,5 +1,6 @@
 import type { BusinessAddress } from '../setup/address';
 import type { Camera } from '../setup/BusinessMap-provider';
+import { isSessionAvatar } from '../profile/profile-photo.ts';
 export type SavedBusiness = { name: string; market: string; gst: string; location: { address: BusinessAddress; pin: Camera | null } };
 export type LotId = 'tomato' | 'banana' | 'onion';
 type Bid = { lot: LotId; amount: number };
@@ -7,6 +8,7 @@ export type Journey = {
   lot: LotId | null;
   businessProfile?: SavedBusiness;
   accountName?: string;
+  accountPhoto?: string;
   step: 'browse' | 'business';
   businessVerified: boolean;
   registrationRewardEligible?: boolean;
@@ -16,6 +18,9 @@ export type Journey = {
   verificationFromProfile?: boolean;
   reward: 'none' | 'available' | 'used';
   showReward: boolean;
+  /** Presentation only: never causes an entitlement transition. */
+  rewardPresentationSeen?: boolean;
+  showRewardPresentation?: boolean;
   rewardUnread: boolean;
   bids: Partial<Record<LotId, Bid>>;
   unlockedLot: LotId | null;
@@ -24,7 +29,7 @@ export type Journey = {
 };
 export type JourneyAction =
   | { type: 'saveBusiness'; profile: SavedBusiness }
-  | { type: 'editAccount'; name: string }
+  | { type: 'editAccount'; name: string; photo?: string | null }
   | { type: 'reset' }
   | { type: 'pick'; lot: LotId | null }
   | { type: 'begin' }
@@ -35,6 +40,9 @@ export type JourneyAction =
   | { type: 'marketEntered' }
   | { type: 'aadhaarIdentityVerification'; confirmed: boolean }
   | { type: 'dismissReward' }
+  | { type: 'initialRewardPresentation' }
+  | { type: 'replayRewardPresentation' }
+  | { type: 'dismissRewardPresentation' }
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
   | { type: 'redeem' }
@@ -50,7 +58,7 @@ const isValidBid = (amount: number) => Number.isSafeInteger(amount) && amount >=
 function grantRegistrationReward(state: Journey): Journey {
   if (!state.marketEntered || !state.registrationRewardEligible || state.registrationRewardGranted ||
       !state.aadhaarIdentityConfirmed || !state.businessVerified || state.step !== 'browse') return state;
-  return { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true };
+  return { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true, showRewardPresentation: false };
 }
 export function updateJourney(state: Journey, action: JourneyAction): Journey {
   switch (action.type) {
@@ -64,7 +72,10 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
         old.location.pin?.x===next.location.pin?.x&&old.location.pin?.y===next.location.pin?.y;
       return { ...state, businessProfile: next, businessVerified:state.businessVerified&&unchanged, showReward: unchanged&&state.showReward };
     }
-    case 'editAccount': return { ...state, accountName: action.name.trim() };
+    case 'editAccount': {
+      const photo = action.photo === null ? undefined : isSessionAvatar(action.photo) ? action.photo : state.accountPhoto;
+      return { ...state, accountName: action.name.trim(), accountPhoto: photo };
+    }
     case 'reset': return initialJourney;
     case 'pick': return state.step === 'browse' && !state.showReward ? { ...state, lot: action.lot } : state;
     case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false } : state;
@@ -79,6 +90,14 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'aadhaarIdentityVerification': return state.marketEntered
       ? grantRegistrationReward({...state,aadhaarIdentityConfirmed:action.confirmed,showReward:action.confirmed&&state.showReward}) : state;
     case 'dismissReward': return { ...state, showReward: false };
+    case 'initialRewardPresentation':
+      return state; // Legacy action: no pre-setup reward presentation.
+    case 'replayRewardPresentation':
+      return state.marketEntered && state.step === 'browse' && state.businessVerified &&
+        state.aadhaarIdentityConfirmed === true && !state.showReward
+        ? { ...state, rewardPresentationSeen: true, showRewardPresentation: true } : state;
+    case 'dismissRewardPresentation':
+      return state.showRewardPresentation ? { ...state, showRewardPresentation: false } : state;
     case 'readReward': return state.rewardUnread ? { ...state, rewardUnread: false } : state;
     case 'bid': return state.businessVerified && state.step === 'browse' && !state.showReward && state.lot && !state.bids[state.lot]
         && isValidBid(action.amount) ? { ...state, bids: { ...state.bids, [state.lot]: { lot: state.lot, amount: action.amount } } } : state;

@@ -4,3 +4,5 @@ dist/
 test-results/
 expo-env.d.ts
 .env*
+
+dashboard-test-dist/

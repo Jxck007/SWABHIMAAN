@@ -1,7 +1,40 @@
 # Registration voucher
 
-The mobile frontend presents one seller-contact voucher after a confirmed new registration. Signing in, saving business details and approving business verification never create a voucher. Business approval and a submitted, eligible bid are required before redemption.
+The mobile frontend's verified registration flow presents one seller-contact voucher only after confirmed new registration, authenticated marketplace entry, business review and identity confirmation. Signing in, saving business details or passing business verification alone never create a voucher. Business approval and a submitted, eligible bid are required before redemption.
 
 The gift reuses the approved 3D choreography over the marketplace. Collecting the voucher saves the presentation to Profile without spending it. The same foil card is shown there directly, in color before use and monochrome afterward. There is no Rewards section.
 
 Development authentication and entitlement state are local fixtures. In a live system, the server must decide whether a registration is new, issue the entitlement idempotently, restore it for returning accounts, and redeem it atomically against an eligible bid. The client must not infer eligibility from the entry route or from local storage.
+
+
+## Phone review animation
+
+The static review build may set both `EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1` and
+`EXPO_PUBLIC_SWABHIMAAN_REWARD_PRESENTATION_PREVIEW=1` to automatically show a
+presentation-only gift on the first authenticated **new** registration. The
+public review transformation allows only the non-personal sample phone. The
+Profile replay control is available only when preview authentication is on.
+Replay and collection of a preview do not create a voucher, change an earned
+or used voucher, or mark notifications as read. Returning sign-ins can replay
+from Profile, but never automatically receive another registration gift.
+The real grant remains behind the separate business + identity gate.
+
+For GPU-capable devices the existing procedural Three.js scene remains the
+primary renderer. The low-power fallback now plays 48 transparent,
+pre-rendered frames of the **same** approved geometry and ribbon/lid
+choreography at 1.15×, then hands off to the localized, readable voucher UI.
+It is an 8×6, 2048×1536 WebP sprite decoded once (12 MiB RGBA maximum;
+about 375 KiB encoded), not a runtime 3D canvas or invented CSS package.
+Reduced-motion mode and an explicit Skip still render the accessible ticket
+immediately.
+
+Reproduce the static asset using the pinned project Three.js and Vite,
+Chromium software WebGL, and Pillow from a local tool environment (no network):
+```sh
+GIFT_FRAME_DIR=/tmp/swabhimaan-rendered-gift CHROMIUM_PATH=/path/to/chromium node tools/reward/render-fallback.mjs
+GIFT_FRAME_DIR=/tmp/swabhimaan-rendered-gift python tools/reward/pack-fallback.py
+REWARD_VITE=../grower/node_modules/vite/dist/node/index.js node tools/reward/build-native.mjs
+```
+Actual static pixels on low-power browsers are animation frames, not claimed
+native GPU performance. If decoding fails, the original approved sealed art
+and accessible ticket remain the last-resort route.

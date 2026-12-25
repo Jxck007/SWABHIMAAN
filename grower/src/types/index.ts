@@ -40,6 +40,8 @@ export interface ProduceListing {
   sellerPhone: string;
   isOwnFarm: boolean;
   listedForBids?: boolean;
+  /** Private local note for the latest deliberate unlist; excluded by market projection. */
+  lastUnlistReason?: string;
   harvestDate: string;
 }
 

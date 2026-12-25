@@ -9,14 +9,14 @@ import { setupCopy } from './copy';
 
 type Props = PropsWithChildren<{
   locale: Locale; step: 1 | 2; title: string; help?: string; backLabel: string; onBack: () => void;
-  footer: ReactNode; inputFocused?: boolean; showProgress?: boolean;
+  footer: ReactNode; inputFocused?: boolean; showProgress?: boolean; revealEnd?: number;
 }>;
 
-export function SetupLayout({ children, locale, step, title, help, backLabel, onBack, footer, inputFocused = false, showProgress = true }: Props) {
+export function SetupLayout({ children, locale, step, title, help, backLabel, onBack, footer, inputFocused = false, showProgress = true, revealEnd = 0 }: Props) {
   const { keyboardOpen, webHeight } = useKeyboardViewport(inputFocused);
   const fonts = languageFonts(locale);
   const copy = setupCopy[locale];
-  return <OnboardingLayout footer={footer} compactKeyboard={keyboardOpen} webHeight={webHeight}
+  return <OnboardingLayout footer={footer} compactKeyboard={keyboardOpen} dockFooter revealEnd={revealEnd} webHeight={webHeight}
     headerChrome={<View style={styles.header}>
       <OnboardingHeader locale={locale} backLabel={backLabel} onBack={onBack} />
       {showProgress && <View accessibilityRole="progressbar" accessibilityLabel={copy.progress} accessibilityLanguage={locale}

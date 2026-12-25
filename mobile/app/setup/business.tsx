@@ -11,13 +11,13 @@ import { businessVerification, type VerificationResult } from '../../src/setup/b
 
 export default function BusinessPreview() {
   const router=useRouter();
-  const {locale,role}=useOnboardingPreferences();
+  const {locale,role,activeMode}=useOnboardingPreferences();
   const {marketReady}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
   const {pending,run}=useOperation<'verify'>();
   const [error,setError]=useState<Exclude<VerificationResult,'approved'>|null>(null);
 
-  const home = role === 'grower' ? '/grower' : '/market';
+  const home = activeMode === 'grower' ? '/grower' : '/market';
   if(!previewAuth || !marketReady) return <Redirect href="/" />;
   if((!journey.lot && !journey.verificationFromProfile) || journey.businessVerified || journey.step!=='business')
     return <Redirect href={home} />;

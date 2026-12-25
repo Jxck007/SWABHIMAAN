@@ -3,7 +3,7 @@ from pathlib import Path
 root=Path.cwd()
 def edit(name, old, new):
  p=root/name; data=p.read_text()
- if old not in data: raise RuntimeError(f"Review transform mismatch: {name}: {old[:90]}")
+ if data.count(old) != 1: raise RuntimeError(f"Review transform mismatch: {name}: {old[:90]}")
  p.write_text(data.replace(old,new,1))
 p=root/'mobile/app.json'
 d=json.loads(p.read_text()); expo=d['expo']; expo.update(name='SWABHIMAAN Review',slug='swabhimaan-review',scheme='swabhimaan-review',icon='./assets/mascot-fallback.png')
@@ -15,12 +15,17 @@ p.write_text(json.dumps(d,indent=2)+'\n')
 edit('mobile/src/auth/service.ts',"__DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'","process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'")
 edit('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
 # Only this isolated review-package build admits synthetic verification.
-for name in ['mobile/src/setup/business-verification.ts','mobile/src/setup/identity-verification.ts','mobile/src/profile/benefits.ts']:
- p=root/name; data=p.read_text(); data=data.replace("__DEV__ && ", "").replace("!__DEV__ || ", "").replace("!__DEV__ ||\n      ", ""); p.write_text(data)
+edit('mobile/src/setup/business-verification.ts',"export const businessReviewEnabled = __DEV__ && ","export const businessReviewEnabled = ")
+edit('mobile/src/setup/business-verification.ts',"      !__DEV__ ||\n","")
+edit('mobile/src/setup/identity-verification.ts',"export const identityReviewEnabled = __DEV__ &&\n  ","export const identityReviewEnabled =\n  ")
+edit('mobile/src/profile/benefits.ts',"if (!__DEV__ || process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return emptyBenefits;","if (process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return emptyBenefits;")
+edit('mobile/src/profile/benefits.ts',"if (!__DEV__ || process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return undefined;","if (process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return undefined;")
 # Disable all outbound hand-offs from the buyer panel in this demo.
 p=root/'mobile/app/market/index.tsx'; data=p.read_text(); data,n=re.subn(r'void Linking\.openURL\([^;\n]+\);','void 0; // offline review: external navigation disabled',data)
 if n<1: raise RuntimeError('Expected contact/navigation callsites')
 p.write_text(data)
+# Map/geolocation are intentionally unavailable in this isolated native package.
+edit('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","false")
 # The only other external intents are static policies/map attribution. Prevent app switching in review.
 for name in ['mobile/src/profile/SettingsSheets.tsx','mobile/src/setup/BusinessMap.tsx']:
  p=root/name; data=p.read_text(); data,n=re.subn(r'Linking\.openURL\(url\)', 'Promise.resolve()',data)
@@ -30,14 +35,37 @@ for name in ['mobile/src/profile/SettingsSheets.tsx','mobile/src/setup/BusinessM
 for name in ['grower/src/data/seedData.ts','mobile/src/market/buyer-data.ts']:
  p=root/name; data=p.read_text(); data=re.sub(r"((?:\bphone|\bemail|\bsellerPhone|\bbuyerPhone|\bcontactPhone)\s*:\s*)['\"][^'\"]*['\"]",r"\1''",data); p.write_text(data)
 # Native review WebView has no remote network surface. Browser preview path remains untouched.
+# The synthetic document has its own exact trusted origin, not the production host.
+edit('mobile/app/grower/index.tsx','const nativeGrowerOrigin = GROWER_ORIGIN;',"const nativeGrowerOrigin = 'https://swabhimaan-review.invalid';")
 edit('mobile/app/grower/index.tsx',"import { WebView } from 'react-native-webview';","import { WebView } from 'react-native-webview';\nimport { reviewGrowerHtml } from '../../src/review/grower-html';")
-edit('mobile/app/grower/index.tsx','source={{ uri: GROWER_URL }}',"""source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' }}
-              originWhitelist={['https://swabhimaan-review.invalid/*', 'about:blank']}
+# react-native-webview forwards non-whitelisted navigations to Linking.openURL.
+# Route every request through the strict callback instead; wildcard dispatch is
+# NOT a navigation allowlist. The only allowed document is inlined at this URL.
+edit('mobile/app/grower/index.tsx',"""source={{ uri: frameSource.current }}
+              onShouldStartLoadWithRequest={request=>{
+                try{return new URL(request.url).origin===nativeGrowerOrigin;}catch{return false;}
+              }}""","""source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' }}
+              originWhitelist={['*']}
               onShouldStartLoadWithRequest={({url}) => url === 'about:blank' || url === 'https://swabhimaan-review.invalid/'}
               allowFileAccess={false}
               allowFileAccessFromFileURLs={false}
               allowUniversalAccessFromFileURLs={false}
+              javaScriptCanOpenWindowsAutomatically={false}
+              mixedContentMode="never"
               setSupportMultipleWindows={false}""")
+# Native package only: keep phone/OTP terms and a single truthful sign-in notice.
+for old,new in [
+ ('Enter the 6-digit access code.', 'Enter the provided 6-digit OTP.'),
+ ('Use the provided access number. SMS, live trades, payments and contacts are unavailable.', 'Use the provided mobile number and OTP. No SMS is sent.'),
+ ('Access code confirmed', 'OTP confirmed'),
+ ('வழங்கப்பட்ட அணுகல் எண்ணைப் பயன்படுத்தவும். SMS, நேரடி வர்த்தகம், பணம் செலுத்துதல், தொடர்புகள் கிடைக்காது.', 'வழங்கப்பட்ட மொபைல் எண் மற்றும் OTP-ஐ பயன்படுத்தவும். SMS அனுப்பப்படாது.'),
+ ('அணுகல் குறியீடு உறுதியானது', 'OTP உறுதியானது'),
+ ('6 अंकों का प्रवेश कोड डालें।', 'दिया गया 6 अंकों का OTP डालें।'),
+ ('दिया गया प्रवेश नंबर इस्तेमाल करें। SMS, वास्तविक व्यापार, भुगतान और संपर्क उपलब्ध नहीं हैं।', 'दिया गया मोबाइल नंबर और OTP इस्तेमाल करें। SMS नहीं भेजा जाता।'),
+ ('प्रवेश कोड की पुष्टि हुई', 'OTP की पुष्टि हुई'),
+]:
+ edit('mobile/src/auth/copy.ts',old,new)
+
 # Clearly label fixture-only review; normal Welcome/auth screens remain navigable.
 p=root/'mobile/app/review-smoke.tsx'
 p.write_text("""import { useEffect } from 'react';
@@ -74,5 +102,5 @@ export default function ReviewSmoke() {
 # truthful access-only disclosure rather than a persistent banner on every view.
 access=(root/'mobile/app/auth/mobile.tsx').read_text()
 welcome=(root/'mobile/src/screens/WelcomeScreen.tsx').read_text()
-if 'previewAuth && <Text testID="sample-access-note"' not in access or 'previewAuth && <Text testID="sample-welcome-note"' not in welcome:
+if '!publicAccessOnly && previewAuth && <Text testID="sample-access-note"' not in access or 'testID="sample-welcome-note"' in welcome:
  raise RuntimeError('Review access-only disclosure is required')

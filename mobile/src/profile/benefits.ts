@@ -10,6 +10,10 @@ export interface AccountBenefitsService {
   read(): Promise<Benefits>;
   unlock(input:{ hasVoucher:boolean; walletChargePaise?:number }): Promise<ContactResult>;
 }
+/** Choose the most useful confirmed entitlement for the first visible card. */
+export function primaryBenefitFace(account:Benefits):'membership'|'wallet' {
+  return account.wallet.enabled&&account.membership.status!=='active'?'wallet':'membership';
+}
 export const emptyBenefits: Benefits = {membership:{status:'none'}, wallet:{availablePaise:0,enabled:false},transactions:[]};
 export function contactBenefit(account:Benefits, input:{ hasVoucher:boolean; walletChargePaise?:number }):ContactResult {
   if (account.membership.status === 'active') return {kind:'subscription', account};

@@ -91,14 +91,14 @@ try {
         assert(await stockLink.evaluate(el => el === document.activeElement));
         await page.keyboard.press('Enter');
         await dashboard.waitFor({ state:'hidden' });
-        const home = view.getByRole('button', { name: locale === 'en' ? 'Dashboard' : copy.home, exact:true });
+        const home = view.getByTestId('grower-nav-dashboard');
         await home.click();
         await dashboard.waitFor();
       }
       // Return to host profile and switch locale from the actual language settings.
       const next=locale==='ta'?'hi':'ta';
       if(role==='buyer') await page.getByTestId('market-profile').click();
-      else await page.getByTestId('grower-profile').click();
+      else await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();
       await page.getByTestId('profile-language').filter({visible:true}).click();
       await page.getByRole('radio',{name:locales[next].lang,exact:true}).click();
       await btn(locale==='en'?'Apply':locale==='ta'?'பயன்படுத்து':'लागू करें').click();
@@ -111,7 +111,11 @@ try {
         await page.getByTestId('dashboard-browse').click();
         const label=next==='ta'?'தேடல் மற்றும் வடிகட்டிகள்':'खोज और फ़िल्टर';
         await page.getByLabel(label,{exact:true}).click();
-        await page.getByText(next==='ta'?'வடிகட்டிகளைப் பயன்படுத்து':'फ़िल्टर लागू करें',{exact:true}).waitFor();
+        const applyFilters=page.getByTestId('apply-unit-filters');
+        await applyFilters.waitFor();
+        // The compact Tamil label retains a descriptive accessible name.
+        assert.equal(await applyFilters.getAttribute('aria-label'),next==='ta'?'வடிகட்டிகளைப் பயன்படுத்து':'फ़िल्टर लागू करें');
+        assert.equal((await applyFilters.textContent()).trim(),next==='ta'?'பயன்படுத்து':'फ़िल्टर लागू करें');
       }
       await page.reload();
       // The synthetic auth draft is intentionally in-memory, so test preference after reauthentication.

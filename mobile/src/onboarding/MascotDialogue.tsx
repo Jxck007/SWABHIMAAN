@@ -11,24 +11,25 @@ const motion = require('../../assets/mascot/onboarding-player.json');
 
 export type DialogueSample = { locale: Locale; text: string };
 
-export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, revision, availableHeight, samples }: {
-  locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[];
+export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, dense = false, revision, availableHeight, samples }: {
+  locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; dense?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[];
 }) {
   const reduced = useMotionPreference();
   const { width, height, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
+  const smallGuide = dense || width <= 360;
   const hideArtwork = compact && ((availableHeight ?? height) < 375 || fontScale > 1.35);
   const [measurement, setMeasurement] = useState<{ key: string; max: number }>({ key: '', max: 0 });
   const key = `${width}:${fontScale}`;
   const sampleHeight = measurement.key === key ? measurement.max : 0;
   // Reserve the longest full caption before a choice swaps the typewriter text.
-  const fallback = Math.max(68, (width <= 365 ? 3 : 2) * styles.text.lineHeight * fontScale + 18);
-  const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + 18) } : undefined;
-  return <View style={styles.guide} testID="mascot-dialogue">
+  const fallback = Math.max(smallGuide ? 52 : 68, 2 * styles.text.lineHeight * fontScale + 16);
+  const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + (smallGuide ? 14 : 18)) } : undefined;
+  return <View style={[styles.guide, smallGuide && styles.smallGuide]} testID="mascot-dialogue">
     {!hideArtwork && <View testID={auth ? 'auth-mascot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.art}>
-      <MascotGuide size={compact ? 58 : 85} source={focused ? motion : undefined} event={event} eventRevision={revision} />
+      <MascotGuide size={compact || smallGuide ? 54 : 85} source={focused ? motion : undefined} event={event} eventRevision={revision} />
     </View>}
-    <View testID="mascot-bubble" style={[styles.bubble, compact && styles.compactBubble, bubbleMin]}>
+    <View testID="mascot-bubble" style={[styles.bubble, (compact || smallGuide) && styles.compactBubble, bubbleMin]}>
       <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}
         immediate={compact || !focused} speech={event === 'languageSpeak'} auth={auth} />
       {!compact && !!samples?.length && <View aria-hidden pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sizers}>
@@ -97,8 +98,9 @@ function DialogueText({ text, locale, motionPreference, immediate, speech, auth 
 
 const styles = StyleSheet.create({
   guide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  smallGuide: { gap: space.sm },
   art: { overflow: 'hidden', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
-  bubble: { flex: 1, justifyContent: 'center', minHeight: 68, backgroundColor: colors.surface, borderColor: colors.border,
+  bubble: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 68, backgroundColor: colors.surface, borderColor: colors.border,
     borderWidth: 1, borderRadius: 16, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: space.sm },
   compactBubble: { minHeight: 52, paddingVertical: 6 },
   sizers: { position: 'absolute', left: 13, right: 13, top: 8, opacity: 0, overflow: 'visible' },

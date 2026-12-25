@@ -1,3 +1,4 @@
+import { useDialogScope } from '../../hooks/useDialogScope';
 import { useGrowerLocale } from '../../locale';
 import { Gavel, LockOpen } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
@@ -16,7 +17,8 @@ export function AcceptBidDialog({
   onClose,
   onConfirm,
 }: AcceptBidDialogProps) {
-  const { t, unit } = useGrowerLocale();
+  const { t, unit, grade } = useGrowerLocale();
+  const dialogRef = useDialogScope<HTMLDivElement>(Boolean(bid), onClose);
   if (!bid) return null;
 
   const finalPrice =
@@ -38,6 +40,8 @@ export function AcceptBidDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="accept-bid-title"
@@ -60,7 +64,7 @@ export function AcceptBidDialog({
         {/* Offer Summary */}
         <div className="bg-surface-container-low border border-surface-container-high rounded-xl p-3.5 space-y-3">
           <p className="text-[14px] text-on-surface leading-relaxed">
-            {counterpartyName} · {bid.produceName} ({bid.grade}) ·{' '}
+            {counterpartyName} · {bid.produceName} ({grade(bid.grade)}) ·{' '}
             {formatNumberIN(bid.requestedQtyKg)} {unit(bid.unit)} @ {formatINR(finalPrice)}/
             {unit(bid.unit)}
           </p>

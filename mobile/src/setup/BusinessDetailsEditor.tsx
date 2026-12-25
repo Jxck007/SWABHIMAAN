@@ -1,7 +1,9 @@
-import { useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { useLocalBackHistory } from '../navigation/useLocalBackHistory';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { SavedBusiness } from '../market/journey';
-import { languageFonts, onboardingCopy, type Locale, type TradingRole } from '../onboarding/copy';
+import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
 import { profileCopy } from '../profile/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { OnboardingFooter } from '../ui/OnboardingFooter';
@@ -14,6 +16,8 @@ import { businessCopy } from './business-copy';
 import { businessReviewEnabled, type VerificationResult } from './business-verification';
 import { identityReviewCopy } from './identity-review-copy';
 import { BusinessMap, initialCamera, type Camera } from './BusinessMap';
+import { offlineMap, offlineInitialCamera } from './BusinessMap-offline';
+import { mapAccessEnabled } from './map-access';
 import { setupCopy } from './copy';
 import { SetupField } from './SetupField';
 import { SetupLayout } from './SetupLayout';
@@ -22,16 +26,16 @@ import { SetupLayout } from './SetupLayout';
 const gstFormat = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
 const normalizeGst = (value: string) => value.toUpperCase().replace(/\s/g, '');
 
-export function BusinessDetailsEditor({locale,role,initial,profile=false,verification,onSave,onClose}:{
+export function BusinessDetailsEditor({locale,initial,profile=false,verification,onSave,onClose,onBackStateChange}:{
   locale:Locale;role:TradingRole;initial?:SavedBusiness;profile?:boolean;
   verification?:{pending:boolean;error:Exclude<VerificationResult,'approved'>|null};
-  onSave:(value:SavedBusiness)=>void;onClose:()=>void;
+  onSave:(value:SavedBusiness)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [market, setMarket] = useState(initial?.market ?? '');
   const [gst, setGst] = useState(initial?.gst ?? '');
   const [saved, setSaved] = useState(initial?.location ?? null);
-  const [camera, setCamera] = useState<Camera>(saved?.pin ?? initialCamera);
+  const [camera, setCamera] = useState<Camera>(saved?.pin ?? (offlineMap?offlineInitialCamera:initialCamera));
   type Draft = { mode:'manual'|'map'|'edit'; address:BusinessAddress; original:BusinessAddress; pin:Camera|null };
   const [overlay, setOverlay] = useState<'map'|'address'|null>(null);
   const [addressDraft, setAddressDraft] = useState<Draft|null>(null);
@@ -39,13 +43,14 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
   const origin = useRef('business-map-expand');
   const [touched, setTouched] = useState({ name: false, market: false, gst: false, location: false });
   const [focused, setFocused] = useState(false);
+  const [revealEnd,setRevealEnd]=useState(0);
   const first = useRef<TextInput>(null);
   const second = useRef<TextInput>(null);
   const third = useRef<TextInput>(null);
 
   const copy = setupCopy[locale];
   const details = businessCopy[locale];
-  const font = languageFonts(locale);
+  const font = languageFonts(locale, Platform.OS === 'web');
   const locked=verification?.pending??false;
   const verificationError=verification?.error;
   const errors={
@@ -75,12 +80,13 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
     restoreFocus('business-location-edit');
   }
   function showMap(fromAddress=false) {
+    if (!mapAccessEnabled) return;
     Keyboard.dismiss();
     returnToAddress.current=fromAddress;
     const pin=fromAddress ? addressDraft?.pin : saved?.pin;
     const fields=fromAddress ? addressDraft?.original : saved?.address;
     // Restore known address fields only for a pin still associated with them.
-    setCamera(pin ? {...pin,fields,label:fields?.line,postcode:fields?.postcode} : initialCamera);
+    setCamera(pin ? {...pin,fields,label:fields?.line,postcode:fields?.postcode} : (offlineMap?offlineInitialCamera:initialCamera));
     setOverlay('map');
   }
   function closeMap() {
@@ -117,7 +123,12 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
     if (!name.trim()) { first.current?.focus(); return; }
     if (!market.trim()) { second.current?.focus(); return; }
     if (!gstValid) { third.current?.focus(); return; }
-    if (!locationValid || !saved) return;
+    if (!locationValid || !saved) {
+      Keyboard.dismiss();
+      setRevealEnd(value=>value+1);
+      if(profile && Platform.OS==='web') requestAnimationFrame(()=>document.querySelector('[data-testid="business-location-error"]')?.scrollIntoView({block:'nearest'}));
+      return;
+    }
     Keyboard.dismiss();
     onSave({name:name.trim(),market:market.trim(),gst:normalizeGst(gst),location:saved});
   }
@@ -129,16 +140,21 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
 
   const overlayOpen = overlay !== null;
   const primary=<PrimaryButton label={profile?profileCopy[locale].save:locked?copy.checking:profileCopy[locale].verifyBusiness}
-      onPress={submit} disabled={locked}
+      onPress={submit} disabled={locked} loading={locked}
       labelFontFamily={font.strong} accessibilityLanguage={locale} />;
   const dirty=name!==(initial?.name??'') || market!==(initial?.market??'') || gst!==(initial?.gst??'') || saved!== (initial?.location??null);
+  const dismissOverlay=()=>{
+    if(overlay==='map'){closeMap();return true;}
+    if(overlay==='address'){setOverlay(null);restoreFocus(origin.current);return true;}
+    return false;
+  };
+  const overlayDepth=overlay?1+(overlay==='map'&&returnToAddress.current?1:0):0;
+  const editorFocused=useIsFocused();
+  useLocalBackHistory(editorFocused&&!profile,overlayDepth,dismissOverlay);
+  useEffect(()=>{onBackStateChange?.(overlayDepth,dismissOverlay);});
   const form=<View style={styles.form}>
       {!profile && businessReviewEnabled && <Text testID="business-review-notice" style={[styles.caption,bodyFont]}>{identityReviewCopy[locale].businessReview}</Text>}
-      {!profile && <View style={styles.role}>
-        <Text style={[styles.caption, bodyFont]}>{copy.role}</Text>
-        <Text style={[styles.roleLabel, labelFont]}>{onboardingCopy[locale].roleLabels[role]}</Text>
-      </View>}
-      <SetupField ref={first} id="business-full-name" locale={locale} editable={!locked} label={copy.yourName} value={name}
+      <SetupField ref={first} id="business-full-name" locale={locale} autoComplete="name" editable={!locked} label={copy.yourName} value={name}
         onChangeText={setName} error={touched.name && !name.trim() ? copy.required : undefined}
         onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch('name'); }}
         returnKeyType="next" onSubmitEditing={() => second.current?.focus()} />
@@ -156,11 +172,11 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
       </View>
       <View style={styles.fieldGroup}>
         <Text accessibilityRole="header" style={[styles.label, labelFont]}>{details.location}</Text>
-        <BusinessLocationPicker locale={locale} address={saved?.address}
-          openMap={()=>{if(locked)return;origin.current='business-map-expand'; showMap();}}
+        <BusinessLocationPicker locale={locale} address={saved?.address} disabled={locked}
+          openMap={mapAccessEnabled ? ()=>{if(locked)return;origin.current='business-map-expand'; showMap();} : undefined}
           openManual={()=>{if(locked)return;Keyboard.dismiss();origin.current=saved?'business-location-edit':'business-location-manual';openAddress(undefined,saved?'edit':'manual');}}/>
         {touched.location && !locationValid && <Text testID="business-location-error" accessibilityRole="alert"
-          accessibilityLiveRegion="polite" style={[styles.error, bodyFont]}>{details.required}</Text>}
+          accessibilityLiveRegion="polite" style={[styles.error, bodyFont]}>{mapAccessEnabled?details.required:details.requiredManual}</Text>}
       </View>
     </View>;
   return <>
@@ -171,12 +187,12 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
   <View style={{flex:1}} aria-hidden={overlayOpen} accessibilityElementsHidden={overlayOpen}
     importantForAccessibility={overlayOpen?'no-hide-descendants':'auto'} pointerEvents={overlayOpen?'none':'auto'}>
     <SetupLayout locale={locale} step={1} showProgress={false} title={copy.businessTitle} backLabel={copy.backMarket}
-      onBack={()=>{Keyboard.dismiss();onClose();}} inputFocused={focused} footer={<OnboardingFooter>{!!verificationError&&<Text testID="business-verification-error" accessibilityRole="alert"
+      onBack={()=>{Keyboard.dismiss();onClose();}} inputFocused={focused} revealEnd={revealEnd} footer={<OnboardingFooter>{!!verificationError&&<Text testID="business-verification-error" accessibilityRole="alert"
         accessibilityLiveRegion="polite" style={[styles.error,bodyFont]}>{errors[locale][verificationError]}</Text>}{primary}</OnboardingFooter>}>
       {form}
     </SetupLayout>
   </View>}
-        {overlay === 'map' && <BusinessMap locale={locale} camera={camera} onMove={moveMap}
+        {mapAccessEnabled && overlay === 'map' && <BusinessMap locale={locale} camera={camera} onMove={moveMap}
           onClose={closeMap}
           onManual={point => {
             if(returnToAddress.current){if(point) confirmMap(point); else closeMap();return;}
@@ -189,17 +205,14 @@ export function BusinessDetailsEditor({locale,role,initial,profile=false,verific
           onClose={()=>{setOverlay(null);restoreFocus(origin.current);}}
           onSave={address=>commitAddress(address,addressDraft.pin)}
           onClear={()=>setAddressDraft({...addressDraft,pin:null})}
-          onMap={()=>showMap(true)}/>}
+          onMap={mapAccessEnabled ? ()=>showMap(true) : undefined}/> }
   </>;
 }
 
 const styles = StyleSheet.create({
   form: { gap: space.base },
-  role: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-    gap: space.sm, paddingBottom: space.sm, borderBottomWidth: 1, borderColor: colors.border },
-  roleLabel: { ...type.button, color: colors.primary },
   caption: { ...type.caption, color: colors.secondary },
-  error: { ...type.caption, color: '#9D2F26' },
+  error: { ...type.caption, color: colors.danger },
   label: { ...type.button, color: colors.text },
   fieldGroup: { gap: space.sm },
 });
