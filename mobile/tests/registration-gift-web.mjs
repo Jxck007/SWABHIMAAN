@@ -18,8 +18,27 @@ try {
    await button('Verify').tap();await by('otp-verified-status').waitFor();assert.equal(await by('first-bid-reward').count(),0);
    const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');
    await profile.waitFor({timeout:45000});assert.equal(await by('first-bid-reward').count(),0);
-   await profile.tap();await by('profile-security').tap();await by('profile-business-verification-action').tap();
+   await profile.tap();await by('profile-security').tap();
+   // The separate identity route uses the same account-sheet navigation.
+   // Cancel without a local identity confirmation or any reward.
+   await by('profile-aadhaar-verification-action').tap();await by('aadhaar-verification').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0);
+   assert.equal(await by('first-bid-reward').count(),0);
+   await page.goBack({waitUntil:'domcontentloaded'});await by('account-security-sheet').waitFor();
+   assert.equal(await by('aadhaar-verification').count(),0);
+   await by('profile-business-verification-action').tap();
    await by('business-review-notice').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0,'Profile sheet must close visually while the verification route owns focus');
+   assert.match(new URL(page.url()).pathname,/^\/setup\/business\/?$/);
+   // User Back must restore the originating account sheet, not sign out or
+   // leave stale verification state. Then re-enter the same real route.
+   await page.goBack({waitUntil:'domcontentloaded'});
+   await by('account-security-sheet').waitFor();
+   assert.equal(await by('business-review-notice').count(),0);
+   assert.equal(await by('first-bid-reward').count(),0);
+   await by('profile-business-verification-action').tap();
+   await by('business-review-notice').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0);
    await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').tap();
    for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']]) await by('business-location-'+id).fill(value);

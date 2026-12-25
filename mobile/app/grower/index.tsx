@@ -82,6 +82,20 @@ export default function GrowerDashboardRoute() {
     return ()=>clearTimeout(timer);
   },[attempt,loaded,loadFailed,marketReady,activeMode]);
   const [showProfile, setShowProfile] = useState(false);
+  // Keep the originating sheet/history intact until Expo actually navigates.
+  // Clearing local layers before router.push races their asynchronous history.go
+  // against the new route. On a verified return, we can safely close Profile.
+  const profileVerificationNavigation=useRef<'starting'|'away'|null>(null);
+  useEffect(()=>{
+    if(!rewardRouteFocused){
+      if(profileVerificationNavigation.current==='starting')profileVerificationNavigation.current='away';
+      return;
+    }
+    if(profileVerificationNavigation.current!=='away')return;
+    profileVerificationNavigation.current=null;
+    if(journey.businessVerified)setShowProfile(false);
+    else if(journey.verificationFromProfile)dispatch({type:'cancel'});
+  },[rewardRouteFocused,journey.businessVerified,journey.verificationFromProfile,dispatch]);
   const [profileOverlay, setProfileOverlay] = useState(false);
   const [profileBackDepth,setProfileBackDepth]=useState(0);
   const profileBack=useRef<(()=>boolean)|null>(null);
@@ -266,7 +280,8 @@ export default function GrowerDashboardRoute() {
                 openAccountOnEntry={false}
                 fixture={benefits}
                 onVerify={() => {
-                  setShowProfile(false);
+                  if(profileVerificationNavigation.current||journey.businessVerified)return;
+                  profileVerificationNavigation.current='starting';
                   dispatch({ type: 'beginProfileVerification' });
                   router.push('/setup/business');
                 }}

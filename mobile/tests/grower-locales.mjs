@@ -53,7 +53,13 @@ try{
  console.log('PASS locale stock/bids/dialogs/account',locale,width);
  }
  await p.goto(origin+'/');await p.getByTestId('seller-dashboard').waitFor();assert.equal(await p.locator('html').getAttribute('lang'),locale);
- await btn(c.profile).click();await p.getByText(c.language,{exact:true}).click();await btn(locale==='ta'?'हिन्दी':'தமிழ்').click();
+ await btn(c.profile).click();await p.getByText(c.language,{exact:true}).click();
+ const apply=p.getByTestId('grower-profile-apply');assert.equal(await apply.isDisabled(),true);
+ const choice=btn(locale==='ta'?'हिन्दी':'தமிழ்');await choice.click();
+ assert.equal(await choice.getAttribute('aria-pressed'),'true');
+ // The language sheet intentionally uses an uncommitted draft and Apply.
+ assert.equal(await p.locator('html').getAttribute('lang'),locale);
+ assert.equal(await apply.isEnabled(),true);await apply.click();
  const next=locale==='ta'?'hi':'ta';await p.waitForFunction(x=>document.documentElement.lang===x,next);await p.reload();await p.getByTestId('seller-dashboard').waitFor();assert.equal(await p.locator('html').getAttribute('lang'),next);assert.deepEqual(errors,[]);
  await ctx.close();
  }
