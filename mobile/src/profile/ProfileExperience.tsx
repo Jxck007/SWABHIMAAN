@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -45,6 +46,9 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
   const router=useRouter();
+  const routeFocused=useIsFocused();
+  const identityNavigation=useRef(false);
+  useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
@@ -216,10 +220,10 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
           ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}
         :{state:'notEnabled'}}/>}
-    {panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
+    {routeFocused && panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
       onVerify={onVerify} identityConfirmed={journey.aadhaarIdentityConfirmed===true}
-      onVerifyIdentity={()=>{setPanel(null);router.push('/setup/aadhaar');}} restoreFocus={accountFocus.current}/>}
+      onVerifyIdentity={()=>{if(identityNavigation.current)return;identityNavigation.current=true;router.push('/setup/aadhaar');}} restoreFocus={accountFocus.current}/>}
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
       onSelectLanguage={value=>{setLocale(value);close();}} onSelectMode={value=>{setRole(value);close();}}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}
