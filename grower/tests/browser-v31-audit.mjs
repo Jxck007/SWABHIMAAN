@@ -35,11 +35,9 @@ try{for(const [locale,c] of Object.entries(locales)) for(const [width,height] of
  await p.screenshot({path:resolve(out,locale+'-'+width+'-form-empty.png')});
  await p.locator('#variety-name').fill('Synthetic sample');await p.locator('#price-per-unit').scrollIntoViewIfNeeded();await p.locator('#price-per-unit').fill('80');await p.locator('#available-stock').scrollIntoViewIfNeeded();await p.locator('#available-stock').fill('3');await b(c.publish).click();assert(await d.getByRole('alert').count());
  const picker=p.getByTestId('produce-photo-picker');
- const sample=picker.getByRole('button',{name:c.sample,exact:true});
- if(await sample.count()===0){ // Hindi baseline exact existing locale text may differ; find the visible sample toggle by class.
-   await picker.locator('button').filter({hasText:/नमू/}).first().click();
- } else await sample.click();
- const sampleGrid=picker.locator('div.grid').last();const picture=sampleGrid.locator('button').first();await picture.click();
+ assert.equal(await picker.locator('#produce-sample-grid').count(),0);
+ const [chooser]=await Promise.all([p.waitForEvent('filechooser'),picker.getByTestId('produce-photo-add').click()]);
+ await chooser.setFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(await p.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=120;canvas.height=80;canvas.getContext('2d').fillRect(0,0,120,80);return canvas.toDataURL('image/png').split(',')[1]}),'base64')});
  const remove=picker.getByRole('button',{name:new RegExp('^'+c.remove+' 1$')});await remove.waitFor();const r=await remove.boundingBox();assert(r.width>=48&&r.height>=48);await p.screenshot({path:resolve(out,locale+'-'+width+'-photo.png')});
  await remove.focus();await remove.press('Enter');await remove.waitFor({state:'detached'});if(stage==='after')await p.waitForFunction(()=>document.activeElement?.getAttribute('data-testid')==='produce-photo-add');const afterFocus=await p.evaluate(()=>document.activeElement?.getAttribute('data-testid'));rows.push({locale,width,case:'photo-remove-focus',focus:afterFocus});if(stage==='after')assert.equal(afterFocus,'produce-photo-add');
  await p.keyboard.press('Escape');assert.deepEqual(errors,[]);await ctx.close();

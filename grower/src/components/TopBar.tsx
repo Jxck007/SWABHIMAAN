@@ -25,7 +25,7 @@ export function TopBar({
 }: TopBarProps) {
   const c = dashboardCopy[locale];
   return (
-    <header className="sticky top-0 z-40 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-surface-container-high shadow-[0_1px_3px_rgba(20,43,34,0.04)]">
+    <header className="grower-top-bar relative z-40 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-surface-container-high shadow-[0_1px_3px_rgba(20,43,34,0.04)]">
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 px-3 sm:px-6 lg:px-8 py-2.5">
         {/* Brand mark */}
         <button

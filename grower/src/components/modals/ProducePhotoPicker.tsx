@@ -1,22 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { Camera, ChevronDown, Plus, X } from 'lucide-react';
-import { PRESET_IMAGE_OPTIONS } from '../../data/seedData';
-import { MAX_PRODUCE_PHOTOS, prepareProducePhoto, PRODUCE_IMAGE_ACCEPT, ProducePhotoError, type PhotoFailure } from '../../domain/producePhotos';
+import { Camera, ImagePlus, Plus, X } from 'lucide-react';
+import { MAX_PRODUCE_PHOTOS, prepareProducePhoto, PRODUCE_IMAGE_ACCEPT, ProducePhotoError, reviewProducePhotosSessionOnly, type PhotoFailure } from '../../domain/producePhotos';
 import { ProduceImage } from '../ProduceImage';
-import { samplePhotoName, translator } from '../../display-copy';
 import { photoLocale, producePhotoCopy } from './produce-photo-copy';
-const env=(import.meta as unknown as {env?:Record<string,string|boolean>}).env;
-// This constant is changed only in the synthetic-only review archive. Normal
-// builds retain the local file picker; public review never opens a device file.
-const reviewPhotosOnly=false;
-const samplePhotosEnabled=reviewPhotosOnly||env?.DEV===true||env?.VITE_REVIEW_PHOTOS==='1';
 export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:{photos:string[];onChange:Dispatch<SetStateAction<string[]>>;onBusy:(busy:boolean)=>void;requiredError?:boolean}) {
  const [locale,setLocale]=useState(()=>photoLocale(document.documentElement.lang));
- const [busy,setBusy]=useState(false),[showSamples,setShowSamples]=useState(false);
+ const [busy,setBusy]=useState(false);
  const [error,setError]=useState<PhotoFailure|null>(null);
- const input=useRef<HTMLInputElement>(null),alive=useRef(true),processing=useRef(false);
+ const input=useRef<HTMLInputElement>(null),camera=useRef<HTMLInputElement>(null),alive=useRef(true),processing=useRef(false);
  const c=producePhotoCopy[locale];
+ const canCamera=typeof navigator!=='undefined'&&(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1));
  const addControl=useRef<HTMLButtonElement>(null),restorePhotoFocus=useRef(false);
  useEffect(()=>{
    if(restorePhotoFocus.current){restorePhotoFocus.current=false;addControl.current?.focus({preventScroll:true});}
@@ -48,12 +42,13 @@ export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:
    }
  }
  const canAdd=photos.length<MAX_PRODUCE_PHOTOS&&!busy;
- function choose(){if(!canAdd)return;if(reviewPhotosOnly)setShowSamples(prev=>!prev);else input.current?.click();}
+ function choose(){if(canAdd)input.current?.click();}
+ const onFiles=(event:React.ChangeEvent<HTMLInputElement>)=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';void select(files);};
  function makeCover(index:number){onChange(prev=>[prev[index],...prev.filter((_,i)=>i!==index)]);}
  return <section aria-labelledby="produce-photo-label" data-testid="produce-photo-picker" className="space-y-2">
    <h3 id="produce-photo-label" className="text-[13px] font-semibold text-on-surface flex items-center justify-between gap-2">{c.title} <span className="font-normal text-on-surface-variant tabular-nums">({photos.length}/{MAX_PRODUCE_PHOTOS})</span></h3>
-   {!reviewPhotosOnly&&<input ref={input} data-testid="produce-photo-input" type="file" accept={PRODUCE_IMAGE_ACCEPT} multiple className="hidden"
-     onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void select(files);}}/>}
+   <input ref={input} data-testid="produce-photo-input" type="file" accept={PRODUCE_IMAGE_ACCEPT} multiple className="hidden" onChange={onFiles}/>
+   {canCamera&&<input ref={camera} data-testid="produce-camera-input" type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles}/>}
    <div className="grid grid-cols-3 gap-2">
      {photos.map((src,index)=><div key={src} className="relative min-w-0 aspect-square">
        <button type="button" disabled={busy} aria-label={`${index===0?c.cover:c.makeCover} ${index+1}`} aria-pressed={index===0}
@@ -68,25 +63,18 @@ export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:
          <span className="grid place-items-center w-6 h-6 rounded-full bg-on-surface/90 text-white shadow-sm"><X size={14} strokeWidth={2.5} aria-hidden="true"/></span>
        </button>
      </div>)}
-     {photos.length<MAX_PRODUCE_PHOTOS&&<button ref={addControl} type="button" disabled={!canAdd} onClick={choose} aria-label={reviewPhotosOnly?c.sample:c.choose} aria-expanded={reviewPhotosOnly?showSamples:undefined} aria-controls={reviewPhotosOnly&&showSamples?"produce-sample-grid":undefined} aria-describedby={requiredError&&photos.length===0&&!error?"produce-photo-required":undefined} data-testid="produce-photo-add"
-       className={`min-h-12 rounded-xl border border-dashed border-outline bg-surface-container-low text-primary font-semibold flex items-center gap-2 text-[13px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50 ${photos.length===0?'col-span-3 min-h-[60px] justify-start px-4':'aspect-square flex-col justify-center px-1'}`}>
-       {busy?<span aria-hidden="true" className="w-4 h-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"/>:photos.length?<Plus size={22} aria-hidden="true"/>:<Camera size={22} aria-hidden="true"/>}
-       {busy?c.processing:reviewPhotosOnly?c.sample:c.add}{reviewPhotosOnly&&photos.length===0&&<ChevronDown size={18} aria-hidden="true" className={`ml-auto shrink-0 transition-transform motion-reduce:transition-none ${showSamples?'rotate-180':''}`}/>}
+     {photos.length<MAX_PRODUCE_PHOTOS&&<button ref={addControl} type="button" disabled={!canAdd} onClick={choose} aria-label={c.choose} aria-describedby={requiredError&&photos.length===0&&!error?"produce-photo-required":undefined} data-testid="produce-photo-add"
+       className={`min-h-12 rounded-xl border border-dashed border-outline bg-surface-container-low text-primary font-semibold flex items-center gap-2 text-[13px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50 ${photos.length===0?(canCamera?'col-span-2 min-h-[52px] justify-center px-2':'col-span-3 min-h-[52px] justify-center px-4'):'aspect-square flex-col justify-center px-1'}`}>
+       {busy?<span aria-hidden="true" className="w-4 h-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"/>:photos.length?<Plus size={22} aria-hidden="true"/>:<ImagePlus size={22} aria-hidden="true"/>}
+       {busy?c.processing:photos.length?c.add:c.choose}
+     </button>}
+     {canCamera&&photos.length===0&&<button type="button" disabled={!canAdd} data-testid="produce-photo-camera" aria-label={c.camera} onClick={()=>camera.current?.click()} className="min-h-12 rounded-xl border border-outline-variant bg-surface-container-low text-primary font-semibold flex flex-col items-center justify-center gap-1 text-[12px] leading-tight px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50">
+       <Camera size={20} aria-hidden="true"/>{c.camera}
      </button>}
    </div>
-   {busy?<p role="status" aria-live="polite" className="text-[12px] text-primary">{c.processing}</p>:photos.length>1?<p className="text-[12px] text-on-surface-variant">{c.hint}</p>:reviewPhotosOnly?<p className="text-[12px] text-on-surface-variant">{c.sampleNote}</p>:<p className="text-[12px] text-on-surface-variant">{c.formats} · {c.local}</p>}
-   {(requiredError&&photos.length===0||error||samplePhotosEnabled&&(showSamples||!reviewPhotosOnly))&&<div className="space-y-1">
-     {requiredError&&photos.length===0&&!error&&<p id="produce-photo-required" role="alert" className="text-[12px] font-semibold text-error">{c.required}</p>}
-     {error&&<p role="alert" className="text-[12px] font-semibold text-error" data-testid="produce-photo-error">{c.errors[error]}</p>}
-     {samplePhotosEnabled&&!reviewPhotosOnly&&<button type="button" disabled={busy} aria-expanded={showSamples} aria-controls={showSamples?"produce-sample-grid":undefined} onClick={()=>setShowSamples(prev=>!prev)} className="min-h-12 flex items-center gap-2 text-[13px] font-semibold text-primary">{showSamples?c.hideSample:c.sample}<ChevronDown size={16} aria-hidden="true" className={showSamples?'rotate-180':''}/></button>}
-     {samplePhotosEnabled&&showSamples&&<>{!reviewPhotosOnly&&<p className="text-[12px] text-on-surface-variant">{c.sampleNote}</p>}<div id="produce-sample-grid" className="grid grid-cols-3 gap-2">
-       {PRESET_IMAGE_OPTIONS.map(opt=><button type="button" key={opt.url} aria-label={samplePhotoName(opt.label,translator(locale))} aria-pressed={photos.includes(opt.url)}
-         disabled={busy||(!photos.includes(opt.url)&&photos.length>=MAX_PRODUCE_PHOTOS)}
-         className="rounded-lg overflow-hidden border-2 border-outline-variant aria-pressed:border-primary disabled:opacity-50"
-         onClick={()=>{const selected=photos.includes(opt.url);onChange(prev=>selected?prev.filter(s=>s!==opt.url):[...prev,opt.url]);setError(null);if(reviewPhotosOnly){setShowSamples(false);if(selected||photos.length+1<MAX_PRODUCE_PHOTOS)restorePhotoFocus.current=true;}}}>
-         <ProduceImage src={opt.url} alt={samplePhotoName(opt.label,translator(locale))} fit="contain" className="w-full aspect-square"/><span className="text-[11px]">{samplePhotoName(opt.label,translator(locale))}</span>
-       </button>)}
-     </div></>}
-   </div>}
+   {canCamera&&photos.length>0&&photos.length<MAX_PRODUCE_PHOTOS&&<button type="button" data-testid="produce-photo-camera" disabled={!canAdd} aria-label={c.camera} onClick={()=>camera.current?.click()} className="min-h-12 flex items-center gap-2 text-[13px] font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary"><Camera size={18} aria-hidden="true"/>{c.camera}</button>}
+   {busy?<p role="status" aria-live="polite" className="text-[12px] text-primary">{c.processing}</p>:<p className="text-[12px] text-on-surface-variant">{photos.length>1?c.hint+' · ':''}{reviewProducePhotosSessionOnly?c.sessionLocal:c.local}</p>}
+   {requiredError&&photos.length===0&&!error&&<p id="produce-photo-required" role="alert" className="text-[12px] font-semibold text-error">{c.required}</p>}
+   {error&&<p role="alert" className="text-[12px] font-semibold text-error" data-testid="produce-photo-error">{c.errors[error]}</p>}
  </section>;
 }

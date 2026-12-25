@@ -31,7 +31,7 @@ try{
  await page.goto(mobileOrigin,{waitUntil:'domcontentloaded',timeout:120000});
  await btn('Get Started').click();await page.getByRole('radio',{name:'English',exact:true}).click();await btn('Continue').click();
  await page.getByRole('radio',{name:'Grower',exact:true}).click();await btn('Continue').click();
- await by('phone-number').fill('9000000005');await btn('Send OTP').click();await by('otp-code').fill('024681');await btn('Verify').click();
+ await by('phone-number').fill('9000000005');await page.getByRole('button',{name:/^(Send OTP|Continue)$/}).filter({visible:true}).click();await by('otp-code').fill('024681');await page.getByRole('button',{name:/^(Verify|Verify OTP)$/}).filter({visible:true}).click();
  await by('grower-profile').waitFor();
  }
  const frame=growerOnly?page:page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
@@ -50,7 +50,8 @@ try{
  await photoError.getByText(/smaller than 10 MB/).waitFor();await waitSelected(0);
  // Synthetic raster made on the test device, no person/data; test exact aspect ratio and downsampling.
  const portrait=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1200;c.height=2400;const g=c.getContext('2d');g.fillStyle='#067647';g.fillRect(0,0,1200,2400);g.fillStyle='#F0BB3C';g.fillRect(0,1100,1200,200);return c.toDataURL('image/png').split(',')[1];});
- await input.setInputFiles({name:'synthetic-portrait.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')});
+ assert.equal(await picker.locator('#produce-sample-grid').count(),0);
+ const [chooser]=await Promise.all([page.waitForEvent('filechooser'),picker.getByTestId('produce-photo-add').click()]);await chooser.setFiles({name:'synthetic-portrait.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')});
  await waitSelected(1);
  const photo1=picker.getByRole('img',{name:'Photo 1',exact:true});
  await photo1.evaluate(img=>img.decode());

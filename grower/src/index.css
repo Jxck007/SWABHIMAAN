@@ -89,9 +89,46 @@
 
   body {
     margin: 0;
-    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
     background-color: var(--color-background);
     color: var(--color-on-surface);
+  }
+
+  #root {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  /* Hosted and native WebViews have their own viewport. Keep the app shell
+     constrained to it. A standalone review notice can consume real space
+     above #root without displacing the navigation below the screen. */
+  .grower-app-shell {
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .grower-top-bar, .grower-bottom-nav {
+    flex: 0 0 auto;
+  }
+  .grower-scroll-content {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+  }
+  /* Keyboard focus in a sheet must not scroll the obscured stock pane. */
+  .grower-app-shell:has([aria-modal="true"], dialog[open]) .grower-scroll-content {
+    overflow-y: hidden;
   }
 
   h1, h2, h3, .font-display {

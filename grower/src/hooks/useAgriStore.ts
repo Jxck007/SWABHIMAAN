@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { INITIAL_STATE } from '../data/seedData';
 import { projectMarketSnapshot } from '../domain/marketSnapshot';
+import { reviewProducePhotosSessionOnly } from '../domain/producePhotos';
+import { splitProducePhotoState, restoreProducePhotoState } from '../domain/producePhotoSession';
 import {
   canTransitionBidStatus,
   getReadyStock,
@@ -22,6 +24,11 @@ import type {
 } from '../types';
 
 const STORAGE_KEY = 'agriconnect_state_v1';
+const PHOTO_SESSION_KEY = STORAGE_KEY + '_photo_session';
+function withSessionPhotos(state:AppState):AppState {
+ if(!reviewProducePhotosSessionOnly)return state;
+ try{return restoreProducePhotoState(state, JSON.parse(window.sessionStorage.getItem(PHOTO_SESSION_KEY)??'null'));}catch{return state;}
+}
 const API_BASE_URL = (
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL ?? ''
 ).replace(/\/$/, '');
@@ -117,7 +124,7 @@ function loadInitialState(): AppState {
     if (!parsed || !Array.isArray(parsed.listings) || !Array.isArray(parsed.bids)) {
       return { ...INITIAL_STATE, bids: ensureBidExpiry(INITIAL_STATE.bids) };
     }
-    return {
+    return withSessionPhotos({
       role: parsed.role === 'buyer' ? 'buyer' : 'seller',
       listings: parsed.listings,
       bids: ensureBidExpiry(parsed.bids),
@@ -131,7 +138,7 @@ function loadInitialState(): AppState {
         typeof parsed.historicalDealValue === 'number'
           ? parsed.historicalDealValue
           : INITIAL_STATE.historicalDealValue,
-    };
+    });
   } catch {
     return INITIAL_STATE;
   }
@@ -240,7 +247,11 @@ export function useAgriStore() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if(reviewProducePhotosSessionOnly){
+        const {metadata,photos}=splitProducePhotoState(state);
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(metadata));
+        try{window.sessionStorage.setItem(PHOTO_SESSION_KEY,JSON.stringify(photos));}catch{window.sessionStorage.removeItem(PHOTO_SESSION_KEY);}
+      } else window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Ignore quota errors in restricted browsing contexts
     }
@@ -431,7 +442,7 @@ export function useAgriStore() {
         try {
           const parsed = JSON.parse(event.newValue) as AppState;
           if (parsed && Array.isArray(parsed.listings) && Array.isArray(parsed.bids)) {
-            setState(parsed);
+            setState(withSessionPhotos(parsed));
           }
         } catch {
           // Ignore malformed cross-tab state.
@@ -942,6 +953,7 @@ export function useAgriStore() {
     setState(INITIAL_STATE);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STATE));
+      if(reviewProducePhotosSessionOnly)window.sessionStorage.removeItem(PHOTO_SESSION_KEY);
     } catch {
       // Ignore storage errors
     }

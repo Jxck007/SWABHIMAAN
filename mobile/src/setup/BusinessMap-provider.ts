@@ -8,6 +8,7 @@ export type MapCommand =
 export type MapSurfaceProps = {
   camera: Camera;
   mapLabel: string;
+  locale?: import('../onboarding/copy').Locale;
   onReady: () => void;
   onFailure: () => void;
   onMoving: () => void;

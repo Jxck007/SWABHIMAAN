@@ -159,9 +159,11 @@ export default function App() {
     };
   }, []);
 
-  // Scroll to top when switching views
+  // Only the content pane scrolls. Reset that pane when changing tabs;
+  // the bottom navigation and top bar remain outside the scrolling region.
+  const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [sellerTab, buyerTab, store.state.role]);
 
   const handleOpenBids = (listingId?: string) => {
@@ -194,7 +196,7 @@ export default function App() {
 
   return (
     <GrowerLocaleContext.Provider value={{locale,changeLocale}}>
-    <div className="min-h-dvh bg-background text-on-surface flex flex-col">
+    <div className="grower-app-shell bg-background text-on-surface flex flex-col">
       <TopBar
         locale={locale}
         farmName={store.state.profile.farmName}
@@ -211,7 +213,8 @@ export default function App() {
         onSelectBuyerTab={setBuyerTab}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-28">
+      <main ref={mainRef} data-testid="grower-scroll-content" className="grower-scroll-content w-full">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-6">
         {store.state.role === 'seller' ? (
           <>
             {sellerTab === 'dashboard' && (
@@ -347,6 +350,7 @@ export default function App() {
             )}
           </>
         )}
+        </div>
       </main>
 
       <BottomNav

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
+import { offlineMap, offlineCopy, offlineInitialCamera, searchOfflinePlaces } from './BusinessMap-offline';
 import { addressCopy } from './address-copy';
 import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,6 +49,7 @@ function samePoint(a: Camera, b: Camera) {
 export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManual }: Props) {
   const label = businessCopy[locale];
   const copy = mapSearchCopy[locale];
+  const local = offlineCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const strong = { fontFamily: fonts.strong };
   const regular = { fontFamily: fonts.regular };
@@ -89,7 +91,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   function select(result: Place) {
     Keyboard.dismiss();
     reverseRequest.current?.abort();reverseRequest.current=null;setAddressStatus('idle');
-    const target = cameraWithAddress({ x:result.longitude, y:result.latitude, zoom:16 },result);
+    const target = cameraWithAddress({ x:result.longitude, y:result.latitude, zoom:offlineMap?offlineInitialCamera.zoom:16 },result);
     setHasSelection(true);
     setGpsStatus('idle');
     setCamera(target);
@@ -109,6 +111,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     setHasSelection(true);
     setCamera(point);
     reverseRequest.current?.abort();
+    if(offlineMap){setAddressStatus('idle');return;}
     const request = new AbortController();
     reverseRequest.current=request;
     setAddressStatus('loading');
@@ -128,7 +131,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   }
 
   async function findMyLocation() {
-    if (gpsStatus === 'loading') return;
+    if (offlineMap || gpsStatus === 'loading') return;
     setGpsStatus('loading');
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -161,7 +164,8 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
 
   async function submitSearch() {
     const value = query.trim().replace(/\s+/g, ' ');
-    if (value.length < 3 || currentRequest.current) return;
+    if (value.length < (offlineMap?2:3) || currentRequest.current) return;
+    if(offlineMap){Keyboard.dismiss();const matches=searchOfflinePlaces(value,locale);setResults(matches);setSearchStatus(matches.length?'idle':'empty');return;}
     Keyboard.dismiss();
     const key = value.toLocaleLowerCase();
     const memorized = cache.current.get(key);
@@ -192,13 +196,13 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     }
   }
 
-  const searchDisabled = query.trim().length < 3 || searchStatus === 'searching';
+  const searchDisabled = query.trim().length < (offlineMap?2:3) || searchStatus === 'searching';
   const mapReady = status === 'ready';
   const search = <>
-      <View style={[styles.searchHeader,styles.fullSearch]} testID="business-map-search-header">
+      <View style={[styles.searchHeader,styles.fullSearch,offlineMap&&styles.offlineSearch]} testID="business-map-search-header">
         <View style={[styles.searchBar, searchFocused && styles.focus]}>
-          <TextInput testID="business-location-search" accessibilityLabel={copy.title} accessibilityLanguage={locale}
-            placeholder={copy.field} value={query} maxLength={120} onChangeText={changeQuery}
+          <TextInput testID="business-location-search" accessibilityLabel={offlineMap?local.search:copy.title} accessibilityLanguage={locale}
+            placeholder={offlineMap?local.field:copy.field} value={query} maxLength={120} onChangeText={changeQuery}
             onSubmitEditing={() => void submitSearch()} returnKeyType="search" autoCorrect={false} autoComplete="off"
             placeholderTextColor={colors.secondary} style={[styles.searchField, regular]}
             onFocus={event => setSearchFocused(visibleFocus(event.target))}
@@ -209,7 +213,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
       </View>
       {searchStatus !== 'idle' && <Text testID="business-location-search-status"
         accessibilityLiveRegion="polite" style={[styles.searchStatus, styles.message, regular]}>
-        {searchStatus === 'empty' ? copy.none : searchStatus === 'failed' ? copy.failed : copy.searching}
+        {searchStatus === 'empty' ? (offlineMap?local.none:copy.none) : searchStatus === 'failed' ? copy.failed : copy.searching}
       </Text>}
       {results.length > 0 && <ScrollView style={styles.results} testID="business-location-results"
         nestedScrollEnabled keyboardShouldPersistTaps="handled">
@@ -219,7 +223,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     </>;
   const editor = <View style={[styles.mapCard,styles.fullCard]} testID="business-map-widget">
       <View style={[styles.frame,styles.fullFrame]} testID="business-map-surface">
-        {status !== 'failed' && <MapSurface key={attempt} ref={surface} camera={camera} mapLabel={label.map}
+        {status !== 'failed' && <MapSurface key={attempt} ref={surface} camera={camera} locale={locale} mapLabel={label.map}
           onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
           onFailure={() => { setMoving(false); setStatus('failed'); }} onMoving={() => setMoving(true)} onMove={publishCamera} />}
         {status === 'loading' && <View style={styles.cover}><LoadingMotion variant="treadmill" size={46} /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
@@ -240,11 +244,13 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
               }} />}
           </View>
           <View style={styles.attribution}>
-            <Credit title="© OpenMapTiles" url="https://openmaptiles.org/" />
-            <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
+            {offlineMap ? <Text style={styles.credit}>{local.name}</Text> : <>
+              <Credit title="© OpenMapTiles" url="https://openmaptiles.org/" />
+              <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
+            </>}
           </View>
         </>}
-        {mapReady && <View style={styles.gps}><MapControl text="◎" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>}
+        {mapReady && !offlineMap && <View style={styles.gps}><MapControl text="◎" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>}
         {status === 'failed' && <View style={styles.cover} accessibilityLiveRegion="polite">
           <Text style={[styles.message, strong]}>{label.fallback}</Text>
           <SecondaryButton label={label.retry} labelFontFamily={fonts.strong}
@@ -254,17 +260,17 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     </View>;
   const confirmation = <>
     {gpsStatus !== 'idle' && <Text accessibilityLiveRegion="polite" testID="business-map-gps-status" style={[styles.message, regular]}>{gpsStatus === 'loading' ? label.locatingAddress : gpsStatus==='denied'?addressCopy[locale].denied:addressCopy[locale].gpsFailed}</Text>}
-    {hasSelection && <View style={styles.address} testID="business-location-preview" accessibilityLiveRegion="polite">
-      <Text style={[styles.addressHeading,strong]}>{label.picked}</Text>
+    {hasSelection && <View style={[styles.address,offlineMap&&styles.offlineAddress]} testID="business-location-preview" accessibilityLiveRegion="polite">
+      {!offlineMap&&<Text style={[styles.addressHeading,strong]}>{label.picked}</Text>}
       <Text testID="business-location-preview-address" style={[styles.addressText,strong]}>
         {addressStatus === 'loading' ? label.locatingAddress : camera.label || (addressStatus==='failed'?addressCopy[locale].reverseFailed:label.pinOnly)}
       </Text>
       {addressStatus !== 'loading' && !!camera.detail && <Text testID="business-location-preview-detail" style={[styles.message,regular]}>{camera.detail}</Text>}
-      {addressStatus !== 'loading' && <Text testID="business-location-preview-postcode" style={[styles.message,regular]}>
+      {!offlineMap && addressStatus !== 'loading' && <Text testID="business-location-preview-postcode" style={[styles.message,regular]}>
         {camera.postcode ? `${label.postalCode} ${camera.postcode}` : label.postalUnknown}
       </Text>}
     </View>}
-    {mapReady && !hasSelection && <Text style={[styles.message,regular]}>{label.pickHint}</Text>}
+    {mapReady && !hasSelection && <Text style={[styles.message,regular]}>{offlineMap?local.hint:label.pickHint}</Text>}
     {(mapReady || hasSelection) && <PrimaryButton label={addressCopy[locale].confirmLocation} labelFontFamily={fonts.strong} accessibilityLanguage={locale}
       onPress={() => { Keyboard.dismiss(); onConfirm(live.current); }}
       disabled={moving||addressStatus==='loading'||!hasSelection} />}
@@ -278,11 +284,12 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             <View style={styles.fullBrand}><OnboardingHeader locale={locale} backLabel={label.closeMap} onBack={close} focusOnlyKeyboard /></View>
             <Text accessibilityRole="header" style={[styles.fullTitle,strong]}>{label.location}</Text>
             {search}
+            {offlineMap && <Text testID="business-map-offline-scope" style={[styles.offlineScope,regular]}>{local.scope}</Text>}
           </View>
           <View style={styles.fullBody}>
             {editor}
           </View>
-          <ScrollView style={styles.fullFooter} contentContainerStyle={styles.footerContent}
+          <ScrollView style={styles.fullFooter} contentContainerStyle={[styles.footerContent,offlineMap&&styles.offlineFooter]}
             keyboardShouldPersistTaps="handled">{confirmation}</ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -331,6 +338,10 @@ function Credit({ title, url }: { title: string; url: string }) {
 }
 
 const styles = StyleSheet.create({
+  offlineScope:{...type.caption,color:colors.secondary,paddingHorizontal:space.xl,paddingVertical:space.xs},
+  offlineSearch:{paddingBottom:space.xs},
+  offlineFooter:{paddingVertical:space.sm,gap:space.xs},
+  offlineAddress:{padding:space.sm,gap:2},
   address:{gap:space.xs,padding:space.md,borderRadius:radius.control,backgroundColor:colors.primarySoft},
   addressHeading:{...type.caption,color:colors.primary},
   addressText:{...type.body,color:colors.text},

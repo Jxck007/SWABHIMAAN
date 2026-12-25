@@ -23,12 +23,9 @@ rewrite('mobile/src/auth/copy.ts',lambda old:re.sub(r"(?m)^(\s*preview: )'[^']+'
 replace('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
 for f in ['mobile/src/setup/business-verification.ts','mobile/src/setup/identity-verification.ts','mobile/src/profile/benefits.ts']:
     rewrite(f,lambda old:re.sub(r"!?__DEV__\s*(&&|\|\|)\s*","",old))
-# Map is intentionally unavailable here. Only truthful manual entry is exposed.
-replace('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","false")
-replace('mobile/src/setup/BusinessMap.tsx',"useState<'loading' | 'ready' | 'failed'>('loading')","useState<'loading' | 'ready' | 'failed'>('failed')")
-replace('mobile/src/setup/BusinessMap.tsx','            {search}','            {/* Offline review: no address search or GPS. */}')
-replace('mobile/src/setup/BusinessMap.tsx',"""          <SecondaryButton label={label.retry} labelFontFamily={fonts.strong}
-            onPress={() => { setStatus('loading'); setAttempt(value=>value+1); }} />""","          {/* Use the manual address action below. */}")
+# The hosted review uses a bundled, low-resolution city map only; no live lookup or device GPS.
+replace('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","true")
+replace('mobile/src/setup/BusinessMap-offline.ts','export const offlineMap = false;','export const offlineMap = true;')
 rewrite('mobile/src/setup/BusinessMap.tsx',lambda old:old.replace("Linking.openURL(url)","Promise.reject(new Error('Unavailable in review'))"))
 rewrite('mobile/src/profile/SettingsSheets.tsx',lambda old:old.replace("Linking.openURL(url)","Promise.reject(new Error('Unavailable in review'))"))
 rewrite('mobile/app/market/index.tsx',lambda old:re.sub(r'void Linking\.openURL\([^;\n]+\);','void 0; // review external action disabled',old))
@@ -40,9 +37,8 @@ for f in ['grower/src/data/seedData.ts','mobile/src/market/buyer-data.ts']:
         old=re.sub(r'return `https://wa\.me/[^\n]+;', "return '#';",old)
         old=re.sub(r'return `tel:[^\n]+;', "return '#';",old)
     path.write_text(old)
-# Demonstrate photo choice without opening the owner's files, camera or OS picker.
-f='grower/src/components/modals/ProducePhotoPicker.tsx'
-replace(f,'const reviewPhotosOnly=false;','const reviewPhotosOnly=true;')
+# Produce photos are selected by the owner and locally re-encoded. Keep their images in this tab session, never in the durable state or a remote upload.
+replace('grower/src/domain/producePhotos.ts','export const reviewProducePhotosSessionOnly=false;','export const reviewProducePhotosSessionOnly=true;')
 # Account avatars are locally selected and re-encoded; the review never uploads them.
 # No real data should traverse from the static site to an API (env vars unset).
 print('Synthetic-only web review transforms applied.')

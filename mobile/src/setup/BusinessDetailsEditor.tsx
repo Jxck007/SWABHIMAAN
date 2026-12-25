@@ -14,6 +14,7 @@ import { businessCopy } from './business-copy';
 import { businessReviewEnabled, type VerificationResult } from './business-verification';
 import { identityReviewCopy } from './identity-review-copy';
 import { BusinessMap, initialCamera, type Camera } from './BusinessMap';
+import { offlineMap, offlineInitialCamera } from './BusinessMap-offline';
 import { mapAccessEnabled } from './map-access';
 import { setupCopy } from './copy';
 import { SetupField } from './SetupField';
@@ -32,7 +33,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
   const [market, setMarket] = useState(initial?.market ?? '');
   const [gst, setGst] = useState(initial?.gst ?? '');
   const [saved, setSaved] = useState(initial?.location ?? null);
-  const [camera, setCamera] = useState<Camera>(saved?.pin ?? initialCamera);
+  const [camera, setCamera] = useState<Camera>(saved?.pin ?? (offlineMap?offlineInitialCamera:initialCamera));
   type Draft = { mode:'manual'|'map'|'edit'; address:BusinessAddress; original:BusinessAddress; pin:Camera|null };
   const [overlay, setOverlay] = useState<'map'|'address'|null>(null);
   const [addressDraft, setAddressDraft] = useState<Draft|null>(null);
@@ -83,7 +84,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
     const pin=fromAddress ? addressDraft?.pin : saved?.pin;
     const fields=fromAddress ? addressDraft?.original : saved?.address;
     // Restore known address fields only for a pin still associated with them.
-    setCamera(pin ? {...pin,fields,label:fields?.line,postcode:fields?.postcode} : initialCamera);
+    setCamera(pin ? {...pin,fields,label:fields?.line,postcode:fields?.postcode} : (offlineMap?offlineInitialCamera:initialCamera));
     setOverlay('map');
   }
   function closeMap() {

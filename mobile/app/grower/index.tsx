@@ -356,8 +356,11 @@ export default function GrowerDashboardRoute() {
 }
 
 const iframeStyle: React.CSSProperties = {
+  position: 'absolute',
+  inset: 0,
   width: '100%',
   height: '100%',
+  minHeight: 0,
   border: 'none',
   display: 'block',
   backgroundColor: colors.canvas,
@@ -366,7 +369,7 @@ const iframeStyle: React.CSSProperties = {
 const styles = StyleSheet.create({
   container: { flex: 1, width: '100%', height: '100%', backgroundColor: colors.canvas },
   workspace: {flex:1,minHeight:0}, hiddenWorkspace:{display:'none'},
-  dashboardFrame: { flex:1, minHeight:0, position:'relative' },
+  dashboardFrame: { flex:1, minHeight:0, position:'relative', overflow:'hidden' },
   webview: { flex: 1, backgroundColor: colors.canvas },
   loader: {
     ...StyleSheet.absoluteFillObject,
