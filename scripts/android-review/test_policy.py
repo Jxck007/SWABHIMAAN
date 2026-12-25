@@ -1,5 +1,8 @@
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -183,6 +186,67 @@ class WorkflowIsolation(unittest.TestCase):
         self.assertIn("android.permission.INTERNET",prepare)
         self.assertIn("allowFileAccess={false}",prepare)
         self.assertIn("offline review: external navigation disabled",prepare)
+
+    def test_native_prepare_executes_on_fresh_copy_and_keeps_offline_guards(self):
+        root=Path(__file__).resolve().parents[2]
+        paths=(
+            "mobile/app.json", "mobile/src/auth/service.ts", "mobile/src/auth/copy.ts",
+            "mobile/src/setup/business-verification.ts", "mobile/src/setup/identity-verification.ts",
+            "mobile/src/profile/benefits.ts", "mobile/app/market/index.tsx", "mobile/src/setup/map-access.ts",
+            "mobile/src/profile/SettingsSheets.tsx", "mobile/src/setup/BusinessMap.tsx",
+            "grower/src/data/seedData.ts", "mobile/src/market/buyer-data.ts",
+            "mobile/app/grower/index.tsx", "mobile/app/auth/mobile.tsx", "mobile/src/screens/WelcomeScreen.tsx",
+        )
+        originals={name:(root/name).read_bytes() for name in paths}
+        with tempfile.TemporaryDirectory() as work:
+            review=Path(work)
+            for name in paths:
+                target=review/name
+                target.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copyfile(root/name,target)
+            result=subprocess.run([sys.executable,str(root/"scripts/android-review/prepare.py")],
+                                  cwd=review,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            grower=(review/"mobile/app/grower/index.tsx").read_text()
+            self.assertEqual(grower.count("onShouldStartLoadWithRequest="),1)
+            self.assertEqual(grower.count("originWhitelist="),1)
+            self.assertIn("source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' }}",grower)
+            self.assertIn("const nativeGrowerOrigin = 'https://swabhimaan-review.invalid';",grower)
+            self.assertIn("originWhitelist={['*']}",grower)
+            self.assertIn("onShouldStartLoadWithRequest={({url}) => url === 'about:blank' || url === 'https://swabhimaan-review.invalid/'}",grower)
+            self.assertIn("new URL(event.nativeEvent.url).origin !== nativeGrowerOrigin",grower)
+            for prop in ("allowFileAccess","allowFileAccessFromFileURLs","allowUniversalAccessFromFileURLs",
+                         "javaScriptCanOpenWindowsAutomatically","setSupportMultipleWindows"):
+                self.assertIn(prop+"={false}",grower)
+            self.assertIn('mixedContentMode="never"',grower)
+            self.assertIn("src={frameSource.current}",grower) # browser branch untouched
+            config=json.loads((review/"mobile/app.json").read_text())["expo"]
+            self.assertEqual(config["name"],"SWABHIMAAN Review")
+            self.assertEqual(config["android"]["package"],"dev.jxcks.swabhimaan.review")
+            self.assertIn("android.permission.INTERNET",config["android"]["blockedPermissions"])
+            for permission in ("CAMERA","RECORD_AUDIO","ACCESS_FINE_LOCATION","READ_CONTACTS","SEND_SMS","READ_EXTERNAL_STORAGE"):
+                self.assertIn("android.permission."+permission,config["android"]["blockedPermissions"])
+            auth=(review/"mobile/src/auth/service.ts").read_text()
+            self.assertIn("phone !== '+919000000005'",auth)
+            self.assertIn("previewAuth = process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'",auth)
+            self.assertIn("publicAccessOnly = false",auth)
+            identity=(review/"mobile/src/setup/identity-verification.ts").read_text()
+            self.assertNotIn("__DEV__",identity)
+            self.assertIn("EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE === 'approved'",identity)
+            self.assertIn("!identityReviewEnabled || signal.aborted",identity)
+            for name in ("mobile/src/setup/business-verification.ts","mobile/src/profile/benefits.ts"):
+                transformed=(review/name).read_text()
+                self.assertNotIn("__DEV__",transformed)
+                self.assertIn("EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW",transformed)
+            self.assertNotIn("Linking.openURL(",(review/"mobile/app/market/index.tsx").read_text())
+            self.assertNotIn("Linking.openURL(url)",(review/"mobile/src/profile/SettingsSheets.tsx").read_text())
+            self.assertNotIn("Linking.openURL(url)",(review/"mobile/src/setup/BusinessMap.tsx").read_text())
+            copy=(review/"mobile/src/auth/copy.ts").read_text()
+            self.assertNotIn("Use the provided access number.",copy)
+            self.assertIn("Use the provided mobile number and OTP. No SMS is sent.",copy)
+            self.assertIn("Enter the provided 6-digit OTP.",copy)
+            self.assertIn("024681",(review/"mobile/app/review-smoke.tsx").read_text())
+        self.assertEqual({name:(root/name).read_bytes() for name in paths},originals)
 
     def test_cached_build_lane_has_no_publication_credentials_or_release_trigger(self):
         root = Path(__file__).resolve().parents[2]
