@@ -119,7 +119,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
                 </View>
               )}
             </Animated.View>
-            {showArtwork&&isOtp&&<FreshAuthPose pose={verified?'confirmed':'shield'} size={poseSize} engaged={inputFocused} pending={pending} anchorBottom={!compact}/>}
+            {showArtwork&&isOtp&&<FreshAuthPose pose={verified?'confirmed':'shield'} size={poseSize} engaged={!verified&&inputFocused} pending={!verified&&pending} anchorBottom={!compact}/>}
             </View>
           </View>
         </ScrollView>

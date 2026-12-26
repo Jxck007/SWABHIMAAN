@@ -57,31 +57,34 @@ try{
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   results.push({locale,width,height,passed:true});console.log('PASS complete prelogin, actual rejection and confirmation, keyboard, reduced motion',locale,width);await context.close();
  }
- // Actual non-reduced motion: fixed approved character and independently
+ // Actual non-reduced motion: anchored approved character with internal life and independently
  // moving scenery over complete different-period cycles; no hidden bobbing.
  const {context,page,errors,external,writes}=await open(390,844,'no-preference');
  const by=id=>page.getByTestId(id).filter({visible:true}),btn=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
  await page.goto(origin,{waitUntil:'domcontentloaded'});await by('mascot-fallback').waitFor();await by('fresh-cloud-drift').waitFor();
  const launch=page.getByTestId('launch-skip');if(await launch.isVisible())await launch.tap();
  await page.waitForFunction(()=>!document.querySelector('[data-testid=launch-first],[data-testid=launch-returning],[data-testid=launch-preparing]'));
- assert.equal(await by('mascot-motion').count(),0,'character remains the approved still');
+ await by('mascot-motion').locator('svg').waitFor();
+ await page.waitForFunction(()=>document.querySelector('[data-testid=mascot-motion]')?.dataset.mascotSegment==='idle');
  const artwork=await by('mascot-fallback').evaluate(e=>e.getAttribute('src'));
  const metrics=await page.evaluate(()=>new Promise(resolve=>{
   const select=id=>document.querySelector('[data-testid="'+id+'"]');
-  const body=select('mascot-fallback'),cloud=select('fresh-cloud-drift'),sun=select('fresh-sun-glow'),crop=select('fresh-crop-light'),leaf=select('fresh-leaf-left'),right=select('fresh-leaf-right'),samples=[];
+  const body=select('mascot-guide'),player=select('mascot-motion'),cloud=select('fresh-cloud-drift'),sun=select('fresh-sun-glow'),crop=select('fresh-crop-light'),mid=select('fresh-crop-mid'),rightCrop=select('fresh-crop-right'),leaf=select('fresh-leaf-left'),right=select('fresh-leaf-right'),samples=[];
   const matrix=e=>{const t=getComputedStyle(e).transform;return t==='none'?new DOMMatrix():new DOMMatrix(t)};
   const start=performance.now();
-  const sample=t=>{const b=body.getBoundingClientRect();samples.push({t:t-start,x:b.x,y:b.y,w:b.width,h:b.height,cloud:matrix(cloud).m41,sun:Number(getComputedStyle(sun).opacity),cropX:matrix(crop).m41,cropOpacity:Number(getComputedStyle(crop).opacity),leaf:getComputedStyle(leaf).transform,right:getComputedStyle(right).transform});if(t-start<16000)requestAnimationFrame(sample);else resolve(samples)};
+  const sample=t=>{const b=body.getBoundingClientRect();const internals=[...player.querySelectorAll('g,path')];let hash=0;for(const node of internals){for(const attr of ['d','transform','opacity','display']){const val=node.getAttribute(attr)||'';for(let j=0;j<val.length;j++)hash=(hash*31+val.charCodeAt(j))|0;}}samples.push({t:t-start,x:b.x,y:b.y,w:b.width,h:b.height,internal:hash,cloud:matrix(cloud).m41,sun:Number(getComputedStyle(sun).opacity),cropX:matrix(crop).m41,cropOpacity:Number(getComputedStyle(crop).opacity),middleOpacity:Number(getComputedStyle(mid).opacity),rightOpacity:Number(getComputedStyle(rightCrop).opacity),leaf:getComputedStyle(leaf).transform,right:getComputedStyle(right).transform});if(t-start<19000)requestAnimationFrame(sample);else resolve(samples)};
   requestAnimationFrame(sample);
  }));
  const range=(key)=>Math.max(...metrics.map(v=>v[key]))-Math.min(...metrics.map(v=>v[key]));
  const dense=metrics.slice(1).map((x,i)=>({dt:x.t-metrics[i].t,dx:Math.abs(x.cloud-metrics[i].cloud)})).filter(x=>x.dt<=110);
  assert.ok(['x','y','w','h'].every(k=>range(k)<.3),'approved mascot geometry must stay fixed');
  assert.equal(await by('mascot-fallback').evaluate(e=>e.getAttribute('src')),artwork);
- assert.ok(range('cloud')>12&&range('sun')>.28&&range('cropX')>3.3&&range('cropOpacity')>.17,'cloud, sun light and crop highlights independently move');
+ assert.ok(range('cloud')>14&&range('sun')===0&&range('cropX')>2.3&&range('cropOpacity')>.14,'cloud drifts, sunlight stays steady, and each crop traces a subtle breeze');
+ assert.ok(metrics.some(x=>Math.abs(x.cropOpacity-x.middleOpacity)>.07&&Math.abs(x.middleOpacity-x.rightOpacity)>.07),'wind traverses crop rows at staggered phases');
+ assert.ok(new Set(metrics.map(x=>x.internal)).size>5,'rendered internal character motion must exist');
  assert.ok(new Set(metrics.map(x=>x.leaf)).size>20&&new Set(metrics.map(x=>x.right)).size>20,'both planted leaves sway');
  assert.ok(dense.length>200&&Math.max(...dense.map(x=>x.dx))<2.5,'seamless lateral cloud motion across cycles');
- await writeFile(resolve(evidence,'motion-samples.json'),JSON.stringify({fixedMascot:[range('x'),range('y'),range('w'),range('h')],cloudRange:range('cloud'),sunRange:range('sun'),cropRange:range('cropX'),maxDenseCloudStep:Math.max(...dense.map(x=>x.dx)),samples:metrics},null,2));
+ await writeFile(resolve(evidence,'motion-samples.json'),JSON.stringify({fixedMascot:[range('x'),range('y'),range('w'),range('h')],cloudRange:range('cloud'),sunRange:range('sun'),cropRange:range('cropX'),internalUnique:new Set(metrics.map(x=>x.internal)).size,maxDenseCloudStep:Math.max(...dense.map(x=>x.dx)),samples:metrics},null,2));
  await page.screenshot({path:resolve(evidence,'normal-welcome.png')});
  // Observe real directional card movement after forward and backward navigation.
  const sampleCards=()=>page.evaluate(()=>{window.__freshArrivals=[];const until=performance.now()+1200;function check(t){for(const id of ['fresh-step-content','fresh-auth-card','fresh-welcome-intro']){const el=[...document.querySelectorAll('[data-testid="'+id+'"]')].find(n=>n.getBoundingClientRect().width>0);if(el){const s=getComputedStyle(el),m=s.transform==='none'?new DOMMatrix():new DOMMatrix(s.transform);window.__freshArrivals.push({id,x:m.m41,opacity:Number(s.opacity)});}}if(performance.now()<until)requestAnimationFrame(check);}requestAnimationFrame(check);});
@@ -90,11 +93,11 @@ try{
  await sampleCards();await by('onboarding-back').tap();await by('fresh-welcome-intro').waitFor();await page.waitForTimeout(450);
  assert.ok((await page.evaluate(()=>window.__freshArrivals)).some(x=>x.id==='fresh-welcome-intro'&&x.x < -1),'back intro arrives from left');
  await btn('Sign In').tap();await by('fresh-pose-phone').waitFor();await page.waitForTimeout(350);
- const fixedBefore=await by('fresh-pose-phone').boundingBox();await by('phone-number').focus();await page.waitForTimeout(200);
- const cloudStill=await by('fresh-cloud-drift').evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(500);
+ const fixedBefore=await by('fresh-pose-phone').boundingBox();const poseMotion=by('fresh-pose-rooted-art');const firstPose=await poseMotion.evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(450);assert.notEqual(await poseMotion.evaluate(e=>getComputedStyle(e).transform),firstPose,'actual anchored pose motion');await by('phone-number').focus();await page.waitForTimeout(200);
+ const cloudStill=await by('fresh-cloud-drift').evaluate(e=>getComputedStyle(e).transform);const poseStill=await poseMotion.evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(500);assert.equal(await poseMotion.evaluate(e=>getComputedStyle(e).transform),poseStill,'input quiets pose motion without resetting its root');
  assert.equal(await by('fresh-cloud-drift').evaluate(e=>getComputedStyle(e).transform),cloudStill,'typing quiets scene without reset');
  const fixedAfter=await by('fresh-pose-phone').boundingBox();assert.deepEqual(fixedBefore,fixedAfter,'phone artwork remains constant during focus');
  await page.screenshot({path:resolve(evidence,'normal-phone-focused.png')});
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(writes,[]);
- console.log('PASS fixed mascot, actual independently moving layered farm, directional forward/back, typing pauses the scene');await context.close();
+ console.log('PASS anchored internally animated mascot, natural farm breeze, steady sun, directional forward/back, typing pauses the scene');await context.close();
 }finally{await writeFile(resolve(evidence,'results.json'),JSON.stringify(results,null,2));await browser.close();}

@@ -7,6 +7,7 @@ import { colors, space, type } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
 import { languageFonts, type Locale } from './copy';
 import { fresh } from './fresh-theme';
+import { anchoredMascot } from './anchoredMascot';
 
 const motion = require('../../assets/mascot/onboarding-player.json');
 
@@ -28,7 +29,7 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
   const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + (smallGuide ? 14 : 18)) } : undefined;
   return <View style={[styles.guide, smallGuide && styles.smallGuide,textOnly&&styles.textOnly]} testID="mascot-dialogue">
     {!hideArtwork && <View testID={auth ? 'auth-mascot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.art}>
-      <MascotGuide size={freshTone?(compact||smallGuide?72:100):compact||smallGuide?54:85} source={!freshTone&&focused ? motion : undefined} event={event} eventRevision={revision} />
+      <MascotGuide size={freshTone?(compact||smallGuide?72:100):compact||smallGuide?54:85} source={focused ? (freshTone?anchoredMascot:motion) : undefined} event={event} eventRevision={revision} />
     </View>}
     <View testID="mascot-bubble" style={[styles.bubble,freshTone&&styles.freshBubble, (compact || smallGuide) && styles.compactBubble, bubbleMin,textOnly&&styles.plainBubble]}>
       <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { anchoredMascot } from '../onboarding/anchoredMascot';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { BrandWordmark } from '../brand/BrandWordmark';
@@ -17,6 +19,7 @@ import { HarvestLandscape } from '../onboarding/FreshScene';
 
 import { useFreshArrival } from '../onboarding/FreshArrival';
 
+let greetedThisLaunch=false;
 type Props = { onStart: () => void; onSignIn: () => void };
 
 export function WelcomeScreen({ onStart, onSignIn }: Props) {
@@ -24,6 +27,9 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   const copy=locale==='ta'?{...welcomeCopy,heading:'ஒன்றாக வளர்வோம்.',description:'விவசாயிகளையும் வாங்குபவர்களையும் இணைக்கிறோம்.',start:'தொடங்குங்கள்',signIn:'உள்நுழைக'}:locale==='hi'?{...welcomeCopy,heading:'मिलकर आगे बढ़ें।',description:'उत्पादकों और खरीदारों को जोड़ते हैं।',start:'शुरू करें',signIn:'साइन इन'}:welcomeCopy;
   const fonts=languageFonts(locale);
   const visible = useWelcomeVisible();
+  const focused=useIsFocused();
+  const [cue,setCue]=useState<'helpTap'|'idle'>('idle');
+  useEffect(()=>{if(visible&&focused){setCue(greetedThisLaunch?'idle':'helpTap');greetedThisLaunch=true;}},[visible,focused]);
   const arrive=useFreshArrival(0);
   const dimensions = useWindowDimensions();
   // Use identical dimensions on the static render and first hydration render.
@@ -47,7 +53,7 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
 
         <View style={[styles.scene,{height:stage}]}>
           <HarvestLandscape height={Math.round(stage*.86)} quiet={!visible}/>
-          <View style={styles.figure}><MascotGuide size={stage} /></View>
+          <View style={styles.figure}><MascotGuide size={stage} source={visible&&focused?anchoredMascot:undefined} event={cue}/></View>
         </View>
 
         <Animated.View testID="fresh-welcome-intro" style={[styles.intro,arrive]}>
