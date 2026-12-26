@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0 },
   slot: { width: '100%', minWidth: 0, minHeight: 50, borderRadius: 8, borderWidth: 0,borderBottomWidth: 3, borderColor: fresh.fieldEdge, backgroundColor: fresh.cream,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
-  active: { borderBottomWidth: 3, borderColor: fresh.forest,backgroundColor:fresh.limeSoft },
+  active: { borderWidth:2,borderBottomWidth: 3, borderColor: fresh.forest,backgroundColor:fresh.limeSoft },
   invalid: { borderColor: danger, backgroundColor: dangerSoft },
   digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
   caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: colors.primary },
