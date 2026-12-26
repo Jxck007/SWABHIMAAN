@@ -3,9 +3,7 @@ import { useGrowerLocale } from '../../locale';
 import { useState } from 'react';
 import {
   ChevronDown,
-  Minus,
-  Plus,
-  X,
+  ChevronLeft,
 } from 'lucide-react';
 import { validateExactStockQuantity, validateWholeRate } from '../../domain/bidDomain';
 import type { AddProduceInput } from '../../hooks/useAgriStore';
@@ -44,7 +42,6 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
   const parsedPrice = validateWholeRate(priceRaw);
   const stockQty = validateExactStockQuantity(stockRaw, 1);
 
-  const stockStep = 1;
   const nameInvalid = attempted && !name.trim();
   const priceInvalid = (attempted || priceRaw.length > 0) && !parsedPrice.ok;
   const stockInvalid = (attempted || stockRaw.length > 0) && stockQty === null;
@@ -106,45 +103,28 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
         aria-modal="true"
         aria-labelledby="add-produce-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full md:max-w-lg bg-surface-container-lowest rounded-t-3xl md:rounded-2xl sheet-elevation md:modal-elevation flex flex-col max-h-[90dvh] animate-sheet-up"
+        className="w-full md:max-w-lg bg-background md:rounded-2xl sheet-elevation md:modal-elevation flex flex-col h-[100dvh] md:h-auto md:max-h-[92dvh] animate-sheet-up"
       >
-        {/* Drag Handle (Mobile) */}
-        <div className="w-full flex justify-center pt-3 pb-1 md:hidden">
-          <div className="w-10 h-1 rounded-full bg-outline-variant" />
+        <div className="relative flex items-center bg-surface-container-lowest border-b border-surface-container-high px-3 min-h-14">
+          <button type="button" onClick={onClose} aria-label={t('Close modal','மூடு','बंद करें')} className="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-primary focus-visible:ring-2 focus-visible:ring-primary"><ChevronLeft size={24}/></button>
+          <h2 id="add-produce-title" className="flex-1 text-center pr-12 font-display text-[19px] leading-tight font-bold text-on-surface">{t('Add produce','விளைபொருள் சேர்','उपज जोड़ें')}</h2>
         </div>
-
-        {/* Sheet Header */}
-        <div className="flex items-center justify-between px-5 pt-2 pb-3 border-b border-surface-container-high">
-          <h2
-            id="add-produce-title"
-            className="font-display text-[19px] font-bold text-on-surface"
-          >
-            {t("Add New Produce", "புதிய விளைபொருள் சேர்", "नई उपज जोड़ें")}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("Close modal", "மூடு", "बंद करें")}
-            className="w-12 h-12 shrink-0 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant flex items-center justify-center transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
         {/* Guided Form Fields */}
         <form
           id="produce-form"
           noValidate
           onSubmit={handleSubmit}
-          className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-5 py-3 space-y-3"
+          className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 py-4 space-y-3"
         >
+          <ProducePhotoPicker photos={selectedImages} onChange={setSelectedImages} onBusy={setPhotoBusy} requiredError={photoRequired} />
+          <h3 className="font-display text-[16px] font-bold text-on-surface">{t('About the produce','விளைபொருள் விவரம்','उपज के बारे में')}</h3>
           {/* Variety Name */}
           <div>
             <label
               htmlFor="variety-name"
               className="block text-[12px] font-semibold text-on-surface mb-1.5"
             >
-              {t("Variety name", "வகையின் பெயர்", "किस्म का नाम")}
+              {t("Variety name", "வகையின் பெயர்", "किस्म का नाम")} *
             </label>
             <input
               id="variety-name"
@@ -157,13 +137,11 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 setName(e.target.value);
                 if (error) setError(null);
               }}
-              className="w-full min-w-0 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 text-[14px] text-on-surface placeholder:text-outline focus:border-2 focus:border-primary-container focus:outline-none transition-colors"
+              className="w-full min-w-0 h-12 rounded-xl bg-surface-container-lowest border border-outline px-3.5 text-[14px] text-on-surface placeholder:text-outline focus:border-2 focus:border-primary-container focus:outline-none transition-colors"
               required
             />
             {nameInvalid && <p id="produce-name-error" role="alert" className="mt-1 text-sm text-error">{t("Enter a variety name.","வகையின் பெயரை உள்ளிடுங்கள்.","किस्म का नाम भरें।")}</p>}
           </div>
-
-          <ProducePhotoPicker photos={selectedImages} onChange={setSelectedImages} onBusy={setPhotoBusy} requiredError={photoRequired} />
 
           {/* Category & Grade */}
           <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0 [&>*]:flex [&>*]:flex-col">
@@ -172,14 +150,14 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="produce-category"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5 flex-1"
               >
-                {t("Produce category", "விளைபொருள் வகை", "उपज की श्रेणी")}
+                {t("Category", "விளைபொருள் வகை", "उपज की श्रेणी")} *
               </label>
               <div className="relative">
                 <select
                   id="produce-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="appearance-none min-w-0 w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
+                  className="appearance-none min-w-0 w-full h-12 rounded-xl bg-surface-container-lowest border border-outline px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -196,14 +174,14 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
                 htmlFor="produce-grade"
                 className="block text-[12px] font-semibold text-on-surface mb-1.5 flex-1"
               >
-                {t("Grade", "தரம்", "ग्रेड")}
+                {t("Grade", "தரம்", "ग्रेड")} *
               </label>
               <div className="relative">
                 <select
                   id="produce-grade"
                   value={grade}
                   onChange={(e) => setGrade(e.target.value)}
-                  className="appearance-none min-w-0 w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
+                  className="appearance-none min-w-0 w-full h-12 rounded-xl bg-surface-container-lowest border border-outline px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
                 >
                   {GRADES.map((g) => (
                     <option key={g} value={g}>
@@ -216,100 +194,24 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             </div>
           </div>
 
-          {/* 2-Column Row: Price per unit & Unit */}
-          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+          <h3 className="font-display text-[16px] font-bold text-on-surface">{t('Stock & price','இருப்பு மற்றும் விலை','स्टॉक और दर')}</h3>
+          <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
             <div>
-              <label
-                htmlFor="price-per-unit"
-                className="block text-[12px] font-semibold text-on-surface mb-1.5"
-              >
-                {t("Price per unit (₹)", "அலகு விலை (₹)", "प्रति इकाई दर (₹)")}
-              </label>
-              <input
-                id="price-per-unit"
-                type="text"
-                inputMode="numeric"
-                value={priceRaw}
-                aria-invalid={priceInvalid}
-                aria-describedby={priceInvalid ? "produce-price-error" : undefined}
-                onChange={(e) => { setPriceRaw(e.target.value); setError(null); }}
-                placeholder="80"
-                required
-                className="w-full min-w-0 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 text-[14px] font-semibold text-on-surface tabular-nums placeholder:text-outline focus:border-2 focus:border-primary-container focus:outline-none"
-              />
-              {priceInvalid && <p id="produce-price-error" role="alert" className="text-[12px] text-error mt-1">{t("Use a whole price of ₹1 to ₹9,99,999.", "₹1 முதல் ₹9,99,999 வரை முழு ரூபாய் விலை.", "₹1 से ₹9,99,999 तक पूरे रुपये भरें।")}</p>}
+              <label htmlFor="available-stock" className="block text-[13px] font-semibold text-on-surface mb-1.5">{t('Available stock','கிடைக்கும் இருப்பு','उपलब्ध स्टॉक')} *</label>
+              <input id="available-stock" type="text" inputMode="numeric" onChange={(e)=>{setStockRaw(e.target.value);setError(null);}} value={stockRaw} aria-invalid={stockInvalid} aria-describedby={stockInvalid?'produce-stock-error':undefined} placeholder={t('Quantity','அளவு','मात्रा')} required className="w-full min-h-12 min-w-0 rounded-xl bg-surface-container-lowest border border-outline px-3 text-[14px] text-on-surface"/>
+              {stockInvalid&&<p id="produce-stock-error" role="alert" className="mt-1 text-[12px] text-error">{t('Use a whole quantity of at least 1.','குறைந்தது 1 முழு அளவை உள்ளிடுங்கள்.','कम से कम 1 की पूरी मात्रा भरें।')}</p>}
             </div>
-
             <div>
-              <label
-                htmlFor="unit-select"
-                className="block text-[12px] font-semibold text-on-surface mb-1.5"
-              >
-                {t("Unit", "அலகு", "इकाई")}
-              </label>
-              <div className="relative">
-                <select
-                  id="unit-select"
-                  value={unit}
-                  onChange={(e) => {
-                    const nextUnit = e.target.value;
-                    setUnit(nextUnit);
-                    setStockRaw('');
-                  }}
-                  className="appearance-none min-w-0 w-full h-12 rounded-xl bg-surface-container-lowest border border-outline-variant px-3.5 pr-9 text-[14px] text-on-surface focus:border-2 focus:border-primary-container focus:outline-none"
-                >
-                  {UNITS.map((u) => (
-                    <option key={u.value} value={u.value}>
-                      {unitLabel(u.label)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-on-surface-variant pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-              </div>
+              <label htmlFor="unit-select" className="block text-[13px] font-semibold text-on-surface mb-1.5">{t('Unit','அலகு','इकाई')} *</label>
+              <div className="relative"><select id="unit-select" required value={unit} onChange={(e)=>{setUnit(e.target.value);setStockRaw('');}} className="appearance-none min-w-0 w-full h-12 rounded-xl bg-surface-container-lowest border border-outline px-3.5 pr-8 text-[14px] text-on-surface">
+                {UNITS.map(u=><option key={u.value} value={u.value}>{unitLabel(u.label)}</option>)}
+              </select><ChevronDown aria-hidden="true" className="w-4 h-4 text-on-surface-variant pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"/></div>
             </div>
           </div>
-
-          {/* Available Stock in unit steps (50 kg or 5 box) */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="available-stock"
-                className="block text-[12px] font-semibold text-on-surface"
-              >
-                {t("Available stock (", "கிடைக்கும் இருப்பு (", "उपलब्ध स्टॉक (")}{unitLabel(unit)})
-              </label>
-            </div>
-            {stockInvalid && <p id="produce-stock-error" role="alert" className="text-sm text-error">{t("Use a whole quantity of at least 1.", "குறைந்தது 1 முழு அளவை உள்ளிடுங்கள்.", "कम से कम 1 की पूरी मात्रा भरें।")}</p>}
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                aria-label={t(`Decrease stock by ${stockStep}`, `இருப்பை ${stockStep} குறை`, `स्टॉक ${stockStep} घटाएँ`)}
-                disabled={stockQty !== null && stockQty <= 1}
-                onClick={() => {setStockRaw(String(Math.max(stockStep, (stockQty ?? 1) - stockStep)));setError(null);}}
-                className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
-              >
-                <Minus className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <input
-                id="available-stock"
-                type="text"
-                inputMode="numeric"
-                onChange={(e) => {setStockRaw(e.target.value);setError(null);}}
-                value={stockRaw}
-                aria-invalid={stockInvalid}
-                aria-describedby={stockInvalid ? "produce-stock-error" : undefined}
-                className="flex-1 min-w-0 w-0 min-h-12 rounded-xl bg-surface-container-low/60 border border-outline-variant px-3.5 text-[18px] font-bold text-on-surface tabular-nums text-center"
-              />
-              <button
-                type="button"
-                aria-label={t(`Increase stock by ${stockStep}`, `இருப்பை ${stockStep} உயர்த்து`, `स्टॉक ${stockStep} बढ़ाएँ`)}
-                disabled={stockQty === Number.MAX_SAFE_INTEGER}
-                onClick={() => {setStockRaw(String((stockQty ?? 0) + stockStep));setError(null);}}
-                className="w-14 h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface flex items-center justify-center gap-0.5 hover:bg-surface-container-low active:scale-95 transition-transform shrink-0 font-bold text-[12px]"
-              >
-                <Plus className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
+            <label htmlFor="price-per-unit" className="block text-[13px] font-semibold text-on-surface mb-1.5">{t('Price per unit','அலகு விலை','प्रति इकाई दर')} *</label>
+            <input id="price-per-unit" type="text" inputMode="numeric" value={priceRaw} aria-invalid={priceInvalid} aria-describedby={priceInvalid?'produce-price-error':undefined} onChange={(e)=>{setPriceRaw(e.target.value);setError(null);}} placeholder="₹" required className="w-full min-w-0 h-12 rounded-xl bg-surface-container-lowest border border-outline px-3 text-[14px] text-on-surface"/>
+            {priceInvalid&&<p id="produce-price-error" role="alert" className="mt-1 text-[12px] text-error">{t('Use a whole price of ₹1 to ₹9,99,999.','₹1 முதல் ₹9,99,999 வரை முழு ரூபாய் விலை.','₹1 से ₹9,99,999 तक पूरे रुपये भरें।')}</p>}
           </div>
 
           {error && (
@@ -320,11 +222,11 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
         </form>
 
         {/* Sticky inventory save action */}
-        <div className="px-5 py-4 bg-surface-container-lowest border-t border-surface-container-high md:rounded-b-2xl">
+        <div className="px-4 py-3 pb-safe bg-surface-container-lowest border-t border-surface-container-high md:rounded-b-2xl">
           <button
             type="submit"
             form="produce-form"
-            disabled={photoBusy || (stockRaw.length > 0 && stockQty === null) || (priceRaw.length > 0 && !parsedPrice.ok)}
+            disabled={(!name.trim()&&!priceRaw&&!stockRaw&&selectedImages.length===0)||photoBusy || (stockRaw.length > 0 && stockQty === null) || (priceRaw.length > 0 && !parsedPrice.ok)}
             className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all disabled:opacity-50"
           >
             <span>{t("Save to inventory", "இருப்பில் சேமி", "स्टॉक में सहेजें")}</span>

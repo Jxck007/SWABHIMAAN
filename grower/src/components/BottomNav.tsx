@@ -1,5 +1,6 @@
 import {
   Gavel,
+  Home,
   LayoutDashboard,
   Package,
   Store,
@@ -79,7 +80,7 @@ export function BottomNav({
   }
 
   const items: Array<{ id: SellerTab; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
-    { id: 'dashboard', label: c.home, icon: LayoutDashboard },
+    { id: 'dashboard', label: c.home, icon: Home },
     { id: 'stock', label: c.inventory, icon: Package },
     {
       id: 'bids',
@@ -93,9 +94,9 @@ export function BottomNav({
     <nav
       aria-label={c.nav}
       data-testid="grower-bottom-nav"
-      className="grower-bottom-nav relative w-full z-40 bg-surface-container-lowest/95 backdrop-blur-md border-t border-surface-container-high px-1.5 sm:px-2 pt-1.5 pb-safe shadow-[0_-2px_10px_rgba(20,43,34,0.06)]"
+      className="grower-bottom-nav relative w-full z-40 bg-background px-3.5 pt-1 pb-safe"
     >
-      <div className="grid grid-cols-3 gap-1 sm:gap-2 max-w-3xl mx-auto">
+      <div className="grid grid-cols-3 gap-1 sm:gap-2 max-w-3xl mx-auto mb-2 bg-surface-container-lowest border border-surface-container-high rounded-[26px] p-1.5 shadow-[0_3px_14px_rgba(20,43,34,0.10)]">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = sellerTab === item.id;
@@ -108,11 +109,11 @@ export function BottomNav({
               onClick={() => onSelectSellerTab(item.id)}
               className={`flex flex-col items-center justify-center rounded-xl py-1.5 px-1 min-h-[50px] transition-colors duration-150 active:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 isActive
-                  ? 'bg-secondary-container text-on-secondary-container'
+                  ? 'text-primary'
                   : 'text-on-surface-variant hover:bg-surface-container-low'
               }`}
             >
-              <span className="relative">
+              <span className={`relative px-4 py-1 rounded-full ${isActive?'bg-secondary-container':''}`}>
                 <Icon aria-hidden="true" className="w-[21px] h-[21px]" strokeWidth={isActive ? 2.4 : 1.9} />
                 {item.badge !== undefined && (
                   <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-primary-container text-on-primary text-[10px] font-bold flex items-center justify-center tabular-nums">

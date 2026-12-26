@@ -49,18 +49,18 @@ try{
  const card=by('bid-card-bid-1');await card.waitFor();
  assert.match(await card.getByTestId('bid-rate').textContent(),/28/);
  assert.match(await card.getByTestId('bid-total').textContent(),/28,000/);
- const withdraw=by('withdraw-bid-1'), reason=by('withdraw-reason'), confirm=by('withdraw-confirm');
+ const withdraw=by('buyer-detail-withdraw'), reason=by('withdraw-reason'), confirm=by('withdraw-confirm');
+ const openWithdraw=async()=>{await card.getByRole('button').first().tap();await by('buyer-bid-detail-modal').waitFor();await withdraw.tap();};
  if(process.env.REVIEW_WITHDRAW_V32==='1'){
    const red=(el)=>{const st=getComputedStyle(el);return {background:st.backgroundColor,border:st.borderColor};};
-   assert.deepEqual(await withdraw.evaluate(red),{background:'rgb(248, 233, 230)',border:'rgb(157, 47, 38)'});
-   await shot('red-withdraw-card');
+   assert.equal(await by('withdraw-bid-1').count(),0,'compact card exposes withdrawal through details only');
    await card.getByRole('button').first().tap();const modal=by('buyer-bid-detail-modal'), detailWithdraw=by('buyer-detail-withdraw');
    await modal.waitFor();assert.deepEqual(await detailWithdraw.evaluate(red),{background:'rgb(248, 233, 230)',border:'rgb(157, 47, 38)'});
    await detailWithdraw.tap();await by('withdraw-sheet').waitFor();await modal.waitFor({state:'hidden'});
    assert.equal(await confirm.isEnabled(),false);await by('withdraw-cancel').tap();
    await by('withdraw-sheet').waitFor({state:'hidden'});
  }
- await withdraw.tap();await reason.waitFor();assert.equal(await confirm.isEnabled(),false);
+ await openWithdraw();await reason.waitFor();assert.equal(await confirm.isEnabled(),false);
  await reason.fill('   ');assert.equal(await confirm.isEnabled(),false);
  if(process.env.REVIEW_WITHDRAW_V32==='1'){
   const preset=by('withdraw-reason-price');
@@ -70,7 +70,7 @@ try{
   await shot('preset');
  }
  await reason.fill('Sample reason');await by('withdraw-cancel').tap();
- await withdraw.tap();assert.equal(await reason.inputValue(),'');assert.equal(await confirm.isEnabled(),false);
+ await openWithdraw();assert.equal(await reason.inputValue(),'');assert.equal(await confirm.isEnabled(),false);
  let expectedReason='Sample reason';
  if(process.env.REVIEW_WITHDRAW_V32==='1'&&width===390){
    await by('withdraw-reason-needs').tap();expectedReason={en:'No longer needed',ta:'இனி தேவையில்லை',hi:'अब ज़रूरत नहीं'}[locale];

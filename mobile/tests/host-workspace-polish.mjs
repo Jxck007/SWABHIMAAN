@@ -51,13 +51,12 @@ try{
    await by('dashboard-deal-summary').waitFor();checks.push('Default and selected locale persist through login and HTML language matches');
    const buyer=by('trading-mode-buyer'),grower=by('trading-mode-grower');assert.equal(await buyer.getAttribute('aria-checked'),'true');
    assert.equal(await buyer.getAttribute('tabindex'),'0');assert.equal(await grower.getAttribute('tabindex'),'-1');
-   await buyer.focus();await page.keyboard.press('ArrowRight');await by('grower-dashboard').waitFor();await grower.waitFor();
-   assert.equal(await grower.getAttribute('aria-checked'),'true');checks.push('Keyboard arrow switches workspace; one radio tab stop');
+   await buyer.focus();await page.keyboard.press('ArrowRight');await by('grower-dashboard').waitFor();
    if(blockGrower){
     await by('grower-retry').waitFor({timeout:15000});const r=await by('grower-retry').boundingBox();assert(r&&r.height>=48);
     await shot('offline-retry');blockGrower=false;await by('grower-retry').click();checks.push('Unreachable Grower workspace has bounded recovery and retry');
    }
-   await frame.getByTestId('seller-dashboard').waitFor();
+   await frame.getByTestId('seller-dashboard').waitFor();const inGrower=frame.getByTestId('trading-mode-grower');await inGrower.waitFor();assert.equal(await inGrower.getAttribute('aria-checked'),'true');assert.equal(await inGrower.getAttribute('tabindex'),'0');checks.push('Keyboard arrow switches workspace; one radio tab stop');
    await by('grower-load-state').waitFor({state:'hidden'});await shot('workspace');
    await frame.getByTestId('seller-stock-link').click();await frame.getByRole('heading',{name:c.stock,exact:true}).waitFor();
    const heading=frame.getByRole('heading',{name:c.stock,exact:true});

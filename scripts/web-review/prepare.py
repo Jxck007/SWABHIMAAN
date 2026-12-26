@@ -17,6 +17,7 @@ def rewrite(file, function):
 
 replace('mobile/src/auth/service.ts',"__DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'","process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'")
 replace('mobile/src/auth/service.ts', 'export const publicAccessOnly = false;', 'export const publicAccessOnly = true;')
+replace('mobile/src/billing/domain.ts', 'export const syntheticBillingReview = false;', 'export const syntheticBillingReview = true;')
 # Native-development disclosure is never rendered in this access-only web mode.
 # Remove its literal prose from the web bundle as well.
 rewrite('mobile/src/auth/copy.ts',lambda old:re.sub(r"(?m)^(\s*preview: )'[^']+'(,)",r"\1''\2",old))

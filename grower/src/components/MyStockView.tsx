@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useGrowerLocale } from '../locale';
-import { AlertTriangle, CheckCircle2, Gavel, Package, Plus } from 'lucide-react';
+import { AlertTriangle, Gavel, Package, Plus, EllipsisVertical, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../data/seedData';
 import type { ProduceListing } from '../types';
 import { getReadyStock } from '../domain/bidDomain';
@@ -25,6 +25,7 @@ export function MyStockView({
   onViewBids,
 }: MyStockViewProps) {
   const { t, unit, category, grade } = useGrowerLocale();
+  const [menuId,setMenuId]=useState<string|null>(null);
   const [unlistId,setUnlistId]=useState<string|null>(null),[unlistReason,setUnlistReason]=useState('');
   const unlistTarget=listings.find(item=>item.id===unlistId&&item.listedForBids!==false);
   const closeUnlist=()=>{setUnlistId(null);setUnlistReason('');};
@@ -39,18 +40,18 @@ export function MyStockView({
     0
   );
 
-  const quantity = (amount:number, measure:string) => <span data-testid="stock-summary-quantity" className="flex items-baseline gap-1 flex-wrap tabular-nums"><strong className="font-display text-[17px] leading-tight font-bold break-all">{formatNumberIN(amount)}</strong><span className="text-[12px] font-semibold leading-tight whitespace-nowrap">{unit(measure)}</span></span>;
+  const quantity = (amount:number, measure:string) => <span data-testid="stock-summary-quantity" className="flex items-baseline gap-1 flex-wrap tabular-nums"><strong className="font-display text-[22px] leading-tight font-bold break-words">{formatNumberIN(amount)}</strong><span className="text-[12px] font-semibold leading-tight whitespace-nowrap">{unit(measure)}</span></span>;
 
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-tight text-on-surface leading-tight">
             {t("Inventory & Stock", "விளைபொருள் இருப்பு", "उपज का स्टॉक")}
           </h1>
           <p className="text-[12px] text-on-surface-variant mt-0.5">
-            {t("Enter exact stock in kg or boxes.", "கிலோ அல்லது பெட்டியில் சரியான இருப்பை உள்ளிடுங்கள்.", "सही स्टॉक किलो या बक्सों में भरें।")}
+            {t("Manage lots and available stock", "சரக்கு மற்றும் இருப்பை நிர்வகி", "खेपें और उपलब्ध स्टॉक प्रबंधित करें")}
           </p>
         </div>
         <button
@@ -63,24 +64,20 @@ export function MyStockView({
         </button>
       </div>
 
-      {/* Inventory Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
-          <p className="text-[13px] font-semibold text-on-surface-variant">{t("Available", "விற்கக் கிடைக்கும்", "उपलब्ध")}</p>
-          <div className="text-on-surface mt-1 space-y-1">{quantity(totalAvailableKg,"kg")}{totalAvailableBoxes>0 && quantity(totalAvailableBoxes,"box")}</div>
-        </div>
-        <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
-          <p className="text-[13px] font-semibold text-on-surface-variant">{t("Reserved in bids", "ஏல ஒதுக்கீடு", "बोली हेतु आरक्षित")}</p>
-          <div className="text-amber-700 mt-1 space-y-1">{quantity(totalReservedKg,"kg")}{totalReservedBoxes>0 && quantity(totalReservedBoxes,"box")}</div>
-        </div>
-        <div className="col-span-2 sm:col-span-1 bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 tactile-card">
-          <p className="text-[13px] font-semibold text-on-surface-variant">{t("Total stock value", "மொத்த இருப்பு மதிப்பு", "कुल स्टॉक मूल्य")}</p>
-          <p className="font-display text-[17px] sm:text-[20px] font-bold text-primary mt-0.5 tabular-nums">
-            {formatINR(totalInventoryValue)}
-          </p>
-        </div>
-      </div>
-
+      <section className="bg-surface-container-lowest border border-surface-container-high rounded-2xl p-3 space-y-2.5" aria-label={t('Inventory summary','இருப்புச் சுருக்கம்','स्टॉक का सार')}>
+        {([{measure:'kg',ready:totalAvailableKg,reserved:totalReservedKg},{measure:'box',ready:totalAvailableBoxes,reserved:totalReservedBoxes}]).filter((row)=>row.measure==='kg'||row.ready+row.reserved>0).map((row)=>{
+          const total=row.ready+row.reserved;
+          return <div key={row.measure} className="space-y-2">
+            <div className="grid grid-cols-2 divide-x divide-surface-container-high">
+              <div className="min-w-0 pr-2 text-primary"><p className="text-[12px] text-on-surface-variant font-semibold">{t('Available','கிடைக்கும் இருப்பு','उपलब्ध')}</p>{quantity(row.ready,row.measure)}</div>
+              <div className="min-w-0 pl-3 text-pending"><p className="text-[12px] text-on-surface-variant font-semibold">{t('Reserved in bids','ஏல ஒதுக்கீடு','बोली हेतु आरक्षित')}</p>{quantity(row.reserved,row.measure)}</div>
+            </div>
+            <div aria-hidden="true" className="h-2 bg-surface-container-high flex rounded-full overflow-hidden"><div className="bg-primary h-full" style={{width:total?`${row.ready/total*100}%`:'0%'}}/><div className="bg-[#EBC36B] h-full" style={{width:total?`${row.reserved/total*100}%`:'0%'}}/></div>
+          </div>
+        })}
+        <div className="border-t border-surface-container-high flex flex-wrap items-baseline justify-between gap-1 pt-2.5"><span className="text-[13px] text-on-surface-variant">{t('Total stock value','மொத்த இருப்பு மதிப்பு','कुल स्टॉक मूल्य')}</span><strong className="font-display text-[17px] font-bold text-primary tabular-nums">{formatINR(totalInventoryValue)}</strong></div>
+      </section>
+      <div className="flex items-baseline justify-between gap-2"><h2 className="font-display text-[19px] font-bold">{t('Your lots','உங்கள் சரக்குகள்','आपकी खेपें')}</h2><span className="text-[12px] text-on-surface-variant font-semibold">{t('All stock','அனைத்து இருப்பும்','सभी स्टॉक')}</span></div>
       {/* Produce Listing Cards */}
       {listings.length === 0 ? (
         <div className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-10 text-center space-y-3">
@@ -109,7 +106,7 @@ export function MyStockView({
                 key={item.id}
                 className="tactile-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 flex flex-col gap-2.5"
               >
-                <div className="flex gap-2.5">
+                <div className="flex gap-2.5 min-w-0">
                   <ProduceImage
                     src={item.imageUrl}
                     alt={item.name}
@@ -119,30 +116,10 @@ export function MyStockView({
                     <h2 className="font-display text-[17px] font-bold text-on-surface leading-snug break-words">
                       {item.name}
                     </h2>
-                    <div>
-                      <span
-                        className={`inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-[11px] font-semibold ${
-                          isListed
-                            ? 'bg-secondary-container text-on-secondary-container'
-                            : 'bg-surface-container-high text-on-surface-variant'
-                        }`}
-                      >
-                        {isListed && <CheckCircle2 className="w-3 h-3" />}
-                        <span>{isListed ? t("Listed in Bids", "ஏலத்தில் உள்ளது", "बोली के लिए उपलब्ध") : t("In Inventory", "இருப்பில் உள்ளது", "स्टॉक में")}</span>
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[12px] text-on-surface-variant">
-                      {category(item.category)} · <span className="font-semibold text-on-surface">{grade(item.grade)}</span>
-                    </p>
-                    <p
-                      className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold ${
-                        activeBids > 0 ? 'text-primary' : 'text-on-surface-variant'
-                      }`}
-                    >
-                      <Gavel className="w-3.5 h-3.5" />
-                      <span>
-                        {activeBids} {t("Active", "செயலில்", "सक्रिय")} {t(activeBids===1?'Bid':'Bids','ஏலங்கள்','बोलियाँ')}
-                      </span>
+                    <p className="text-[12px] text-on-surface-variant">{category(item.category)} · {grade(item.grade)}</p>
+                    <p className="flex flex-wrap items-center gap-1 text-[12px] font-semibold text-primary">
+                      <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${isListed?'bg-primary':'bg-outline'}`}/>
+                      {isListed?t('Listed in bids','ஏலத்தில் உள்ளது','बोली में सूचीबद्ध'):t('In inventory','இருப்பில் உள்ளது','स्टॉक में')} · {activeBids} {t(activeBids===1?'active bid':'active bids','செயலில் உள்ள ஏலங்கள்','सक्रिय बोलियाँ')}
                     </p>
                     {item.pendingStockUpdate && (
                       <p className="mt-1.5 text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full inline-block">
@@ -170,7 +147,7 @@ export function MyStockView({
                     <p className="text-[11px] font-semibold text-on-surface-variant">
                       {t("Available", "விற்கக் கிடைக்கும்", "उपलब्ध")}
                     </p>
-                    <p className="font-display text-[19px] font-bold text-on-surface mt-0.5 tabular-nums leading-tight">
+                    <p className="font-display text-[19px] font-bold text-primary mt-0.5 tabular-nums leading-tight">
                       {formatNumberIN(getReadyStock(item.availableStockKg, item.reservedStockKg))}
                       <span className="text-[12px] font-normal text-on-surface-variant ml-1">
                         {unit(item.unit)}
@@ -179,54 +156,18 @@ export function MyStockView({
                   </div>
                 </div>
 
-                {/* Action Row */}
-                <div className="pt-2.5 border-t border-surface-container-high space-y-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateStock(item)}
-                      className="inline-flex items-center justify-center gap-1.5 px-2 min-h-12 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface text-[12px] font-semibold border border-surface-container-high transition-colors flex-1 min-w-0 text-center py-2"
-                    >
-                      <Package className="w-3.5 h-3.5" />
-                      <span>{t("Update Stock", "இருப்பைப் புதுப்பி", "स्टॉक अपडेट करें")}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isListed && activeBids > 0}
-                      onClick={() => {if(isListed){setUnlistReason('');setUnlistId(item.id);}else onToggleListInBids(item,true);}}
-                      className={`inline-flex items-center justify-center gap-1.5 px-2 min-h-12 rounded-lg text-[12px] font-semibold transition-colors flex-1 min-w-0 text-center py-2 ${
-                        isListed
-                          ? activeBids > 0
-                            ? 'bg-secondary-container/60 text-on-secondary-container cursor-not-allowed'
-                            : 'bg-error-container text-error border border-error active:opacity-80'
-                          : 'bg-primary-container hover:bg-primary text-on-primary'
-                      }`}
-                    >
-                      <Gavel className="w-3.5 h-3.5" />
-                      <span>
-                        {isListed
-                          ? activeBids > 0
-                            ? t("Bids Active", "ஏலம் நடக்கிறது", "बोली चल रही है")
-                            : t("Unlist", "பட்டியலிலிருந்து நீக்கு", "सूची से हटाएँ")
-                          : t("List in Bids", "ஏலத்தில் சேர்", "बोली के लिए सूचीबद्ध करें")}
-                      </span>
-                    </button>
-                  </div>
-                  {isListed && (
-                    <button
-                      type="button"
-                      onClick={() => onViewBids(item.id)}
-                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 min-h-12 rounded-lg text-[12px] font-semibold transition-colors whitespace-nowrap ${
-                        activeBids > 0
-                          ? 'bg-primary-container hover:bg-primary text-on-primary'
-                          : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-surface-container-high'
-                      }`}
-                    >
-                      <Gavel className="w-3.5 h-3.5" />
-                      <span>{t("View Bids (", "ஏலங்களைப் பார் (", "बोलियाँ देखें (")}{activeBids})</span>
-                    </button>
-                  )}
+                <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_48px] gap-1 items-center">
+                  <button type="button" onClick={()=>onUpdateStock(item)} className="min-w-0 min-h-12 inline-flex items-center justify-center gap-1 border border-outline bg-surface-container-lowest rounded-xl px-2 py-1.5 text-[12px] font-semibold text-primary text-center [overflow-wrap:anywhere]">
+                    <Package size={15} className="shrink-0" aria-hidden="true"/>{t('Update Stock','இருப்பைப் புதுப்பி','स्टॉक अपडेट करें')}
+                  </button>
+                  {isListed?<button type="button" onClick={()=>onViewBids(item.id)} className="min-w-0 min-h-12 rounded-xl text-[12px] font-semibold text-primary px-1.5 py-1 flex items-center justify-center gap-1"><Gavel size={15} className="shrink-0" aria-hidden="true"/>{t('View Bids','ஏலங்களைப் பார்','बोलियाँ देखें')} ({activeBids})</button>
+                  :<button type="button" onClick={()=>onToggleListInBids(item,true)} className="min-w-0 min-h-12 rounded-xl text-[12px] font-semibold text-primary px-1.5 py-1">{t('List in Bids','ஏலத்தில் சேர்','बोली में सूचीबद्ध करें')}</button>}
+                  <button type="button" aria-label={t('Listing actions','பட்டியல் செயல்கள்','खेप के विकल्प')+': '+item.name} aria-expanded={menuId===item.id} onClick={()=>setMenuId(menuId===item.id?null:item.id)} className="w-12 h-12 rounded-xl inline-flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low"><EllipsisVertical aria-hidden="true" size={20}/></button>
                 </div>
+                {menuId===item.id&&<div className="border-t border-surface-container-high pt-2 flex items-center justify-between gap-2">
+                  {isListed?<button type="button" disabled={activeBids>0} onClick={()=>{setMenuId(null);setUnlistReason('');setUnlistId(item.id);}} className="min-h-11 px-2 text-[12px] text-error font-semibold disabled:text-on-surface-variant disabled:opacity-80">{activeBids?t('Bids Active','ஏலம் நடக்கிறது','बोली चल रही है'):t('Unlist','பட்டியலிலிருந்து நீக்கு','सूची से हटाएँ')}</button>:<button type="button" onClick={()=>{onToggleListInBids(item,true);setMenuId(null);}} className="min-h-11 text-[12px] text-primary font-semibold px-2">{t('List in Bids','ஏலத்தில் சேர்','बोली में सूचीबद्ध करें')}</button>}
+                  <button type="button" aria-label={t('Close','மூடு','बंद करें')} onClick={()=>setMenuId(null)} className="w-12 h-12 flex items-center justify-center"><X size={18}/></button>
+                </div>}
               </article>
             );
           })}

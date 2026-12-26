@@ -11,7 +11,7 @@ const labels: Record<Locale,string> = {
 let pendingKeyboardFocus: TradingMode|null=null;
 
 /** Available only when a single account has both trading preferences. */
-export function TradingModeSwitch({locale,mode,onChange}:{locale:Locale;mode:TradingMode;onChange:(mode:TradingMode)=>void}) {
+export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:Locale;mode:TradingMode;onChange:(mode:TradingMode)=>void;compact?:boolean}) {
   const fonts=languageFonts(locale), c=onboardingCopy[locale].roleLabels;
   const [focused, setFocused] = useState<TradingMode|null>(null);
   const group=useRef<View>(null);
@@ -38,7 +38,7 @@ export function TradingModeSwitch({locale,mode,onChange}:{locale:Locale;mode:Tra
     element.addEventListener('keydown',handle);
     return ()=>element.removeEventListener('keydown',handle);
   },[mode,onChange]);
-  return <View style={styles.outer}>
+  return <View style={[styles.outer,compact&&styles.outerCompact]}>
     <View ref={group} accessibilityRole="radiogroup" accessibilityLabel={labels[locale]} testID="trading-mode-switch" style={styles.group}>
       {(['buyer','grower'] as const).map((item)=><Pressable
         key={item} testID={`trading-mode-${item}`} accessibilityRole="radio" accessibilityLanguage={locale}
@@ -46,8 +46,8 @@ export function TradingModeSwitch({locale,mode,onChange}:{locale:Locale;mode:Tra
         tabIndex={item===mode?0:-1} onPress={()=>{if(item!==mode)onChange(item);}}
         onFocus={event=>setFocused(Platform.OS!=='web'||(event.target as unknown as HTMLElement)?.matches?.(':focus-visible')?item:null)}
         onBlur={()=>setFocused(null)}
-        style={({pressed})=>[styles.segment,item===mode&&styles.selected,focused===item&&styles.focused,pressed&&styles.pressed]}>
-        <Text style={[styles.label,{fontFamily:fonts.strong},item===mode&&styles.selectedLabel]}>{c[item]}</Text>
+        style={({pressed})=>[styles.segment,item===mode&&(compact?styles.compactSelected:styles.selected),focused===item&&styles.focused,pressed&&styles.pressed]}>
+        <Text style={[styles.label,{fontFamily:fonts.strong},item===mode&&(compact?styles.compactSelectedLabel:styles.selectedLabel)]}>{c[item]}</Text>
       </Pressable>)}
     </View>
   </View>;
@@ -56,6 +56,9 @@ const styles=StyleSheet.create({
   outer:{backgroundColor:colors.canvas,paddingHorizontal:space.base,paddingVertical:space.xs},
   group:{flexDirection:'row',alignSelf:'center',width:'100%',maxWidth:size.contentMax,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,padding:space.xs/2,backgroundColor:colors.surface,gap:space.xs},
   segment:{flex:1,minHeight:size.touch,margin:1,borderRadius:radius.control,justifyContent:'center',alignItems:'center',paddingVertical:space.sm,paddingHorizontal:space.xs},
+  outerCompact:{paddingHorizontal:0,paddingVertical:0},
+  compactSelected:{backgroundColor:colors.primarySoft},
+  compactSelectedLabel:{color:colors.primary},
   selected:{backgroundColor:colors.primary},
   label:{...type.button,color:colors.primary,textAlign:'center',flexShrink:1},
   selectedLabel:{color:colors.onPrimary},

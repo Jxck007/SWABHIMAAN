@@ -13,6 +13,10 @@ export type BillingConfig = Readonly<{
 
 // Owner-approved display price only; live totals must still come from a server quote.
 const monthlyDisplayAmountPaise = 49_900;
+export const syntheticBillingReview = false;
+export const contactCoins = 25;
+export const contactCoinPackPaise = 2_500;
+export const coinsForPaise = (paise:number) => paise/100;
 
 const unavailableConfig: BillingConfig = Object.freeze({
   source: 'unavailable',
@@ -25,14 +29,14 @@ const developmentConfig: BillingConfig = Object.freeze({
   source: 'development',
   monthlyAmountPaise: monthlyDisplayAmountPaise,
   minimumRechargePaise: 5_000,
-  suggestedRechargePaise: Object.freeze([5_000, 10_000, 20_000]),
+  suggestedRechargePaise: Object.freeze([contactCoinPackPaise, 5_000, 10_000, 20_000]),
   maximumRechargePaise: null, // Never infer a policy/provider cap.
 });
 
 export function isDevelopmentBillingAvailable() {
-  return typeof __DEV__ !== 'undefined' && __DEV__ === true &&
+  return syntheticBillingReview || (typeof __DEV__ !== 'undefined' && __DEV__ === true &&
     process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1' &&
-    process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW === '1';
+    process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW === '1');
 }
 
 /** Release builds have no fixture or live config; an approved backend must supply one. */
@@ -75,6 +79,7 @@ export function validateRecharge(raw: string, config: BillingConfig): RechargeRe
     return { ok: false, error: 'invalid' };
   const paise = Number(whole.replaceAll(',', '')) * 100 + Number(fraction.padEnd(2, '0'));
   if (!isPaise(paise)) return { ok: false, error: 'tooLarge' };
+  if (config.source==='development'&&paise===contactCoinPackPaise) return {ok:true,paise};
   if (config.minimumRechargePaise == null) return { ok: false, error: 'unavailable' };
   if (paise === 0 || paise < config.minimumRechargePaise) return { ok: false, error: 'belowMinimum' };
   if (config.maximumRechargePaise != null && paise > config.maximumRechargePaise)
@@ -132,7 +137,7 @@ export type PaymentQuote = Readonly<{
 }>;
 
 export function developmentWalletQuote(amountPaise: number): PaymentQuote | null {
-  if (!isDevelopmentBillingAvailable() || !isPaise(amountPaise) || amountPaise < developmentConfig.minimumRechargePaise!)
+  if (!isDevelopmentBillingAvailable() || !isPaise(amountPaise) || (amountPaise !== contactCoinPackPaise && amountPaise < developmentConfig.minimumRechargePaise!))
     return null;
   return {
     id: 'development-wallet-' + amountPaise, kind: 'wallet', source: 'development',
@@ -342,25 +347,30 @@ export type DevelopmentScenario =
   | 'refunded' | 'closedThenSuccessful' | 'priceChanged' | 'offline' | 'activationPending' | 'creditPending';
 
 /** Never use this adapter to mutate the app's wallet, ledger, or membership. */
-export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario = 'successful'): PaymentAdapter | null {
+export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario | (()=>DevelopmentScenario) = 'successful'): PaymentAdapter | null {
   if (!isDevelopmentBillingAvailable()) return null;
   const orders = new Map<string, PaymentAttempt>();
   const checks = new Map<string, number>();
+  const choices = new Map<string, DevelopmentScenario>();
+  const current=()=>typeof scenario==='function'?scenario():scenario;
   return {
     mode: 'development',
     async createOrder(quote, key) {
       if (quote.source !== 'development') return { state: 'rejected', reason: 'unavailable' };
+      const scenario=current();
       if (scenario === 'offline') return { state: 'rejected', reason: 'offline' };
       if (scenario === 'priceChanged') return { state: 'rejected', reason: 'quoteChanged' };
       const orderId = 'DEV-' + key;
-      if (!orders.has(key)) orders.set(key, { key, quote, orderId });
+      if (!orders.has(key)) {orders.set(key, { key, quote, orderId });choices.set(orderId, scenario);}
       return { state: 'created', order: { orderId } };
     },
-    async open() {
+    async open(order) {
+      const scenario=choices.get(order.orderId)??current();
       return scenario === 'cancelled' || scenario === 'closedThenSuccessful' ? 'closed' : 'returned';
     },
     async reconcile(attempt) {
       const order = orders.get(attempt.key);
+      const scenario=choices.get(order?.orderId??'')??current();
       if (!order?.orderId || scenario === 'unknown' || scenario === 'priceChanged' || scenario === 'offline') return null;
       const check = (checks.get(order.key) ?? 0) + 1;
       checks.set(order.key, check);

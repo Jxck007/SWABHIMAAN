@@ -46,10 +46,10 @@ export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:
  const onFiles=(event:React.ChangeEvent<HTMLInputElement>)=>{const files=Array.from(event.currentTarget.files??[]);event.currentTarget.value='';void select(files);};
  function makeCover(index:number){onChange(prev=>[prev[index],...prev.filter((_,i)=>i!==index)]);}
  return <section aria-labelledby="produce-photo-label" data-testid="produce-photo-picker" className="space-y-2">
-   <h3 id="produce-photo-label" className="text-[13px] font-semibold text-on-surface flex items-center justify-between gap-2">{c.title} <span className="font-normal text-on-surface-variant tabular-nums">({photos.length}/{MAX_PRODUCE_PHOTOS})</span></h3>
+   <h3 id="produce-photo-label" className="font-display text-[16px] font-bold text-on-surface flex items-center justify-between gap-2">{c.title} <span className="font-normal text-on-surface-variant tabular-nums">{photos.length} / {MAX_PRODUCE_PHOTOS}</span></h3>
    <input ref={input} data-testid="produce-photo-input" type="file" accept={PRODUCE_IMAGE_ACCEPT} multiple className="hidden" onChange={onFiles}/>
    {canCamera&&<input ref={camera} data-testid="produce-camera-input" type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles}/>}
-   <div className="grid grid-cols-3 gap-2">
+   <div className={`grid gap-2 ${photos.length===0?'grid-cols-2':'grid-cols-3'}`}>
      {photos.map((src,index)=><div key={src} className="relative min-w-0 aspect-square">
        <button type="button" disabled={busy} aria-label={`${index===0?c.cover:c.makeCover} ${index+1}`} aria-pressed={index===0}
          onClick={()=>{if(index!==0)makeCover(index);}}
@@ -64,16 +64,16 @@ export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:
        </button>
      </div>)}
      {photos.length<MAX_PRODUCE_PHOTOS&&<button ref={addControl} type="button" disabled={!canAdd} onClick={choose} aria-label={c.choose} aria-describedby={requiredError&&photos.length===0&&!error?"produce-photo-required":undefined} data-testid="produce-photo-add"
-       className={`min-h-12 rounded-xl border border-dashed border-outline bg-surface-container-low text-primary font-semibold flex items-center gap-2 text-[13px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50 ${photos.length===0?(canCamera?'col-span-2 min-h-[52px] justify-center px-2':'col-span-3 min-h-[52px] justify-center px-4'):'aspect-square flex-col justify-center px-1'}`}>
+       className={`min-h-12 rounded-xl border border-dashed border-outline bg-surface-container-lowest text-primary font-semibold flex items-center gap-2 text-[13px] leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50 ${photos.length===0?(canCamera?'min-h-[90px] flex-col justify-center px-2':'col-span-2 min-h-[82px] flex-col justify-center px-4'):'aspect-square flex-col justify-center px-1'}`}>
        {busy?<span aria-hidden="true" className="w-4 h-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"/>:photos.length?<Plus size={22} aria-hidden="true"/>:<ImagePlus size={22} aria-hidden="true"/>}
-       {busy?c.processing:photos.length?c.add:c.choose}
+       <span className="min-w-0 max-w-full text-center break-words [overflow-wrap:anywhere]">{busy?c.processing:photos.length?c.add:locale==='ta'?'படங்கள் தேர்வு':locale==='hi'?'फ़ोटो चुनें':'Choose photos'}</span>
      </button>}
-     {canCamera&&photos.length===0&&<button type="button" disabled={!canAdd} data-testid="produce-photo-camera" aria-label={c.camera} onClick={()=>camera.current?.click()} className="min-h-12 rounded-xl border border-outline-variant bg-surface-container-low text-primary font-semibold flex flex-col items-center justify-center gap-1 text-[12px] leading-tight px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50">
+     {canCamera&&photos.length===0&&<button type="button" disabled={!canAdd} data-testid="produce-photo-camera" aria-label={c.camera} onClick={()=>camera.current?.click()} className="min-h-[90px] rounded-xl border border-dashed border-outline bg-surface-container-lowest text-primary font-semibold flex flex-col items-center justify-center gap-1 text-[12px] leading-tight px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-secondary-container disabled:opacity-50">
        <Camera size={20} aria-hidden="true"/>{c.camera}
      </button>}
    </div>
    {canCamera&&photos.length>0&&photos.length<MAX_PRODUCE_PHOTOS&&<button type="button" data-testid="produce-photo-camera" disabled={!canAdd} aria-label={c.camera} onClick={()=>camera.current?.click()} className="min-h-12 flex items-center gap-2 text-[13px] font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary"><Camera size={18} aria-hidden="true"/>{c.camera}</button>}
-   {busy?<p role="status" aria-live="polite" className="text-[12px] text-primary">{c.processing}</p>:<p className="text-[12px] text-on-surface-variant">{photos.length>1?c.hint+' · ':''}{reviewProducePhotosSessionOnly?c.sessionLocal:c.local}</p>}
+   {busy?<p role="status" aria-live="polite" className="text-[12px] text-primary">{c.processing}</p>:<p className="text-[12px] text-on-surface-variant">{photos.length===0?(locale==='ta'?'3 படங்கள் வரை சேர்க்கலாம். முதல் படம் முதன்மைப் படம்.':locale==='hi'?'3 फ़ोटो तक जोड़ें। पहली फ़ोटो मुख्य होगी।':'Add up to 3 photos. First photo is the cover.'):photos.length>1?c.hint:''} <span>{reviewProducePhotosSessionOnly?c.sessionLocal:c.local}</span></p>}
    {requiredError&&photos.length===0&&!error&&<p id="produce-photo-required" role="alert" className="text-[12px] font-semibold text-error">{c.required}</p>}
    {error&&<p role="alert" className="text-[12px] font-semibold text-error" data-testid="produce-photo-error">{c.errors[error]}</p>}
  </section>;

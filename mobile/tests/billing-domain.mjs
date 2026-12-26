@@ -32,7 +32,7 @@ test('require explicit development preview; clearly scoped V3 fixtures and no in
   delete process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW;
   assert.equal(getBillingConfig(true).source, 'unavailable');
   enablePreview();
-  assert.deepEqual(getBillingConfig().suggestedRechargePaise, [5_000, 10_000, 20_000]);
+  assert.deepEqual(getBillingConfig().suggestedRechargePaise, [2_500, 5_000, 10_000, 20_000]);
   assert.equal(getBillingConfig().monthlyAmountPaise, 49_900);
   assert.equal(getBillingConfig().maximumRechargePaise, null);
 });

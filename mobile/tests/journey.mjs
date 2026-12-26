@@ -81,3 +81,16 @@ first = step(first,{type:'aadhaarIdentityVerification',confirmed:true});
 assert.equal(first.showReward,false,'Re-entry never replays the gift');
 assert.deepEqual(step(first,{type:'reset'}),initialJourney);
 console.log('PASS post-login dual verification reward gate, both orders, repeat/re-entry, reset, bid validation and one voucher');
+
+// Resuming a verified offer is navigation intent only. It cannot itself award
+// a voucher, create a bid, unlock contact, or survive account reset.
+let pendingIntent=step(initialJourney,{type:'rememberOfferIntent',lotId:'lot-onions'});
+assert.equal(pendingIntent.pendingOfferLotId,'lot-onions');assert.deepEqual(pendingIntent.bids,{});
+assert.equal(pendingIntent.businessVerified,false);assert.equal(pendingIntent.reward,'none');
+pendingIntent=step(pendingIntent,{type:'pick',lot:'tomato'});
+pendingIntent=step(pendingIntent,{type:'begin'});
+assert.equal(pendingIntent.pendingOfferLotId,'lot-onions');
+assert.equal(step(pendingIntent,{type:'cancel'}).pendingOfferLotId,undefined);
+assert.equal(step(pendingIntent,{type:'clearOfferIntent'}).pendingOfferLotId,undefined);
+assert.deepEqual(step(pendingIntent,{type:'reset'}),initialJourney);
+console.log('PASS pending offer navigation intent clears on cancellation/reset, no entitlement or bid mutation');

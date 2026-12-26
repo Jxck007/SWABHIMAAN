@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { BillingFlow, makeBillingController } from '../billing/BillingFlow';
+import { BillingFlow, clearBillingReviewController, makeBillingController } from '../billing/BillingFlow';
+import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
 import { addressSummary } from '../setup/address';
@@ -16,7 +17,7 @@ import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewCopy } from '../setup/identity-review-copy';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, space, type } from '../ui/tokens';
+import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet } from './AccountSecuritySheet';
 import { AccountActionDialog } from './AccountActionDialog';
@@ -28,22 +29,22 @@ import { BenefitCard } from './BenefitCard';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
 type Panel = 'edit'|'business'|'membership'|'wallet'|'security'|'signout'|SettingsPanel;
-function Row({label, subtitle, detail, onPress, chosen, testID, locale}: {label:string;subtitle?:string;detail?:string;onPress:()=>void;chosen?:boolean;testID?:string;locale?:Locale}) {
+function Row({label, subtitle, detail, onPress, chosen, first=false, verification=false, testID, locale}: {label:string;subtitle?:string;detail?:string;onPress:()=>void;chosen?:boolean;first?:boolean;verification?:boolean;testID?:string;locale?:Locale}) {
   const [focused,setFocused]=useState(false);
   return <Pressable testID={testID} accessibilityRole={chosen === undefined ? 'button' : 'radio'}
     accessibilityLanguage={locale} accessibilityState={chosen === undefined ? undefined : {checked:chosen}}
-    onPress={onPress} onFocus={e=>setFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))} onBlur={()=>setFocused(false)} style={({pressed})=>[styles.row,(pressed||chosen)&&styles.pressed,focused&&styles.editFocus]}>
+    onPress={onPress} onFocus={e=>setFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))} onBlur={()=>setFocused(false)} style={({pressed})=>[styles.row,first&&styles.rowFirst,verification&&styles.verification, (pressed||chosen)&&styles.pressed,focused&&styles.editFocus]}>
     <View style={styles.rowLabel}>
-      <Text style={[styles.rowText,locale&&{fontFamily:languageFonts(locale).regular}]}>{label}</Text>
+      <Text style={[styles.rowText,locale&&{fontFamily:languageFonts(locale).strong}]}>{label}</Text>
       {!!subtitle&&<Text style={[styles.rowSubtitle,locale&&{fontFamily:languageFonts(locale).regular}]}>{subtitle}</Text>}
     </View>
     {!!detail && <Text style={[styles.detail,locale&&{fontFamily:languageFonts(locale).regular}]}>{detail}</Text>}
-    <Text importantForAccessibility="no" aria-hidden style={styles.arrow}>{chosen ? '✓' : chosen === false ? '' : '›'}</Text>
+    {chosen === undefined ? <View aria-hidden style={styles.chevron}/> : <Text importantForAccessibility="no" aria-hidden style={styles.arrow}>{chosen ? '✓' : ''}</Text>}
   </Pressable>;
 }
 
-export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange}: {
-  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
+export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
+  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
   const router=useRouter();
   const routeFocused=useIsFocused();
@@ -58,11 +59,14 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const [billingController]=useState(makeBillingController);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const triggerRef=useRef<string|null>(null);
+  const walletFromMembership=useRef(false);
   const accountFocus=useRef<'profile-business-action'|undefined>(undefined);
   useEffect(()=>{onOverlayChange(!!panel);return ()=>onOverlayChange(false);},[panel,onOverlayChange]);
   const [editFocused,setEditFocused]=useState(false);
   const [signoutFocused,setSignoutFocused]=useState(false);
-  const [account,setAccount]=useState<Benefits|null>(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
+  const ledger=useSyncExternalStore(subscribeReviewLedger,getReviewLedger,getReviewLedger);
+  const [baseAccount,setAccount]=useState<Benefits|null>(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
+  const account=baseAccount?mergeReviewLedger(baseAccount,ledger):null;
   const [prefs,setPrefs]=useState({trading:true,deals:true,renewals:true,optional:false});
   const latestPrefs=useRef(prefs);
   const preferencesKey = 'swabhimaan.preview.notifications.v1';
@@ -95,10 +99,11 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   useEffect(()=>{let active = true; void service.read().then(value=>{if(active){setAccount(value);setError(false);}},()=>{if(active)setError(true);});return()=>{active=false;};},[service,attempt]);
   const actualName=journey.accountName || journey.businessProfile?.name || '';
   const businesses=journey.businessProfile;
-  const open=(value:Panel,source?:string)=>{triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
+  const open=(value:Panel,source?:string)=>{walletFromMembership.current=false;triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
   const returnToAccount=(id:typeof accountFocus.current)=>{Keyboard.dismiss();accountFocus.current=id;setPanel('security');};
   const close=()=>{
     Keyboard.dismiss();
+    if(panel==='wallet'&&walletFromMembership.current){walletFromMembership.current=false;setPanel('membership');return;}
     const trigger=panel;
     const source=triggerRef.current??'profile-'+trigger;
     triggerRef.current=null;
@@ -122,8 +127,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       return false;
     });
   });
-  const sampleBenefits=Boolean(fixture&&account&&(account.membership.status!=='none'||account.wallet.enabled||account.transactions.length));
-  const row=(label:string,p:Panel,detail?:string)=> <Row label={label} detail={detail} onPress={()=>open(p)} testID={'profile-'+p} locale={locale}/>;
+  const sampleBenefits=Boolean((fixture||ledger.transactions.length)&&account&&(account.membership.status!=='none'||account.wallet.enabled||account.transactions.length));
+  const row=(label:string,p:Panel,detail?:string,first=false)=> <Row label={label} detail={detail} first={first} onPress={()=>open(p)} testID={'profile-'+p} locale={locale}/>;
   const header=(text:string)=> <Text accessibilityRole="header" style={[styles.heading,strong]}>{text}</Text>;
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
@@ -134,9 +139,9 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const wide=width>=768;
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
   return <View style={styles.root} testID="profile-experience">
-    <View style={styles.settingsHeader}>
+    {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
-    </View>
+    </View>}
     <View style={styles.identityCard} testID="profile-identity">
       <View style={styles.identityTop}>
       <View style={styles.avatarSlot} testID="profile-avatar" aria-hidden>
@@ -158,12 +163,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.editIcon}/>
       </Pressable>
       </View>
-      <Row label={businessStatus} onPress={()=>open('security','profile-verification-status')} testID="profile-verification-status" locale={locale}/>
+      <Row label={c.businessVerification} detail={hasBusinessVerification?businessStatus:c.verifyShort} first verification onPress={()=>open('security','profile-verification-status')} testID="profile-verification-status" locale={locale}/>
     </View>
     <View style={styles.primaryCard} testID="profile-primary-card">
       {error ? <>{info(c.failure)}<SecondaryButton label={c.retry} onPress={()=>{setError(false);setAttempt(x=>x+1);}}/></>
         : account ? <BenefitCard locale={locale} account={account} sample={sampleBenefits}/>
-        : info(c.working)}
+        : <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={styles.benefitSkeleton}><View style={styles.skeletonBrand}/><View style={styles.skeletonTitle}/><View style={styles.skeletonCaption}/><View style={styles.skeletonFooter}/></View>}
     </View>
     {(journey.reward!=='none')&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
@@ -174,27 +179,27 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     <View style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]} testID="profile-manage">
         {header(labels.manage)}
-        <View testID="profile-business-summary">
-          <Row label={c.business} subtitle={businesses?businesses.market+' · '+addressSummary(businesses.location.address):undefined} onPress={()=>open('security','profile-business-summary-action')} testID="profile-business-summary-action" locale={locale}/>
-        </View>
         <View style={styles.cardList}>
-          <Row label={c.account} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
+        <View testID="profile-business-summary">
+          <Row first label={c.business} subtitle={businesses?businesses.market+' · '+addressSummary(businesses.location.address):undefined} onPress={()=>open('security','profile-business-summary-action')} testID="profile-business-summary-action" locale={locale}/>
+        </View>
+          <Row label={c.accountSecurity} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
           <Row label={c.subscription} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
           <Row label={c.wallet} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
         </View>
       </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <View style={styles.cardList}>
-          {row(c.language,'language',languageDetail)}
+          {row(c.language,'language',languageDetail,true)}
           {row(c.mode,'mode',modeDetail)}
           {row(c.notifications,'notifications')}
         </View>
       </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.privacy)}
-        <View style={styles.cardList}>{row(c.permissions,'permissions')}</View>
+        <View style={styles.cardList}>{row(c.permissions,'permissions',undefined,true)}</View>
       </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.support)}
-        <View style={styles.cardList}>{row(c.about,'about')}</View>
+        <View style={styles.cardList}>{row(c.about,'about',undefined,true)}</View>
       </View>
     </View>
     <View style={styles.signoutWrap} testID="profile-account-actions">
@@ -211,11 +216,11 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={()=>returnToAccount('profile-business-action')}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
     {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
+      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onWallet={()=>{walletFromMembership.current=true;setPanel('wallet');}} onClose={close}/>}
     {!billing && panel==='wallet' && <WalletManagementSheet locale={locale} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('recharge')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
     {billing&&<BillingFlow locale={locale} entry={billing} controller={billingController}
-      activeMonthly={account?.membership.status==='active'} onBackRequest={updateBillingBack} onClose={()=>setBilling(null)}
+      activeMonthly={account?.membership.status==='active'} onBackRequest={updateBillingBack} onEntitlementSaved={kind=>setPanel(kind==='monthly'?'membership':'wallet')} onClose={()=>setBilling(null)}
       wallet={error?{state:'unavailable'}:!account?{state:'loading'}:account.wallet.enabled
         ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
           ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}
@@ -228,7 +233,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onSelectLanguage={value=>{setLocale(value);close();}} onSelectMode={value=>{setRole(value);close();}}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}
     {panel==='signout' && <AccountActionDialog locale={locale} onClose={close}
-      onConfirm={()=>{Keyboard.dismiss();setPanel(null);dispatch({type:'reset'});signOut();router.dismissTo('/');}}/>}
+      onConfirm={()=>{Keyboard.dismiss();setPanel(null);dispatch({type:'reset'});clearReviewLedger();clearBillingReviewController();signOut();router.dismissTo('/');}}/>}
   </View>;
 }
 const growerTheme = {
@@ -244,32 +249,30 @@ const growerTheme = {
 } as const;
 
 const styles=StyleSheet.create({
-  root:{gap:space.base,marginHorizontal:space.sm},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  root:{gap:space.md},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   screenTitle:{...type.headline,fontSize:24,lineHeight:32,color:growerTheme.text},
-  identityCard:{gap:space.sm,backgroundColor:growerTheme.card,borderRadius:16,borderWidth:1,borderColor:growerTheme.cardBorder,paddingHorizontal:space.md,paddingTop:space.md,paddingBottom:0,
-    shadowColor:'#142b22',shadowOpacity:0.05,shadowRadius:6,shadowOffset:{width:0,height:2},elevation:1},
-  identityTop:{flexDirection:'row',alignItems:'center',gap:space.sm},
-  avatarSlot:{width:48,height:48,flexShrink:0,position:'relative'},
+  identityCard:{gap:space.md},
+  identityTop:{flexDirection:'row',alignItems:'center',gap:space.md,minHeight:56},
+  avatarSlot:{width:56,height:56,flexShrink:0,position:'relative'},
   name:{...type.headline,fontSize:17,lineHeight:24,color:growerTheme.text,flexShrink:1},
   phone:{...type.caption,fontSize:14,lineHeight:21,color:growerTheme.muted},
   identityMeta:{flex:1,minWidth:0,gap:2},
-  editIconButton:{width:48,height:48,flexShrink:0,borderRadius:22,backgroundColor:growerTheme.softHover,alignItems:'center',justifyContent:'center'},
+  editIconButton:{width:48,height:48,flexShrink:0,borderRadius:24,backgroundColor:growerTheme.softHover,alignItems:'center',justifyContent:'center'},
   editIcon:{width:20,height:20,tintColor:growerTheme.primary},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
-  primaryCard:{gap:space.sm},replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
+  primaryCard:{gap:space.sm},benefitSkeleton:{height:190,borderRadius:radius.panel,backgroundColor:colors.primarySoft,padding:space.base,gap:space.md},skeletonBrand:{height:12,width:106,borderRadius:6,backgroundColor:colors.border},skeletonTitle:{height:28,width:'65%',borderRadius:8,backgroundColor:colors.border},skeletonCaption:{height:14,width:'80%',borderRadius:6,backgroundColor:colors.border},skeletonFooter:{marginTop:'auto',height:1,width:'100%',backgroundColor:colors.border},replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
   replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:growerTheme.muted},
   avatarBadge:{position:'absolute',right:-1,bottom:-1,width:18,height:18,borderRadius:9,borderWidth:2,borderColor:growerTheme.card,backgroundColor:growerTheme.primary,alignItems:'center',justifyContent:'center'},
   avatarTick:{width:5,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.onPrimary,transform:[{translateY:-.5},{rotate:'45deg'}]},
-  cardsGrid:{gap:space.base},
+  cardsGrid:{gap:space.md},
   cardsGridWide:{flexDirection:'row',flexWrap:'wrap',alignItems:'stretch'},
-  sectionCard:{backgroundColor:growerTheme.card,borderRadius:16,borderWidth:1,borderColor:growerTheme.cardBorder,paddingHorizontal:space.md,paddingTop:space.md,paddingBottom:space.xs,gap:space.xs,
-    shadowColor:'#142b22',shadowOpacity:0.04,shadowRadius:5,shadowOffset:{width:0,height:1},elevation:1},
+  sectionCard:{gap:space.sm},
   sectionCardHalf:{flexBasis:'48.5%',flexGrow:1},
-  cardList:{},
+  cardList:{backgroundColor:growerTheme.card,borderRadius:radius.panel,borderWidth:1,borderColor:growerTheme.cardBorder,paddingHorizontal:space.md},
   signoutWrap:{paddingTop:space.xs},signout:{minHeight:56,borderWidth:1,borderColor:colors.danger,borderRadius:12,justifyContent:'center',alignItems:'center',paddingHorizontal:space.md,paddingVertical:space.sm},
   signoutPressed:{backgroundColor:colors.dangerSoft},signoutText:{...type.button,color:colors.danger,textAlign:'center'},
-  heading:{...type.caption,color:growerTheme.muted,fontSize:12,lineHeight:18,letterSpacing:0.5,textTransform:'uppercase',marginBottom:space.xs},
+  heading:{...type.headline,color:growerTheme.text,fontSize:17,lineHeight:24},
   row:{minHeight:48,flexDirection:'row',alignItems:'center',gap:space.sm,
-    borderTopWidth:1,borderColor:growerTheme.divider,paddingVertical:space.sm},rowLabel:{flex:1,minWidth:0,gap:2},rowText:{...type.body,color:growerTheme.text},
+    borderTopWidth:1,borderColor:growerTheme.divider,paddingVertical:space.sm},rowFirst:{borderTopWidth:0},verification:{minHeight:64,paddingHorizontal:space.md,borderWidth:1,borderTopWidth:1,borderRadius:radius.control,borderColor:colors.border,backgroundColor:colors.surface},chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3},rowLabel:{flex:1,minWidth:0,gap:2},rowText:{...type.body,fontSize:14,lineHeight:20,color:growerTheme.text},
   rowSubtitle:{...type.caption,fontSize:13,lineHeight:19,color:growerTheme.muted},
   detail:{...type.caption,fontSize:13,lineHeight:19,color:growerTheme.primary,flexShrink:1,maxWidth:'48%'},arrow:{...type.button,color:growerTheme.primary,minWidth:12,textAlign:'right'},
   pressed:{backgroundColor:growerTheme.softHover},

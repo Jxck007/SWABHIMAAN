@@ -24,7 +24,7 @@ try{
    await p.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});await b('Get Started').click();
    await p.getByRole('radio',{name:'English',exact:true}).click();await b('Continue').click();
    await p.getByRole('radio',{name:'Buyer',exact:true}).click();await b('Continue').click();
-   await by('phone-number').fill('9000000005');await b('Continue').click();await by('otp-code').fill('024681');await b('Verify OTP').click();await by('dashboard-browse').waitFor();
+   await by('phone-number').fill('9000000005');await p.getByRole('button',{name:/^(Continue|Send OTP)$/}).filter({visible:true}).last().click();await by('otp-code').fill('024681');await p.getByRole('button',{name:/^(Verify|Verify OTP)$/}).filter({visible:true}).last().click();await by('dashboard-browse').waitFor();
  }
  const fit=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
  async function dims(id){const box=await by(id).boundingBox();assert(box&&box.width>=44&&box.height>=44,JSON.stringify({id,box}));}
@@ -58,13 +58,14 @@ try{
  await b('Save address').click();await b('Verify business').click();await by('aadhaar-verification').waitFor();
  await by('verify-sample-identity').click();await by('first-bid-reward').waitFor({timeout:45000});
  await by('reward-voucher-save').click({timeout:45000});await by('first-bid-reward').waitFor({state:'hidden'});
- await by('buyer-offer-sheet').waitFor();
+ try{await by('buyer-offer-sheet').waitFor({timeout:5000});}catch(e){console.error('OFFER RESUME STATE',p.url(),(await p.locator('body').innerText()).slice(0,1800));await shot('offer-resume-state');throw e;}
  for(const [w,h] of [[320,568],[360,800],[390,844],[539,591]]){
    await p.setViewportSize({width:w,height:h});await by('offer-quantity').fill('12.5');assert.equal(await by('offer-quantity').inputValue(),'12.5');assert.equal(await by('offer-submit').isEnabled(),false);
    assert.equal(await by('offer-total').textContent(),'—');await shot('offer-invalid-'+w);
    await by('offer-quantity').fill('100');await by('offer-rate').fill('23');assert.equal((await by('offer-total').textContent()).trim(),'₹2,300');
    assert(await by('offer-submit').isEnabled());assert(await fit());await shot('offer-valid-'+w);
  }
+ await by('offer-submit').click();await by('offer-review').waitFor();assert(await by('offer-confirm').isEnabled());await by('offer-edit-review').click();assert.equal(await by('offer-rate').inputValue(),'23');assert.equal(await by('offer-quantity').inputValue(),'100');
  await p.keyboard.press('Escape');await by('buyer-offer-sheet').waitFor({state:'hidden'});
  assert.deepEqual(errors,[]);console.log('PASS: category, actual stock, shortlist, persistence, privacy guard, nested Back, 4 viewport widths, no page errors.');
 }finally{await ctx.close();await browser.close();}

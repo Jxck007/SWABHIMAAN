@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import { LotPhoto } from './LotPhoto';
 import { galleryIndex, gallerySwipeDirection } from './gallery-navigation';
@@ -57,6 +57,22 @@ export function LotGallery({
     onPanResponderTerminationRequest: (_, gesture) => Math.abs(gesture.dy) > Math.abs(gesture.dx),
   })).current;
 
+  const webDrag=useRef<View>(null);
+  // On web, pointer tracking is attached to the bounded image region. A compact
+  // listing leaves a clean center to drag; horizontal swipe must not become a
+  // nested photo tap or collide with the 48dp arrow targets.
+  useEffect(()=>{
+    if(Platform.OS!=='web')return;
+    const el=webDrag.current as unknown as HTMLElement|null;if(!el)return;
+    let start:{id:number;x:number;y:number;dragging:boolean}|null=null;
+    const down=(event:PointerEvent)=>{if(event.button!==0&&event.pointerType==='mouse')return;start={id:event.pointerId,x:event.clientX,y:event.clientY,dragging:false};};
+    const move=(event:PointerEvent)=>{if(!start||event.pointerId!==start.id||countRef.current<=1)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.35){start.dragging=true;suppressPressUntil.current=Infinity;try{el.setPointerCapture(event.pointerId);}catch{/* pointer may have ended */}setDrag(Math.max(-24,Math.min(24,dx*.25)));}};
+    const end=(event:PointerEvent)=>{if(!start||event.pointerId!==start.id)return;const direction=gallerySwipeDirection(event.clientX-start.x,event.clientY-start.y);if(direction&&countRef.current>1){change(direction);suppressPressUntil.current=Date.now()+350;}else if(start.dragging){suppressPressUntil.current=Date.now()+350;}start=null;setDrag(0);};
+    const cancel=()=>{if(start?.dragging)suppressPressUntil.current=Date.now()+350;start=null;setDrag(0);};
+    el.addEventListener('pointerdown',down);el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',cancel);
+    return()=>{el.removeEventListener('pointerdown',down);el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',cancel);};
+  // The callback only uses the stable functional index setter and count ref.
+  },[]);
   const photo = <View style={[styles.photo, { transform: [{ translateX: drag }] }]} pointerEvents="none">
     <LotPhoto testID={photoTestID} source={photos[active] ?? fallback} style={styles.image}
       label={label} missingLabel={missingLabel} resizeMode={resizeMode} />
@@ -64,8 +80,8 @@ export function LotGallery({
 
   const touchStyle = Platform.OS === 'web' ? { touchAction: 'pan-y' } as ViewStyle : undefined;
   return <View testID={galleryTestID} style={[styles.gallery, {height}, style]}>
-    <View testID={galleryTestID ? `${galleryTestID}-drag` : undefined}
-      style={[styles.photo, touchStyle]} {...pan.panHandlers}>
+    <View ref={webDrag} testID={galleryTestID ? `${galleryTestID}-drag` : undefined}
+      style={[styles.photo, touchStyle]} {...(Platform.OS==='web'?{}:pan.panHandlers)}>
       {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={openLabel ?? label}
         style={styles.photo} onPressIn={()=>{suppressPressUntil.current=0;}} onPress={()=>{if(Date.now()>=suppressPressUntil.current)onOpen();}}>{photo}</Pressable> : photo}
     </View>
@@ -73,7 +89,7 @@ export function LotGallery({
       <View pointerEvents="none" style={styles.counter}>
         <Text accessibilityLiveRegion="polite" style={styles.counterText}>{active + 1} / {count}</Text>
       </View>
-      <View pointerEvents="box-none" style={styles.controls}>
+      <View pointerEvents="box-none" style={[styles.controls,compact&&styles.compactControls]}>
         <Pressable testID={previousTestID} accessibilityRole="button" accessibilityLabel={previousLabel}
           onPress={() => change(-1)} style={styles.hit}>
           <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronLeft]} /></View>
@@ -91,10 +107,11 @@ const styles = StyleSheet.create({
   gallery: { width:'100%', overflow:'hidden', position:'relative', backgroundColor:harvestTheme.surfaceContainer },
   photo: { width:'100%', height:'100%' },
   image: { width:'100%', height:'100%' },
-  counter: { position:'absolute', right:8, top:8, backgroundColor:'rgba(17,30,24,.76)', paddingHorizontal:7, paddingVertical:3,borderRadius:999 },
+  counter: { position:'absolute', left:8, bottom:6, backgroundColor:'rgba(17,30,24,.76)', paddingHorizontal:7, paddingVertical:3,borderRadius:999 },
   counterText: { fontFamily:'NotoSans600', fontSize:11, lineHeight:15,color:'#fff' },
-  controls: { position:'absolute', left:0,right:0,top:'50%',marginTop:-22,flexDirection:'row',justifyContent:'space-between' },
-  hit: { width:44,height:44,alignItems:'center',justifyContent:'center' },
+  controls: { position:'absolute', left:0,right:0,top:'50%',marginTop:-24,flexDirection:'row',justifyContent:'space-between' },
+  compactControls:{top:0,marginTop:0},
+  hit: { width:48,height:48,alignItems:'center',justifyContent:'center' },
   arrow: { width:40,height:40,borderRadius:20,backgroundColor:'rgba(255,255,255,.94)',alignItems:'center',justifyContent:'center' },
   smallArrow: { width:26,height:26,borderRadius:13 },
   // Draw the chevron rather than relying on a downloadable icon-font glyph.

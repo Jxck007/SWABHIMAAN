@@ -16,6 +16,8 @@ export type Journey = {
   marketEntered?: boolean;
   aadhaarIdentityConfirmed?: boolean;
   verificationFromProfile?: boolean;
+  /** Non-sensitive navigation intent; never grants eligibility or submits a bid. */
+  pendingOfferLotId?: string;
   reward: 'none' | 'available' | 'used';
   showReward: boolean;
   /** Presentation only: never causes an entitlement transition. */
@@ -34,6 +36,8 @@ export type JourneyAction =
   | { type: 'pick'; lot: LotId | null }
   | { type: 'begin' }
   | { type: 'beginProfileVerification' }
+  | { type: 'rememberOfferIntent'; lotId: string }
+  | { type: 'clearOfferIntent' }
   | { type: 'cancel' }
   | { type: 'businessVerified'; profile: SavedBusiness }
   | { type: 'registrationRewardEligible' }
@@ -79,8 +83,10 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'reset': return initialJourney;
     case 'pick': return state.step === 'browse' && !state.showReward ? { ...state, lot: action.lot } : state;
     case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false } : state;
-    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true } : state;
-    case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false };
+    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true,pendingOfferLotId:undefined } : state;
+    case 'rememberOfferIntent': return action.lotId && state.step==='browse' ? {...state,pendingOfferLotId:action.lotId}:state;
+    case 'clearOfferIntent': return state.pendingOfferLotId?{...state,pendingOfferLotId:undefined}:state;
+    case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false,pendingOfferLotId:undefined };
     case 'businessVerified': {
       if (state.step !== 'business' || !action.profile || state.businessVerified) return state;
       return grantRegistrationReward({...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true});
