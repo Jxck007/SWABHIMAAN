@@ -28,11 +28,11 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
   const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + (smallGuide ? 14 : 18)) } : undefined;
   return <View style={[styles.guide, smallGuide && styles.smallGuide,textOnly&&styles.textOnly]} testID="mascot-dialogue">
     {!hideArtwork && <View testID={auth ? 'auth-mascot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.art}>
-      <MascotGuide size={freshTone?(compact||smallGuide?72:100):compact||smallGuide?54:85} source={focused ? motion : undefined} event={event} eventRevision={revision} />
+      <MascotGuide size={freshTone?(compact||smallGuide?72:100):compact||smallGuide?54:85} source={!freshTone&&focused ? motion : undefined} event={event} eventRevision={revision} />
     </View>}
     <View testID="mascot-bubble" style={[styles.bubble,freshTone&&styles.freshBubble, (compact || smallGuide) && styles.compactBubble, bubbleMin,textOnly&&styles.plainBubble]}>
       <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}
-        immediate={compact || !focused} speech={event === 'languageSpeak'} auth={auth} freshTone={freshTone} />
+        immediate={compact || !focused} speech={!freshTone&&event === 'languageSpeak'} auth={auth} freshTone={freshTone} />
       {!compact && !!samples?.length && <View aria-hidden pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sizers}>
         {samples.map((sample, i) => <Text key={sample.locale + ':' + i}
           onLayout={event => {

@@ -1,8 +1,8 @@
-import { type PropsWithChildren, type ReactNode, useEffect } from 'react';
+import { type PropsWithChildren, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import type { MascotEvent } from '../brand/mascot-types';
-import { useReducedMotion } from '../ui/useReducedMotion';
+import { useFreshArrival } from './FreshArrival';
 import { OnboardingLayout } from '../ui/OnboardingLayout';
 import { space, type } from '../ui/tokens';
 import { fresh } from './fresh-theme';
@@ -22,17 +22,7 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
   flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false }: ShellProps) {
   const { fontScale, height } = useWindowDimensions();
   const fonts = languageFonts(locale);
-  const reduced = useReducedMotion();
-  const entrance = useSharedValue(1);
-  useEffect(() => {
-    if (reduced) { entrance.value = 1; return; }
-    entrance.value = 0;
-    entrance.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
-  }, [reduced, entrance]);
-  const arrive = useAnimatedStyle(() => ({
-    opacity: 0.88 + entrance.value * 0.12,
-    transform: [{ translateY: 5 * (1 - entrance.value) }],
-  }));
+  const arrive=useFreshArrival(completed+1);
   const header = <View style={styles.header}>
     <OnboardingHeader locale={locale} backLabel={backLabel} onBack={onBack} />
     {flow !== 'returning' && <StepProgress freshTone locale={locale} flow={flow} completed={completed} />}
@@ -46,7 +36,7 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
       </View>
       {dialogue && <MascotDialogue freshTone locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
         availableHeight={webHeight} revision={revision} samples={onboardingDialogueSamples} />}
-      <Animated.View style={[styles.controls, arrive]}>{children}</Animated.View>
+      <Animated.View testID="fresh-step-content" style={[styles.controls, arrive]}>{children}</Animated.View>
     </View>
   </OnboardingLayout>;
 }

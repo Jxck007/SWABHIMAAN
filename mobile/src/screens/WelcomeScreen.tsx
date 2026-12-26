@@ -1,6 +1,6 @@
-import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { BrandWordmark } from '../brand/BrandWordmark';
 import { useWelcomeVisible } from '../launch/visibility';
 import { MascotGuide } from '../brand/MascotGuide';
@@ -15,8 +15,7 @@ import { space, type } from '../ui/tokens';
 import { fresh } from '../onboarding/fresh-theme';
 import { HarvestLandscape } from '../onboarding/FreshScene';
 
-const welcomeMotion = require('../../assets/mascot/onboarding-player.json');
-let playedThisLaunch = false;
+import { useFreshArrival } from '../onboarding/FreshArrival';
 
 type Props = { onStart: () => void; onSignIn: () => void };
 
@@ -25,13 +24,7 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   const copy=locale==='ta'?{...welcomeCopy,heading:'ஒன்றாக வளர்வோம்.',description:'விவசாயிகளையும் வாங்குபவர்களையும் இணைக்கிறோம்.',start:'தொடங்குங்கள்',signIn:'உள்நுழைக'}:locale==='hi'?{...welcomeCopy,heading:'मिलकर आगे बढ़ें।',description:'उत्पादकों और खरीदारों को जोड़ते हैं।',start:'शुरू करें',signIn:'साइन इन'}:welcomeCopy;
   const fonts=languageFonts(locale);
   const visible = useWelcomeVisible();
-  const focused = useIsFocused();
-  const [cue, setCue] = useState<'welcomeMount' | 'idle' | undefined>();
-  useEffect(() => {
-    if (!visible || !focused) { setCue(undefined); return; }
-    setCue(playedThisLaunch ? 'idle' : 'welcomeMount');
-    playedThisLaunch = true;
-  }, [visible, focused]);
+  const arrive=useFreshArrival(0);
   const dimensions = useWindowDimensions();
   // Use identical dimensions on the static render and first hydration render.
   const [hydrated, setHydrated] = useState(Platform.OS !== 'web');
@@ -53,14 +46,14 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
         <BrandWordmark testID="welcome-brand" />
 
         <View style={[styles.scene,{height:stage}]}>
-          <HarvestLandscape height={Math.round(stage*.62)}/>
-          <View style={styles.figure}><MascotGuide size={stage} source={visible&&focused&&cue?welcomeMotion:undefined} event={cue} /></View>
+          <HarvestLandscape height={Math.round(stage*.86)} quiet={!visible}/>
+          <View style={styles.figure}><MascotGuide size={stage} /></View>
         </View>
 
-        <View style={styles.intro}>
+        <Animated.View testID="fresh-welcome-intro" style={[styles.intro,arrive]}>
           <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact,{fontFamily:fonts.strong}]}>{copy.heading}</Text>
           <Text style={[styles.description,{fontFamily:fonts.regular}]}>{copy.description}</Text>
-        </View>
+        </Animated.View>
 
       </View>
     </OnboardingLayout>

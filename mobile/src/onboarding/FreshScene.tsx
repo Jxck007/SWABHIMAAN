@@ -5,66 +5,83 @@ import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useS
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { fresh } from './fresh-theme';
 
-const landscape:ImageSourcePropType=require('../../assets/onboarding-fresh/harvest-fields.webp');
+const layers={
+ base:require('../../assets/onboarding-fresh/layers/harvest-base.webp'),
+ clouds:require('../../assets/onboarding-fresh/layers/clouds.webp'),
+ glow:require('../../assets/onboarding-fresh/layers/sun-glow.webp'),
+ crop:require('../../assets/onboarding-fresh/layers/crop-light.webp'),
+ foliage:require('../../assets/onboarding-fresh/layers/field-foliage.webp'),
+} as const satisfies Record<string,ImageSourcePropType>;
 const poses={
-  phone:require('../../assets/onboarding-fresh/mascot-phone.webp'),
-  shield:require('../../assets/onboarding-fresh/mascot-shield.webp'),
-  confirmed:require('../../assets/onboarding-fresh/mascot-confirmed.webp'),
+ phone:require('../../assets/onboarding-fresh/mascot-phone.webp'),
+ shield:require('../../assets/onboarding-fresh/mascot-shield.webp'),
+ confirmed:require('../../assets/onboarding-fresh/mascot-confirmed.webp'),
 } as const;
 export type FreshPose=keyof typeof poses;
+const TAU=2*Math.PI;
 
-/** Static original vector farmland. Only decoration; never a map or real data. */
-export function HarvestLandscape({height,bleed=false}:{height:number;bleed?:boolean}){
+// A complete revolution of a periodic phase ends at the same visual value.
+// When typing, backgrounding or leaving a route, cancel at the current phase,
+// not an arbitrary zero. On resume, continue a full cycle from that phase.
+function useFieldPhase(active:boolean,reduced:boolean,duration:number,start=0){
+ const phase=useSharedValue(start);
+ useEffect(()=>{
+  cancelAnimation(phase);
+  if(reduced){phase.value=start;return;}
+  if(active){
+   const from=phase.value;
+   phase.value=withRepeat(withTiming(from+1,{duration,easing:Easing.linear,reduceMotion:ReduceMotion.System}),-1,false);
+  }
+  return()=>cancelAnimation(phase);
+ },[active,reduced,duration,start,phase]);
+ return phase;
+}
+
+/** Original layered agricultural illustration; all moving layers are decorative.
+ * Fixed character, fixed hills/field geometry. Only sky, light and wind move. */
+export function HarvestLandscape({height,bleed=false,quiet=false}:{height:number;bleed?:boolean;quiet?:boolean}){
  const reduced=useReducedMotion(),focused=useIsFocused();
  const [foreground,setForeground]=useState(AppState.currentState==='active');
- const sway=useSharedValue(0);
- useEffect(()=>{const subscription=AppState.addEventListener('change',state=>setForeground(state==='active'));return ()=>subscription.remove();},[]);
- useEffect(()=>{
-   cancelAnimation(sway);sway.value=0;
-   if(!reduced&&focused&&foreground)sway.value=withRepeat(withTiming(1,{duration:2200,easing:Easing.inOut(Easing.sin),reduceMotion:ReduceMotion.System}),-1,true);
-   return ()=>cancelAnimation(sway);
- },[reduced,focused,foreground,sway]);
- const left=useAnimatedStyle(()=>({transform:[{translateX:2*sway.value},{rotate:`${-23+5*sway.value}deg`}]}));
- const right=useAnimatedStyle(()=>({transform:[{translateY:2*sway.value},{rotate:`${27-6*sway.value}deg`}]}));
+ useEffect(()=>{const subscription=AppState.addEventListener('change',state=>setForeground(state==='active'));return()=>subscription.remove();},[]);
+ const active=focused&&foreground&&!quiet&&!reduced;
+ const cloudPhase=useFieldPhase(active,reduced,7600);
+ const windPhase=useFieldPhase(active,reduced,4800,.15);
+ const lightPhase=useFieldPhase(active,reduced,10300,.25);
+ const cloud=useAnimatedStyle(()=>({transform:[{translateX:8*Math.sin(TAU*cloudPhase.value)}]}));
+ const light=useAnimatedStyle(()=>({opacity:.74+.18*Math.sin(TAU*lightPhase.value)}));
+ const crop=useAnimatedStyle(()=>({opacity:.68+.12*Math.sin(TAU*(windPhase.value+.12)),transform:[{translateX:2.2*Math.sin(TAU*windPhase.value)}]}));
+ // Rotate around the planted roots (translate to the bottom pivot, rotate,
+ // translate back). No vertical bobbing; mirrored foreground wind phases.
+ const pivot=height*.24;
+ const left=useAnimatedStyle(()=>({transform:[{translateY:pivot},{rotate:`${-3.4*Math.sin(TAU*windPhase.value)}deg`},{translateY:-pivot}]}));
+ const right=useAnimatedStyle(()=>({transform:[{translateY:pivot},{rotate:`${3.3*Math.sin(TAU*(windPhase.value+.19))}deg`},{translateY:-pivot},{scaleX:-1}]}));
  return <View testID="fresh-harvest-landscape" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants"
    style={[styles.landscape,{height},bleed&&styles.bleed]}>
-   <Image source={landscape} resizeMode="cover" accessible={false} style={styles.image}/>
-   <Animated.View testID="fresh-leaf-left" style={[styles.leaf,styles.leafLeft,left]}/>
-   <Animated.View testID="fresh-leaf-right" style={[styles.leaf,styles.leafRight,right]}/>
+   <Image testID="fresh-farm-base" source={layers.base} resizeMode="stretch" accessible={false} style={styles.image}/>
+   <Animated.View testID="fresh-sun-glow" style={[styles.fill,light]}><Image source={layers.glow} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
+   <Animated.View testID="fresh-cloud-drift" style={[styles.overscan,cloud]}><Image source={layers.clouds} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
+   <Animated.View testID="fresh-crop-light" style={[styles.fill,crop]}><Image source={layers.crop} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
+   <Animated.View testID="fresh-leaf-left" style={[styles.plants,styles.plantsLeft,left]}><Image source={layers.foliage} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
+   <Animated.View testID="fresh-leaf-right" style={[styles.plants,styles.plantsRight,right]}><Image source={layers.foliage} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
  </View>;
 }
 
-/** State pose uses actual auth state, not an arbitrary timed success. */
+/** Verified state can select a new approved still; no artificial character motion. */
 export function FreshAuthPose({pose,size,engaged=false,pending=false,anchorBottom=false}:{pose:FreshPose;size:number;engaged?:boolean;pending?:boolean;anchorBottom?:boolean}){
- const reduced=useReducedMotion();
- const amount=useSharedValue(1),response=useSharedValue(0);
- useEffect(()=>{
-   if(reduced){amount.value=1;return;}
-   amount.value=0;
-   amount.value=withTiming(1,{duration:220,easing:Easing.out(Easing.cubic),reduceMotion:ReduceMotion.System});
- },[pose,reduced,amount]);
- useEffect(()=>{
-   cancelAnimation(response);
-   response.value=reduced?0:withTiming(engaged||pending?1:0,{duration:160,easing:Easing.out(Easing.cubic),reduceMotion:ReduceMotion.System});
-   return ()=>cancelAnimation(response);
- },[engaged,pending,reduced,response]);
- const arrive=useAnimatedStyle(()=>({opacity:.72+amount.value*.28,transform:[{translateY:5*(1-amount.value)-3*response.value},{scale:1+.025*response.value}]}));
  return <View testID="auth-mascot" aria-hidden importantForAccessibility="no-hide-descendants"
    style={[styles.poseStage,{height:size},anchorBottom&&styles.anchorBottom]}>
-   <HarvestLandscape height={Math.round(size*.53)}/>
-   <Animated.View testID={'fresh-pose-'+pose} style={[styles.pose,{width:size,height:size},arrive]}>
-     <Image source={poses[pose]} accessibilityIgnoresInvertColors resizeMode="contain" accessible={false}
-       style={styles.image} />
-   </Animated.View>
+   <HarvestLandscape height={Math.round(size*.78)} quiet={engaged||pending}/>
+   <View testID={'fresh-pose-'+pose} style={[styles.pose,{width:size,height:size}]}>
+     <Image source={poses[pose]} accessibilityIgnoresInvertColors resizeMode="contain" accessible={false} style={styles.image}/>
+   </View>
  </View>;
 }
 const styles=StyleSheet.create({
  landscape:{position:'absolute',bottom:0,left:0,right:0,width:'100%',overflow:'hidden',borderBottomLeftRadius:26,borderBottomRightRadius:26},
  bleed:{borderBottomLeftRadius:0,borderBottomRightRadius:0},
  poseStage:{position:'relative',width:'100%',alignItems:'center',justifyContent:'flex-end',overflow:'hidden',borderRadius:24,backgroundColor:fresh.cream},
- leaf:{position:'absolute',width:32,height:68,borderTopLeftRadius:30,borderBottomRightRadius:30,backgroundColor:'#8FB64D'},
- leafLeft:{left:12,bottom:-25},leafRight:{right:11,bottom:-25,backgroundColor:'#6E9D3C'},
+ fill:{...StyleSheet.absoluteFillObject},overscan:{position:'absolute',left:'-4%',top:0,bottom:0,width:'108%'},
+ plants:{position:'absolute',bottom:-3,width:'23%',height:'57%'},plantsLeft:{left:-5},plantsRight:{right:-3,width:'21%',height:'51%'},
  anchorBottom:{marginTop:'auto'},
- pose:{alignItems:'center',justifyContent:'center'},
- image:{width:'100%',height:'100%'},
+ pose:{alignItems:'center',justifyContent:'center'},image:{width:'100%',height:'100%'},
 });

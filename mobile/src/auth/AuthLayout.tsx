@@ -1,7 +1,7 @@
 import { type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useLocalSearchParams, usePathname } from 'expo-router';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
@@ -10,7 +10,7 @@ import { StepProgress } from '../onboarding/StepProgress';
 import { space, type } from '../ui/tokens';
 import { fresh } from '../onboarding/fresh-theme';
 import { FreshAuthPose } from '../onboarding/FreshScene';
-import { useReducedMotion } from '../ui/useReducedMotion';
+import { useFreshArrival } from '../onboarding/FreshArrival';
 import { useKeyboardViewport } from './useKeyboardViewport';
 import { entryFrom } from './state';
 
@@ -40,15 +40,8 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const poseSize=Math.floor(Math.min(width*.51,height*(compact?.18:.27),compact?116:220));
 
   const fonts = languageFonts(locale, Platform.OS === 'web');
-  const reduced = useReducedMotion();
-  const entrance = useSharedValue(1);
+  const arrive=useFreshArrival(isOtp?4:3);
   const scroll = useRef<ScrollView>(null);
-
-  useEffect(() => {
-    if (reduced) { entrance.value = 1; return; }
-    entrance.value = 0;
-    entrance.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
-  }, [reduced, entrance]);
 
   useEffect(() => {
     // Short landscape windows also have the docked footer. Keep the OTP
@@ -75,11 +68,6 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
     },100);
     return ()=>clearTimeout(timer);
   },[feedbackId,keyboardOpen,height]);
-
-  const arrive = useAnimatedStyle(() => ({
-    opacity: 0.88 + entrance.value * 0.12,
-    transform: [{ translateY: 5 * (1 - entrance.value) }],
-  }));
 
   const dockAction = compact && !!footer;
 
@@ -120,7 +108,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
                 dense={compact} availableHeight={webHeight} />
             </View>
 
-            <Animated.View style={[styles.card, compact && styles.cardCompact, arrive]}>
+            <Animated.View testID="fresh-auth-card" style={[styles.card, compact && styles.cardCompact, arrive]}>
               <View style={[styles.cardBody, compact && styles.cardBodyCompact]}>
                 {children}
                 {!keyboardOpen && resend}
@@ -131,7 +119,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
                 </View>
               )}
             </Animated.View>
-            {showArtwork&&isOtp&&<FreshAuthPose pose={verified?'confirmed':'shield'} size={verified?Math.min(230,poseSize+28):poseSize} engaged={inputFocused} pending={pending} anchorBottom={!compact}/>}
+            {showArtwork&&isOtp&&<FreshAuthPose pose={verified?'confirmed':'shield'} size={poseSize} engaged={inputFocused} pending={pending} anchorBottom={!compact}/>}
             </View>
           </View>
         </ScrollView>
