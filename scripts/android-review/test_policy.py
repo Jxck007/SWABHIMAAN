@@ -193,6 +193,7 @@ class WorkflowIsolation(unittest.TestCase):
             "mobile/app.json", "mobile/src/auth/service.ts", "mobile/src/auth/copy.ts",
             "mobile/src/setup/business-verification.ts", "mobile/src/setup/identity-verification.ts",
             "mobile/src/profile/benefits.ts", "mobile/app/market/index.tsx", "mobile/src/setup/map-access.ts",
+            "mobile/src/setup/BusinessMap-offline.ts", "mobile/src/billing/domain.ts", "grower/src/domain/producePhotos.ts",
             "mobile/src/profile/SettingsSheets.tsx", "mobile/src/setup/BusinessMap.tsx",
             "grower/src/data/seedData.ts", "mobile/src/market/buyer-data.ts",
             "mobile/app/grower/index.tsx", "mobile/app/auth/mobile.tsx", "mobile/src/screens/WelcomeScreen.tsx",
@@ -224,6 +225,12 @@ class WorkflowIsolation(unittest.TestCase):
             self.assertEqual(config["name"],"SWABHIMAAN Review")
             self.assertEqual(config["android"]["package"],"dev.jxcks.swabhimaan.review")
             self.assertIn("android.permission.INTERNET",config["android"]["blockedPermissions"])
+            self.assertIn("export const mapAccessEnabled = true;",(review/"mobile/src/setup/map-access.ts").read_text())
+            self.assertIn("export const offlineMap = true;",(review/"mobile/src/setup/BusinessMap-offline.ts").read_text())
+            self.assertIn("export const syntheticBillingReview = true;",(review/"mobile/src/billing/domain.ts").read_text())
+            self.assertIn("export const reviewProducePhotosSessionOnly=true;",(review/"grower/src/domain/producePhotos.ts").read_text())
+            self.assertIn("export const offlineMap = false;",(root/"mobile/src/setup/BusinessMap-offline.ts").read_text())
+            self.assertIn("export const syntheticBillingReview = false;",(root/"mobile/src/billing/domain.ts").read_text())
             for permission in ("CAMERA","RECORD_AUDIO","ACCESS_FINE_LOCATION","READ_CONTACTS","SEND_SMS","READ_EXTERNAL_STORAGE"):
                 self.assertIn("android.permission."+permission,config["android"]["blockedPermissions"])
             auth=(review/"mobile/src/auth/service.ts").read_text()
