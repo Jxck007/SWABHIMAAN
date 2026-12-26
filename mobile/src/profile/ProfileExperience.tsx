@@ -3,6 +3,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { WalletCoin } from '../billing/WalletCoin';
 import { BillingFlow, clearBillingReviewController, makeBillingController } from '../billing/BillingFlow';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
@@ -29,11 +30,12 @@ import { BenefitCard } from './BenefitCard';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
 type Panel = 'edit'|'business'|'membership'|'wallet'|'security'|'signout'|SettingsPanel;
-function Row({label, subtitle, detail, onPress, chosen, first=false, verification=false, testID, locale}: {label:string;subtitle?:string;detail?:string;onPress:()=>void;chosen?:boolean;first?:boolean;verification?:boolean;testID?:string;locale?:Locale}) {
+function Row({label, subtitle, detail, onPress, chosen, first=false, verification=false, coin=false, testID, locale}: {label:string;subtitle?:string;detail?:string;onPress:()=>void;chosen?:boolean;first?:boolean;verification?:boolean;coin?:boolean;testID?:string;locale?:Locale}) {
   const [focused,setFocused]=useState(false);
   return <Pressable testID={testID} accessibilityRole={chosen === undefined ? 'button' : 'radio'}
     accessibilityLanguage={locale} accessibilityState={chosen === undefined ? undefined : {checked:chosen}}
     onPress={onPress} onFocus={e=>setFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))} onBlur={()=>setFocused(false)} style={({pressed})=>[styles.row,first&&styles.rowFirst,verification&&styles.verification, (pressed||chosen)&&styles.pressed,focused&&styles.editFocus]}>
+    {coin&&<WalletCoin size={24} testID="wallet-coin-settings"/>}
     <View style={styles.rowLabel}>
       <Text style={[styles.rowText,locale&&{fontFamily:languageFonts(locale).strong}]}>{label}</Text>
       {!!subtitle&&<Text style={[styles.rowSubtitle,locale&&{fontFamily:languageFonts(locale).regular}]}>{subtitle}</Text>}
@@ -185,7 +187,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </View>
           <Row label={c.accountSecurity} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
           <Row label={c.subscription} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
-          <Row label={c.wallet} onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
+          <Row label={c.wallet} coin onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
         </View>
       </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}

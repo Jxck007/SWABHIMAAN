@@ -9,6 +9,7 @@ import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { billingCopy, billingLocale } from './copy';
 import { PaymentIllustration } from './PaymentIllustration';
+import { WalletCoin } from './WalletCoin';
 import { PricingCards } from './PricingCards';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
@@ -147,8 +148,8 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       await controller.start(quote,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
     }finally{attemptStarted.current=false;}
   };
-  const line=(label:string,value:string,total=false)=><View style={[s.line,total&&s.total]}>
-    <Text style={[s.lineLabel,total?strong:regular]}>{label}</Text><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>
+  const line=(label:string,value:string,total=false,coin=false)=><View style={[s.line,total&&s.total,coin&&s.lineCoin]}>
+    <Text style={[s.lineLabel,total?strong:regular]}>{label}</Text>{coin?<View style={s.coinValue}><WalletCoin size={22} testID="wallet-coin-value"/><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text></View>:<Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>}
   </View>;
   const actionProps={labelFontFamily:f.strong,accessibilityLanguage:locale};
   const payError=!input.ok&&touched?({
@@ -210,7 +211,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     </View>}
     {stage==='recharge'&&<View testID="wallet-recharge" style={s.stack}>
       <Text style={[s.heading,strong]}>{rc.rate} · {rc.contact}</Text><Text style={[s.secondary,regular]}>{rc.oneWay}</Text>
-      {wallet.state==='confirmed'?line(c.available,coins(wallet.balancePaise))
+      {wallet.state==='confirmed'?line(c.available,coins(wallet.balancePaise),false,true)
         :wallet.state==='loading'?<View accessible accessibilityLabel={c.balanceLoading} accessibilityLiveRegion="polite" style={s.balanceSkeleton}><View style={s.balanceSkeletonLabel}/><View style={s.balanceSkeletonValue}/></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
       {suggest&&<View style={s.shortfall}>
         <Text style={[s.heading,strong]}>{c.shortfall}</Text>
@@ -232,9 +233,9 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       <View accessibilityRole="radiogroup" accessibilityLabel={c.suggestions} style={s.presets}>
         {config.suggestedRechargePaise.map(n=><Pressable key={n} testID={'billing-preset-'+n}
           onPress={()=>{rawEdited.current=true;setPreset(n);setRaw((n/100).toString());setTouched(true);}}
-          accessibilityRole="radio" accessibilityState={{checked:preset===n}} aria-checked={preset===n}
+          accessibilityRole="radio" accessibilityLabel={money(n)+", "+coins(n)} accessibilityState={{checked:preset===n}} aria-checked={preset===n}
           style={({pressed})=>[s.preset,preset===n&&s.presetSelected,pressed&&s.press]}>
-          <Text style={[s.label,strong,preset===n&&s.selected]}>{money(n)}</Text>
+          <View style={s.packLabel}><WalletCoin size={20} testID={'wallet-coin-pack-'+n}/><Text style={[s.label,strong,preset===n&&s.selected]}>{money(n)}</Text></View>
         </Pressable>)}
         <Pressable testID="billing-preset-custom" accessibilityRole="radio" accessibilityState={{checked:preset==='custom'}}
           aria-checked={preset==='custom'} onPress={()=>{rawEdited.current=true;setPreset('custom');amountRef.current?.focus();}}
@@ -254,7 +255,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
         {line(c.base,money(quote.basePaise))}
         {line(c.charges,money(quote.chargesPaise))}
         {line(c.total,money(quote.totalPaise),true)}
-        {dev&&kind==='wallet'&&line(rc.credit,coins(quote.basePaise))}
+        {dev&&kind==='wallet'&&line(rc.credit,coins(quote.basePaise),false,true)}
         {dev&&kind==='monthly'&&line(c.validity,rc.renewal)}
         {quote.source==='server'&&kind==='monthly'&&quote.validity&&line(c.validityLabel,quote.validity)}
         {quote.source==='server'&&kind==='monthly'&&quote.renewal&&line(c.renewal,quote.renewal==='oneTime'?c.oneTime:c.automatic)}
@@ -274,10 +275,10 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
         </View>}
       {!membershipGift&&(status==='successful'||status==='refunded')&&outcome&&<View>
         {outcome.walletCreditedPaise!=null
-          ?line(rc.credit,coins(outcome.walletCreditedPaise),true)
+          ?line(rc.credit,coins(outcome.walletCreditedPaise),true,true)
           :amountConfirmed!=null&&line(c.total,money(amountConfirmed),true)}
-        {dev&&outcomeKind==='wallet'&&status==='successful'&&line(rc.balance,coins(ledger.walletPaise))}
-        {outcome.walletBalancePaise!=null&&line(c.available,coins(outcome.walletBalancePaise))}
+        {dev&&outcomeKind==='wallet'&&status==='successful'&&line(rc.balance,coins(ledger.walletPaise),false,true)}
+        {outcome.walletBalancePaise!=null&&line(c.available,coins(outcome.walletBalancePaise),false,true)}
         {payment.attempt?.quote.source==='server'&&outcome.membershipExpiresAt&&line(c.expiry,fmt(outcome.membershipExpiresAt))}
       </View>}
       {status!=='successful'&&status!=='refunded'&&(amountConfirmed!=null
@@ -297,6 +298,7 @@ const s=StyleSheet.create({
   secondary:{...type.caption,color:colors.secondary},
   label:{fontSize:15,lineHeight:22,color:colors.primary},selected:{color:colors.onPrimary},
   line:{flexDirection:'row',justifyContent:'space-between',gap:space.md,alignItems:'baseline',paddingVertical:space.xs},
+  lineCoin:{alignItems:'center'},coinValue:{flexDirection:'row',alignItems:'center',gap:space.xs,flexShrink:1},packLabel:{flexDirection:'row',alignItems:'center',gap:4},
   lineLabel:{...type.body,color:colors.secondary,flex:1},lineValue:{...type.body,color:colors.text,flexShrink:1,textAlign:'right',fontVariant:['tabular-nums']},
   total:{borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},totalValue:{fontSize:20,lineHeight:26,color:colors.primary},
   field:{borderColor:colors.controlBorder,borderBottomWidth:1,flexDirection:'row',alignItems:'center',paddingHorizontal:space.sm,backgroundColor:colors.surface,borderTopLeftRadius:radius.control,borderTopRightRadius:radius.control},

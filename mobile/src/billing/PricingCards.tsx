@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindo
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space } from '../ui/tokens';
+import { WalletCoin } from './WalletCoin';
 import { reviewBillingCopy } from './review-copy';
 import { billingCopy, billingLocale } from './copy';
 import { formatInr, type BillingConfig, type PaymentKind } from './domain';
@@ -44,7 +45,7 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
           <View pointerEvents="none" accessible={false} aria-hidden style={s.art}>
             <View style={[s.arc,monthly?s.arcDark:s.arcLight]}/><View style={[s.arc,s.arcInner,monthly?s.arcDark:s.arcLight]}/>
           </View>
-          <Text accessibilityRole="header" style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text>
+          <View style={s.planRow}>{!monthly&&<WalletCoin size={22} testID="wallet-coin-pricing"/>}<Text accessibilityRole="header" style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text></View>
           <Text style={[s.price,!monthly&&s.walletPrice,strong,monthly&&s.onDark]}>{monthly
             ? config.monthlyAmountPaise==null?c.pricingMissing:money(config.monthlyAmountPaise)
             : rc.rate}</Text>
@@ -89,7 +90,8 @@ const s=StyleSheet.create({
   arc:{position:'absolute',borderWidth:1,width:76,height:76,right:-31,top:-44,borderRadius:38},
   arcInner:{width:56,height:56,right:-19,top:-30,borderRadius:28},
   arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#18543C24'},
-  plan:{fontSize:13,lineHeight:19,color:colors.text},
+  planRow:{flexDirection:'row',alignItems:'center',gap:4},
+  plan:{flexShrink:1,fontSize:13,lineHeight:19,color:colors.text},
   price:{fontSize:25,lineHeight:30,color:colors.primary,marginTop:space.sm,fontVariant:['tabular-nums']},
   walletPrice:{fontSize:20,lineHeight:25},
   benefit:{fontSize:13,lineHeight:19,color:colors.secondary,marginTop:space.xs,marginBottom:space.sm},

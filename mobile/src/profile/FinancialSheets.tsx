@@ -1,5 +1,6 @@
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useState } from 'react';
+import { WalletCoin } from '../billing/WalletCoin';
 import { billingCopy } from '../billing/copy';
 import { coinsForPaise, formatInr, getBillingConfig } from '../billing/domain';
 import { languageFonts, type Locale } from '../onboarding/copy';
@@ -56,10 +57,10 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,onWallet
   const label=(text:string)=> <Text style={[ui.label,regular]}>{text}</Text>;
   const badge=(text:string,tone:'positive'|'pending'|'failed'|'neutral')=>
     <Text style={[ui.badge,strong,tone!=='neutral'&&ui[tone]]}>{text}</Text>;
-  const compactButton=(text:string,id:string,onPress:()=>void,foil=false)=><Pressable testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={text} onPress={onPress}
+  const compactButton=(text:string,id:string,onPress:()=>void,foil=false,coin=false)=><Pressable testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={text} onPress={onPress}
     onFocus={event=>{if(Platform.OS!=='web'||!!(event.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocused(id);}} onBlur={()=>setFocused(null)}
-    style={({pressed})=>[foil?styles.foilButton:styles.compactButton,pressed&&styles.pressed,focused===id&&styles.focus]}>
-      <Text style={[foil?styles.foilAction:styles.compactLabel,strong]}>{text}</Text>{foil&&<Text aria-hidden style={styles.foilGlyph}>›</Text>}
+    style={({pressed})=>[foil?styles.foilButton:styles.compactButton,coin&&styles.coinButton,pressed&&styles.pressed,focused===id&&styles.focus]}>
+      {coin&&<WalletCoin size={22} testID="wallet-coin-contact-unlock"/>}<Text style={[foil?styles.foilAction:styles.compactLabel,strong]}>{text}</Text>{foil&&<Text aria-hidden style={styles.foilGlyph}>›</Text>}
   </Pressable>;
   const section=(text:string)=><Text accessibilityRole="header" style={[styles.section,strong]}>{text}</Text>;
   const plan=account?.membership;
@@ -104,14 +105,14 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,onWallet
           {label(c.walletStatus)}
           {wallet.enabled?<View style={styles.balance}>
             {Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0
-              ?<Text testID="wallet-balance" accessibilityLabel={billing.available+': '+coinBalance(wallet.availablePaise)} style={[styles.amount,strong]}>{coinBalance(wallet.availablePaise)}</Text>
+              ?<View style={styles.coinBalance}><WalletCoin size={38} testID="wallet-coin-balance"/><Text testID="wallet-balance" accessibilityLabel={billing.available+': '+coinBalance(wallet.availablePaise)} style={[styles.amount,strong,styles.coinAmount]}>{coinBalance(wallet.availablePaise)}</Text></View>
               :<Text style={[ui.value,regular]}>{billing.balanceMissing}</Text>}
           </View>:<><Text style={[ui.heading,strong]}>{c.walletInactive}</Text>{label(c.walletConfirm)}</>}
           {plan?.status==='active'&&<View style={ui.divider}>
             <Text testID="wallet-membership-note" style={[ui.label,regular]}>{c.covered}</Text>
           </View>}
           {label(rc.rate)}{label(rc.contact)}{label(rc.oneWay)}
-          {billingAvailable&&<>{label(rc.review)}{compactButton(rc.sample,'wallet-demo-contact',()=>{const r=plan?.status==='active'?'covered':spendReviewContact();setContactFeedback(r==='covered'?rc.covered:r==='spent'?rc.spent:rc.insufficient);})}{contactFeedback&&<Text accessibilityLiveRegion="polite" style={[ui.label,regular]}>{contactFeedback}</Text>}</>}
+          {billingAvailable&&<>{label(rc.review)}{compactButton(rc.sample,'wallet-demo-contact',()=>{const r=plan?.status==='active'?'covered':spendReviewContact();setContactFeedback(r==='covered'?rc.covered:r==='spent'?rc.spent:rc.insufficient);},false,true)}{contactFeedback&&<Text accessibilityLiveRegion="polite" style={[ui.label,regular]}>{contactFeedback}</Text>}</>}
           {showRecharge&&compactButton(c.viewRecharge,'billing-entry',onPricing)}
           {!billingAvailable&&<Text testID="billing-unavailable" style={[ui.label,regular]}>{c.paymentsOff}</Text>}
         </View>:plan&&<View testID="subscription-summary" style={[ui.panel,styles.summary,plan.status==='active'&&styles.activeSummary]}>
@@ -137,7 +138,7 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,onWallet
           {section(c.wallet)}
           <View style={[ui.panel,styles.summary]} testID="membership-wallet-summary">
             {label(c.walletStatus)}
-            <Text style={[ui.heading,strong]}>{wallet.enabled?(Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0?coinBalance(wallet.availablePaise):billing.balanceMissing):c.walletInactive}</Text>
+            <View style={styles.coinBalance}>{wallet.enabled&&Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0&&<WalletCoin size={25} testID="wallet-coin-membership-balance"/>}<Text style={[ui.heading,strong,styles.coinAmount]}>{wallet.enabled?(Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0?coinBalance(wallet.availablePaise):billing.balanceMissing):c.walletInactive}</Text></View>
             {compactButton(c.viewWallet,'membership-view-wallet',onWallet)}
           </View>
         </>}
@@ -174,6 +175,8 @@ const styles=StyleSheet.create({
   foilButton:{minHeight:48,borderTopWidth:1,borderColor:'#FFFFFF40',flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:space.sm,paddingTop:space.xs},
   foilAction:{...type.button,fontSize:14,lineHeight:20,flex:1,color:'#F4D88F'},foilGlyph:{fontSize:22,lineHeight:24,color:'#F4D88F'},
   compactButton:{minHeight:48,alignSelf:'flex-start',maxWidth:'100%',paddingVertical:space.sm,paddingHorizontal:space.md,borderWidth:1,borderColor:colors.controlBorder,borderRadius:radius.control,backgroundColor:colors.surface,justifyContent:'center'},
+  coinButton:{flexDirection:'row',alignItems:'center',gap:space.sm},
+  coinBalance:{flexDirection:'row',alignItems:'center',gap:space.sm},coinAmount:{flexShrink:1},
   compactLabel:{...type.button,fontSize:14,lineHeight:20,color:colors.primary,flexShrink:1},focus:{outlineColor:colors.focus,outlineWidth:2,outlineOffset:2,outlineStyle:'solid'},
   pressed:{opacity:.75},
   detailStatus:{alignSelf:'flex-start'},
