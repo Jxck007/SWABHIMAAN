@@ -1,6 +1,8 @@
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { WebView } from 'react-native-webview';
 import { mapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
+import { offlineMap } from './BusinessMap-offline';
+import { offlineMapDocument } from './BusinessMapOfflineDocument';
 
 export type MapHandle = { send: (command: MapCommand) => void };
 const JS = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js';
@@ -39,20 +41,20 @@ window.mapCommand=(command)=>{
 </script></body></html>`;
 }
 
-export function MapSurface({ ref, camera, mapLabel, onReady, onFailure, onMoving, onMove }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+export function MapSurface({ ref, camera, locale, mapLabel, onReady, onFailure, onMoving, onMove }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
   const webView = useRef<WebView>(null);
-  const [source] = useState(() => ({ html: mapHtml(camera), baseUrl: HTML_ORIGIN }));
+  const [source] = useState(() => ({ html: offlineMap ? offlineMapDocument(camera,locale) : mapHtml(camera), baseUrl: HTML_ORIGIN }));
   useImperativeHandle(ref, () => ({
     send(command) { webView.current?.injectJavaScript(`window.mapCommand?.(${JSON.stringify(command)});true;`); },
   }), []);
   return <WebView ref={webView} source={source}
     testID="business-map-pan" accessibilityLabel={mapLabel}
     onShouldStartLoadWithRequest={event => event.url === 'about:blank' || event.url === HTML_ORIGIN}
-    originWhitelist={['about:blank', 'https://swabhimaan-map.invalid']}
+    originWhitelist={['*']}
     setSupportMultipleWindows={false} javaScriptCanOpenWindowsAutomatically={false}
-    allowFileAccess={false} allowUniversalAccessFromFileURLs={false} mixedContentMode="never"
+    allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} mixedContentMode="never"
     sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} domStorageEnabled={false}
-    scrollEnabled={false} onError={onFailure} onHttpError={onFailure}
+    scrollEnabled={false} nestedScrollEnabled={true} onError={onFailure} onHttpError={onFailure}
     onContentProcessDidTerminate={onFailure} onRenderProcessGone={onFailure}
     onMessage={message => {
       try {
@@ -61,7 +63,8 @@ export function MapSurface({ ref, camera, mapLabel, onReady, onFailure, onMoving
         else if (event === 'failure') onFailure();
         else if (event === 'moving') onMoving();
         else if (event === 'move' && data && Number.isFinite(data.x) && Number.isFinite(data.y) && Number.isFinite(data.zoom)) {
-          onMove({ x: data.x, y: data.y, zoom: data.zoom });
+          if (data.x < 67 || data.x > 98 || data.y < 6 || data.y > 38 || data.zoom < 4.5 || data.zoom > 18) return;
+          onMove({ x: data.x, y: data.y, zoom: data.zoom },data.selected===true);
         }
       } catch { /* Ignore a malformed bridge message. */ }
     }} />;

@@ -88,5 +88,7 @@ smoke() {
   "${device[@]}" exec-out screencap -p > "$dir/$role.png"
 }
 smoke buyer 'market-profile|market-notifications|Browse Market|My Bids'
+python3 scripts/android-review/client-smoke.py "$dir" buyer
 smoke grower 'Add Produce|Active Inventory|Stock in active bids|Incoming Bids'
 grep -F 'android.webkit.WebView' "$dir/grower.xml" >/dev/null
+python3 scripts/android-review/client-smoke.py "$dir" grower

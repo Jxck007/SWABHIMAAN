@@ -35,7 +35,7 @@ function Row({label, subtitle, detail, onPress, chosen, first=false, verificatio
   return <Pressable testID={testID} accessibilityRole={chosen === undefined ? 'button' : 'radio'}
     accessibilityLanguage={locale} accessibilityState={chosen === undefined ? undefined : {checked:chosen}}
     onPress={onPress} onFocus={e=>setFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))} onBlur={()=>setFocused(false)} style={({pressed})=>[styles.row,first&&styles.rowFirst,verification&&styles.verification, (pressed||chosen)&&styles.pressed,focused&&styles.editFocus]}>
-    {coin&&<WalletCoin size={24} testID="wallet-coin-settings"/>}
+    {coin&&<WalletCoin size={32} testID="wallet-coin-settings"/>}
     <View style={styles.rowLabel}>
       <Text style={[styles.rowText,locale&&{fontFamily:languageFonts(locale).strong}]}>{label}</Text>
       {!!subtitle&&<Text style={[styles.rowSubtitle,locale&&{fontFamily:languageFonts(locale).regular}]}>{subtitle}</Text>}

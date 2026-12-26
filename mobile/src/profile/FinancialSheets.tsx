@@ -60,7 +60,7 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,onWallet
   const compactButton=(text:string,id:string,onPress:()=>void,foil=false,coin=false)=><Pressable testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={text} onPress={onPress}
     onFocus={event=>{if(Platform.OS!=='web'||!!(event.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocused(id);}} onBlur={()=>setFocused(null)}
     style={({pressed})=>[foil?styles.foilButton:styles.compactButton,coin&&styles.coinButton,pressed&&styles.pressed,focused===id&&styles.focus]}>
-      {coin&&<WalletCoin size={22} testID="wallet-coin-contact-unlock"/>}<Text style={[foil?styles.foilAction:styles.compactLabel,strong]}>{text}</Text>{foil&&<Text aria-hidden style={styles.foilGlyph}>›</Text>}
+      {coin&&<WalletCoin size={28} testID="wallet-coin-contact-unlock"/>}<Text style={[foil?styles.foilAction:styles.compactLabel,strong]}>{text}</Text>{foil&&<Text aria-hidden style={styles.foilGlyph}>›</Text>}
   </Pressable>;
   const section=(text:string)=><Text accessibilityRole="header" style={[styles.section,strong]}>{text}</Text>;
   const plan=account?.membership;
@@ -105,13 +105,13 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,onWallet
           {label(c.walletStatus)}
           {wallet.enabled?<View style={styles.balance}>
             {Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0
-              ?<View style={styles.coinBalance}><WalletCoin size={38} testID="wallet-coin-balance"/><Text testID="wallet-balance" accessibilityLabel={billing.available+': '+coinBalance(wallet.availablePaise)} style={[styles.amount,strong,styles.coinAmount]}>{coinBalance(wallet.availablePaise)}</Text></View>
+              ?<View style={styles.coinBalance}><WalletCoin size={56} testID="wallet-coin-balance"/><Text testID="wallet-balance" accessibilityLabel={billing.available+': '+coinBalance(wallet.availablePaise)} style={[styles.amount,strong,styles.coinAmount]}>{coinBalance(wallet.availablePaise)}</Text></View>
               :<Text style={[ui.value,regular]}>{billing.balanceMissing}</Text>}
           </View>:<><Text style={[ui.heading,strong]}>{c.walletInactive}</Text>{label(c.walletConfirm)}</>}
           {plan?.status==='active'&&<View style={ui.divider}>
             <Text testID="wallet-membership-note" style={[ui.label,regular]}>{c.covered}</Text>
           </View>}
-          {label(rc.rate)}{label(rc.contact)}{label(rc.oneWay)}
+          {label(rc.contact)}{label(rc.oneWay)}
           {billingAvailable&&<>{label(rc.review)}{compactButton(rc.sample,'wallet-demo-contact',()=>{const r=plan?.status==='active'?'covered':spendReviewContact();setContactFeedback(r==='covered'?rc.covered:r==='spent'?rc.spent:rc.insufficient);},false,true)}{contactFeedback&&<Text accessibilityLiveRegion="polite" style={[ui.label,regular]}>{contactFeedback}</Text>}</>}
           {showRecharge&&compactButton(c.viewRecharge,'billing-entry',onPricing)}
           {!billingAvailable&&<Text testID="billing-unavailable" style={[ui.label,regular]}>{c.paymentsOff}</Text>}
@@ -138,7 +138,7 @@ function FinancialSheet({locale,account,error,onRetry,onClose,onPricing,onWallet
           {section(c.wallet)}
           <View style={[ui.panel,styles.summary]} testID="membership-wallet-summary">
             {label(c.walletStatus)}
-            <View style={styles.coinBalance}>{wallet.enabled&&Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0&&<WalletCoin size={25} testID="wallet-coin-membership-balance"/>}<Text style={[ui.heading,strong,styles.coinAmount]}>{wallet.enabled?(Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0?coinBalance(wallet.availablePaise):billing.balanceMissing):c.walletInactive}</Text></View>
+            <View style={styles.coinBalance}>{wallet.enabled&&Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0&&<WalletCoin size={34} testID="wallet-coin-membership-balance"/>}<Text style={[ui.heading,strong,styles.coinAmount]}>{wallet.enabled?(Number.isSafeInteger(wallet.availablePaise)&&wallet.availablePaise>=0?coinBalance(wallet.availablePaise):billing.balanceMissing):c.walletInactive}</Text></View>
             {compactButton(c.viewWallet,'membership-view-wallet',onWallet)}
           </View>
         </>}

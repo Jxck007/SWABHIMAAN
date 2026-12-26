@@ -149,7 +149,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     }finally{attemptStarted.current=false;}
   };
   const line=(label:string,value:string,total=false,coin=false)=><View style={[s.line,total&&s.total,coin&&s.lineCoin]}>
-    <Text style={[s.lineLabel,total?strong:regular]}>{label}</Text>{coin?<View style={s.coinValue}><WalletCoin size={22} testID="wallet-coin-value"/><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text></View>:<Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>}
+    <Text style={[s.lineLabel,total?strong:regular]}>{label}</Text>{coin?<View style={s.coinValue}><WalletCoin size={28} testID="wallet-coin-value"/><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text></View>:<Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>}
   </View>;
   const actionProps={labelFontFamily:f.strong,accessibilityLanguage:locale};
   const payError=!input.ok&&touched?({
@@ -205,12 +205,14 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       onSelect={v=>{if(v==='monthly')review(v,'pricing');else{setKind(v);setStage('recharge');}}} onTerms={v=>terms(v,'pricing')}/>}
     {stage==='terms'&&<View testID="billing-terms" style={s.stack}>
       <Text style={[s.body,regular]}>{kind==='monthly'?c.planTerms:rc.oneWay}</Text>
+      {kind==='wallet'&&<Text style={[s.secondary,regular]}>{rc.conversion}</Text>}
       {kind==='wallet'&&config.minimumRechargePaise!=null&&<View style={s.policy}>
         {line(rc.customMin,money(config.minimumRechargePaise))}
       </View>}
     </View>}
     {stage==='recharge'&&<View testID="wallet-recharge" style={s.stack}>
-      <Text style={[s.heading,strong]}>{rc.rate} · {rc.contact}</Text><Text style={[s.secondary,regular]}>{rc.oneWay}</Text>
+      <View style={s.creditHero}><WalletCoin size={62} testID="wallet-coin-recharge-hero"/><View style={s.creditCopy}>
+        <Text style={[s.heading,strong]}>{rc.creditTitle}</Text><Text style={[s.secondary,regular]}>{rc.contact}</Text></View></View>
       {wallet.state==='confirmed'?line(c.available,coins(wallet.balancePaise),false,true)
         :wallet.state==='loading'?<View accessible accessibilityLabel={c.balanceLoading} accessibilityLiveRegion="polite" style={s.balanceSkeleton}><View style={s.balanceSkeletonLabel}/><View style={s.balanceSkeletonValue}/></View>:<Text accessibilityLiveRegion="polite" style={[s.secondary,regular]}>{wallet.state==='notEnabled'?c.disabledWallet:c.balanceMissing}</Text>}
       {suggest&&<View style={s.shortfall}>
@@ -235,7 +237,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
           onPress={()=>{rawEdited.current=true;setPreset(n);setRaw((n/100).toString());setTouched(true);}}
           accessibilityRole="radio" accessibilityLabel={money(n)+", "+coins(n)} accessibilityState={{checked:preset===n}} aria-checked={preset===n}
           style={({pressed})=>[s.preset,preset===n&&s.presetSelected,pressed&&s.press]}>
-          <View style={s.packLabel}><WalletCoin size={20} testID={'wallet-coin-pack-'+n}/><Text style={[s.label,strong,preset===n&&s.selected]}>{money(n)}</Text></View>
+          <View style={s.packLabel}><WalletCoin size={29} testID={'wallet-coin-pack-'+n}/><Text style={[s.label,strong,preset===n&&s.selected]}>{money(n)}</Text></View>
         </Pressable>)}
         <Pressable testID="billing-preset-custom" accessibilityRole="radio" accessibilityState={{checked:preset==='custom'}}
           aria-checked={preset==='custom'} onPress={()=>{rawEdited.current=true;setPreset('custom');amountRef.current?.focus();}}
@@ -244,7 +246,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
         </Pressable>
       </View></>:<Text style={[s.body,regular]}>{c.paymentOff}</Text>}
       <Pressable accessibilityRole="button" onPress={()=>terms('wallet','recharge')} style={s.terms}>
-        <Text style={[s.secondary,regular]}>{config.minimumRechargePaise!=null?rc.customMin+' '+money(config.minimumRechargePaise)+' · ':''}<Text style={s.link}>{c.terms}</Text></Text>
+        <Text style={[s.secondary,regular]}>{rc.conversion}{' · '}{config.minimumRechargePaise!=null?rc.customMin+' '+money(config.minimumRechargePaise)+' · ':''}<Text style={s.link}>{c.terms}</Text></Text>
       </Pressable>
 
     </View>}
@@ -293,7 +295,7 @@ const s=StyleSheet.create({
   confirmShade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66',alignItems:'center',justifyContent:'center',padding:space.xl,zIndex:2},
   confirmCard:{width:'100%',maxWidth:332,backgroundColor:colors.canvas,borderRadius:radius.panel,padding:space.lg,gap:space.md},
   policy:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
-  stack:{gap:space.md},fieldGroup:{gap:space.sm},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
+  stack:{gap:space.md},creditHero:{flexDirection:'row',gap:space.md,alignItems:'center',padding:space.md,backgroundColor:colors.primarySoft,borderRadius:radius.panel},creditCopy:{flex:1,gap:space.xs},fieldGroup:{gap:space.sm},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
   heading:{fontSize:16,lineHeight:22,color:colors.text},body:{...type.body,color:colors.text},
   secondary:{...type.caption,color:colors.secondary},
   label:{fontSize:15,lineHeight:22,color:colors.primary},selected:{color:colors.onPrimary},

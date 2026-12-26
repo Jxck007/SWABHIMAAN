@@ -6,7 +6,7 @@ import { colors, radius, space } from '../ui/tokens';
 import { WalletCoin } from './WalletCoin';
 import { reviewBillingCopy } from './review-copy';
 import { billingCopy, billingLocale } from './copy';
-import { formatInr, type BillingConfig, type PaymentKind } from './domain';
+import { contactCoinPackPaise, coinsForPaise, formatInr, type BillingConfig, type PaymentKind } from './domain';
 
 type CardsProps={locale:Locale;config:BillingConfig;expanded:boolean;onExpand:()=>void;onSelect:(kind:PaymentKind)=>void;onTerms:(kind:PaymentKind)=>void};
 export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:CardsProps) {
@@ -45,12 +45,12 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
           <View pointerEvents="none" accessible={false} aria-hidden style={s.art}>
             <View style={[s.arc,monthly?s.arcDark:s.arcLight]}/><View style={[s.arc,s.arcInner,monthly?s.arcDark:s.arcLight]}/>
           </View>
-          <View style={s.planRow}>{!monthly&&<WalletCoin size={22} testID="wallet-coin-pricing"/>}<Text accessibilityRole="header" style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text></View>
-          <Text style={[s.price,!monthly&&s.walletPrice,strong,monthly&&s.onDark]}>{monthly
+          <View style={s.planRow}><Text accessibilityRole="header" style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text></View>
+          <View style={s.priceRow}>{!monthly&&<WalletCoin size={34} testID="wallet-coin-pricing"/>}<Text style={[s.price,!monthly&&s.walletPrice,strong,monthly&&s.onDark]}>{monthly
             ? config.monthlyAmountPaise==null?c.pricingMissing:money(config.monthlyAmountPaise)
-            : rc.rate}</Text>
-          {monthly&&config.monthlyAmountPaise!=null&&<Text style={[s.unit,regular,monthly&&s.softDark]}>{monthly?c.perMonth:c.minimum}</Text>}
-          <Text style={[s.benefit,regular,monthly&&s.softDark]}>{monthly?c.monthlyCopy:rc.contact}</Text>
+            : money(contactCoinPackPaise)}</Text></View>
+          {(monthly?config.monthlyAmountPaise!=null:true)&&<Text style={[s.unit,regular,monthly&&s.softDark]}>{monthly?c.perMonth:new Intl.NumberFormat(billingLocale[locale]).format(coinsForPaise(contactCoinPackPaise))+' '+rc.pack}</Text>}
+          <Text style={[s.benefit,regular,monthly&&s.softDark]}>{monthly?c.monthlyCopy:rc.unlock}</Text>
           <View style={s.cardActions}>
             <Pressable testID={'pricing-'+kind} accessibilityRole="button" onPress={()=>onSelect(kind)}
               style={({pressed})=>[s.cta,monthly?s.subscribe:s.recharge,pressed&&s.press,focused===kind&&s.focus]} {...focus(kind)}>
@@ -92,8 +92,9 @@ const s=StyleSheet.create({
   arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#18543C24'},
   planRow:{flexDirection:'row',alignItems:'center',gap:4},
   plan:{flexShrink:1,fontSize:13,lineHeight:19,color:colors.text},
-  price:{fontSize:25,lineHeight:30,color:colors.primary,marginTop:space.sm,fontVariant:['tabular-nums']},
-  walletPrice:{fontSize:20,lineHeight:25},
+  priceRow:{flexDirection:'row',alignItems:'center',gap:4,marginTop:space.sm,minHeight:34},
+  price:{flexShrink:1,fontSize:25,lineHeight:30,color:colors.primary,fontVariant:['tabular-nums']},
+  walletPrice:{fontSize:24,lineHeight:30},
   benefit:{fontSize:13,lineHeight:19,color:colors.secondary,marginTop:space.xs,marginBottom:space.sm},
   unit:{fontSize:12,lineHeight:16,color:colors.secondary},
   onDark:{color:colors.onPrimary},softDark:{color:colors.primarySoft},
