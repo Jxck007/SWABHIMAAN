@@ -5,8 +5,11 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, motion, radius, space, type } from '../ui/tokens';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { primaryBenefitFace, type Benefits } from './benefits';
+import { reviewBillingCopy } from '../billing/review-copy';
+import { coinsForPaise } from '../billing/domain';
 import { billingCopy } from '../billing/copy';
 import { profileCopy } from './copy';
+import { SproutIcon } from '../market/BuyerIcons';
 
 const surfaces = {
   membership:require('../../assets/profile/subscription-foil.jpg'),
@@ -28,7 +31,7 @@ export function BenefitCard({account,locale,sample=false}:{
   const expired=plan.status==='expired';
   const state=c[plan.status];
   const walletState=account.wallet.enabled?c.walletActive:c.walletInactive;
-  const balance=Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0?new Intl.NumberFormat(localeTags[locale],{style:'currency',currency:'INR'}).format(account.wallet.availablePaise/100):billingCopy[locale].balanceMissing;
+  const balance=Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0?new Intl.NumberFormat(localeTags[locale]).format(coinsForPaise(account.wallet.availablePaise))+' '+reviewBillingCopy[locale].coins:billingCopy[locale].balanceMissing;
   const dates=new Intl.DateTimeFormat(localeTags[locale],{dateStyle:'medium',timeZone:'UTC'});
   const formatDate=(date?:string)=>date && Number.isFinite(Date.parse(date)) ? dates.format(new Date(date)) : '';
   const end=formatDate(plan.expires);
@@ -71,8 +74,8 @@ export function BenefitCard({account,locale,sample=false}:{
   const rearStyle=useAnimatedStyle(()=>({opacity:turn.value>=.5?1:0,transform:[{perspective:1100},{rotateY:`${(turn.value-1)*180}deg`}]}));
   const faceCopy=(rear:boolean)=>({
     eyebrow:rear?c.wallet:c.subscription,
-    main:rear?(account.wallet.enabled?balance:walletState):hasPlan?c.membership:c.benefits,
-    sub:rear?(account.wallet.enabled?c.balance:undefined):active?c.unlimited:!hasPlan?c.none:undefined,
+    main:rear?(account.wallet.enabled?balance:walletState):hasPlan?c.membership:c.none,
+    sub:rear?(account.wallet.enabled?c.balance:undefined):active||!hasPlan?c.unlimited:undefined,
     status:rear?(account.wallet.enabled?walletState:undefined):hasPlan?state:undefined,
     date:rear?undefined:dateLine,
     turn:canFlip?(rear?c.flipMembership:c.flipWallet):undefined,
@@ -80,7 +83,7 @@ export function BenefitCard({account,locale,sample=false}:{
   const visibleCopy=faceCopy(showWallet);
   // Voice control can find this card by its visible title and flip action.
   // Keep the accessible name in the same reading order as the active face.
-  const current=[visibleCopy.eyebrow,visibleCopy.status,sample?c.sampleBenefit:undefined,
+  const current=[!showWallet&&!hasPlan?c.benefits:visibleCopy.eyebrow,visibleCopy.status,sample?c.sampleBenefit:undefined,
     visibleCopy.main,visibleCopy.sub,visibleCopy.date,visibleCopy.turn?(Platform.OS==='web'?visibleCopy.turn+' ⇄':visibleCopy.turn):undefined].filter(Boolean).join(' ');
   // Reserve the taller face's body and footer, keeping the flip cue anchored during the turn.
   const footerHeight=Math.max(sizes[2],sizes[3]);
@@ -96,10 +99,10 @@ export function BenefitCard({account,locale,sample=false}:{
       importantForAccessibility="no-hide-descendants" aria-hidden pointerEvents="none"
       style={[styles.surface,rear?styles.wallet:muted?styles.inactive:styles.membership,canFlip?(rear?rearStyle:frontStyle):undefined,Platform.OS==='web'&&!busy&&!activeFace&&({visibility:'hidden'} as unknown as ViewStyle)]}>
       <Image source={surfaces[muted?'muted':scheme]} resizeMode="cover" accessible={false} style={styles.art}/>
-      <View style={[styles.innerLine,rear&&styles.innerCool,muted&&styles.innerMuted]} />
       <View style={styles.content} onLayout={event=>measure(idx,event.nativeEvent.layout.height)}>
+        <View style={styles.brandRow} aria-hidden><Text style={styles.brand}>SWABHIMAAN</Text><SproutIcon color={muted?'#D7D7D7':colors.accent} size={19}/></View>
         <View style={styles.eyebrowRow}>
-          <Text testID={activeFace?'benefit-visible-side':undefined} style={[styles.eyebrow,strong,tone]}>{eyebrow}</Text>
+          <Text testID={activeFace?'benefit-visible-side':undefined} style={[styles.eyebrow,strong,tone]}>{!rear&&!hasPlan?c.benefits:eyebrow}</Text>
           {!!status&&<Text testID={rear?'wallet-card-status':'membership-card-status'} style={[styles.status,strong,tone,muted&&styles.statusMuted]}>{status}</Text>}
         </View>
         {sample&&<Text style={[styles.sample,regular]}>{c.sampleBenefit}</Text>}
@@ -110,7 +113,7 @@ export function BenefitCard({account,locale,sample=false}:{
         {!rear&&!!dateLine&&<Text testID="membership-card-dates" style={[styles.secondary,regular,muted&&styles.neutral]}>{dateLine}</Text>}
       </View>
       {canFlip&&<View style={styles.footer} onLayout={event=>measure(idx+2,event.nativeEvent.layout.height)}>
-        {canFlip&&<Text testID={rear?'wallet-card-turn':'membership-card-turn'} style={[styles.turnLabel,strong,tone]}>{rear?c.flipMembership:c.flipWallet}  ⇄</Text>}
+        {canFlip&&<View style={styles.turnAction}><Text testID={rear?'wallet-card-turn':'membership-card-turn'} style={[styles.turnLabel,strong,tone]}>{rear?c.flipMembership:c.flipWallet}</Text><Text aria-hidden style={[styles.turnGlyph,tone]}>⇄</Text></View>}
       </View>}
     </Animated.View>;
   });
@@ -130,28 +133,26 @@ export function BenefitCard({account,locale,sample=false}:{
 
 const styles=StyleSheet.create({
   stack:{width:'100%',borderRadius:radius.panel},
-  surface:{...StyleSheet.absoluteFillObject,backfaceVisibility:'hidden',borderRadius:radius.panel,borderWidth:1,overflow:'hidden'},
+  surface:{...StyleSheet.absoluteFillObject,backfaceVisibility:'hidden',borderRadius:radius.panel,overflow:'hidden'},
   membership:{backgroundColor:'#0D3124',borderColor:'#8B7545'},
   inactive:{backgroundColor:'#333333',borderColor:'#777777'},
   wallet:{backgroundColor:'#0E2930',borderColor:'#5B8C86'},
   art:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
-  innerLine:{position:'absolute',inset:4,borderRadius:radius.panel-4,borderWidth:1,borderColor:'#ECCC8033'},
-  innerCool:{borderColor:'#A7E4D233'},
-  innerMuted:{borderColor:'#DEDEDE2E'},
   neutral:{color:'#E5E5E5'},
   titleMuted:{color:'#F4F4F4'},
   statusMuted:{backgroundColor:'#202020',borderColor:'#AAAAAA59'},
-  content:{paddingHorizontal:space.lg,paddingTop:space.base,paddingBottom:space.md,gap:space.sm,flexShrink:0},
+  content:{paddingHorizontal:space.md,paddingTop:space.base,paddingBottom:space.md,gap:space.sm,flexShrink:0},
+  brandRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},brand:{...type.caption,fontFamily:'NotoSans600',letterSpacing:1.15,color:'#E5F0E8',fontSize:11,lineHeight:16,flexShrink:1},
   eyebrowRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:space.xs},
-  eyebrow:{...type.caption,color:'#FFEDC7',flexShrink:1},
+  eyebrow:{...type.caption,color:'#E5F0E8',flexShrink:1},
   cool:{color:'#D2FFF5'},
   status:{...type.caption,color:'#FFEDC7',backgroundColor:'#091B1666',borderColor:'#FFFFFF2B',borderWidth:1,borderRadius:radius.pill,paddingHorizontal:space.sm,paddingVertical:1,flexShrink:1},
   sample:{...type.caption,color:'#F0F5E8'},
   titleBlock:{gap:2},
-  title:{...type.headline,fontSize:22,lineHeight:29,color:'#FFFCF0',flexShrink:1},
+  title:{...type.headline,fontSize:22,lineHeight:30,color:'#FFFCF0',flexShrink:1},
   secondary:{...type.caption,fontSize:14,lineHeight:21,color:'#F0F5E8'},
-  footer:{position:'absolute',bottom:0,left:space.lg,right:space.lg,paddingTop:space.sm,paddingBottom:space.md,borderTopWidth:1,borderColor:'#FFFFFF35',flexDirection:'row',justifyContent:'flex-end',alignItems:'flex-end'},
-  turnLabel:{...type.caption,color:'#FFEDC7',flexShrink:1,marginLeft:'auto',textAlign:'right'},
+  footer:{position:'absolute',bottom:0,left:space.md,right:space.md,minHeight:48,paddingVertical:space.sm,borderTopWidth:1,borderColor:'#FFFFFF35',justifyContent:'center'},
+  turnAction:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm},turnLabel:{...type.caption,fontSize:14,lineHeight:20,color:'#F4D88F',flex:1,flexShrink:1},turnGlyph:{fontSize:18,lineHeight:22,color:'#F4D88F'},
   focus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:2},
   pressed:{opacity:.94},
 });

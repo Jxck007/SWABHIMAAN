@@ -24,8 +24,12 @@ edit('mobile/src/profile/benefits.ts',"if (!__DEV__ || process.env.EXPO_PUBLIC_S
 p=root/'mobile/app/market/index.tsx'; data=p.read_text(); data,n=re.subn(r'void Linking\.openURL\([^;\n]+\);','void 0; // offline review: external navigation disabled',data)
 if n<1: raise RuntimeError('Expected contact/navigation callsites')
 p.write_text(data)
-# Map/geolocation are intentionally unavailable in this isolated native package.
-edit('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","false")
+# A bundled regional picker works without location permissions/network.
+edit('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","true")
+edit('mobile/src/setup/BusinessMap-offline.ts','export const offlineMap = false;','export const offlineMap = true;')
+# Explicit isolated review only; no money/entitlement leaves the device.
+edit('mobile/src/billing/domain.ts','export const syntheticBillingReview = false;','export const syntheticBillingReview = true;')
+edit('grower/src/domain/producePhotos.ts','export const reviewProducePhotosSessionOnly=false;','export const reviewProducePhotosSessionOnly=true;')
 # The only other external intents are static policies/map attribution. Prevent app switching in review.
 for name in ['mobile/src/profile/SettingsSheets.tsx','mobile/src/setup/BusinessMap.tsx']:
  p=root/name; data=p.read_text(); data,n=re.subn(r'Linking\.openURL\(url\)', 'Promise.resolve()',data)

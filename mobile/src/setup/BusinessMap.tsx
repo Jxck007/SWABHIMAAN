@@ -19,7 +19,7 @@ export { initialCamera, pinCoordinates, type Camera } from './BusinessMap-provid
 type Props = {
   locale: Locale;
   camera: Camera;
-  onMove: (camera: Camera) => void;
+  onMove: (camera: Camera, selected?: boolean) => void;
   onConfirm: (camera: Camera) => void;
   onClose: () => void;
   onManual: (camera?: Camera) => void;
@@ -49,7 +49,7 @@ function samePoint(a: Camera, b: Camera) {
 export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManual }: Props) {
   const label = businessCopy[locale];
   const {width:screenWidth,height:screenHeight}=useWindowDimensions();
-  const offlineMapHeight=Math.max(160,Math.min(580,screenHeight-(screenWidth<=360?390:350)));
+  const offlineMapHeight=Math.max(screenWidth>=600&&screenHeight>=480?260:screenHeight>=480?180:130,Math.min(580,screenHeight-(screenWidth<=360?390:350)));
   const copy = mapSearchCopy[locale];
   const local = offlineCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
@@ -103,10 +103,11 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     setSearchStatus('idle');
   }
 
-  function publishCamera(point: Camera) {
+  function publishCamera(point: Camera, selected=false) {
     setMoving(false);
     const before = live.current;
     if(samePoint(point,before)) {
+      if(selected)setHasSelection(true);
       if(Math.abs(before.zoom-point.zoom)>.01)setCamera({...before,zoom:point.zoom});
       return;
     }
@@ -354,7 +355,7 @@ function Credit({ title, url }: { title: string; url: string }) {
 const styles = StyleSheet.create({
   offlineScrollContent:{flexGrow:1},
   offlineTop:{flexShrink:0},
-  offlineBody:{flex:0,flexShrink:0,minHeight:160},
+  offlineBody:{flexGrow:0,flexShrink:0,flexBasis:'auto',minHeight:130},
   offlineFooterFrame:{maxHeight:undefined,flexShrink:0},
   offlineScope:{...type.caption,color:colors.secondary,paddingHorizontal:space.xl,paddingVertical:space.xs},
   offlineSearch:{paddingBottom:space.xs},

@@ -24,6 +24,27 @@ const layer = (nm,shapes,[ip,op],ks=trans()) => ({
   ddd:0,ind:++index,ty:4,nm,sr:1,ks,ao:0,ip,op,st:0,bm:0,parent:1,shapes,
 });
 const approvedArm = character.layers.find(l => l.nm === 'Wave arm | locked shoulder 0');
+// Idle is [0,132), while frame 132 starts the separate welcome entrance.
+// Prevent the interpolator from borrowing the next cue's down/hidden pose.
+// Keep the approved neutral pose, downward amplitude and duration; the body
+// now eases out and back to neutral instead of jumping once per idle cycle.
+const idleEnd = 131;
+const rig = character.layers.find(l => l.nm === 'Rig | feet planted');
+const idlePosition = rig.ks.p.k;
+const neutralPosition = idlePosition.find(k => k.t === 0);
+const welcomePosition = idlePosition.find(k => k.t === 132);
+idlePosition.splice(1, 0,
+  { ...structuredClone(neutralPosition), t: 66, s: [...welcomePosition.s] },
+  { t: idleEnd, s: [...neutralPosition.s], h: 1 }
+);
+// The web renderer samples fractional frames, so a hold is necessary through
+// the exclusive upper boundary; native integer playback gets the same pose.
+for (const track of [rig.ks.s.k, input.layers[0].ks.o.k]) {
+  const boundary = track.find(k => k.t === idleEnd);
+  if (!boundary) throw new Error('Missing approved idle boundary');
+  boundary.h = 1;
+}
+
 const maskPatches = (value) => {
   if (!value || typeof value !== 'object') return;
   if (value.a === 1 && Array.isArray(value.k) && value.k[0]?.t !== undefined) {

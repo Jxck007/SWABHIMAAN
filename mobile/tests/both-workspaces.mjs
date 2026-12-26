@@ -44,10 +44,10 @@ try{
    assert.equal(await by('profile-account-name').textContent(),'Review Orchard');
    await by('onboarding-back').click();await by('trading-mode-grower').click();
    await by('grower-dashboard').waitFor();await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('seller-dashboard').waitFor();
-   assert.equal(await by('trading-mode-grower').getAttribute('aria-checked'),'true');await shot('grower');
+   assert.equal(await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('trading-mode-grower').getAttribute('aria-checked'),'true');await shot('grower');
    await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();await by('profile-experience').waitFor();
    assert.equal(await by('profile-account-name').textContent(),'Review Orchard');assert.equal(await by('profile-phone').textContent(),number);await shot('grower-shared-profile');
-   await by('onboarding-back').click();await by('trading-mode-buyer').click();await by('dashboard-deal-summary').waitFor();
+   await by('onboarding-back').click();await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('trading-mode-buyer').click();await by('dashboard-deal-summary').waitFor();
    await by('market-notifications').click();await by('app-bottom-sheet').waitFor();assert.equal(await btn(c.mark).count(),0,'Buyer read state survives switching');await btn(c.close).click();
    await by('trading-mode-buyer').waitFor();
    const pref=await page.evaluate(()=>JSON.parse(localStorage.getItem('swabhimaan.onboarding.preferences.v1')));

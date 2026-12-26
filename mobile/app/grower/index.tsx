@@ -34,7 +34,7 @@ import { applyBridgeAcknowledgement, validAckIds } from '../../src/market/bridge
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { languageFonts } from '../../src/onboarding/copy';
-import { TradingModeSwitch } from '../../src/onboarding/TradingModeSwitch';
+import { rewardCopy } from '../../src/rewards/reward-copy';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
@@ -163,6 +163,7 @@ export default function GrowerDashboardRoute() {
           router.push('/setup/business');
         } else if (journey.aadhaarIdentityConfirmed !== true) router.push('/setup/aadhaar');
       }
+      if (data.type === 'agriconnect:workspace-buyer' && role === 'both' && activeMode === 'grower' && marketReady) setActiveMode('buyer');
       if (data.type === 'switch-role' && data.role === 'buyer') {
         if (role === 'both') setActiveMode('buyer');
         else setRole('buyer');
@@ -193,7 +194,7 @@ export default function GrowerDashboardRoute() {
   );
 
   const flushBuyerBids = useCallback(async () => {
-    const progress = { type:'agriconnect:profile-progress', phoneConfirmed:marketReady, businessVerified:journey.businessVerified===true, identityVerified:journey.aadhaarIdentityConfirmed===true };
+    const progress = { type:'agriconnect:profile-progress', phoneConfirmed:marketReady, businessVerified:journey.businessVerified===true, identityVerified:journey.aadhaarIdentityConfirmed===true, bothWorkspaces:role==='both' };
     const savedName = journey.accountName?.trim() || journey.businessProfile?.name?.trim();
     const savedCity = journey.businessProfile?.location.address.city?.trim();
     const [pending, pendingActions] = await Promise.all([
@@ -245,7 +246,7 @@ export default function GrowerDashboardRoute() {
         webViewRef.current.injectJavaScript(`(function(){${script}})();true;`);
       }
     }
-  }, [journey.accountName, journey.businessProfile, locale, marketReady, journey.businessVerified, journey.aadhaarIdentityConfirmed]);
+  }, [journey.accountName, journey.businessProfile, locale, marketReady, journey.businessVerified, journey.aadhaarIdentityConfirmed, role]);
 
   flushOnReady.current=()=>{void flushBuyerBids();};
   useEffect(() => {
@@ -271,13 +272,14 @@ export default function GrowerDashboardRoute() {
         <SafeAreaView style={styles.profileSurface}>
           <View style={styles.profileTopBar}>
             <View style={styles.profileTopInner}>
-              <OnboardingHeader locale={locale} backLabel={statusCopy.back} onBack={closeProfile} />
+              <OnboardingHeader locale={locale} backLabel={statusCopy.back} title={rewardCopy[locale].profile} onBack={closeProfile} />
             </View>
           </View>
           <ScrollView style={styles.profileScroll} contentContainerStyle={styles.profileScrollContent} keyboardShouldPersistTaps="handled">
             <View style={styles.profileContent} testID="grower-profile-content">
               <ProfileExperience
                 openAccountOnEntry={false}
+                titleInParent
                 fixture={benefits}
                 onVerify={() => {
                   if(profileVerificationNavigation.current||journey.businessVerified)return;
@@ -293,7 +295,6 @@ export default function GrowerDashboardRoute() {
         </SafeAreaView>
       )}
       <View style={[styles.workspace,showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
-          {role === 'both' && <TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} />}
           <View style={styles.dashboardFrame}>
           {!loaded && (
             <View style={styles.loader} testID="grower-load-state" accessibilityLiveRegion="polite">

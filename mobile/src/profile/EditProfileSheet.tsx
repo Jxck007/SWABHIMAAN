@@ -111,15 +111,15 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
   </AppBottomSheet>;
 }
 const styles=StyleSheet.create({
-  avatar:{width:48,height:48,borderRadius:24,borderWidth:1,borderColor:colors.border,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0},
+  avatar:{width:56,height:56,borderRadius:28,borderWidth:0,borderColor:colors.border,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0},
   avatarLarge:{width:80,height:80,borderRadius:40},
   avatarImage:{width:'100%',height:'100%',borderRadius:999},
   initials:{...type.button,fontSize:19,lineHeight:25,color:colors.primary},
   largeInitials:{fontSize:29,lineHeight:36},
   person:{width:25,height:25,alignItems:'center',justifyContent:'flex-end',gap:2},
   personLarge:{transform:[{scale:1.6}]},
-  personHead:{height:9,width:9,borderRadius:5,backgroundColor:colors.primary},
-  personBody:{width:21,height:11,borderTopLeftRadius:12,borderTopRightRadius:12,borderBottomLeftRadius:4,borderBottomRightRadius:4,backgroundColor:colors.primary},
+  personHead:{height:10,width:10,borderRadius:5,borderWidth:2,borderColor:colors.primary},
+  personBody:{width:21,height:11,borderTopLeftRadius:12,borderTopRightRadius:12,borderWidth:2,borderBottomWidth:0,borderColor:colors.primary},
   form:{gap:space.sm},label:{...type.button,color:colors.text},
   avatarWrap:{position:"relative",width:88,height:88,justifyContent:"center"},cropEditor:{alignItems:"center",gap:space.sm},sourceOptions:{borderWidth:1,borderColor:colors.border,borderRadius:radius.control,overflow:"hidden"},sourceRow:{minHeight:48,paddingHorizontal:space.base,justifyContent:"center"},photoRow:{position:"relative",flexDirection:'row',alignItems:'center',gap:space.md},
 

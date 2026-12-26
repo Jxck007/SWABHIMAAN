@@ -136,7 +136,7 @@ async function run({locale,c,width}){
     }
   }
   await page.keyboard.press('Escape');
-  const accepted=by('bid-card-bid-4');await accepted.waitFor();await accepted.getByText(c.deal,{exact:true}).click();
+  const accepted=by('bid-card-bid-4');await accepted.waitFor();if(baseline)await accepted.getByText(c.deal,{exact:true}).click();else await accepted.getByTestId('bid-deal-detail-bid-4').click();
   await shot('deal');metrics.businessBadge=await page.getByText(locale==='en'?'Business verified':locale==='ta'?'வணிகம் சரிபார்க்கப்பட்டது':'व्यवसाय सत्यापित है',{exact:true}).count();
   if(!baseline){assert.equal(metrics.businessBadge,0);assert.equal(await by('deal-call-phone').count(),0);await fits('deal');}
   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);

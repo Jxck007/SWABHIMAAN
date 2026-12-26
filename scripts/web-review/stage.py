@@ -27,7 +27,7 @@ for f in out.rglob('*'):
 for f in (out/'grower-dashboard').rglob('*.js'):
     assert all(token not in f.read_text() for token in ('wa.me/','98110 44280','trade@greenvalleyfarms.in','09AABCG4291M1Z5','greenvalleyfarms@okhdfcbank')), f
 source=os.environ['SWABHIMAAN_SOURCE_COMMIT']; assert re.fullmatch(r'[0-9a-f]{40}',source)
-release={'sourceCommit':source,'reviewTransform':True,'samplePhone':'9000000005','sampleOtp':'024681','contactsEnabled':False,'livePayments':False,'liveIdentity':False,'liveTrading':False,'mapNetwork':False,'offlineRegionalMap':True,'fileUpload':False,'localAvatarPicker':True,'localProducePhotoPicker':True,'producePhotosSessionOnly':True,'rewardPresentationPreview':False}
+release={'sourceCommit':source,'reviewTransform':True,'samplePhone':'9000000005','sampleOtp':'024681','contactsEnabled':False,'livePayments':False,'syntheticBillingReview':True,'liveIdentity':False,'liveTrading':False,'mapNetwork':False,'offlineRegionalMap':True,'fileUpload':False,'localAvatarPicker':True,'localProducePhotoPicker':True,'producePhotosSessionOnly':True,'rewardPresentationPreview':False}
 (out/'release.json').write_text(json.dumps(release,indent=2)+'\n')
 files={str(f.relative_to(out)):hashlib.sha256(f.read_bytes()).hexdigest() for f in out.rglob('*') if f.is_file()}
 print(f'Verified {len(files)} files. Review source {source}.')

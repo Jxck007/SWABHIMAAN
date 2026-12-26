@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { splitMarketPhotoRows, restoreMarketPhotoRows } from './market-photo-session';
 
 const LISTINGS_KEY = 'swabhimaan.grower.listings.v1';
 const BIDS_KEY = 'swabhimaan.grower.pending_bids.v1';
@@ -124,8 +125,23 @@ export function publicBidStatusProjection(bids: SyncedGrowerBidStatus[]): Synced
   }));
 }
 
+const tabPhotoMode=()=>typeof document!=='undefined'&&typeof window!=='undefined';
+async function saveMarketPhotoRows<T>(key:string,rows:T[]):Promise<void>{
+ if(!tabPhotoMode()){await AsyncStorage.setItem(key,JSON.stringify(rows));return;}
+ const {metadata,photos}=splitMarketPhotoRows(rows);
+ await AsyncStorage.setItem(key,JSON.stringify(metadata));
+ try{window.sessionStorage.setItem(key+'.photo-session',JSON.stringify(photos));}catch{/* Session storage may be unavailable; never persist the photo durably instead. */}
+}
+async function loadMarketPhotoRows<T>(key:string):Promise<T[]>{
+ const raw=await AsyncStorage.getItem(key);if(!raw)return [];
+ const parsed=JSON.parse(raw);if(!Array.isArray(parsed))return [];
+ if(!tabPhotoMode())return parsed;
+ const {metadata}=splitMarketPhotoRows(parsed);
+ if(JSON.stringify(metadata)!==raw)await AsyncStorage.setItem(key,JSON.stringify(metadata));
+ try{return restoreMarketPhotoRows(metadata,JSON.parse(window.sessionStorage.getItem(key+'.photo-session')??'null'));}catch{return metadata;}
+}
 export async function saveGrowerListings(listings: SyncedGrowerListing[]): Promise<void> {
-  try { await AsyncStorage.setItem(LISTINGS_KEY, JSON.stringify(publicListingProjection(listings))); }
+  try { await saveMarketPhotoRows(LISTINGS_KEY, publicListingProjection(listings)); }
   catch { /* unavailable local cache */ }
 }
 
@@ -150,7 +166,7 @@ export async function loadGrowerBidStatuses(): Promise<SyncedGrowerBidStatus[]> 
 
 export async function saveBuyerBidsSnapshot<T>(bids: T[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(BUYER_BIDS_KEY, JSON.stringify(bids));
+    await saveMarketPhotoRows(BUYER_BIDS_KEY, bids);
   } catch {
     // Ignore storage errors.
   }
@@ -158,10 +174,7 @@ export async function saveBuyerBidsSnapshot<T>(bids: T[]): Promise<void> {
 
 export async function loadBuyerBidsSnapshot<T>(): Promise<T[]> {
   try {
-    const raw = await AsyncStorage.getItem(BUYER_BIDS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as T[]) : [];
+    return await loadMarketPhotoRows<T>(BUYER_BIDS_KEY);
   } catch {
     return [];
   }
@@ -169,10 +182,7 @@ export async function loadBuyerBidsSnapshot<T>(): Promise<T[]> {
 
 export async function loadGrowerListings(): Promise<SyncedGrowerListing[]> {
   try {
-    const raw = await AsyncStorage.getItem(LISTINGS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? publicListingProjection(parsed) : [];
+    return publicListingProjection(await loadMarketPhotoRows<SyncedGrowerListing>(LISTINGS_KEY));
   } catch {
     return [];
   }

@@ -5,3 +5,10 @@ The original reviewed player remains unchanged. Rebuild the app's derived player
 frames, adds an English/Tamil/Hindi-neutral speaking gesture, thinking pose, and two
 phone/OTP cues, and ships only one animation payload to the app. Gestures use semantic
 screen/selection events; there is no dependency on a phone number, code, or user identity.
+
+Idle loop continuity: the derived player holds its neutral position, scale and
+opacity through frame 131 (the exclusive 132-frame idle boundary). The approved
+downward movement eases out and back inside the same 4.4-second idle range;
+the separate welcome cue still begins at frame 132. Run
+`node --test tests/welcome-idle-contract.mjs` from `mobile` and the actual
+browser welcome-motion continuity test before publishing a review.

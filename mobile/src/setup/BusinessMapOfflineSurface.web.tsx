@@ -11,11 +11,14 @@ export function OfflineMapSurface({ref,...props}:MapSurfaceProps&{ref:Ref<MapHan
   const current=useRef(camera);
   const [size,setSize]=useState({width:320,height:400});
   const drag=useRef<{id:number;x:number;y:number;camera:Camera;scale:number}|null>(null);
+  const pointers=useRef(new Map<number,{x:number;y:number}>());
+  const pinch=useRef<{distance:number;camera:Camera}|null>(null);
+  const distance=()=>{const [a,b]=[...pointers.current.values()];return a&&b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):1};
   const scale=2**(camera.zoom-4)*8;
-  function commit(next:Camera,notify=true) {
+  function commit(next:Camera,notify=true,selected=false) {
     const point=normalizeOfflineCamera(next);
     current.current=point;setCamera(point);
-    if(notify)latest.current.onMove(point);
+    if(notify)latest.current.onMove(point,selected);
   }
   useImperativeHandle(ref,()=>({send(command){
     switch(command.action){
@@ -40,27 +43,29 @@ export function OfflineMapSurface({ref,...props}:MapSurfaceProps&{ref:Ref<MapHan
     if(x<12||x>size.width-40||y<12||y>size.height-14||visible.some(t=>Math.abs(t.x-x)<78&&Math.abs(t.y-y)<20))continue;
     visible.push({x,y,label:townLabel(label,props.locale??'en')});
   }
-  function down(event:PointerEvent<HTMLDivElement>){
-    if(event.button!==0)return;
-    drag.current={id:event.pointerId,x:event.clientX,y:event.clientY,camera:current.current,scale};event.currentTarget.setPointerCapture(event.pointerId);
-    latest.current.onMoving();
+  function down(e:PointerEvent<HTMLDivElement>){
+    if(e.button!==0)return;
+    pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});e.currentTarget.setPointerCapture(e.pointerId);
+    if(pointers.current.size===2){pinch.current={distance:distance(),camera:current.current};drag.current=null;latest.current.onMoving();return;}
+    if(pointers.current.size!==1)return;
+    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,camera:current.current,scale:2**(current.current.zoom-4)*8};latest.current.onMoving();
   }
-  function move(event:PointerEvent<HTMLDivElement>){
-    const d=drag.current;if(!d||d.id!==event.pointerId)return;
-    commit({x:d.camera.x-(event.clientX-d.x)/d.scale,y:d.camera.y+(event.clientY-d.y)/d.scale,zoom:d.camera.zoom},false);
+  function move(e:PointerEvent<HTMLDivElement>){
+    if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch.current){const p=pinch.current;commit({...p.camera,zoom:p.camera.zoom+Math.log2(distance()/p.distance)},false);return;}
+    const d=drag.current;if(!d||d.id!==e.pointerId)return;
+    commit({x:d.camera.x-(e.clientX-d.x)/d.scale,y:d.camera.y+(e.clientY-d.y)/d.scale,zoom:d.camera.zoom},false);
   }
-  function finish(event:PointerEvent<HTMLDivElement>,cancelled=false){
-    const d=drag.current;if(!d||d.id!==event.pointerId)return;
-    drag.current=null;
-    if(cancelled){commit(d.camera);return;}
-    const rect=event.currentTarget.getBoundingClientRect();
-    if(Math.hypot(event.clientX-d.x,event.clientY-d.y)<5)
-      commit({x:d.camera.x+(event.clientX-rect.left-rect.width/2)/d.scale,y:d.camera.y-(event.clientY-rect.top-rect.height/2)/d.scale,zoom:d.camera.zoom});
-    else commit(current.current);
+  function finish(e:PointerEvent<HTMLDivElement>,cancelled=false){
+    if(!pointers.current.has(e.pointerId))return;pointers.current.delete(e.pointerId);
+    if(pinch.current){const p=pinch.current;pinch.current=null;drag.current=null;commit(cancelled?p.camera:current.current);return;}
+    const d=drag.current;if(!d||d.id!==e.pointerId)return;drag.current=null;
+    if(cancelled){commit(d.camera);return;}const rect=e.currentTarget.getBoundingClientRect();
+    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)commit({x:d.camera.x+(e.clientX-rect.left-rect.width/2)/d.scale,y:d.camera.y-(e.clientY-rect.top-rect.height/2)/d.scale,zoom:d.camera.zoom},true,true);else commit(current.current,true,true);
   }
   return <div ref={node} role="application" tabIndex={0} aria-label={props.mapLabel} data-testid="business-map-pan"
-    onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={e=>finish(e,true)}
-    onKeyDown={event=>{const delta:Record<string,[number,number]>={ArrowUp:[0,40],ArrowDown:[0,-40],ArrowLeft:[-40,0],ArrowRight:[40,0]};const v=delta[event.key];if(!v)return;event.preventDefault();commit({x:current.current.x+v[0]/scale,y:current.current.y+v[1]/scale,zoom:current.current.zoom});}}
+    onPointerDown={down} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)}
+    onKeyDown={event=>{const delta:Record<string,[number,number]>={ArrowUp:[0,40],ArrowDown:[0,-40],ArrowLeft:[-40,0],ArrowRight:[40,0]};const v=delta[event.key];if(!v)return;event.preventDefault();commit({x:current.current.x+v[0]/scale,y:current.current.y+v[1]/scale,zoom:current.current.zoom},true,true);}}
     style={{position:'relative',width:'100%',height:'100%',background:'#dce9e7',overflow:'hidden',cursor:'grab',touchAction:'none',userSelect:'none',outlineOffset:-3}}>
     <svg width="100%" height="100%" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true" style={{display:'block',pointerEvents:'none'}}>
       {land.map((polygon,i)=><polygon key={i} points={polygon.map(pt=>project(pt).join(',')).join(' ')} fill="#e8eddb" stroke="#9eaf98" strokeWidth={1.1}/>)}

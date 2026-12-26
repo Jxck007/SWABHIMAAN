@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BrandWordmark } from '../brand/BrandWordmark';
 import { colors, radius } from '../ui/tokens';
-import type { Locale } from './copy';
+import { languageFonts, type Locale } from './copy';
 
-export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=true }: {
-  locale: Locale; backLabel: string; onBack: () => void; focusOnlyKeyboard?:boolean;
+export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=true,title }: {
+  locale: Locale; backLabel: string; onBack: () => void; focusOnlyKeyboard?:boolean;title?:string;
 }) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.header} testID="onboarding-header">
-      <BrandWordmark testID="onboarding-brand" />
+      {title?<Text accessibilityRole="header" style={[styles.title,{fontFamily:languageFonts(locale).strong}]}>{title}</Text>:<BrandWordmark testID="onboarding-brand" />}
       <Pressable accessibilityRole="button" accessibilityLabel={backLabel} accessibilityLanguage={locale}
         testID="onboarding-back" onPress={onBack} onFocus={event => setFocused(!focusOnlyKeyboard || Platform.OS!=='web' || !!(event.target as unknown as HTMLElement)?.matches?.(':focus-visible'))} onBlur={() => setFocused(false)}
         style={[styles.back, focused && styles.focused]}>
@@ -27,6 +27,7 @@ export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=
 
 const stroke = { position: 'absolute', backgroundColor: colors.primary, height: 2, borderRadius: 1 } as const;
 const styles = StyleSheet.create({
+  title:{fontSize:18,lineHeight:25,color:colors.text,textAlign:"center",paddingHorizontal:52},
   header: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   back: { position: 'absolute', left: 0, width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
   focused: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },

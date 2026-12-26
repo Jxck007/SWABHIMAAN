@@ -83,7 +83,7 @@ try{
  checks.push('Bundled city map, GPS disabled, no fabricated street or PIN; manual completion reachable');
  await btn('Save address').waitFor();
  await by('business-location-address').fill('Fictional Market Road');await by('business-location-city').fill('Chennai');await by('business-location-state').fill('Tamil Nadu');await by('business-location-postcode').fill('600001');await btn('Save address').click();
- await by('onboarding-back').click();await by('trading-mode-switch').waitFor();
+ await by('onboarding-back').click();await by('profile-experience').waitFor();await by('onboarding-back').click();await by('trading-mode-switch').waitFor();
  await by('trading-mode-grower').click();const g=p.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');await g.getByTestId('seller-dashboard').waitFor();
  await g.getByTestId('grower-notifications').click();const sheet=g.getByTestId('grower-notification-sheet');await sheet.waitFor();
  const close=sheet.getByRole('button',{name:'Close',exact:true});const r=await close.boundingBox();assert(r.width>=48&&r.height>=48);

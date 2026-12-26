@@ -12,7 +12,7 @@ export type MapSurfaceProps = {
   onReady: () => void;
   onFailure: () => void;
   onMoving: () => void;
-  onMove: (camera: Camera) => void;
+  onMove: (camera: Camera, selected?: boolean) => void;
 };
 export const initialCamera: Camera = { x: 80.2707, y: 13.0827, zoom: 12 };
 export const mapStyle = 'https://tiles.openfreemap.org/styles/liberty';

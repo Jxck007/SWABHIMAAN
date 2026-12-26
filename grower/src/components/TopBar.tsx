@@ -1,4 +1,5 @@
 import { Bell, MapPin, ShoppingBag, Sprout, User } from 'lucide-react';
+import growerRole from '../assets/images/role-grower.webp';
 import { dashboardCopy, type DashboardLocale } from '../dashboard-copy';
 import type { BuyerTab, SellerTab, UserRole } from '../types';
 
@@ -7,6 +8,8 @@ interface TopBarProps {
   farmName: string;
   location: string;
   role: UserRole;
+  bothWorkspaces?: boolean;
+  workspaceCompact?: boolean;
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
   onSelectSellerTab: (tab: SellerTab) => void;
@@ -18,6 +21,8 @@ export function TopBar({
   farmName,
   location,
   role,
+  bothWorkspaces=false,
+  workspaceCompact=false,
   unreadNotifications = 0,
   onOpenNotifications,
   onSelectSellerTab,
@@ -26,7 +31,7 @@ export function TopBar({
   const c = dashboardCopy[locale];
   return (
     <header className="grower-top-bar relative z-40 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-surface-container-high shadow-[0_1px_3px_rgba(20,43,34,0.04)]">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 px-3 sm:px-6 lg:px-8 py-2.5">
+      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 px-4 py-1">
         {/* Brand mark */}
         <button
           type="button"
@@ -37,29 +42,26 @@ export function TopBar({
           }
           className="flex items-center gap-2 text-left min-w-0 min-h-12 flex-1 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
         >
-          <div className="hidden min-[360px]:flex w-9 h-9 rounded-lg bg-secondary-container items-center justify-center text-primary shrink-0 transition-transform duration-150 group-active:scale-95">
-            <Sprout className="w-5 h-5" />
+          <div className="flex w-[34px] h-[34px] rounded-[10px] bg-secondary-container items-center justify-center text-primary shrink-0 transition-transform duration-150 group-active:scale-95">
+            {role==='seller'?<img src={growerRole} alt="" className="w-[34px] h-[34px] object-contain rounded-[10px]" />:<Sprout className="w-5 h-5" />}
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 pt-[6px]">
             <div className="flex flex-col min-w-0">
-              <span className="block font-display text-[15px] sm:text-[17px] font-extrabold tracking-tight text-on-surface leading-tight break-words [overflow-wrap:anywhere]">
+              <span className="relative inline-block w-fit max-w-full font-display text-[16px] font-bold leading-[22px] tracking-[.15px] text-primary break-words [overflow-wrap:anywhere]">
+                {farmName==='SWABHIMAAN'&&<span aria-hidden="true" className="absolute w-[18px] h-3 left-1/2 ml-[6px] -top-2 pointer-events-none"><span className="absolute w-[7px] h-[10px] left-0.5 top-[3px] bg-[#2F815C] rounded-tl-[6px] rounded-br-[6px] -rotate-[44deg]"/><span className="absolute w-[7px] h-[13px] left-[9px] top-0 bg-[#2F815C] rounded-tl-[6px] rounded-br-[6px] rotate-[30deg]"/></span>}
                 {farmName}
               </span>
-              {role === 'seller' && (
-                <span className="text-[11px] font-semibold text-primary leading-relaxed">
-                  {c.grower}
-                </span>
-              )}
+
             </div>
-            <span className="flex items-center gap-1 text-[12px] text-on-surface-variant leading-tight">
-              <MapPin className="w-3 h-3 text-primary shrink-0" />
-              <span className="truncate">{location}</span>
+            <span className="flex items-center gap-1 text-[11px] text-primary leading-tight">
+              {role==='seller'?<span data-testid="grower-active-role" className="shrink-0">{bothWorkspaces&&!workspaceCompact?(locale==='ta'?'இரண்டும்':locale==='hi'?'दोनों':'Both'):c.grower}{location?' ·':''}</span>:<MapPin className="w-3 h-3 text-primary shrink-0" />}
+              {location&&<span className="truncate">{location}</span>}
             </span>
           </div>
         </button>
 
         {/* Top-Right Notification Bell + Profile Icon */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {onOpenNotifications && (
             <button
               type="button"
@@ -67,14 +69,16 @@ export function TopBar({
               data-testid="grower-notifications"
               aria-label={unreadNotifications > 0 ? `${c.notifications} ${unreadNotifications}` : c.notifications}
               title={c.notifications}
-              className="relative inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low border border-surface-container-high text-primary hover:bg-secondary-container active:scale-95 transition-all"
+              className="group inline-flex items-center justify-center w-12 h-12 rounded-xl text-primary shrink-0 active:scale-95 transition-transform duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <Bell aria-hidden="true" className="w-[17px] h-[17px]" strokeWidth={2.1} />
-              {unreadNotifications > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-error text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                  {unreadNotifications}
-                </span>
-              )}
+              <span aria-hidden="true" data-testid="grower-notification-surface" className="relative inline-flex w-10 h-10 rounded-[18px] bg-secondary-container border border-surface-container-high items-center justify-center pointer-events-none">
+                <Bell className="w-[17px] h-[17px]" strokeWidth={2.1} />
+                {unreadNotifications > 0 && (
+                  <span data-testid="grower-notification-badge" className="absolute -top-px -right-px min-w-[18px] h-[18px] px-1 rounded-full bg-[#dc2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </span>
+                )}
+              </span>
             </button>
           )}
           <button
@@ -101,13 +105,15 @@ export function TopBar({
             data-testid={role === "seller" ? "grower-embedded-profile" : undefined}
             aria-label={role === 'seller' ? c.growerProfile : c.buyerAccount}
             title={role === 'seller' ? c.growerProfile : c.buyerAccount}
-            className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-secondary-container text-primary shrink-0 hover:bg-primary-fixed active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="group inline-flex items-center justify-center w-12 h-12 rounded-xl text-primary shrink-0 active:scale-95 transition-transform duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            {role === 'seller' ? (
-              <User className="w-[18px] h-[18px]" strokeWidth={2.1} />
-            ) : (
-              <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={2.1} />
-            )}
+            <span aria-hidden="true" data-testid="grower-profile-surface" className="inline-flex w-10 h-10 rounded-[18px] bg-secondary-container items-center justify-center pointer-events-none">
+              {role === 'seller' ? (
+                <User className="w-[18px] h-[18px]" strokeWidth={2.1} />
+              ) : (
+                <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={2.1} />
+              )}
+            </span>
           </button>
         </div>
       </div>

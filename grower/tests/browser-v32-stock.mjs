@@ -50,20 +50,20 @@ try{for(const [locale,c] of Object.entries(labels))for(const [width,height] of [
   await newRow.getByRole('button',{name:c.list,exact:true}).click();
   await frame.getByTestId('grower-bid-filters').waitFor();await frame.locator('nav button').nth(1).click();
   const kgRow=frame.locator('article').filter({hasText:'Synthetic lot kg-lot'});
-  assert(await kgRow.getByRole('button',{name:c.active,exact:true}).isDisabled());
-  const unlist=newRow.getByRole('button',{name:c.unlist,exact:true});await unlist.click();
+  await kgRow.locator('button[aria-expanded]').click();assert(await kgRow.getByRole('button',{name:c.active,exact:true}).isDisabled());
+  const unlist=newRow.getByRole('button',{name:c.unlist,exact:true});await newRow.locator('button[aria-expanded]').click();await unlist.click();
   const confirm=frame.getByTestId('confirm-unlist');assert(await confirm.isDisabled());const visibleToast=frame.locator('div[role=status]').filter({hasText:'Synthetic safe lot'});if(await visibleToast.count()){const style=await visibleToast.evaluate(el=>({z:getComputedStyle(el).zIndex,pointer:getComputedStyle(el).pointerEvents}));assert(Number(style.z)<50&&style.pointer==='none','Earlier toast cannot cover or capture modal buttons');}await frame.locator('#unlist-reason').fill('   ');assert(await confirm.isDisabled());
   await frame.getByTestId('unlist-confirmation').getByRole('button',{name:c.cancel,exact:true}).click();assert.equal((await currentState()).listings.find(l=>l.id===newLot.id).listedForBids,true);
-  await unlist.click();await frame.locator('#unlist-reason').fill('  Synthetic reason  ');assert(await confirm.isEnabled());await p.screenshot({path:resolve(out,`${locale}-${width}-unlist-reason.png`)});
+  await newRow.locator('button[aria-expanded]').click();await unlist.click();await frame.locator('#unlist-reason').fill('  Synthetic reason  ');assert(await confirm.isEnabled());await p.screenshot({path:resolve(out,`${locale}-${width}-unlist-reason.png`)});
   assert.equal(await confirm.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(157, 47, 38)');await confirm.click();await confirm.waitFor({state:'detached'});
   const updated=(await currentState()).listings.find(l=>l.id===newLot.id);assert.equal(updated.listedForBids,false);assert.equal(updated.lastUnlistReason,'Synthetic reason');assert.equal(updated.availableStockKg,3);
   // Relist without losing the private local reason; it must not enter the public projection.
   await newRow.getByRole('button',{name:c.list,exact:true}).click();await frame.getByTestId('grower-bid-filters').waitFor();assert(!(await p.evaluate(()=>JSON.stringify(window.receipts))).includes('Synthetic reason'));
   // Seller rejection (not a contact unlock) requires a nonblank reason and releases the exact reservation.
   await frame.locator('nav button').nth(0).click();await frame.getByTestId('seller-bids-link').click();
-  const reject=frame.locator('article').filter({hasText:'Synthetic lot kg-lot'}).getByRole('button',{name:c.reject,exact:true});await reject.click();const confirmReject=frame.getByTestId('confirm-reject-bid');await confirmReject.waitFor();assert(await confirmReject.isDisabled());await frame.locator('#rejection-reason').fill('   ');assert(await confirmReject.isDisabled());
+  const openReject=async()=>{await frame.locator('article').filter({hasText:'Synthetic lot kg-lot'}).getByRole('button').click();await frame.getByRole('dialog').getByRole('button',{name:c.reject,exact:true}).click();};await openReject();const confirmReject=frame.getByTestId('confirm-reject-bid');await confirmReject.waitFor();assert(await confirmReject.isDisabled());await frame.locator('#rejection-reason').fill('   ');assert(await confirmReject.isDisabled());
   await frame.getByRole('dialog').getByRole('button',{name:c.cancel,exact:true}).click();assert.equal((await currentState()).bids.find(b=>b.listingId==='kg-lot').status,'pending');
-  await reject.click();await frame.locator('#rejection-reason').fill('  Price too low  ');assert(await confirmReject.isEnabled());await p.screenshot({path:resolve(out,`${locale}-${width}-reject-reason.png`)});await confirmReject.click();await confirmReject.waitFor({state:'detached'});
+  await openReject();await frame.locator('#rejection-reason').fill('  Price too low  ');assert(await confirmReject.isEnabled());await p.screenshot({path:resolve(out,`${locale}-${width}-reject-reason.png`)});await confirmReject.click();await confirmReject.waitFor({state:'detached'});
   const afterReject=await currentState();assert.equal(afterReject.bids.find(b=>b.listingId==='kg-lot').status,'rejected');assert.equal(afterReject.bids.find(b=>b.listingId==='kg-lot').rejectionReason,'Price too low');assert.equal(afterReject.listings.find(l=>l.id==='kg-lot').reservedStockKg,0);
   metrics.destructiveChecks='Blank and whitespace disabled; cancel preserves; exact unlist and rejection; reason local; active bid unlist blocked';
  }else assert.equal(await dialog.getByRole('button',{name:c.prior,exact:true}).count(),1);

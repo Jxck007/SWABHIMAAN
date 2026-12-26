@@ -26,8 +26,11 @@ export default function App() {
   const store = useAgriStore();
   // Host verification state is display-only and session scoped. Standalone
   // grower fixtures never synthesize completed profile checks.
+  const [bothWorkspaces,setBothWorkspaces]=useState(false);
   const [profileCompletion,setProfileCompletion] = useState<1|2|3|null>(null);
   const profileHostOrigin=useRef<string|null>(null);
+  const embedded=window.parent!==window||typeof (window as unknown as {ReactNativeWebView?:{postMessage?:unknown}}).ReactNativeWebView?.postMessage==='function';
+  const [hostIdentity,setHostIdentity]=useState<{name:string;location:string}|null>(null);
   useEffect(()=>{
     if(window.parent!==window){
       try { const origin=new URL(document.referrer); if(origin.protocol==='https:'||origin.protocol==='http:')profileHostOrigin.current=origin.origin; }catch{/* no trusted referrer */}
@@ -39,8 +42,15 @@ export default function App() {
         : typeof bridge?.postMessage==='function'&&event.source===window&&event.origin===window.location.origin;
       if(!trusted)return;
       const message=event.data;
+      if(message?.type==='agriconnect:profile-sync'){
+        const name=typeof message.farmName==='string'?message.farmName.trim():'';
+        const location=typeof message.location==='string'?message.location.trim():'';
+        if(name||location)setHostIdentity(prev=>({name:name||prev?.name||'',location:location||prev?.location||''}));
+        return;
+      }
       if(message?.type!=='agriconnect:profile-progress'||typeof message.phoneConfirmed!=='boolean'||typeof message.businessVerified!=='boolean'||typeof message.identityVerified!=='boolean')return;
       setProfileCompletion(!message.phoneConfirmed?null:!message.businessVerified?1:message.identityVerified?3:2);
+      setBothWorkspaces(message.bothWorkspaces===true);
     };
     window.addEventListener('message',receive);
     return ()=>window.removeEventListener('message',receive);
@@ -48,6 +58,13 @@ export default function App() {
   function continueProfileProgress(){
     if(profileCompletion!==1&&profileCompletion!==2)return;
     const message={type:'agriconnect:continue-profile'};
+    if(window.parent!==window&&profileHostOrigin.current){window.parent.postMessage(message,profileHostOrigin.current);return;}
+    const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
+    bridge?.postMessage?.(JSON.stringify(message));
+  }
+  function selectBuyerWorkspace(){
+    if(!bothWorkspaces)return;
+    const message={type:'agriconnect:workspace-buyer'};
     if(window.parent!==window&&profileHostOrigin.current){window.parent.postMessage(message,profileHostOrigin.current);return;}
     const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
     bridge?.postMessage?.(JSON.stringify(message));
@@ -162,8 +179,10 @@ export default function App() {
   // Only the content pane scrolls. Reset that pane when changing tabs;
   // the bottom navigation and top bar remain outside the scrolling region.
   const mainRef = useRef<HTMLElement>(null);
+  const [workspaceCompact,setWorkspaceCompact]=useState(false);
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
+    setWorkspaceCompact(false);
   }, [sellerTab, buyerTab, store.state.role]);
 
   const handleOpenBids = (listingId?: string) => {
@@ -234,15 +253,20 @@ export default function App() {
   },[notificationsOpen,subscribePromptOpen,sellerTab,buyerTab,store.state.role]);
 
   const recentSellerOrder = store.sellerOrders[0] ?? null;
+  const verifiedHostProfile = embedded && (profileCompletion===2||profileCompletion===3);
+  const headerName = embedded ? (verifiedHostProfile&&hostIdentity?.name||'SWABHIMAAN') : store.state.profile.farmName;
+  const headerLocation = embedded ? (verifiedHostProfile&&hostIdentity?.location||'') : store.state.profile.location;
 
   return (
     <GrowerLocaleContext.Provider value={{locale,changeLocale}}>
     <div className="grower-app-shell bg-background text-on-surface flex flex-col">
       <TopBar
         locale={locale}
-        farmName={store.state.profile.farmName}
-        location={store.state.profile.location}
+        farmName={headerName}
+        location={headerLocation}
         role={store.state.role}
+        bothWorkspaces={bothWorkspaces}
+        workspaceCompact={workspaceCompact}
         unreadNotifications={store.unreadNotificationCount}
         onOpenNotifications={() => {
           setNotificationsOpen(true);
@@ -254,8 +278,15 @@ export default function App() {
         onSelectBuyerTab={setBuyerTab}
       />
 
-      <main ref={mainRef} data-testid="grower-scroll-content" className="grower-scroll-content w-full">
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-6">
+      <main ref={mainRef} data-testid="grower-scroll-content" onScroll={event=>{const y=event.currentTarget.scrollTop;setWorkspaceCompact(old=>old?y>8:y>=48);}} className="grower-scroll-content w-full">
+      {bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-4 pt-2 bg-background" data-testid="grower-workspace-switch-inset">
+        <div role="radiogroup" aria-label={t('Trading workspace','வர்த்தகப் பகுதி','व्यापार का क्षेत्र')} data-testid="trading-mode-switch" className="mx-auto flex w-full max-w-[480px] gap-1 rounded-2xl border border-[#DCE3DB] bg-white p-0.5">
+          <button type="button" data-testid="trading-mode-buyer" role="radio" aria-checked="false" tabIndex={-1} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 text-primary text-[16px] leading-6 font-display font-bold" onClick={selectBuyerWorkspace}>{t('Buyer','வாங்குபவர்','खरीदार')}</button>
+          <button type="button" data-testid="trading-mode-grower" role="radio" aria-checked="true" tabIndex={0} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 bg-[#E5F0E8] text-primary text-[16px] leading-6 font-display font-bold" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)){event.preventDefault();selectBuyerWorkspace();}}}>{t('Grower','விவசாயி','उत्पादक')}</button>
+        </div>
+      </div>}
+
+        <div className={`w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}>
         {store.state.role === 'seller' ? (
           <>
             {sellerTab === 'dashboard' && (
