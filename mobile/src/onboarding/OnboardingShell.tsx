@@ -9,8 +9,12 @@ import { fresh } from './fresh-theme';
 import { languageFonts, type Locale } from './copy';
 import { MascotDialogue } from './MascotDialogue';
 import { onboardingDialogueSamples } from './dialogueCopy';
-import { OnboardingHeader } from './OnboardingHeader';
-import { StepProgress, type ProgressFlow } from './StepProgress';
+import { type ProgressFlow } from './StepProgress';
+import { FreshChrome } from './FreshChrome';
+import { FreshHeroSlot,useFreshScene } from './FreshSceneHost';
+import { MascotGuide } from '../brand/MascotGuide';
+import { anchoredMascot } from './anchoredMascot';
+import { useIsFocused } from '@react-navigation/native';
 
 export type ShellProps = PropsWithChildren<{
   locale: Locale; title: string; dialogue?: string; backLabel: string; onBack: () => void;
@@ -23,18 +27,15 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
   const { fontScale, height } = useWindowDimensions();
   const fonts = languageFonts(locale);
   const arrive=useFreshArrival(completed+1);
-  const header = <View style={styles.header}>
-    <OnboardingHeader locale={locale} backLabel={backLabel} onBack={onBack} />
-    {flow !== 'returning' && <StepProgress freshTone locale={locale} flow={flow} completed={completed} />}
-  </View>;
+  const focused=useIsFocused(),stage=useFreshScene().height;
   return <OnboardingLayout freshTone footer={footer} webHeight={webHeight} compactKeyboard={compact}
-    headerChrome={auth ? header : undefined}>
+    headerChrome={<FreshChrome locale={locale} backLabel={backLabel} onBack={onBack} flow={flow} completed={completed} compact={compact}/>}
+    heroChrome={!compact&&<FreshHeroSlot><MascotGuide size={Math.floor(stage*.78)} source={focused?anchoredMascot:undefined} event={event} eventRevision={revision}/></FreshHeroSlot>}>
     <View style={[styles.content, (compact || height < 650) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
-      {!auth && header}
-      <View style={[styles.headingSlot, !compact && { minHeight: (height < 650 ? 36 : 60) * fontScale }]}>
+      <View style={[styles.headingSlot, !compact && { minHeight: 36 * fontScale }]}>
         <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>{title}</Text>
       </View>
-      {dialogue && <MascotDialogue freshTone locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
+      {dialogue && <MascotDialogue freshTone textOnly locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
         availableHeight={webHeight} revision={revision} samples={onboardingDialogueSamples} />}
       <Animated.View testID="fresh-step-content" style={[styles.controls, arrive]}>{children}</Animated.View>
     </View>
@@ -42,9 +43,8 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
 }
 const styles = StyleSheet.create({
   content: { paddingTop: space.lg, gap: space.base },
-  compact: { paddingTop: space.sm, gap: space.md },
+  compact: { paddingTop: space.sm, gap: space.sm },
   keyboardContent: { paddingBottom: space.sm },
-  header: { gap: space.sm },
   headingSlot: { justifyContent: 'center' },
   heading: { ...type.headline, fontSize: 27, lineHeight: 34, color: fresh.ink, textAlign: 'center' },
   controls: { gap: space.base },

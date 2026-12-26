@@ -3,7 +3,6 @@ import { useIsFocused } from '@react-navigation/native';
 import { anchoredMascot } from '../onboarding/anchoredMascot';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { BrandWordmark } from '../brand/BrandWordmark';
 import { useWelcomeVisible } from '../launch/visibility';
 import { MascotGuide } from '../brand/MascotGuide';
 import { useOnboardingPreferences } from '../onboarding/preferences';
@@ -15,7 +14,8 @@ import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { space, type } from '../ui/tokens';
 import { fresh } from '../onboarding/fresh-theme';
-import { HarvestLandscape } from '../onboarding/FreshScene';
+import { FreshHeroSlot,useFreshScene } from '../onboarding/FreshSceneHost';
+import { FreshChrome } from '../onboarding/FreshChrome';
 
 import { useFreshArrival } from '../onboarding/FreshArrival';
 
@@ -40,22 +40,15 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
     : { width: 390, height: 844, fontScale: 1 };
   const compact = height < 740 || width < 355 || fontScale > 1.25;
   // The square stage keeps motion space reserved without an extra backdrop.
-  const stage = Math.floor(Math.min(width - 2 * space.xl, width * 0.8, height * (height < 620 ? 0.305 : compact ? 0.38 : 0.42), compact ? 260 : 328));
+  const stage=useFreshScene().height;
   return (
-    <OnboardingLayout freshTone footer={
+    <OnboardingLayout freshTone headerChrome={<FreshChrome locale={locale}/>} heroChrome={<FreshHeroSlot><MascotGuide size={Math.floor(stage*.98)} source={visible&&focused?anchoredMascot:undefined} event={cue}/></FreshHeroSlot>} footer={
       <OnboardingFooter>
-        <PrimaryButton freshTone label={copy.start} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onStart} arrow />
         <SecondaryButton freshTone label={copy.signIn} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onSignIn} />
+        <PrimaryButton freshTone label={copy.start} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onStart} arrow />
       </OnboardingFooter>
     }>
       <View style={[styles.content, compact && styles.compact]}>
-        <BrandWordmark testID="welcome-brand" />
-
-        <View style={[styles.scene,{height:stage}]}>
-          <HarvestLandscape height={Math.round(stage*.86)} quiet={!visible}/>
-          <View style={styles.figure}><MascotGuide size={stage} source={visible&&focused?anchoredMascot:undefined} event={cue}/></View>
-        </View>
-
         <Animated.View testID="fresh-welcome-intro" style={[styles.intro,arrive]}>
           <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact,{fontFamily:fonts.strong}]}>{copy.heading}</Text>
           <Text style={[styles.description,{fontFamily:fonts.regular}]}>{copy.description}</Text>
@@ -67,11 +60,9 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow:1,paddingTop: space.xl, gap: space.lg },
+  content: { flexGrow:1,paddingTop: space.xl, gap: space.lg,justifyContent:'center' },
   compact: { paddingTop: space.lg, gap: space.md },
-  scene:{position:'relative',marginHorizontal:-space.xl,marginTop:'auto',overflow:'hidden',borderBottomLeftRadius:26,borderBottomRightRadius:26,justifyContent:'center'},
-  figure: { alignItems: 'center' },
-  intro: { alignItems: 'center', gap: space.sm,marginBottom:'auto' },
+  intro: { alignItems: 'center', gap: space.sm },
   title: { ...type.display, color: fresh.ink, maxWidth: 360, textAlign: 'center' },
   titleCompact: { ...type.headline },
   description: { ...type.body, color: fresh.muted, textAlign: 'center' },

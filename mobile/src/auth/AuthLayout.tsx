@@ -1,13 +1,13 @@
-import { type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react';
+import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
-import { useLocalSearchParams, usePathname } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, usePathname } from 'expo-router';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
-import { OnboardingHeader } from '../onboarding/OnboardingHeader';
-import { StepProgress } from '../onboarding/StepProgress';
-import { space, type } from '../ui/tokens';
+import { FreshChrome } from '../onboarding/FreshChrome';
+import { FreshHeroSlot,useFreshScene } from '../onboarding/FreshSceneHost';
+import { size, space, type } from '../ui/tokens';
 import { fresh } from '../onboarding/fresh-theme';
 import { FreshAuthPose } from '../onboarding/FreshScene';
 import { useFreshArrival } from '../onboarding/FreshArrival';
@@ -29,7 +29,7 @@ type Props = PropsWithChildren<{
 }>;
 export function AuthLayout({ children, locale, title, helper, backLabel, onBack, inputFocused, footer, verified = false, resendAction, feedbackId, pending=false }: Props) {
   const { keyboardOpen, webHeight } = useKeyboardViewport(inputFocused);
-  const { fontScale, height, width } = useWindowDimensions();
+  const { fontScale, height } = useWindowDimensions();
   const { entry: rawEntry } = useLocalSearchParams<{ entry?: string }>();
   const entry = entryFrom(rawEntry);
   const isOtp = usePathname().endsWith('/otp');
@@ -37,7 +37,9 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const resend = resendAction ? <View testID="otp-resend-region">{resendAction}</View> : null;
   const compact = keyboardOpen || height < 650;
   const showArtwork=!keyboardOpen&&fontScale<=1.35;
-  const poseSize=Math.floor(Math.min(width*.51,height*(compact?.18:.27),compact?116:220));
+  const {height:stageHeight,setQuiet}=useFreshScene();
+  const poseSize=Math.floor(stageHeight*.88);
+  useFocusEffect(useCallback(()=>{setQuiet(!verified&&(inputFocused||pending||keyboardOpen));return()=>setQuiet(false)},[setQuiet,verified,inputFocused,pending,keyboardOpen]));
 
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const arrive=useFreshArrival(isOtp?4:3);
@@ -69,16 +71,15 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
     return ()=>clearTimeout(timer);
   },[feedbackId,keyboardOpen,height]);
 
-  const dockAction = compact && !!footer;
+  const dockAction = !!footer;
 
   return (
-    <SafeAreaView style={[styles.safe, webHeight !== undefined && { maxHeight: webHeight }]} edges={['top', 'right', 'bottom', 'left']}>
+    <SafeAreaView style={[styles.safe, !showArtwork&&styles.opaque, webHeight !== undefined && { maxHeight: webHeight }]} edges={['top', 'right', 'bottom', 'left']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View testID="auth-header-region" style={[styles.topBar, compact && styles.topBarCompact]}>
-          <View style={styles.topInner}>
-            <OnboardingHeader locale={locale} backLabel={backLabel} onBack={onBack} />
-          </View>
+        <View testID="auth-header-region">
+          <FreshChrome locale={locale} backLabel={backLabel} onBack={onBack} flow={entry==='trade'?'onboarding':'returning'} completed={completed} compact={keyboardOpen}/>
         </View>
+        {showArtwork&&<FreshHeroSlot><FreshAuthPose pose={isOtp?(verified?'confirmed':'shield'):'phone'} size={poseSize} engaged={!verified&&inputFocused} pending={!verified&&pending}/></FreshHeroSlot>}
 
         <ScrollView
           ref={scroll}
@@ -88,14 +89,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
           keyboardDismissMode={keyboardOpen ? 'none' : Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
           <View style={[styles.column, compact && styles.columnCompact]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
-            {entry === 'trade' && (
-              <View style={styles.progressWrap}>
-                <StepProgress freshTone locale={locale} flow="onboarding" completed={completed} />
-              </View>
-            )}
-
-            <View style={[styles.bodyFlow,compact&&styles.bodyFlowCompact,!compact&&!isOtp&&styles.centerPhone]}>
-            {showArtwork&&!isOtp&&<FreshAuthPose pose="phone" size={poseSize} engaged={inputFocused} pending={pending}/>}
+            <View style={[styles.bodyFlow,compact&&styles.bodyFlowCompact]}>
             <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 36 * fontScale }]}>
               <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, isOtp&&styles.otpHeading,{ fontFamily: fonts.strong }]}>
                 {title}
@@ -119,13 +113,12 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
                 </View>
               )}
             </Animated.View>
-            {showArtwork&&isOtp&&<FreshAuthPose pose={verified?'confirmed':'shield'} size={poseSize} engaged={!verified&&inputFocused} pending={!verified&&pending} anchorBottom={!compact}/>}
             </View>
           </View>
         </ScrollView>
 
         {dockAction && (
-          <View testID={keyboardOpen ? 'keyboard-action-region' : 'compact-action-region'} style={styles.compactFooter}>
+          <View testID={keyboardOpen ? 'keyboard-action-region' : 'auth-action-region'} style={styles.compactFooter}>
             <View style={styles.compactFooterInner}>
               {keyboardOpen && resend}
               {footer}
@@ -138,54 +131,35 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: growerTheme.bg },
+  safe: { flex: 1, backgroundColor:'transparent' },opaque:{backgroundColor:growerTheme.bg},
   flex: { flex: 1, minHeight: 0 },
-  topBar: {
-    width: '100%',
-    backgroundColor: growerTheme.topBar,
-    borderBottomWidth: 0,
-    borderColor: growerTheme.cardBorder,
-    paddingVertical: 10,
-    paddingHorizontal: space.base,
-  },
-  topBarCompact: {
-    paddingVertical: space.xs,
-  },
-  topInner: {
-    width: '100%',
-    maxWidth: 1152,
-    alignSelf: 'center',
-  },
   scrollViewport: { overflow: 'hidden' },
   scrollContent: { flexGrow: 1 },
   scrollCentered: { justifyContent: 'flex-start' },
   column: {
     width: '100%',
     flexGrow:1,
-    maxWidth: 500,
+    maxWidth:size.contentMax,
     alignSelf: 'center',
     paddingHorizontal: space.xl,
-    paddingVertical: space.md,
+    paddingVertical: space.lg,
     gap: space.sm,
   },
   columnCompact: {
     flexGrow:0,paddingVertical: space.xs,
     gap: space.xs,
   },
-  bodyFlow:{flexGrow:1,gap:space.md},bodyFlowCompact:{flexGrow:0,gap:space.xs},centerPhone:{justifyContent:'center'},
-  progressWrap: {
-    paddingBottom: space.xs,
-  },
+  bodyFlow:{flexGrow:1,gap:space.md},bodyFlowCompact:{flexGrow:0,gap:space.xs},
   headingSlot: { justifyContent: 'center' },
   // Match the 24dp inset / 480dp max onboarding guide without squeezing the form card.
   guideColumn: { width: '100%', maxWidth: 448, alignSelf: 'center' },
   otpGuide:{alignItems:'center'},otpHeading:{textAlign:'center'},
   heading: {
     ...type.headline,
-    fontSize: 29,
-    lineHeight: 36,
+    fontSize:27,
+    lineHeight:34,
     color: growerTheme.text,
-    textAlign:'left',
+    textAlign:'center',
   },
   card: {
     backgroundColor: growerTheme.card,
@@ -217,15 +191,15 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: growerTheme.topBar,
     borderTopWidth: 1,
-    borderTopColor: growerTheme.cardBorder,
-    paddingTop: space.xs,
-    paddingBottom: space.sm,
+    borderTopColor:'transparent',
+    paddingTop:space.md,
+    paddingBottom:space.lg,
   },
   compactFooterInner: {
     width: '100%',
-    maxWidth: 500,
+    maxWidth:size.contentMax,
     alignSelf: 'center',
-    paddingHorizontal: space.base,
-    gap: space.xs,
+    paddingHorizontal:space.xl,
+    gap:space.xs,
   },
 });
