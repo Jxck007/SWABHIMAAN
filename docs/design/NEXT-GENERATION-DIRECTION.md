@@ -1,5 +1,5 @@
 # SWABHIMAAN — next-generation design exploration
-Status: visual concepts only; no production implementation approved.
+Status: user approved directions 01 and 02 as inspiration on 27 Dec 2026 IST. Refine a combined visual system on this isolated branch; no production rollout approved.
 Baseline frozen at protected staging `dbab5390741a099dff1dbbf3ab485ad3762d5945` (runtime PR39); previous review link and APK unchanged.
 
 ## Product intent
@@ -10,6 +10,9 @@ India farm-to-business marketplace, not grocery delivery. Draw inspiration from 
 2. Harvest Pop (initial recommendation) — mango amber, pine, warm neutral, original illustrated farmland and photography.
 3. Farm to Trade — deep emerald, mint, lavender accent, denser market signal panel.
 Mockups are visual hypotheses, not specifications or live app screenshots. Do not replace approved logo, actual location, or real market values from generated mockups; do not copy grocery competitors' branding. Keep search plus one filter; categories belong in a deliberate browse section, not duplicate filter chips.
+
+## Approved next iteration
+Combine 01's fresh lime/forest palette and photo-led market cards with 02's warm mango accent and original harvest illustration. Use lime for primary action, mango for seasonal editorial accents, cream for calm content surfaces, forest for readable text. Maintain identity, exact approved mascot and token. Develop side-by-side Buyer/Grower and wallet concepts next before changing runtime screens; avoid duplicate filters, card clutter or invented market values.
 
 ## Motion lab
 - Welcome: one seamless breathing/floating loop; no reset jump, no idle CPU waste, honor reduced-motion.
@@ -26,4 +29,4 @@ Mockups are visual hypotheses, not specifications or live app screenshots. Do no
 Keep existing native animation primitives when they are enough. Confirm exact framework dependencies before installation and select only one motion engine per interaction surface. No audio by default.
 
 ## Gates
-User picks visual concept before design implementation. Prototype on this separate branch only, using fictional fixtures; no live payment/identity, no production deploy. Then test 320/390/430 widths, physical Android gestures, Tamil/Hindi/English text fit, reduced motion, repeat tap, background/resume, keyboard, 60fps where device permits and APK footprint. Preserve staging/client APK until explicitly approved to replace it.
+User approved the combined 01/02 inspiration; review role-specific refinements before replacing existing runtime UI. Prototype on this separate branch only, using fictional fixtures; no live payment/identity, no production deploy. Then test 320/390/430 widths, physical Android gestures, Tamil/Hindi/English text fit, reduced motion, repeat tap, background/resume, keyboard, 60fps where device permits and APK footprint. Preserve staging/client APK until explicitly approved to replace it.
