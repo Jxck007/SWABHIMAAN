@@ -68,3 +68,28 @@ export async function prepareProducePhoto(file:File):Promise<string> {
     }finally{canvas.width=1;canvas.height=1;}
   }finally{img.onload=null;img.onerror=null;URL.revokeObjectURL(url);}
 }
+
+/** A normalized interactive square crop: pan values are 0–100, zoom 1–3.
+ * Returned source rectangle is shared by preview and JPEG encoding. */
+export function produceCropRect(width:number,height:number,zoom:number,x:number,y:number) {
+  fitProducePhoto(width,height);
+  if (![zoom,x,y].every(Number.isFinite)) throw new ProducePhotoError('dimensions');
+  const side=Math.min(width,height)/Math.min(3,Math.max(1,zoom));
+  return {sx:(width-side)*Math.min(100,Math.max(0,x))/100,sy:(height-side)*Math.min(100,Math.max(0,y))/100,side};
+}
+export async function cropPreparedProducePhoto(src:string,zoom:number,x:number,y:number):Promise<string>{
+  if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)||src.length>Math.ceil(MAX_ENCODED_BYTES/3)*4+32) throw new ProducePhotoError('type');
+  const img=new Image();
+  await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new ProducePhotoError('decode'));img.src=src;});
+  const {sx,sy,side}=produceCropRect(img.naturalWidth,img.naturalHeight,zoom,x,y);
+  const canvas=document.createElement('canvas');
+  try {
+    for(const edge of [MAX_PHOTO_EDGE,1024,800,640]){
+      canvas.width=canvas.height=Math.max(1,Math.min(edge,Math.floor(side)));
+      const ctx=canvas.getContext('2d');if(!ctx)throw new ProducePhotoError('compress');
+      ctx.drawImage(img,sx,sy,side,side,0,0,canvas.width,canvas.height);
+      for(const quality of [.84,.72,.6]){const encoded=await encode(canvas,quality);if(encoded.size<=MAX_ENCODED_BYTES)return await readDataUrl(encoded);}
+    }
+    throw new ProducePhotoError('compress');
+  }finally{canvas.width=canvas.height=1;img.onload=null;img.onerror=null;}
+}

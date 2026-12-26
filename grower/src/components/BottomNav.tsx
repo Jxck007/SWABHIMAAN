@@ -1,5 +1,5 @@
 import {
-  Gavel,
+  FileText,
   Home,
   LayoutDashboard,
   Package,
@@ -34,7 +34,7 @@ export function BottomNav({
   if (role === 'buyer') {
     const items: Array<{ id: BuyerTab; label: string; icon: typeof Store; badge?: number }> = [
       { id: 'marketplace', label: c.market, icon: Store },
-      { id: 'my-bids', label: c.offers, icon: Gavel, badge: buyerBidsCount > 0 ? buyerBidsCount : undefined },
+      { id: 'my-bids', label: c.offers, icon: FileText, badge: buyerBidsCount > 0 ? buyerBidsCount : undefined },
       { id: 'account', label: c.account, icon: User },
     ];
 
@@ -85,7 +85,7 @@ export function BottomNav({
     {
       id: 'bids',
       label: c.incoming,
-      icon: Gavel,
+      icon: FileText,
       badge: pendingBidsCount > 0 ? pendingBidsCount : undefined,
     },
   ];

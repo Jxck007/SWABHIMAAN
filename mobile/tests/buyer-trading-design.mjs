@@ -35,10 +35,10 @@ try{
  await by('dashboard-browse').click();
  for(const [w,h] of [[320,568],[360,800],[390,844],[539,591]]){
    await p.setViewportSize({width:w,height:h});
-   await by('market-category-fruits').click();assert.equal(await by('market-category-fruits').getAttribute('aria-checked'),'true');
-   assert.equal(await by('lot-card-lot-onions').count(),0);await by('lot-card-lot-apples').waitFor();
-   await by('market-category-all').click();await by('lot-card-lot-onions').waitFor();
-   assert(await fit());await dims('market-category-all');await dims('lot-save-lot-onions');await shot('market-'+w);
+   assert.equal(await by('market-category-row').count(),0);await dims('market-filter-button');await by('market-filter-button').click();await by('market-filter-sheet').waitFor();await by('filter-category-fruits').click();assert.equal(await by('filter-category-fruits').getAttribute('aria-checked'),'true');await by('apply-unit-filters').click();
+   assert.equal(await by('lot-card-lot-onions').count(),0);await by('lot-card-lot-apples').waitFor();await by('market-filter-active').waitFor();
+   await by('market-filter-button').click();await by('filter-reset').click();await by('lot-card-lot-onions').waitFor();assert.equal(await by('market-filter-active').count(),0);
+   assert(await fit());await dims('lot-save-lot-onions');await shot('market-'+w);
  }
  await by('lot-save-lot-onions').click();assert.match(await by('lot-save-lot-onions').getAttribute('aria-label'),/Remove saved lot/);
  await by('market-open-saved').click();await by('saved-item-lot-onions').waitFor();assert.doesNotMatch(await p.locator('body').innerText(),/checkout|buy now/i);await shot('saved');

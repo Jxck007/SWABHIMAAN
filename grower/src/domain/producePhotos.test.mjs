@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {detectProduceImageType,fitProducePhoto,MAX_ENCODED_BYTES,MAX_PRODUCE_PHOTOS} from './producePhotos.ts';
+import {detectProduceImageType,fitProducePhoto,produceCropRect,MAX_ENCODED_BYTES,MAX_PRODUCE_PHOTOS} from './producePhotos.ts';
 test('raster signatures permit JPEG/PNG/WebP only',()=>{
  assert.equal(detectProduceImageType(Uint8Array.of(255,216,255)),'image/jpeg');
  assert.equal(detectProduceImageType(Uint8Array.of(137,80,78,71,13,10,26,10)),'image/png');
@@ -25,4 +25,11 @@ test('hosted review keeps personal JPEGs out of durable inventory, bid and order
  assert.equal(restoreProducePhotoState(metadata,null).listings[0].imageUrl,'');
  const invalid={listings:{real:{imageUrl:'https://outside.invalid/track.jpg',imageUrls:['data:image/svg+xml,abc']}}};
  assert.equal(restoreProducePhotoState(metadata,invalid).listings[0].imageUrl,'');
+});
+
+test('square crop pans across real source pixels and zoom changes the crop without out-of-bounds coordinates',()=>{
+ assert.deepEqual(produceCropRect(1200,600,1,50,50),{sx:300,sy:0,side:600});
+ assert.deepEqual(produceCropRect(1200,600,2,100,0),{sx:900,sy:0,side:300});
+ assert.deepEqual(produceCropRect(600,1200,3,0,100),{sx:0,sy:1000,side:200});
+ assert.throws(()=>produceCropRect(1200,600,NaN,50,50));
 });

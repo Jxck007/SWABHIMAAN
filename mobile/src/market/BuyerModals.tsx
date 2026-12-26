@@ -85,7 +85,7 @@ export function SearchFiltersSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable style={styles.dismissArea} onPress={onClose} />
-        <View style={styles.sheet} accessibilityViewIsModal>
+        <View testID="market-filter-sheet" style={styles.sheet} accessibilityViewIsModal>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
             <SheetText style={styles.sheetTitle}>{t("Search & Filters", "தேடல் மற்றும் வடிகட்டிகள்", "खोज और फ़िल्टर")}</SheetText>
@@ -97,13 +97,13 @@ export function SearchFiltersSheet({
           <ScrollView style={styles.sheetBody} contentContainerStyle={styles.sheetBodyContent} keyboardShouldPersistTaps="handled">
             <View style={styles.fieldGroup}>
               <SheetText style={styles.label}>{t("Category", "வகை", "श्रेणी")}</SheetText>
-              <View style={styles.pillRow}>
+              <View style={styles.pillRow} accessibilityRole="radiogroup" accessibilityLabel={t("Category","வகை","श्रेणी")}>
                 {availableCategories.map((cat) => {
                   const active = draft.category === cat;
                   return (
                     <Pressable
-                      key={cat}
-                      accessibilityRole="radio" accessibilityState={{ selected: active }}
+                      key={cat} testID={`filter-category-${cat.toLowerCase()}`}
+                      accessibilityRole="radio" accessibilityState={{ checked: active }} aria-checked={active}
                       onPress={() => setDraft((prev) => ({ ...prev, category: cat }))}
                       style={[styles.pill, active && styles.pillActive]}
                     >
@@ -188,7 +188,7 @@ export function SearchFiltersSheet({
 
           <View style={styles.sheetFooterRow}>
             <Pressable
-              accessibilityRole="button" style={[styles.secondaryBtn, styles.flex1]}
+              testID="filter-reset" accessibilityRole="button" style={[styles.secondaryBtn, styles.flex1]}
               onPress={() => {
                 setDraft(defaultFilters);
                 onApply(defaultFilters);

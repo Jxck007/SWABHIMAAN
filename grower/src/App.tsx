@@ -179,8 +179,10 @@ export default function App() {
   // Only the content pane scrolls. Reset that pane when changing tabs;
   // the bottom navigation and top bar remain outside the scrolling region.
   const mainRef = useRef<HTMLElement>(null);
+  const [workspaceCompact,setWorkspaceCompact]=useState(false);
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
+    setWorkspaceCompact(false);
   }, [sellerTab, buyerTab, store.state.role]);
 
   const handleOpenBids = (listingId?: string) => {
@@ -264,6 +266,7 @@ export default function App() {
         location={headerLocation}
         role={store.state.role}
         bothWorkspaces={bothWorkspaces}
+        workspaceCompact={workspaceCompact}
         unreadNotifications={store.unreadNotificationCount}
         onOpenNotifications={() => {
           setNotificationsOpen(true);
@@ -275,13 +278,14 @@ export default function App() {
         onSelectBuyerTab={setBuyerTab}
       />
 
+      <main ref={mainRef} data-testid="grower-scroll-content" onScroll={event=>{const y=event.currentTarget.scrollTop;setWorkspaceCompact(old=>old?y>8:y>=48);}} className="grower-scroll-content w-full">
       {bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-4 pt-2 bg-background" data-testid="grower-workspace-switch-inset">
         <div role="radiogroup" aria-label={t('Trading workspace','வர்த்தகப் பகுதி','व्यापार का क्षेत्र')} data-testid="trading-mode-switch" className="mx-auto flex w-full max-w-[480px] gap-1 rounded-2xl border border-[#DCE3DB] bg-white p-0.5">
           <button type="button" data-testid="trading-mode-buyer" role="radio" aria-checked="false" tabIndex={-1} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 text-primary text-[16px] leading-6 font-display font-bold" onClick={selectBuyerWorkspace}>{t('Buyer','வாங்குபவர்','खरीदार')}</button>
           <button type="button" data-testid="trading-mode-grower" role="radio" aria-checked="true" tabIndex={0} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 bg-[#E5F0E8] text-primary text-[16px] leading-6 font-display font-bold" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)){event.preventDefault();selectBuyerWorkspace();}}}>{t('Grower','விவசாயி','उत्पादक')}</button>
         </div>
       </div>}
-      <main ref={mainRef} data-testid="grower-scroll-content" className="grower-scroll-content w-full">
+
         <div className={`w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}>
         {store.state.role === 'seller' ? (
           <>
