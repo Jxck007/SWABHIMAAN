@@ -2,9 +2,10 @@ import { type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, size, space } from './tokens';
+import { fresh } from '../onboarding/fresh-theme';
 
-export function OnboardingLayout({ children, footer, webHeight, compactKeyboard = false, dockFooter = false, revealEnd = 0, previewChrome, headerChrome }: PropsWithChildren<{
-  footer: ReactNode; webHeight?: number; compactKeyboard?: boolean; dockFooter?: boolean; revealEnd?: number; previewChrome?: ReactNode; headerChrome?: ReactNode;
+export function OnboardingLayout({ children, footer, webHeight, compactKeyboard = false, dockFooter = false, revealEnd = 0, previewChrome, headerChrome, freshTone=false }: PropsWithChildren<{
+  footer: ReactNode; webHeight?: number; compactKeyboard?: boolean; dockFooter?: boolean; revealEnd?: number; previewChrome?: ReactNode; headerChrome?: ReactNode; freshTone?:boolean;
 }>) {
   const scroll = useRef<ScrollView>(null);
   const fixedFooter = compactKeyboard || dockFooter;
@@ -27,10 +28,10 @@ export function OnboardingLayout({ children, footer, webHeight, compactKeyboard 
   }, [compactKeyboard]);
 
   return (
-    <SafeAreaView style={[styles.safe, webHeight !== undefined && { maxHeight: webHeight }]} edges={['top', 'right', 'bottom', 'left']}>
+    <SafeAreaView style={[styles.safe,freshTone&&styles.freshSafe, webHeight !== undefined && { maxHeight: webHeight }]} edges={['top', 'right', 'bottom', 'left']}>
       {previewChrome}
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {headerChrome && <View testID="auth-header-region" style={[styles.column, styles.headerChrome, compactKeyboard && styles.compactHeader]}>{headerChrome}</View>}
+        {headerChrome && <View testID="auth-header-region" style={[styles.column, styles.headerChrome,freshTone&&styles.freshSafe, compactKeyboard && styles.compactHeader]}>{headerChrome}</View>}
         <ScrollView ref={scroll} style={[styles.flex, styles.scrollViewport]} contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps={compactKeyboard ? 'always' : 'handled'}
           keyboardDismissMode={compactKeyboard ? 'none' : Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
@@ -39,13 +40,14 @@ export function OnboardingLayout({ children, footer, webHeight, compactKeyboard 
             {!fixedFooter && <View style={styles.footer}>{footer}</View>}
           </View>
         </ScrollView>
-        {fixedFooter && <View testID={compactKeyboard ? "keyboard-action-region" : "setup-action-region"} style={[styles.column, styles.compactFooter]}>{footer}</View>}
+        {fixedFooter && <View testID={compactKeyboard ? "keyboard-action-region" : "setup-action-region"} style={[styles.column, styles.compactFooter,freshTone&&styles.freshFooter]}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
+  freshSafe:{backgroundColor:fresh.cream},freshFooter:{backgroundColor:fresh.cream,borderTopColor:fresh.edge},
   flex: { flex: 1, minHeight: 0 },
   scrollViewport: { overflow: 'hidden' },
   scrollContent: { flexGrow: 1 },

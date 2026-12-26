@@ -4,7 +4,8 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withT
 import type { MascotEvent } from '../brand/mascot-types';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { OnboardingLayout } from '../ui/OnboardingLayout';
-import { colors, space, type } from '../ui/tokens';
+import { space, type } from '../ui/tokens';
+import { fresh } from './fresh-theme';
 import { languageFonts, type Locale } from './copy';
 import { MascotDialogue } from './MascotDialogue';
 import { onboardingDialogueSamples } from './dialogueCopy';
@@ -34,16 +35,16 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
   }));
   const header = <View style={styles.header}>
     <OnboardingHeader locale={locale} backLabel={backLabel} onBack={onBack} />
-    {flow !== 'returning' && <StepProgress locale={locale} flow={flow} completed={completed} />}
+    {flow !== 'returning' && <StepProgress freshTone locale={locale} flow={flow} completed={completed} />}
   </View>;
-  return <OnboardingLayout footer={footer} webHeight={webHeight} compactKeyboard={compact}
+  return <OnboardingLayout freshTone footer={footer} webHeight={webHeight} compactKeyboard={compact}
     headerChrome={auth ? header : undefined}>
     <View style={[styles.content, (compact || height < 650) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
       {!auth && header}
       <View style={[styles.headingSlot, !compact && { minHeight: (height < 650 ? 36 : 60) * fontScale }]}>
         <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>{title}</Text>
       </View>
-      {dialogue && <MascotDialogue locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
+      {dialogue && <MascotDialogue freshTone locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
         availableHeight={webHeight} revision={revision} samples={onboardingDialogueSamples} />}
       <Animated.View style={[styles.controls, arrive]}>{children}</Animated.View>
     </View>
@@ -55,6 +56,6 @@ const styles = StyleSheet.create({
   keyboardContent: { paddingBottom: space.sm },
   header: { gap: space.sm },
   headingSlot: { justifyContent: 'center' },
-  heading: { ...type.headline, fontSize: 25, lineHeight: 30, color: colors.text, textAlign: 'center' },
+  heading: { ...type.headline, fontSize: 27, lineHeight: 34, color: fresh.ink, textAlign: 'center' },
   controls: { gap: space.base },
 });

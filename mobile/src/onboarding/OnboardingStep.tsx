@@ -11,7 +11,7 @@ export function OnboardingStep({ children, locale, title, dialogue, backLabel, o
 }>) {
   return <OnboardingShell locale={locale} title={title} dialogue={dialogue} event={event} revision={revision} completed={completed}
     backLabel={backLabel} onBack={onBack} footer={<OnboardingFooter>
-      <PrimaryButton accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : languageFonts(locale).strong}
+      <PrimaryButton freshTone accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : languageFonts(locale).strong}
         label={onboardingCopy[locale].continue} onPress={onContinue} disabled={disabled} />
     </OnboardingFooter>}>
     {children}

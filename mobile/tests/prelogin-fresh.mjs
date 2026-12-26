@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { mkdir,stat,writeFile } from 'node:fs/promises';
+import { extname,resolve,sep } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const dist=resolve(process.env.FRESH_MOBILE_DIST||'dist');
+const evidence=resolve(process.env.FRESH_EVIDENCE||'/tmp/swabhimaan-fresh-proof');
+await mkdir(evidence,{recursive:true});
+const origin='https://fresh-prelogin.invalid/';
+const type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.ttf':'font/ttf','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'};
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
+const langs={
+ en:{language:'English',next:'Continue',role:'Buyer',verify:'Verify OTP',wrong:'Incorrect code. Try again.'},
+ ta:{language:'தமிழ்',next:'தொடரவும்',role:'விவசாயி',verify:'OTP-ஐ சரிபார்',wrong:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.'},
+ hi:{language:'हिन्दी',next:'जारी रखें',role:'दोनों',verify:'OTP की पुष्टि करें',wrong:'गलत कोड। फिर कोशिश करें।'},
+};
+async function open(width,height,reducedMotion){
+ const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion});
+ const external=[],errors=[],writes=[];
+ await context.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());
+  if(req.method()!=='GET'){writes.push(req.method());return route.abort();}
+  if(u.origin!==new URL(origin).origin){external.push(u.origin);return route.abort();}
+  const p=resolve(dist,'.'+decodeURIComponent(u.pathname));if(p!==dist&&!p.startsWith(dist+sep))return route.abort();
+  for(const file of [p,p+'.html',resolve(p,'index.html')])if(await stat(file).then(v=>v.isFile(),()=>false))return route.fulfill({path:file,contentType:type[extname(file)]??'application/octet-stream'});
+  return route.fulfill({status:404});
+ });
+ const page=await context.newPage();page.setDefaultTimeout(45000);page.on('pageerror',e=>errors.push(e.message));
+ return {context,page,external,errors,writes};
+}
+const results=[];
+try{
+ for(const [locale,width,height] of [['en',320,568],['ta',390,844],['hi',430,932]]){
+  const {context,page,external,errors,writes}=await open(width,height,'reduce');
+  const l=langs[locale],by=id=>page.getByTestId(id).filter({visible:true}),btn=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
+  const shot=async name=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:resolve(evidence,locale+'-'+name+'.png')});};
+  const fit=async(name,locator)=>{const box=await locator.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,name+': '+JSON.stringify(box));};
+  await page.goto(origin,{waitUntil:'domcontentloaded'});await btn('Get Started').waitFor();await by('mascot-fallback').waitFor();assert.equal(await by('mascot-motion').count(),0);
+  await fit('Welcome Get Started',btn('Get Started'));await fit('Welcome Sign In',btn('Sign In'));await shot('welcome');
+  const leaf=by('fresh-leaf-left');const still=await leaf.evaluate(e=>getComputedStyle(e).transform);await page.waitForTimeout(350);assert.equal(await leaf.evaluate(e=>getComputedStyle(e).transform),still,'reduced-motion leaf stays still');
+  await btn('Get Started').tap();await page.getByRole('radio',{name:l.language,exact:true}).tap();await shot('language');
+  await btn(l.next).tap();await page.getByRole('radiogroup').waitFor();assert.equal(await btn(l.next).isEnabled(),false);
+  await page.getByRole('radio',{name:l.role,exact:true}).tap();assert.equal(await btn(l.next).isEnabled(),true);await shot('role');
+  await btn(l.next).tap();await by('phone-number').waitFor();await by('fresh-pose-phone').waitFor();
+  assert.ok(await by('fresh-pose-phone').locator('img').evaluate(async n=>{await n.decode();return n.naturalWidth===420}));
+  assert.equal(await btn(l.next).isEnabled(),false);
+  await shot('phone');await by('phone-number').fill('9000000005');assert.equal(await btn(l.next).isEnabled(),true);
+  await by('phone-number').focus();await page.setViewportSize({width,height:345});await by('keyboard-action-region').waitFor();
+  assert.equal(await by('auth-mascot').count(),0);assert.equal(await by('phone-number').inputValue(),'90000 00005');assert.ok(await by('phone-number').evaluate(e=>document.activeElement===e));
+  await page.setViewportSize({width,height});await by('keyboard-action-region').waitFor({state:'hidden'});await btn(l.next).tap();
+  await by('otp-code').waitFor();await by('fresh-pose-shield').waitFor();assert.equal(await by('fresh-pose-confirmed').count(),0);assert.equal(await by('otp-slot').count(),6);
+  await by('otp-code').fill('111111');await btn(l.verify).tap();await page.getByText(l.wrong,{exact:true}).waitFor();assert.equal(await by('fresh-pose-confirmed').count(),0);await shot('incorrect');
+  await by('otp-code').fill('024681');await shot('otp');await btn(l.verify).tap();
+  // Actual provider's asynchronous verification controls success. Never fabricate a code or delay.
+  await by('action-loading-indicator').waitFor();await by('otp-success').waitFor();await by('fresh-pose-confirmed').waitFor();await shot('confirmed');
+  await page.waitForURL(url=>url.pathname===(locale==='ta'?'/grower':'/market'));await (locale==='ta'?by('grower-profile'):by('market-profile')).waitFor();
+  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+  results.push({locale,width,height,passed:true});console.log('PASS complete prelogin, actual rejection and confirmation, keyboard, reduced motion',locale,width);await context.close();
+ }
+ // Actual non-reduced motion: approved Lottie geometry over >2 idle cycles,
+ // independent field-leaf motion, and true input focus changes the mascot.
+ const {context,page,errors,external,writes}=await open(390,844,'no-preference');
+ const by=id=>page.getByTestId(id).filter({visible:true}),btn=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
+ await page.goto(origin,{waitUntil:'domcontentloaded'});const idle=page.locator('[data-mascot-segment="idle"]');await idle.waitFor();
+ const metrics=await page.evaluate(()=>new Promise(resolve=>{
+  const host=document.querySelector('[data-mascot-segment="idle"]'),images=[...host.querySelectorAll('svg image')].filter(n=>n.getBoundingClientRect().width>0&&!n.closest('defs')).sort((a,b)=>b.getBoundingClientRect().width*b.getBoundingClientRect().height-a.getBoundingClientRect().width*a.getBoundingClientRect().height),body=images[0];
+  const leaf=document.querySelector('[data-testid=fresh-leaf-left]'),samples=[];const start=performance.now();
+  const sample=t=>{samples.push({t:t-start,y:body.getBoundingClientRect().y,leaf:getComputedStyle(leaf).transform});if(t-start<11000)requestAnimationFrame(sample);else resolve(samples)};requestAnimationFrame(sample);
+ }));
+ const ys=metrics.map(v=>v.y),min=Math.min(...ys),max=Math.max(...ys);let returns=0,last=-1e6;for(const x of metrics)if(x.y<=min+.55&&x.t-last>3000){returns++;last=x.t}
+ const steps=metrics.slice(1).map((x,i)=>({dt:x.t-metrics[i].t,dy:Math.abs(x.y-metrics[i].y)})).filter(x=>x.dt<=110);
+ assert.ok(max-min>4&&returns>=2&&steps.length>150&&Math.max(...steps.map(x=>x.dy))<3,'closed original idle loop');assert.ok(new Set(metrics.map(x=>x.leaf)).size>20,'independently moving foliage');
+ await writeFile(resolve(evidence,'motion-samples.json'),JSON.stringify({range:max-min,neutralReturns:returns,maxDenseStep:Math.max(...steps.map(x=>x.dy)),samples:metrics},null,2));
+ await page.screenshot({path:resolve(evidence,'normal-welcome.png')});await btn('Sign In').tap();await by('fresh-pose-phone').waitFor();await page.waitForTimeout(400);
+ const before=await by('fresh-pose-phone').evaluate(e=>getComputedStyle(e).transform);await by('phone-number').focus();await page.waitForTimeout(220);
+ assert.notEqual(await by('fresh-pose-phone').evaluate(e=>getComputedStyle(e).transform),before,'real focus responds visually');
+ await page.screenshot({path:resolve(evidence,'normal-phone-focused.png')});
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(writes,[]);
+ console.log('PASS actual welcome 2+ seamless idle cycles, independent foliage and phone focus response');await context.close();
+}finally{await writeFile(resolve(evidence,'results.json'),JSON.stringify(results,null,2));await browser.close();}

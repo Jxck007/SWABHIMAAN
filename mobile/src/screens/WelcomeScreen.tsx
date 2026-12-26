@@ -11,7 +11,9 @@ import { OnboardingFooter } from '../ui/OnboardingFooter';
 import { OnboardingLayout } from '../ui/OnboardingLayout';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, space, type } from '../ui/tokens';
+import { space, type } from '../ui/tokens';
+import { fresh } from '../onboarding/fresh-theme';
+import { HarvestLandscape } from '../onboarding/FreshScene';
 
 const welcomeMotion = require('../../assets/mascot/onboarding-player.json');
 let playedThisLaunch = false;
@@ -41,17 +43,18 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   // The square stage keeps motion space reserved without an extra backdrop.
   const stage = Math.floor(Math.min(width - 2 * space.xl, width * 0.8, height * (height < 620 ? 0.305 : compact ? 0.38 : 0.42), compact ? 260 : 328));
   return (
-    <OnboardingLayout footer={
+    <OnboardingLayout freshTone footer={
       <OnboardingFooter>
-        <PrimaryButton label={copy.start} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onStart} arrow />
-        <SecondaryButton label={copy.signIn} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onSignIn} />
+        <PrimaryButton freshTone label={copy.start} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onStart} arrow />
+        <SecondaryButton freshTone label={copy.signIn} accessibilityLanguage={locale} labelFontFamily={fonts.strong} onPress={onSignIn} />
       </OnboardingFooter>
     }>
       <View style={[styles.content, compact && styles.compact]}>
         <BrandWordmark testID="welcome-brand" />
 
-        <View style={styles.figure}>
-          <MascotGuide size={stage} source={visible&&focused&&cue?welcomeMotion:undefined} event={cue} />
+        <View style={[styles.scene,{height:stage}]}>
+          <HarvestLandscape height={Math.round(stage*.62)}/>
+          <View style={styles.figure}><MascotGuide size={stage} source={visible&&focused&&cue?welcomeMotion:undefined} event={cue} /></View>
         </View>
 
         <View style={styles.intro}>
@@ -65,11 +68,12 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: space.xxl, gap: space.lg },
-  compact: { paddingTop: space.xl, gap: space.md },
+  content: { flexGrow:1,paddingTop: space.xl, gap: space.lg },
+  compact: { paddingTop: space.lg, gap: space.md },
+  scene:{position:'relative',marginHorizontal:-space.xl,marginTop:'auto',overflow:'hidden',borderBottomLeftRadius:26,borderBottomRightRadius:26,justifyContent:'center'},
   figure: { alignItems: 'center' },
-  intro: { alignItems: 'center', gap: space.sm },
-  title: { ...type.display, color: colors.text, maxWidth: 360, textAlign: 'center' },
+  intro: { alignItems: 'center', gap: space.sm,marginBottom:'auto' },
+  title: { ...type.display, color: fresh.ink, maxWidth: 360, textAlign: 'center' },
   titleCompact: { ...type.headline },
-  description: { ...type.body, color: colors.secondary, textAlign: 'center' },
+  description: { ...type.body, color: fresh.muted, textAlign: 'center' },
 });

@@ -4,37 +4,40 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useLocalSearchParams, usePathname } from 'expo-router';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { onboardingDialogueSamples } from '../onboarding/dialogueCopy';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
 import { OnboardingHeader } from '../onboarding/OnboardingHeader';
 import { StepProgress } from '../onboarding/StepProgress';
-import { colors, radius, space, type } from '../ui/tokens';
+import { space, type } from '../ui/tokens';
+import { fresh } from '../onboarding/fresh-theme';
+import { FreshAuthPose } from '../onboarding/FreshScene';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { useKeyboardViewport } from './useKeyboardViewport';
 import { entryFrom } from './state';
 
 const growerTheme = {
-  bg: colors.canvas,
-  topBar: colors.surface,
-  card: colors.surface,
-  cardBorder: colors.border,
-  divider: colors.border,
-  text: colors.text,
+  bg: fresh.cream,
+  topBar: fresh.cream,
+  card: fresh.surface,
+  cardBorder: fresh.edge,
+  divider: fresh.edge,
+  text: fresh.ink,
 } as const;
 
 type Props = PropsWithChildren<{
   locale: Locale; title: string; helper: string; backLabel: string; onBack: () => void;
-  inputFocused: boolean; footer: ReactNode; verified?: boolean; resendAction?: ReactNode; feedbackId?: string;
+  inputFocused: boolean; footer: ReactNode; verified?: boolean; resendAction?: ReactNode; feedbackId?: string; pending?:boolean;
 }>;
-export function AuthLayout({ children, locale, title, helper, backLabel, onBack, inputFocused, footer, verified = false, resendAction, feedbackId }: Props) {
+export function AuthLayout({ children, locale, title, helper, backLabel, onBack, inputFocused, footer, verified = false, resendAction, feedbackId, pending=false }: Props) {
   const { keyboardOpen, webHeight } = useKeyboardViewport(inputFocused);
-  const { fontScale, height } = useWindowDimensions();
+  const { fontScale, height, width } = useWindowDimensions();
   const { entry: rawEntry } = useLocalSearchParams<{ entry?: string }>();
   const entry = entryFrom(rawEntry);
   const isOtp = usePathname().endsWith('/otp');
   const completed = (entry === 'trade' ? 2 : 0) + Number(isOtp) + Number(isOtp && verified);
   const resend = resendAction ? <View testID="otp-resend-region">{resendAction}</View> : null;
   const compact = keyboardOpen || height < 650;
+  const showArtwork=!keyboardOpen&&fontScale<=1.35;
+  const poseSize=Math.floor(Math.min(width*.51,height*(compact?.18:.27),compact?116:220));
 
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const reduced = useReducedMotion();
@@ -99,27 +102,22 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
           <View style={[styles.column, compact && styles.columnCompact]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
             {entry === 'trade' && (
               <View style={styles.progressWrap}>
-                <StepProgress locale={locale} flow="onboarding" completed={completed} />
+                <StepProgress freshTone locale={locale} flow="onboarding" completed={completed} />
               </View>
             )}
 
+            <View style={[styles.bodyFlow,compact&&styles.bodyFlowCompact,!compact&&!isOtp&&styles.centerPhone]}>
+            {showArtwork&&!isOtp&&<FreshAuthPose pose="phone" size={poseSize} engaged={inputFocused} pending={pending}/>}
             <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 36 * fontScale }]}>
-              <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>
+              <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, isOtp&&styles.otpHeading,{ fontFamily: fonts.strong }]}>
                 {title}
               </Text>
             </View>
 
-            <View style={styles.guideColumn}>
-              <MascotDialogue
-                locale={locale}
-              text={helper}
-              auth
-              event={isOtp ? 'otpArrival' : 'phoneGesture'}
-              compact={keyboardOpen}
-              dense={compact}
-              availableHeight={webHeight}
-              samples={onboardingDialogueSamples}
-              />
+            <View style={[styles.guideColumn,isOtp&&styles.otpGuide]}>
+              <MascotDialogue freshTone textOnly locale={locale} text={helper} auth
+                event={isOtp ? 'otpArrival' : 'phoneGesture'} compact={keyboardOpen}
+                dense={compact} availableHeight={webHeight} />
             </View>
 
             <Animated.View style={[styles.card, compact && styles.cardCompact, arrive]}>
@@ -133,6 +131,8 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
                 </View>
               )}
             </Animated.View>
+            {showArtwork&&isOtp&&<FreshAuthPose pose={verified?'confirmed':'shield'} size={verified?Math.min(230,poseSize+28):poseSize} engaged={inputFocused} pending={pending} anchorBottom={!compact}/>}
+            </View>
           </View>
         </ScrollView>
 
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   topBar: {
     width: '100%',
     backgroundColor: growerTheme.topBar,
-    borderBottomWidth: 1,
+    borderBottomWidth: 0,
     borderColor: growerTheme.cardBorder,
     paddingVertical: 10,
     paddingHorizontal: space.base,
@@ -170,41 +170,44 @@ const styles = StyleSheet.create({
   },
   scrollViewport: { overflow: 'hidden' },
   scrollContent: { flexGrow: 1 },
-  scrollCentered: { justifyContent: 'center' },
+  scrollCentered: { justifyContent: 'flex-start' },
   column: {
     width: '100%',
+    flexGrow:1,
     maxWidth: 500,
     alignSelf: 'center',
-    paddingHorizontal: space.base,
-    paddingVertical: space.xl,
-    gap: space.md,
-  },
-  columnCompact: {
-    paddingVertical: space.sm,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.md,
     gap: space.sm,
   },
+  columnCompact: {
+    flexGrow:0,paddingVertical: space.xs,
+    gap: space.xs,
+  },
+  bodyFlow:{flexGrow:1,gap:space.md},bodyFlowCompact:{flexGrow:0,gap:space.xs},centerPhone:{justifyContent:'center'},
   progressWrap: {
     paddingBottom: space.xs,
   },
   headingSlot: { justifyContent: 'center' },
   // Match the 24dp inset / 480dp max onboarding guide without squeezing the form card.
-  guideColumn: { width: '100%', maxWidth: 448, alignSelf: 'center', paddingHorizontal: space.sm },
+  guideColumn: { width: '100%', maxWidth: 448, alignSelf: 'center' },
+  otpGuide:{alignItems:'center'},otpHeading:{textAlign:'center'},
   heading: {
     ...type.headline,
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 29,
+    lineHeight: 36,
     color: growerTheme.text,
-    textAlign: 'center',
+    textAlign:'left',
   },
   card: {
     backgroundColor: growerTheme.card,
-    borderRadius: radius.panel,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: growerTheme.cardBorder,
     padding: space.base,
     gap: space.base,
     shadowColor: '#142b22',
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.035,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 1,
@@ -218,9 +221,9 @@ const styles = StyleSheet.create({
   },
   cardBodyCompact: { gap: space.sm },
   cardFooter: {
-    borderTopWidth: 1,
+    borderTopWidth: 0,
     borderTopColor: growerTheme.divider,
-    paddingTop: space.base,
+    paddingTop: space.xs,
   },
   compactFooter: {
     width: '100%',

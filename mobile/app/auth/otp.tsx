@@ -16,6 +16,7 @@ import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
 import { colors, radius, space, type } from '../../src/ui/tokens';
+import { fresh } from '../../src/onboarding/fresh-theme';
 
 type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailable';
 
@@ -30,6 +31,7 @@ export default function OtpRoute() {
   const { pending, run } = useOperation<'verify' | 'resend'>();
   const [focused, setFocused] = useState(false);
   const verified = Boolean(next && verification);
+  const confirmation={en:{title:'Welcome to SWABHIMAAN',helper:'Your number is verified.'},ta:{title:'SWABHIMAAN வரவேற்கிறது',helper:'உங்கள் எண் சரிபார்க்கப்பட்டது.'},hi:{title:'SWABHIMAAN में स्वागत है',helper:'आपका नंबर सत्यापित है।'}}[locale];
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<Failure | null>(null);
   const [lockedUntil, setLockedUntil] = useState(0);
@@ -144,9 +146,9 @@ export default function OtpRoute() {
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }
   return (
-    <AuthLayout locale={locale} title={copy.otpTitle} helper={publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
-      inputFocused={focused} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
-        <PrimaryButton label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
+    <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?confirmation.helper:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
+      inputFocused={focused} pending={pending==='verify'} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
+        <PrimaryButton freshTone label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
           onPress={verify}
           disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
@@ -192,16 +194,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     columnGap: space.xs,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: fresh.limeSoft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: fresh.edge,
     borderRadius: radius.control,
     paddingHorizontal: space.sm,
     paddingVertical: 0,
   },
   number: { ...type.caption, fontSize: 14, lineHeight: 20, color: colors.text },
   action: { minHeight: 48, alignSelf: 'flex-start', flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
-  actionText: { ...type.caption, color: colors.primary, textDecorationLine: 'underline' },
+  actionText: { ...type.caption, color: fresh.forest, textDecorationLine: 'underline' },
   disabled: { color: colors.secondary, textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
 });

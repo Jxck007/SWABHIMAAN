@@ -4,10 +4,11 @@ import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react
 import { colors, radius, size, space, type } from '../ui/tokens';
 import { languageFonts, type Locale } from './copy';
 import { ChoiceArtwork, type Artwork } from './ChoiceArtwork';
+import { fresh } from './fresh-theme';
 
 type Choice<K> = { id: K; label: string; locale: Locale; artwork: Artwork };
-export function ChoiceGroup<K extends string>({ label, options, selected, onSelect }: {
-  label: string; options: readonly Choice<K>[]; selected: K | null; onSelect: (id: K) => void;
+export function ChoiceGroup<K extends string>({ label, options, selected, onSelect, freshTone=false }: {
+  label: string; options: readonly Choice<K>[]; selected: K | null; onSelect: (id: K) => void; freshTone?:boolean;
 }) {
   const group = useRef<View>(null);
   const [focused, setFocused] = useState<K | null>(null);
@@ -42,12 +43,12 @@ export function ChoiceGroup<K extends string>({ label, options, selected, onSele
               const target = event.target as unknown as HTMLElement;
               if (Platform.OS !== 'web' || !target?.matches || target.matches(':focus-visible')) setFocused(option.id);
             }} onBlur={() => setFocused(null)}
-            style={({ pressed }) => [styles.choice, option.artwork.kind === 'icon' && styles.trade, pressed && styles.pressed, focused === option.id && styles.focused]}>
-            {checked && <Animated.View pointerEvents="none" aria-hidden testID="choice-selection" entering={fadeIn} exiting={fadeOut} style={styles.selection} />}
+            style={({ pressed }) => [styles.choice,freshTone&&styles.freshChoice, option.artwork.kind === 'icon' && styles.trade, pressed && styles.pressed, focused === option.id && styles.focused]}>
+            {checked && <Animated.View pointerEvents="none" aria-hidden testID="choice-selection" entering={fadeIn} exiting={fadeOut} style={[styles.selection,freshTone&&styles.freshSelection]} />}
             <ChoiceArtwork artwork={option.artwork} locale={option.locale} selected={checked} />
-            <Text style={[styles.label, { fontFamily: word }]}>{option.label}</Text>
+            <Text style={[styles.label,freshTone&&styles.freshLabel, { fontFamily: word }]}>{option.label}</Text>
             <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.checkSlot}>
-              {checked && <Animated.View entering={fadeIn} exiting={fadeOut} layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)} style={styles.checkChip}>
+              {checked && <Animated.View entering={fadeIn} exiting={fadeOut} layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)} style={[styles.checkChip,freshTone&&styles.freshCheck]}>
                 <View style={styles.checkMark} />
               </Animated.View>}
             </View>
@@ -62,6 +63,7 @@ const fadeIn = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const fadeOut = FadeOut.duration(130).reduceMotion(ReduceMotion.System);
 const styles = StyleSheet.create({
   choices: { gap: space.md },
+  freshChoice:{backgroundColor:fresh.surface,borderColor:fresh.edge,borderRadius:18},freshSelection:{backgroundColor:fresh.limeSoft,borderColor:fresh.forest,borderRadius:18},freshCheck:{backgroundColor:fresh.forest},freshLabel:{color:fresh.ink},
   choice: { minHeight: size.action, paddingVertical: space.md - 1, paddingHorizontal: space.base - 1, borderWidth: 1,
     borderColor: colors.controlBorder, borderRadius: radius.control, flexDirection: 'row',
     alignItems: 'center', gap: space.md },

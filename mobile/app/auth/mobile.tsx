@@ -74,9 +74,9 @@ export default function MobileAuthRoute() {
   return (
     <AuthLayout locale={locale} title={copy.phoneTitle} helper={publicAccessOnly ? copy.phoneHelp : previewAuth ? copy.previewPhoneHelp : copy.phoneHelp}
       backLabel={entry === 'trade' ? copy.backTrade : onboardingCopy[locale].backWelcome}
-      onBack={back} inputFocused={focused} footer={
+      onBack={back} inputFocused={focused} pending={!!pending} footer={
         <OnboardingFooter>
-          <PrimaryButton label={pending ? copy.sending : copy.send} loading={!!pending} accessibilityLanguage={locale}
+          <PrimaryButton freshTone label={pending ? copy.sending : copy.send} loading={!!pending} accessibilityLanguage={locale}
             labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !previewAuth} />
         </OnboardingFooter>
       }>

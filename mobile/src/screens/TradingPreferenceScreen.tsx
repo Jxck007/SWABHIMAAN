@@ -15,7 +15,7 @@ export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => 
   return (
     <OnboardingStep locale={locale} title={copy.trading} dialogue={changed ? tradeDialogue[locale][role] : copy.tradingGuide} completed={1} event={changed ? 'choiceCommit' : 'tradeIntroMount'}
       revision={revision} backLabel={copy.backLanguage} onBack={onBack} onContinue={onContinue} disabled={!roleChosen}>
-      <ChoiceGroup label={copy.trading} options={options} selected={roleChosen ? role : null} onSelect={choice => { if (!roleChosen || choice !== role) { setRole(choice); setRevision(n => n + 1); } }} />
+      <ChoiceGroup freshTone label={copy.trading} options={options} selected={roleChosen ? role : null} onSelect={choice => { if (!roleChosen || choice !== role) { setRole(choice); setRevision(n => n + 1); } }} />
     </OnboardingStep>
   );
 }

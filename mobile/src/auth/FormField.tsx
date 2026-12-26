@@ -3,6 +3,7 @@ import { Image, Platform, StyleSheet, Text, TextInput, type TextInputProps, View
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
+import { fresh } from '../onboarding/fresh-theme';
 
 const indiaFlag = require('../../assets/phone/india.png');
 const errorColor = colors.danger;
@@ -17,7 +18,7 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
     transition.value = withTiming(focused ? 1 : 0, { duration: 175, reduceMotion: ReduceMotion.System });
   }, [focused, transition]);
   const focusStyle = useAnimatedStyle(() => ({
-    borderColor: error ? errorColor : interpolateColor(transition.value, [0, 1], [colors.controlBorder, colors.primary]),
+    borderColor: error ? errorColor : interpolateColor(transition.value, [0, 1], [fresh.fieldEdge, fresh.forest]),
   }), [error]);
   return (
     <View style={styles.group}>
@@ -42,10 +43,10 @@ const styles = StyleSheet.create({
   group: { gap: space.sm },
   label: { ...type.button, color: colors.text },
   box: { minHeight: 54, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control,
-    backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'stretch' },
+    backgroundColor: fresh.surface, flexDirection: 'row', alignItems: 'stretch' },
   focused: { outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
   prefixSlot: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, flexShrink: 0,
-    backgroundColor: colors.primarySoft, borderRightWidth: 1, borderRightColor: colors.border,
+    backgroundColor: fresh.limeSoft, borderRightWidth: 1, borderRightColor: colors.border,
     borderTopLeftRadius: radius.control - 1, borderBottomLeftRadius: radius.control - 1 },
   flag: { width: 20, height: 13.33, borderRadius: 2 },
   prefix: { ...type.button, fontSize: 14, color: colors.primary },

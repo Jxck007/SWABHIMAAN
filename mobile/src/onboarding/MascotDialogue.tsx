@@ -6,32 +6,33 @@ import type { MascotEvent } from '../brand/mascot-types';
 import { colors, space, type } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
 import { languageFonts, type Locale } from './copy';
+import { fresh } from './fresh-theme';
 
 const motion = require('../../assets/mascot/onboarding-player.json');
 
 export type DialogueSample = { locale: Locale; text: string };
 
-export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, dense = false, revision, availableHeight, samples }: {
-  locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; dense?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[];
+export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, dense = false, revision, availableHeight, samples, freshTone=false, textOnly=false }: {
+  locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; dense?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[]; freshTone?:boolean; textOnly?:boolean;
 }) {
   const reduced = useMotionPreference();
   const { width, height, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
   const smallGuide = dense || width <= 360;
-  const hideArtwork = compact && ((availableHeight ?? height) < 375 || fontScale > 1.35);
+  const hideArtwork = textOnly || compact && ((availableHeight ?? height) < 375 || fontScale > 1.35);
   const [measurement, setMeasurement] = useState<{ key: string; max: number }>({ key: '', max: 0 });
   const key = `${width}:${fontScale}`;
   const sampleHeight = measurement.key === key ? measurement.max : 0;
   // Reserve the longest full caption before a choice swaps the typewriter text.
   const fallback = Math.max(smallGuide ? 52 : 68, 2 * styles.text.lineHeight * fontScale + 16);
   const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + (smallGuide ? 14 : 18)) } : undefined;
-  return <View style={[styles.guide, smallGuide && styles.smallGuide]} testID="mascot-dialogue">
+  return <View style={[styles.guide, smallGuide && styles.smallGuide,textOnly&&styles.textOnly]} testID="mascot-dialogue">
     {!hideArtwork && <View testID={auth ? 'auth-mascot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.art}>
-      <MascotGuide size={compact || smallGuide ? 54 : 85} source={focused ? motion : undefined} event={event} eventRevision={revision} />
+      <MascotGuide size={freshTone?(compact||smallGuide?72:100):compact||smallGuide?54:85} source={focused ? motion : undefined} event={event} eventRevision={revision} />
     </View>}
-    <View testID="mascot-bubble" style={[styles.bubble, (compact || smallGuide) && styles.compactBubble, bubbleMin]}>
+    <View testID="mascot-bubble" style={[styles.bubble,freshTone&&styles.freshBubble, (compact || smallGuide) && styles.compactBubble, bubbleMin,textOnly&&styles.plainBubble]}>
       <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}
-        immediate={compact || !focused} speech={event === 'languageSpeak'} auth={auth} />
+        immediate={compact || !focused} speech={event === 'languageSpeak'} auth={auth} freshTone={freshTone} />
       {!compact && !!samples?.length && <View aria-hidden pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sizers}>
         {samples.map((sample, i) => <Text key={sample.locale + ':' + i}
           onLayout={event => {
@@ -49,8 +50,8 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
 type GraphemeSegmenter = new (locale: string, options: { granularity: 'grapheme' }) => {
   segment(text: string): Iterable<{ segment: string }>;
 };
-function DialogueText({ text, locale, motionPreference, immediate, speech, auth }: {
-  text: string; locale: Locale; motionPreference: boolean | null; immediate: boolean; speech: boolean; auth: boolean;
+function DialogueText({ text, locale, motionPreference, immediate, speech, auth, freshTone }: {
+  text: string; locale: Locale; motionPreference: boolean | null; immediate: boolean; speech: boolean; auth: boolean; freshTone:boolean;
 }) {
   // The keyed instance represents a single semantic message, not viewport state.
   // Completing a reveal (keyboard, reduced motion, blur, or time) is irreversible.
@@ -89,9 +90,9 @@ function DialogueText({ text, locale, motionPreference, immediate, speech, auth 
   const font = { fontFamily: languageFonts(locale).regular };
   return <View>
     <Text testID={auth ? 'auth-helper' : 'dialogue-message'} accessibilityLanguage={locale} accessibilityLiveRegion="polite"
-      style={[styles.text, font, !complete && styles.hiddenText]}>{text}</Text>
+      style={[styles.text,freshTone&&styles.freshText, font, !complete && styles.hiddenText]}>{text}</Text>
     {!complete && <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-      <Text testID="dialogue-typing" style={[styles.text, font]}>{visual}</Text>
+      <Text testID="dialogue-typing" style={[styles.text,freshTone&&styles.freshText, font]}>{visual}</Text>
     </View>}
   </View>;
 }
@@ -99,6 +100,8 @@ function DialogueText({ text, locale, motionPreference, immediate, speech, auth 
 const styles = StyleSheet.create({
   guide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   smallGuide: { gap: space.sm },
+  textOnly:{alignItems:'stretch'},freshBubble:{backgroundColor:fresh.surface,borderColor:fresh.edge,borderRadius:20},
+  plainBubble:{backgroundColor:'transparent',borderWidth:0,minHeight:0,paddingHorizontal:0,paddingVertical:0,borderRadius:0},freshText:{color:fresh.muted},
   art: { overflow: 'hidden', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
   bubble: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 68, backgroundColor: colors.surface, borderColor: colors.border,
     borderWidth: 1, borderRadius: 16, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: space.sm },
