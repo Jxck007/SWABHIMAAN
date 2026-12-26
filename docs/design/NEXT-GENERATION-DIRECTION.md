@@ -14,6 +14,9 @@ Mockups are visual hypotheses, not specifications or live app screenshots. Do no
 ## Approved next iteration
 Combine 01's fresh lime/forest palette and photo-led market cards with 02's warm mango accent and original harvest illustration. Use lime for primary action, mango for seasonal editorial accents, cream for calm content surfaces, forest for readable text. Maintain identity, exact approved mascot and token. Develop side-by-side Buyer/Grower and wallet concepts next before changing runtime screens; avoid duplicate filters, card clutter or invented market values.
 
+## Phase 1 — approved pre-login redesign
+The user approved the welcome, phone number, OTP and confirmation storyboard on 27 Dec IST. Prioritize the whole pre-login flow first, not post-login. Preserve the existing approved apple character, including its yellow hands, green shoes, leaves, body silhouette and original Lottie loop. New expressive pose sheet is derived from the exact existing character. Keep login verification controls accessible and genuine; confirmation only follows actual review authentication state. Buyer/Grower and wallet board is concept-only: actual pricing stays ₹499/month; fixtures in mockups are not business facts.
+
 ## Motion lab
 - Welcome: one seamless breathing/floating loop; no reset jump, no idle CPU waste, honor reduced-motion.
 - OTP: keyboard/focus responsive immediately; six clear inputs, verification state derived from real request, short success check/error shake with inline error, no fake success or blocked controls during motion.
