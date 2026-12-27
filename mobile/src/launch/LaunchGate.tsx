@@ -15,8 +15,7 @@ export const launchSeenKey = 'swabhimaan.launch.seen.v2';
 const startupBudget = 240;
 const launchCanvas = colors.canvas;
 const handoffMs = 110;
-const loadBudget = 3500;
-const playbackBudget = { first: 6000, returning: 2800 };
+const playbackBudget = { first: 5400, returning: 2700 };
 const skipCopy = { en: 'Skip intro', ta: 'அறிமுகத்தைத் தவிர்க்கவும்', hi: 'परिचय छोड़ें' };
 type InstallState = 'checking' | 'first' | 'returning' | 'unknown';
 
@@ -64,12 +63,10 @@ export function LaunchGate({ children }: PropsWithChildren) {
   }, [finish, install, preference, startupExpired]);
   useEffect(() => {
     if (!selected || handingOff) return;
-    // Separate load timeout vs playback timeout so slow mobile networks
-    // never cut off the apple logo animation mid-draw after it starts.
-    const budget = playing ? playbackBudget[selected] : loadBudget;
-    const timer = setTimeout(finish, budget);
+    // A broken renderer, missing callback, or suspended tab must not trap users on launch.
+    const timer = setTimeout(finish, playbackBudget[selected]);
     return () => clearTimeout(timer);
-  }, [finish, handingOff, playing, selected]);
+  }, [finish, handingOff, selected]);
   useEffect(() => {
     if (!blocked && pathname === '/' && install === 'first') {
       // This flag remembers only that the introduction reached Welcome, never authentication.
