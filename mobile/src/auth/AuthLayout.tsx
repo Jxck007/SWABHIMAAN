@@ -1,5 +1,5 @@
 import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect, useLocalSearchParams, usePathname } from 'expo-router';
@@ -36,6 +36,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const completed = (entry === 'trade' ? 2 : 0) + Number(isOtp) + Number(isOtp && verified);
   const resend = resendAction ? <View testID="otp-resend-region">{resendAction}</View> : null;
   const compact = keyboardOpen || height < 650;
+  const lockOtpScroll = isOtp && !verified && height >= 520;
   const showArtwork=!keyboardOpen&&fontScale<=1.35;
   const {height:stageHeight,setQuiet}=useFreshScene();
   const poseSize=Math.floor(stageHeight*.88);
@@ -46,8 +47,11 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const scroll = useRef<ScrollView>(null);
 
   useEffect(() => {
-    // Short landscape windows also have the docked footer. Keep the OTP
-    // cells themselves visible, not just the Verify button, when focused.
+    // Only scroll when the viewport is genuinely too short to show the OTP cells.
+    if (lockOtpScroll) {
+      scroll.current?.scrollTo({ y: 0, animated: false });
+      return;
+    }
     if (!keyboardOpen && !(isOtp && compact && inputFocused)) return;
     const timer = setTimeout(() => {
       if (Platform.OS === 'web') {
@@ -58,7 +62,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
       }
     }, 100);
     return () => clearTimeout(timer);
-  }, [keyboardOpen, isOtp, compact, inputFocused]);
+  }, [keyboardOpen, isOtp, compact, inputFocused, lockOtpScroll]);
 
   // Verification can fail while an IME is already open. Reveal the actual
   // inline alert instead of only nudging slots below the viewport.
@@ -83,8 +87,12 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
 
         <ScrollView
           ref={scroll}
-          style={[styles.flex, styles.scrollViewport]}
-          contentContainerStyle={[styles.scrollContent, !compact && styles.scrollCentered]}
+          scrollEnabled={!lockOtpScroll}
+          bounces={!lockOtpScroll}
+          overScrollMode={lockOtpScroll ? 'never' : 'auto'}
+          showsVerticalScrollIndicator={!lockOtpScroll}
+          style={[styles.flex, styles.scrollViewport, lockOtpScroll && (Platform.OS === 'web' ? ({ overflowY: 'hidden', overscrollBehavior: 'none' } as unknown as ViewStyle) : styles.scrollViewport)]}
+          contentContainerStyle={[styles.scrollContent, !compact && styles.scrollCentered, lockOtpScroll && styles.lockedContent]}
           keyboardShouldPersistTaps={keyboardOpen ? 'always' : 'handled'}
           keyboardDismissMode={keyboardOpen ? 'none' : Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
@@ -105,7 +113,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
             <Animated.View testID="fresh-auth-card" style={[styles.card, compact && styles.cardCompact, arrive]}>
               <View style={[styles.cardBody, compact && styles.cardBodyCompact]}>
                 {children}
-                {!keyboardOpen && resend}
+                {(!keyboardOpen || isOtp) && resend}
               </View>
               {!dockAction && footer && (
                 <View style={styles.cardFooter}>
@@ -120,7 +128,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
         {dockAction && (
           <View testID={keyboardOpen ? 'keyboard-action-region' : 'auth-action-region'} style={styles.compactFooter}>
             <View style={styles.compactFooterInner}>
-              {keyboardOpen && resend}
+              {keyboardOpen && !isOtp && resend}
               {footer}
             </View>
           </View>
@@ -135,6 +143,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minHeight: 0 },
   scrollViewport: { overflow: 'hidden' },
   scrollContent: { flexGrow: 1 },
+  lockedContent: { flexGrow: 1, justifyContent: 'center' },
   scrollCentered: { justifyContent: 'flex-start' },
   column: {
     width: '100%',

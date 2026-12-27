@@ -12,9 +12,9 @@ import { harvestTheme } from './buyer-data';
 
 export type MarketTabId = 'dashboard' | 'market' | 'bids';
 
-const PILL_WIDTH = 54;
-const PILL_HEIGHT = 26;
 const GLIDE_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+const BAR_PADDING = 5;
+const PILL_RADIUS = 19;
 
 type TabMeta = {
   id: MarketTabId;
@@ -60,7 +60,7 @@ export function MarketBottomNav({
       id: 'bids',
       label: offersText,
       icon: 'file-text',
-      iconSize: 24,
+      iconSize: 21,
       testID: 'market-bids-tab',
       accessibilityLabel: Platform.OS === 'web' ? undefined : offersLabel,
       accessibilityHint: `${activeCount} ${activeCountLabel}`,
@@ -70,12 +70,15 @@ export function MarketBottomNav({
 
   const activeIndex = Math.max(0, tabs.findIndex(tab => tab.id === activeTab));
   const pillX = useSharedValue(0);
+  const pillWidth = useSharedValue(0);
   const pillOpacity = useSharedValue(0);
 
   useEffect(() => {
     if (innerWidth <= 0) return;
     const slotW = innerWidth / tabs.length;
-    const targetX = slotW * activeIndex + (slotW - PILL_WIDTH) / 2;
+    const targetW = Math.max(0, slotW - 2);
+    const targetX = slotW * activeIndex + 1;
+    pillWidth.value = targetW;
     if (pillOpacity.value === 0 || reduceMotion) {
       pillX.value = targetX;
       pillOpacity.value = 1;
@@ -86,10 +89,11 @@ export function MarketBottomNav({
       easing: GLIDE_EASE,
       reduceMotion: ReduceMotion.System,
     });
-  }, [activeIndex, innerWidth, pillOpacity, pillX, reduceMotion, tabs.length]);
+  }, [activeIndex, innerWidth, pillOpacity, pillWidth, pillX, reduceMotion, tabs.length]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
     opacity: pillOpacity.value,
+    width: pillWidth.value,
     transform: [{ translateX: pillX.value }],
   }));
 
@@ -104,13 +108,8 @@ export function MarketBottomNav({
           aria-hidden
           importantForAccessibility="no-hide-descendants"
           testID="market-nav-indicator"
-          style={[styles.slidingPillSlot, indicatorStyle]}
-        >
-          <View style={styles.slidingPill} />
-          <Text style={[styles.navLabel, strongFont, styles.hiddenSpacer]} numberOfLines={1}>
-            {tabs[activeIndex]?.label ?? ' '}
-          </Text>
-        </Animated.View>
+          style={[styles.slidingPill, indicatorStyle]}
+        />
         {tabs.map(tab => {
           const isActive = activeTab === tab.id;
           return (
@@ -174,7 +173,7 @@ function NavTabIcon({
   }));
 
   return (
-    <Animated.View style={[styles.navIconWrap, styles.navIconCapsule, iconStyle]}>
+    <Animated.View style={[styles.navIconWrap, iconStyle]}>
       <MarketLineIcon
         name={icon}
         size={size}
@@ -198,12 +197,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: harvestTheme.border,
     borderRadius: 24,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    padding: BAR_PADDING,
     shadowColor: '#143624',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.09,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 3,
     flexShrink: 0,
     minHeight: 64,
@@ -211,58 +209,45 @@ const styles = StyleSheet.create({
   bottomNavInner: {
     position: 'relative',
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     width: '100%',
     maxWidth: 672,
   },
-  slidingPillSlot: {
+  slidingPill: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     left: 0,
-    width: PILL_WIDTH,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 2,
-  },
-  slidingPill: {
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
-    borderRadius: 16,
+    borderRadius: PILL_RADIUS,
     backgroundColor: harvestTheme.softMint,
-  },
-  hiddenSpacer: {
-    opacity: 0,
+    borderWidth: 1,
+    borderColor: 'rgba(22, 74, 49, 0.10)',
   },
   navItem: {
     flex: 1,
     minWidth: 48,
-    minHeight: 48,
-    borderRadius: 12,
+    minHeight: 54,
+    borderRadius: PILL_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 2,
-    paddingHorizontal: 1,
+    gap: 3,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
   },
   navItemPressed: {
-    transform: [{ scale: 0.95 }],
+    transform: [{ scale: 0.96 }],
   },
   navIconWrap: {
     position: 'relative',
-  },
-  navIconCapsule: {
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
   },
   navBadge: {
     position: 'absolute',
     top: -4,
-    right: 0,
+    right: -10,
     minWidth: 16,
     height: 16,
     borderRadius: 8,
@@ -281,6 +266,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     fontFamily: 'NotoSans600',
     fontSize: 11,
+    lineHeight: 14,
     color: harvestTheme.muted,
   },
   navLabelActive: {

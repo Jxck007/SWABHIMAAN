@@ -35,7 +35,7 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
       const map = new Map({
         container: node.current, style: mapStyle, center: [x, y], zoom,
         minZoom: 5, maxZoom: 18, maxBounds: [[67, 6], [98, 38]], attributionControl: false,
-        dragRotate: false, pitchWithRotate: false, scrollZoom: true, touchPitch: false, renderWorldCopies: false,
+        dragRotate: false, pitchWithRotate: false, dragPan: true, scrollZoom: true, touchPitch: false, renderWorldCopies: false,
       });
       mapRef.current = map;
       map.touchZoomRotate.disableRotation();
@@ -59,19 +59,22 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
         if (mounted && !ready && (url === mapStyle || url === 'https://tiles.openfreemap.org/planet')) latest.current.onFailure();
       });
       map.on('webglcontextlost', () => latest.current.onFailure());
-      map.on('movestart', () => { if (ready) latest.current.onMoving(); });
+      let isUserMoving = false;
+      map.on('movestart', () => {
+        if (!ready) return;
+        isUserMoving = true;
+        latest.current.onMoving();
+      });
       map.on('moveend', () => {
         if (!ready) return;
+        isUserMoving = false;
         const point = map.getCenter();
         latest.current.onMove({ x: point.lng, y: point.lat, zoom: map.getZoom() });
       });
-      // Tap anywhere on the real map to smoothly place the pin right there.
-      map.on('click', event => {
-        if (!ready) return;
-        map.easeTo({ center: event.lngLat, zoom: Math.max(map.getZoom(), 15), duration: 280 });
-      });
       map.getCanvas().setAttribute('aria-label', latest.current.mapLabel);
-      resize = new ResizeObserver(() => map.resize());
+      resize = new ResizeObserver(() => {
+        if (!isUserMoving) map.resize();
+      });
       resize.observe(node.current);
     }).catch(() => { if (mounted && !ready) latest.current.onFailure(); });
     return () => { mounted = false; resize?.disconnect(); mapRef.current?.remove(); mapRef.current = null; };

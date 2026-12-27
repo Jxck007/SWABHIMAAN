@@ -259,7 +259,14 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
       <View style={[styles.frame,styles.fullFrame]} testID="business-map-surface">
         {status !== 'failed' && <MapSurface key={attempt} ref={surface} camera={camera} locale={locale} mapLabel={label.map}
           onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
-          onFailure={() => { setMoving(false); setStatus('failed'); }} onMoving={() => setMoving(true)} onMove={publishCamera} />}
+          onFailure={() => { setMoving(false); setStatus('failed'); }}
+          onMoving={() => {
+            reverseRequest.current?.abort();
+            reverseRequest.current = null;
+            setAddressStatus('idle');
+            setMoving(true);
+          }}
+          onMove={publishCamera} />}
         {status === 'loading' && <View style={styles.cover}><LoadingMotion /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
         {mapReady && <>
           <View style={styles.pinAnchor} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
@@ -345,7 +352,9 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
         )}
       </View>
     ) : mapReady ? (
-      <Text style={[styles.message, regular, styles.centerText]}>{offlineMap ? local.hint : label.pickHint}</Text>
+      <View style={[styles.address, styles.addressHintCard, offlineMap && styles.offlineAddress]}>
+        <Text style={[styles.message, regular, styles.centerText]}>{offlineMap ? local.hint : label.pickHint}</Text>
+      </View>
     ) : null}
     {(mapReady || hasSelection) && <PrimaryButton freshTone label={addressCopy[locale].confirmLocation} labelFontFamily={fonts.strong} accessibilityLanguage={locale}
       onPress={() => { Keyboard.dismiss(); onConfirm(live.current); }}
@@ -435,9 +444,10 @@ const styles = StyleSheet.create({
   offlineScope:{...type.caption,color:colors.secondary,paddingHorizontal:space.xl,paddingVertical:space.xs},
   offlineSearch:{paddingBottom:space.xs},
   offlineFooter:{paddingVertical:space.sm,gap:space.xs},
-  offlineAddress:{padding:space.sm,gap:2},
+  offlineAddress:{minHeight:0,padding:space.sm,gap:2},
   sheetHandle:{alignSelf:'center',width:40,height:4,borderRadius:2,backgroundColor:colors.controlBorder,opacity:.55,marginBottom:2},
-  address:{gap:6,padding:space.md,borderRadius:18,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border},
+  address:{gap:6,minHeight:112,padding:space.md,borderRadius:18,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border},
+  addressHintCard:{justifyContent:'center'},
   addressHeaderRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
   addressHeading:{fontSize:11,lineHeight:14,letterSpacing:.5,textTransform:'uppercase',color:colors.primary},
   addressText:{...type.body,fontSize:16,lineHeight:21,color:colors.text},
