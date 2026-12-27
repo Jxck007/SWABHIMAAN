@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
   slot: { width: 30, height: 30, flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   tradeSlot: { width: 48, height: 48 },
   badge: { backgroundColor: colors.primarySoft, borderRadius: radius.control - 4 },
-  badgeOn: { backgroundColor: colors.canvas },
+  badgeOn: { backgroundColor: colors.surface },
   letter: { fontSize: 17, lineHeight: 22, color: colors.primary, textAlign: 'center' },
   illustration: { width: 42, height: 42 },
 });

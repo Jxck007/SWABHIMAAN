@@ -33,7 +33,6 @@ function AppRoutes({reduced}:{reduced:boolean}){
     <Stack.Protected guard={!marketReady}>
       <Stack.Screen name="index" />
       <Stack.Screen name="onboarding/language" options={{animation:'none'}} />
-      <Stack.Screen name="onboarding/trading-introduction" />
       <Stack.Screen name="onboarding/trading-preference" options={{animation:'none'}} />
       <Stack.Screen name="auth/mobile" />
       <Stack.Screen name="auth/otp" />

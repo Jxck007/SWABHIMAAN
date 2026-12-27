@@ -25,27 +25,30 @@ export type ShellProps = PropsWithChildren<{
 export function OnboardingShell({ children, locale, title, dialogue, backLabel, onBack, footer,
   flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false }: ShellProps) {
   const { fontScale, height } = useWindowDimensions();
+  const short = height < 650;
   const fonts = languageFonts(locale);
   const arrive=useFreshArrival(completed+1);
   const focused=useIsFocused(),stage=useFreshScene().height;
   return <OnboardingLayout freshTone footer={footer} webHeight={webHeight} compactKeyboard={compact}
     headerChrome={<FreshChrome locale={locale} backLabel={backLabel} onBack={onBack} flow={flow} completed={completed} compact={compact}/>}
     heroChrome={!compact&&<FreshHeroSlot><MascotGuide size={Math.floor(stage*.78)} source={focused?anchoredMascot:undefined} event={event} eventRevision={revision}/></FreshHeroSlot>}>
-    <View style={[styles.content, (compact || height < 650) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
-      <View style={[styles.headingSlot, !compact && { minHeight: 36 * fontScale }]}>
-        <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, { fontFamily: fonts.strong }]}>{title}</Text>
+    <View style={[styles.content, (compact || short) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
+      <View style={[styles.headingSlot, !compact && !short && { minHeight: 36 * fontScale }]}>
+        <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, short && styles.headingCompact, { fontFamily: fonts.strong }]}>{title}</Text>
       </View>
-      {dialogue && <MascotDialogue freshTone textOnly locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={height < 650}
+      {dialogue && <MascotDialogue freshTone textOnly locale={locale} text={dialogue} auth={auth} event={event} compact={compact} dense={short}
         availableHeight={webHeight} revision={revision} samples={onboardingDialogueSamples} />}
-      <Animated.View testID="fresh-step-content" style={[styles.controls, arrive]}>{children}</Animated.View>
+      <Animated.View testID="fresh-step-content" style={[styles.controls, short && styles.controlsCompact, arrive]}>{children}</Animated.View>
     </View>
   </OnboardingLayout>;
 }
 const styles = StyleSheet.create({
   content: { paddingTop: space.lg, gap: space.base },
-  compact: { paddingTop: space.sm, gap: space.sm },
+  compact: { paddingTop: space.xs, gap: space.xs },
   keyboardContent: { paddingBottom: space.sm },
   headingSlot: { justifyContent: 'center' },
   heading: { ...type.headline, fontSize: 27, lineHeight: 34, color: fresh.ink, textAlign: 'center' },
+  headingCompact: { fontSize: 23, lineHeight: 29 },
   controls: { gap: space.base },
+  controlsCompact: { gap: space.sm },
 });

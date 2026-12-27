@@ -205,7 +205,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
 
 const styles = StyleSheet.create({
   stage:{flex:1,justifyContent:'flex-end'},
-  shade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66'},
+  shade:{...StyleSheet.absoluteFillObject,backgroundColor:'#14362466'},
   sheet:{backgroundColor:colors.canvas,borderTopLeftRadius:24,borderTopRightRadius:24,width:'100%',maxWidth:650,
     alignSelf:'center',overflow:'hidden'},
   full:{flex:1,maxWidth:undefined,borderTopLeftRadius:0,borderTopRightRadius:0},

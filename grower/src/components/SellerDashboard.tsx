@@ -100,7 +100,7 @@ export function SellerDashboard({
         </section>
       )}
       <section aria-labelledby="grower-work-heading" className="space-y-2" data-testid="seller-today-work">
-        <button type="button" data-testid="seller-bids-link" onClick={()=>onOpenBids()} className="w-full min-h-[78px] rounded-[14px] border border-pending-surface bg-pending-surface text-pending p-3 flex items-center text-left gap-[10px] focus-visible:ring-2 focus-visible:ring-primary active:opacity-85">
+        <button type="button" data-testid="seller-bids-link" onClick={()=>onOpenBids()} className="w-full min-h-[78px] rounded-[14px] border border-[#F4B84A]/50 bg-pending-surface text-pending p-3 flex items-center text-left gap-[10px] focus-visible:ring-2 focus-visible:ring-primary active:opacity-85">
           <span aria-hidden="true" className="w-8 h-8 rounded-[9px] flex items-center justify-center bg-[#F1DEB3] shrink-0"><Gavel size={19}/></span>
           <span data-testid="seller-offer-action" className="flex-1 min-w-0 flex flex-col">
             <span data-testid="dashboard-priority-label" className="font-display font-bold text-[11px] leading-[15px]">{pendingBidsCount>0?t('Needs your reply','உங்கள் பதில் தேவை','आपके जवाब की ज़रूरत'):c.offersClear}</span>
@@ -108,7 +108,7 @@ export function SellerDashboard({
             <span className="text-[11px] leading-[17px] text-on-surface-variant">{t('Review the bid terms','ஏல விதிமுறைகளைப் பாருங்கள்','बोली की शर्तें देखें')}</span>
           </span><ChevronRight size={20} aria-hidden="true" className="shrink-0"/>
         </button>
-        <button type="button" onClick={onAddProduce} data-testid="seller-add-produce" className="w-full min-h-12 p-[10px] rounded-xl bg-primary text-on-primary flex items-center gap-[9px] text-left font-display font-bold text-[14px] focus-visible:ring-2 focus-visible:ring-primary active:opacity-85">
+        <button type="button" onClick={onAddProduce} data-testid="seller-add-produce" className="w-full min-h-[52px] px-4 py-3 rounded-full bg-action hover:bg-action-pressed text-on-action flex items-center gap-[9px] text-left font-display font-bold text-[15px] focus-visible:ring-2 focus-visible:ring-focus active:bg-action-pressed transition-colors">
           <Plus aria-hidden="true" size={22}/><span className="flex-1">{c.add}</span><ChevronRight size={20} aria-hidden="true"/>
         </button>
         <div aria-label={c.overview} className="grid grid-cols-2 gap-2">
@@ -143,7 +143,7 @@ export function SellerDashboard({
             </dl>
             <div data-testid="seller-stock-segmented" className="flex h-2 rounded-full overflow-hidden bg-surface-container-high" aria-hidden="true">
               <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready),borderRight:item.ready&&item.reserved?'3px solid var(--color-surface-container-lowest)':'none'}} className="h-full flex-none bg-primary"/>
-              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-[#EBC36B]"/>
+              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-[#F4B84A]"/>
             </div>{total===0&&<p className="text-[13px] text-on-surface-variant">{c.noStock}</p>}
           </div>;
         })}</div>

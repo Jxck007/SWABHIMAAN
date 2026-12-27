@@ -292,7 +292,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
 }
 
 const s=StyleSheet.create({
-  confirmShade:{...StyleSheet.absoluteFillObject,backgroundColor:'#17251E66',alignItems:'center',justifyContent:'center',padding:space.xl,zIndex:2},
+  confirmShade:{...StyleSheet.absoluteFillObject,backgroundColor:'#14362466',alignItems:'center',justifyContent:'center',padding:space.xl,zIndex:2},
   confirmCard:{width:'100%',maxWidth:332,backgroundColor:colors.canvas,borderRadius:radius.panel,padding:space.lg,gap:space.md},
   policy:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
   stack:{gap:space.md},creditHero:{flexDirection:'row',gap:space.md,alignItems:'center',padding:space.md,backgroundColor:colors.primarySoft,borderRadius:radius.panel},creditCopy:{flex:1,gap:space.xs},fieldGroup:{gap:space.sm},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},

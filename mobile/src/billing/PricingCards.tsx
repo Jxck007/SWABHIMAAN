@@ -89,7 +89,7 @@ const s=StyleSheet.create({
   art:{position:'absolute',right:0,top:0,width:55,height:48,overflow:'hidden'},
   arc:{position:'absolute',borderWidth:1,width:76,height:76,right:-31,top:-44,borderRadius:38},
   arcInner:{width:56,height:56,right:-19,top:-30,borderRadius:28},
-  arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#18543C24'},
+  arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#164A3124'},
   planRow:{flexDirection:'row',alignItems:'center',gap:4},
   plan:{flexShrink:1,fontSize:13,lineHeight:19,color:colors.text},
   priceRow:{flexDirection:'row',alignItems:'center',gap:4,marginTop:space.sm,minHeight:34},

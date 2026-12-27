@@ -31,7 +31,7 @@ export default function OtpRoute() {
   const { pending, run } = useOperation<'verify' | 'resend'>();
   const [focused, setFocused] = useState(false);
   const verified = Boolean(next && verification);
-  const confirmation={en:{title:'Welcome to SWABHIMAAN',helper:'Your number is verified.'},ta:{title:'SWABHIMAAN வரவேற்கிறது',helper:'உங்கள் எண் சரிபார்க்கப்பட்டது.'},hi:{title:'SWABHIMAAN में स्वागत है',helper:'आपका नंबर सत्यापित है।'}}[locale];
+  const confirmation={en:{title:'You’re all set',helper:'Opening your marketplace…'},ta:{title:'தயாராகிவிட்டது',helper:'உங்கள் சந்தை திறக்கப்படுகிறது…'},hi:{title:'सब तैयार है',helper:'आपका बाज़ार खुल रहा है…'}}[locale];
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<Failure | null>(null);
   const [lockedUntil, setLockedUntil] = useState(0);
@@ -146,22 +146,36 @@ export default function OtpRoute() {
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }
   return (
-    <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?confirmation.helper:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
+    <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?{en:'Your number is verified.',ta:'உங்கள் எண் சரிபார்க்கப்பட்டது.',hi:'आपका नंबर सत्यापित है।'}[locale]:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
       inputFocused={focused} pending={pending==='verify'} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
         <PrimaryButton freshTone label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
           onPress={verify}
           disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
       </OnboardingFooter> : undefined}>
-      {verification ? <>
+      {verification ? verified ? (
+        <View testID="otp-success" style={styles.verifiedCard}>
+          <View testID="otp-success-tick" aria-hidden style={styles.tickHalo}>
+            <View style={styles.tickCircle}>
+              <View style={styles.tickMark} />
+            </View>
+          </View>
+          <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
+            style={[styles.verifiedTitle, { fontFamily: fonts.strong }]}>{copy.verified}</Text>
+          <View style={styles.verifiedMeta}>
+            <Text nativeID="otp-destination" testID="otp-destination" style={[styles.verifiedNumber, { fontFamily: fonts.strong }]}>{maskPhone(verification.phone)}</Text>
+          </View>
+          <Text style={[styles.verifiedHint, { fontFamily: fonts.regular }]}>{confirmation.helper}</Text>
+        </View>
+      ) : <>
         <View style={styles.meta}>
           <Text nativeID="otp-destination" testID="otp-destination" style={styles.number}>{maskPhone(verification.phone)}</Text>
-          {!verified && <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />}
+          <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
-          rejected={error === 'incorrect'} verified={verified}
+          rejected={error === 'incorrect'} verified={false}
           verifiedLabel={copy.verified}
-          error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending && !verified}
+          error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending}
           inputMode="numeric" keyboardType="number-pad"
           {...(publicAccessOnly ? {autoComplete:'off' as const} : Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
@@ -198,8 +212,76 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: fresh.edge,
     borderRadius: radius.control,
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.md,
     paddingVertical: 0,
+    minHeight: 48,
+  },
+  verifiedCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space.md,
+    paddingHorizontal: space.sm,
+    gap: space.sm,
+  },
+  tickHalo: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: fresh.limeSoft,
+    borderWidth: 2,
+    borderColor: fresh.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  tickCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: fresh.forest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickMark: {
+    width: 11,
+    height: 19,
+    borderColor: fresh.white,
+    borderRightWidth: 3,
+    borderBottomWidth: 3,
+    transform: [{ translateY: -2 }, { rotate: '45deg' }],
+  },
+  verifiedTitle: {
+    ...type.headline,
+    fontSize: 22,
+    lineHeight: 28,
+    color: fresh.forest,
+    textAlign: 'center',
+  },
+  verifiedMeta: {
+    backgroundColor: fresh.limeSoft,
+    borderWidth: 1,
+    borderColor: fresh.edge,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.base,
+    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  verifiedNumber: {
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: fresh.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  verifiedHint: {
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: fresh.muted,
+    textAlign: 'center',
+    marginTop: 2,
   },
   number: { ...type.caption, fontSize: 14, lineHeight: 20, color: colors.text },
   action: { minHeight: 48, alignSelf: 'flex-start', flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },

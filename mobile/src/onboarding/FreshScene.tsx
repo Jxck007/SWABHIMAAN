@@ -82,7 +82,12 @@ export function FreshAuthPose({pose,size,engaged=false,pending=false,anchorBotto
  return <View testID="auth-mascot" aria-hidden importantForAccessibility="no-hide-descendants"
    style={[styles.poseStage,{height:size},anchorBottom&&styles.anchorBottom]}>
    <View testID={'fresh-pose-'+pose} style={[styles.pose,{width:size,height:size}]}>
-     <Animated.View testID="fresh-pose-rooted-art" style={[styles.image,rooted]}><Image source={poses[pose]} accessibilityIgnoresInvertColors resizeMode="contain" accessible={false} style={styles.image}/></Animated.View>
+     <Animated.View testID="fresh-pose-rooted-art" style={[styles.image,rooted]}><Image source={poses[pose]} fadeDuration={0} accessibilityIgnoresInvertColors resizeMode="contain" accessible={false} style={styles.image}/></Animated.View>
+   </View>
+   {/* Preload sibling pose art off-screen at 1px so switching to shield/confirmed never flashes blank */}
+   <View style={styles.preload} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+     <Image source={poses.shield} fadeDuration={0} accessible={false} style={styles.preloadImg}/>
+     <Image source={poses.confirmed} fadeDuration={0} accessible={false} style={styles.preloadImg}/>
    </View>
  </View>;
 }
@@ -94,4 +99,5 @@ const styles=StyleSheet.create({
  plants:{position:'absolute',bottom:-3,width:'23%',height:'57%'},plantsLeft:{left:-5},plantsRight:{right:-3,width:'21%',height:'51%'},
  anchorBottom:{marginTop:'auto'},
  pose:{alignItems:'center',justifyContent:'center'},image:{width:'100%',height:'100%'},
+ preload:{position:'absolute',width:1,height:1,opacity:0,overflow:'hidden'},preloadImg:{width:1,height:1},
 });

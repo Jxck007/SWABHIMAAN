@@ -57,7 +57,7 @@ export function MyStockView({
         <button
           type="button"
           onClick={onAddProduce}
-          className="btn-primary-depress inline-flex items-center gap-1.5 min-h-12 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-semibold transition-colors min-w-0 shrink-0"
+          className="btn-primary-depress inline-flex items-center gap-1.5 min-h-12 px-4 rounded-full bg-action hover:bg-action-pressed text-on-action text-[14px] font-semibold transition-colors min-w-0 shrink-0"
         >
           <Plus className="w-4 h-4" strokeWidth={2.5} />
           <span>{t("Add Produce", "விளைபொருள் சேர்", "उपज जोड़ें")}</span>
@@ -72,7 +72,7 @@ export function MyStockView({
               <div className="min-w-0 pr-2 text-primary"><p className="text-[12px] text-on-surface-variant font-semibold">{t('Available','கிடைக்கும் இருப்பு','उपलब्ध')}</p>{quantity(row.ready,row.measure)}</div>
               <div className="min-w-0 pl-3 text-pending"><p className="text-[12px] text-on-surface-variant font-semibold">{t('Reserved in bids','ஏல ஒதுக்கீடு','बोली हेतु आरक्षित')}</p>{quantity(row.reserved,row.measure)}</div>
             </div>
-            <div aria-hidden="true" className="h-2 bg-surface-container-high flex rounded-full overflow-hidden"><div className="bg-primary h-full" style={{width:total?`${row.ready/total*100}%`:'0%'}}/><div className="bg-[#EBC36B] h-full" style={{width:total?`${row.reserved/total*100}%`:'0%'}}/></div>
+            <div aria-hidden="true" className="h-2 bg-surface-container-high flex rounded-full overflow-hidden"><div className="bg-primary h-full" style={{width:total?`${row.ready/total*100}%`:'0%'}}/><div className="bg-[#F4B84A] h-full" style={{width:total?`${row.reserved/total*100}%`:'0%'}}/></div>
           </div>
         })}
         <div className="border-t border-surface-container-high flex flex-wrap items-baseline justify-between gap-1 pt-2.5"><span className="text-[13px] text-on-surface-variant">{t('Total stock value','மொத்த இருப்பு மதிப்பு','कुल स्टॉक मूल्य')}</span><strong className="font-display text-[17px] font-bold text-primary tabular-nums">{formatINR(totalInventoryValue)}</strong></div>
@@ -88,7 +88,7 @@ export function MyStockView({
           <button
             type="button"
             onClick={onAddProduce}
-            className="min-h-12 px-4 rounded-xl bg-primary-container text-on-primary text-[13px] font-semibold"
+            className="min-h-12 px-5 rounded-full bg-action hover:bg-action-pressed text-on-action text-[13px] font-semibold"
           >
             {t("Add Produce Lot", "விளைபொருள் சேர்", "उपज की खेप जोड़ें")}
           </button>

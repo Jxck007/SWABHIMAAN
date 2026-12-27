@@ -185,7 +185,7 @@ const styles=StyleSheet.create({
   action:{position:'absolute'},
   art:{width:'100%',height:'100%'},
   prompt:{alignSelf:'center',minWidth:144,maxWidth:'100%',minHeight:48,marginTop:12,paddingHorizontal:16,paddingVertical:10,justifyContent:'center',
-    backgroundColor:'#18543C',borderWidth:1,borderColor:'#77867B',borderRadius:12},
+    backgroundColor:'#164A31',borderWidth:1,borderColor:'#849A74',borderRadius:12},
   promptText:{textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
   close:{position:'absolute',right:16,top:12,width:48,height:48,justifyContent:'center',alignItems:'center'},
   closeText:{color:'#FFFFFF',fontSize:24,lineHeight:28},

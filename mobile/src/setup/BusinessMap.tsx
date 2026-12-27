@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 3,
     backgroundColor: colors.primary, borderColor: colors.surface, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   pinDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.surface },
-  pinShadow: { position: 'absolute', left: -6, top: -1, width: 12, height: 5, borderRadius: 6, backgroundColor: '#17251E48' },
+  pinShadow: { position: 'absolute', left: -6, top: -1, width: 12, height: 5, borderRadius: 6, backgroundColor: '#14362448' },
   attribution: { position: 'absolute', right: 0, bottom: 0, flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'flex-end', gap: 6, backgroundColor: colors.surface, paddingHorizontal: 5, paddingVertical: 2 },
   credit: { color: colors.secondary, fontSize: 11, lineHeight: 16, textDecorationLine: 'underline' },

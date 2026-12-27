@@ -10,56 +10,61 @@
 @font-face { font-family: "Noto Sans Devanagari"; src: url("../fonts/NotoSansDevanagari-Bold.woff2") format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 
 @theme {
-  /* Harvest Ledger semantic aliases — canonical values: docs/design-system.json. */
-  --color-primary: #18543C;
-  --color-primary-container: #18543C;
-  --color-primary-fixed: #E5F0E8;
-  --color-primary-fixed-dim: #D3E5D8;
+  /* Unified Market Fresh × Harvest Pop palette (WCAG AA/AAA verified). */
+  --color-primary: #164A31;
+  --color-primary-container: #164A31;
+  --color-primary-fixed: #EDF5CC;
+  --color-primary-fixed-dim: #DCDDC5;
   --color-on-primary: #FFFFFF;
   --color-on-primary-container: #FFFFFF;
-  --color-on-primary-fixed: #17251E;
-  --color-on-primary-fixed-variant: #18543C;
+  --color-on-primary-fixed: #143624;
+  --color-on-primary-fixed-variant: #164A31;
 
-  --color-secondary: #526158;
-  --color-secondary-container: #E5F0E8;
-  --color-secondary-fixed: #E5F0E8;
-  --color-secondary-fixed-dim: #D3E5D8;
+  --color-action: #C6E94D;
+  --color-action-pressed: #ABD03C;
+  --color-on-action: #143624;
+  --color-mango: #F4B84A;
+
+  --color-secondary: #4D6250;
+  --color-secondary-container: #EDF5CC;
+  --color-secondary-fixed: #EDF5CC;
+  --color-secondary-fixed-dim: #DCDDC5;
   --color-on-secondary: #FFFFFF;
-  --color-on-secondary-container: #18543C;
-  --color-on-secondary-fixed: #17251E;
-  --color-on-secondary-fixed-variant: #18543C;
+  --color-on-secondary-container: #164A31;
+  --color-on-secondary-fixed: #143624;
+  --color-on-secondary-fixed-variant: #164A31;
 
-  --color-tertiary: #526158;
-  --color-tertiary-container: #526158;
-  --color-tertiary-fixed: #E5F0E8;
-  --color-tertiary-fixed-dim: #D3E5D8;
+  --color-tertiary: #4D6250;
+  --color-tertiary-container: #4D6250;
+  --color-tertiary-fixed: #EDF5CC;
+  --color-tertiary-fixed-dim: #DCDDC5;
   --color-on-tertiary: #FFFFFF;
   --color-on-tertiary-container: #FFFFFF;
-  --color-on-tertiary-fixed: #17251E;
-  --color-on-tertiary-fixed-variant: #526158;
+  --color-on-tertiary-fixed: #143624;
+  --color-on-tertiary-fixed-variant: #4D6250;
 
-  --color-background: #F8F8F3;
-  --color-surface: #F8F8F3;
-  --color-surface-bright: #FFFFFF;
-  --color-surface-dim: #DCE3DB;
-  --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F6F7F2;
-  --color-surface-container: #EEF1EB;
-  --color-surface-container-high: #DCE3DB;
-  --color-surface-container-highest: #D3DDD2;
-  --color-surface-variant: #E5F0E8;
-  --color-surface-tint: #18543C;
+  --color-background: #FFF9EA;
+  --color-surface: #FFF9EA;
+  --color-surface-bright: #FFFEF7;
+  --color-surface-dim: #DCDDC5;
+  --color-surface-container-lowest: #FFFEF7;
+  --color-surface-container-low: #FBF5E4;
+  --color-surface-container: #F4EEDB;
+  --color-surface-container-high: #DCDDC5;
+  --color-surface-container-highest: #CFD2B4;
+  --color-surface-variant: #EDF5CC;
+  --color-surface-tint: #164A31;
 
-  --color-on-background: #17251E;
-  --color-on-surface: #17251E;
-  --color-on-surface-variant: #526158;
+  --color-on-background: #143624;
+  --color-on-surface: #143624;
+  --color-on-surface-variant: #4D6250;
 
-  --color-outline: #77867B;
-  --color-outline-variant: #DCE3DB;
+  --color-outline: #849A74;
+  --color-outline-variant: #DCDDC5;
 
-  --color-inverse-surface: #17251E;
-  --color-inverse-on-surface: #F8F8F3;
-  --color-inverse-primary: #D3E5D8;
+  --color-inverse-surface: #143624;
+  --color-inverse-on-surface: #FFF9EA;
+  --color-inverse-primary: #EDF5CC;
 
   --color-error: #9D2F26;
   --color-error-container: #F8E9E6;
@@ -235,15 +240,15 @@
 }
 
 /* Matches shared Expo AppBottomSheet: 62% height, 650px cap, bottom anchored,
-   quiet Harvest Ledger surface, independent scroll, short motion and safe area. */
+   Market Fresh × Harvest Pop surface, independent scroll, short motion and safe area. */
 .notification-sheet {
-  --notice-canvas: #f8f8f3;
-  --notice-surface: #fff;
-  --notice-ink: #17251e;
-  --notice-muted: #526158;
-  --notice-primary: #18543c;
-  --notice-soft: #e5f0e8;
-  --notice-border: #dce3db;
+  --notice-canvas: #fff9ea;
+  --notice-surface: #fffef7;
+  --notice-ink: #143624;
+  --notice-muted: #4d6250;
+  --notice-primary: #164a31;
+  --notice-soft: #edf5cc;
+  --notice-border: #dcddc5;
   position: fixed;
   inset: auto 0 0;
   margin: 0 auto;
@@ -261,11 +266,11 @@
 }
 .notification-sheet[open] { display: flex; flex-direction: column; animation: notification-enter 260ms cubic-bezier(.16,1,.3,1) both; }
 .notification-sheet[data-closing] { animation: notification-exit 240ms cubic-bezier(.16,1,.3,1) both; }
-.notification-sheet::backdrop { background: #17251e66; animation: fadeInBackdrop 260ms ease-out both; }
+.notification-sheet::backdrop { background: #14362466; animation: fadeInBackdrop 260ms ease-out both; }
 .notification-sheet[data-closing]::backdrop { animation: notification-shade-out 240ms ease-out both; }
 html:has(.notification-sheet[open]) { overflow: hidden; }
 .notification-grab-area { height: 21px; flex: 0 0 21px; display: flex; align-items: center; justify-content: center; touch-action: none; }
-.notification-grab-area span { width: 36px; height: 4px; border-radius: 4px; background: #77867b; }
+.notification-grab-area span { width: 36px; height: 4px; border-radius: 4px; background: #849a74; }
 .notification-header { display: flex; align-items: center; gap: 16px; padding: 0 24px; flex: 0 0 auto; }
 .notification-header h3 { flex: 1; min-width: 0; font-size: 23px; line-height: 30px; font-weight: 700; overflow-wrap: anywhere; }
 .notification-close { width: 48px; height: 48px; flex: 0 0 48px; font-size: 27px; line-height: 32px; border-radius: 999px; color: var(--notice-primary); }

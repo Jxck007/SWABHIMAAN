@@ -11,9 +11,9 @@ const origin='https://fresh-prelogin.invalid/';
 const type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.ttf':'font/ttf','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
 const langs={
- en:{language:'English',next:'Continue',role:'Buyer',verify:'Verify OTP',wrong:'Incorrect code. Try again.'},
- ta:{language:'தமிழ்',next:'தொடரவும்',role:'விவசாயி',verify:'OTP-ஐ சரிபார்',wrong:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.'},
- hi:{language:'हिन्दी',next:'जारी रखें',role:'दोनों',verify:'OTP की पुष्टि करें',wrong:'गलत कोड। फिर कोशिश करें।'},
+ en:{language:'English',next:'Continue',send:/^(Send OTP|Continue)$/,role:'Buyer',verify:/^(Verify|Verify OTP)$/,wrong:'Incorrect code. Try again.'},
+ ta:{language:'தமிழ்',next:'தொடரவும்',send:/^(குறியீட்டை அனுப்பு|தொடரவும்)$/,role:'விவசாயி',verify:/^(சரிபார்|OTP-ஐ சரிபார்)$/,wrong:'தவறான குறியீடு. மீண்டும் முயலுங்கள்.'},
+ hi:{language:'हिन्दी',next:'जारी रखें',send:/^(कोड भेजें|जारी रखें)$/,role:'दोनों',verify:/^(पुष्टि करें|OTP की पुष्टि करें)$/,wrong:'गलत कोड। फिर कोशिश करें।'},
 };
 async function open(width,height,reducedMotion){
  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion});
@@ -33,7 +33,7 @@ const results=[],sceneResults=[];
 try{
  for(const [locale,width,height] of [['en',320,568],['ta',390,844],['hi',430,932]]){
   const {context,page,external,errors,writes}=await open(width,height,'reduce');
-  const l=langs[locale],by=id=>page.getByTestId(id).filter({visible:true}),btn=name=>page.getByRole('button',{name,exact:true}).filter({visible:true});
+  const l=langs[locale],by=id=>page.getByTestId(id).filter({visible:true}),btn=name=>page.getByRole('button',{name,exact:!(name instanceof RegExp)}).filter({visible:true});
   const shot=async name=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:resolve(evidence,locale+'-'+name+'.png')});};
   const fit=async(name,locator)=>{const box=await locator.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,name+': '+JSON.stringify(box));};
   await page.goto(origin,{waitUntil:'domcontentloaded'});await btn('Get Started').waitFor();await by('mascot-fallback').waitFor();assert.equal(await by('mascot-motion').count(),0);
@@ -54,11 +54,11 @@ try{
   await page.getByRole('radio',{name:l.role,exact:true}).tap();assert.equal(await btn(l.next).isEnabled(),true);await capture('role',btn(l.next));if(locale==='en'){const a=await btn(l.next).boundingBox();for(const radio of await page.getByRole('radio').filter({visible:true}).all()){const b=await radio.boundingBox();assert.ok(b&&b.height>=48&&b.y+b.height<=a.y-8,'compact role option fully visible '+JSON.stringify(b));}}await shot('role');
   await btn(l.next).tap();await by('phone-number').waitFor();await by('fresh-pose-phone').waitFor();
   assert.ok(await by('fresh-pose-phone').locator('img').evaluate(async n=>{await n.decode();return n.naturalWidth===420}));
-  assert.equal(await btn(l.next).isEnabled(),false);
-  await capture('phone',btn(l.next));await shot('phone');await by('phone-number').fill('9000000005');assert.equal(await btn(l.next).isEnabled(),true);
+  assert.equal(await btn(l.send).isEnabled(),false);
+  await capture('phone',btn(l.send));await shot('phone');await by('phone-number').fill('9000000005');assert.equal(await btn(l.send).isEnabled(),true);
   await by('phone-number').focus();await page.setViewportSize({width,height:345});await by('keyboard-action-region').waitFor();
   assert.equal(await by('auth-mascot').count(),0);assert.equal(await by('phone-number').inputValue(),'90000 00005');assert.ok(await by('phone-number').evaluate(e=>document.activeElement===e));
-  await page.setViewportSize({width,height});await by('keyboard-action-region').waitFor({state:'hidden'});await btn(l.next).tap();
+  await page.setViewportSize({width,height});await by('keyboard-action-region').waitFor({state:'hidden'});await btn(l.send).tap();
   await by('otp-code').waitFor();await by('fresh-pose-shield').waitFor();await capture('otp',btn(l.verify));assert.equal(await by('fresh-pose-confirmed').count(),0);assert.equal(await by('otp-slot').count(),6);
   await by('otp-code').fill('111111');await btn(l.verify).tap();await page.getByText(l.wrong,{exact:true}).waitFor();assert.equal(await by('fresh-pose-confirmed').count(),0);await shot('incorrect');
   await by('otp-code').fill('024681');await shot('otp');await btn(l.verify).tap();

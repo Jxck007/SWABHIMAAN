@@ -546,7 +546,7 @@ export function IncomingBidsView({
             if(!group.length)return null;
             const title=status==='pending'?t('Needs your reply','உங்கள் பதில் தேவை','आपके जवाब की ज़रूरत'):status==='countered'?t('Negotiating','பேச்சுவார்த்தையில்','बातचीत में'):status==='accepted'?t('Accepted','ஏற்கப்பட்டது','स्वीकृत'):status==='rejected'?t('Rejected','நிராகரிக்கப்பட்டது','अस्वीकृत'):t('Expired','காலாவதி','समाप्त');
             return <section key={status} aria-label={title} className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2"><h2 className="font-display text-[18px] font-bold">{title}</h2><span className="text-[12px] text-on-surface-variant font-semibold">{group.length} {status==='pending'?t('new offers','புதிய ஏலங்கள்','नई बोलियाँ'):status==='countered'?t('counter','எதிர் விலை','नई दर'):t('recorded','பதிவுகள்','दर्ज')}</span></div>
+              <div className="flex items-baseline justify-between gap-2"><h2 className="font-display text-[18px] font-bold">{title}</h2><span className="text-[12px] text-on-surface-variant font-semibold">{group.length} {status==='pending'?(group.length===1?t('new offer','புதிய ஏலம்','नई बोली'):t('new offers','புதிய ஏலங்கள்','नई बोलियाँ')):status==='countered'?t('counter','எதிர் விலை','नई दर'):t('recorded','பதிவுகள்','दर्ज')}</span></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {group.map(bid=>{
                   const activePrice=bid.status==='countered'&&typeof bid.counterPricePerKg==='number'?bid.counterPricePerKg:bid.offeredPricePerKg;

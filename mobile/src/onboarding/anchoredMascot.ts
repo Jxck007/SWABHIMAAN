@@ -11,7 +11,7 @@ const approved = require('../../assets/mascot/onboarding-player.json') as Playba
 // so every gesture is based on the same planted feet rather than a body bounce.
 // Keep the original asset unchanged for the other app surfaces.
 function rest(property:KeyValue):KeyValue {
- const keyframes=property.k as Array<{s:unknown}>;
+ const keyframes=property.k as {s:unknown}[];
  return property.a===1?{a:0,k:keyframes[0].s}:property;
 }
 export const anchoredMascot = {

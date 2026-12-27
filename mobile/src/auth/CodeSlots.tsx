@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   active: { borderWidth:2,borderBottomWidth: 3, borderColor: fresh.forest,backgroundColor:fresh.limeSoft },
   invalid: { borderColor: danger, backgroundColor: dangerSoft },
   digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
-  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: colors.primary },
+  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: fresh.forest },
   // color: transparent alone is insufficient: Android Chromium can paint
   // selected native input glyphs in its selection color above the slots.
   // Hide the entire painted input (not its semantics or interaction region).
@@ -219,6 +219,6 @@ const styles = StyleSheet.create({
   verifiedOutcome: { minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.sm,
     borderRadius: radius.control, borderWidth: 1, borderColor: fresh.edge, backgroundColor: fresh.limeSoft,
     alignItems: 'center', justifyContent: 'center' },
-  status: { ...type.button, color: colors.primary, textAlign: 'center' },
+  status: { ...type.button, color: fresh.forest, textAlign: 'center' },
   error: { ...type.caption, color: danger },
 });

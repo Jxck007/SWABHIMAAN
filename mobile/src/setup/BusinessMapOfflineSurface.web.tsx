@@ -71,7 +71,7 @@ export function OfflineMapSurface({ref,...props}:MapSurfaceProps&{ref:Ref<MapHan
       {land.map((polygon,i)=><polygon key={i} points={polygon.map(pt=>project(pt).join(',')).join(' ')} fill="#e8eddb" stroke="#9eaf98" strokeWidth={1.1}/>)}
       {gridLon.map(n=>{const [x]=project([n,0]);return <line key={n} x1={x} x2={x} y1={0} y2={size.height} stroke="#afc2b5" opacity=".45" strokeDasharray="3 5"/>;})}
       {gridLat.map(n=>{const [,y]=project([0,n]);return <line key={n} x1={0} x2={size.width} y1={y} y2={y} stroke="#afc2b5" opacity=".45" strokeDasharray="3 5"/>;})}
-      {visible.map(({x,y,label})=><g key={label}><circle cx={x} cy={y} r={3} fill="#536f55"/><text x={x+5} y={y+3} fontSize={10} fill="#344c40" paintOrder="stroke" stroke="#f8f8f3" strokeWidth={2.5} fontFamily="sans-serif">{label}</text></g>)}
+      {visible.map(({x,y,label})=><g key={label}><circle cx={x} cy={y} r={3} fill="#536f55"/><text x={x+5} y={y+3} fontSize={10} fill="#344c40" paintOrder="stroke" stroke="#fff9ea" strokeWidth={2.5} fontFamily="sans-serif">{label}</text></g>)}
     </svg>
   </div>;
 }

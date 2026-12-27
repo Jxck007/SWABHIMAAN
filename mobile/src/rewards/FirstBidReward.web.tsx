@@ -11,7 +11,7 @@ import type { RewardProps } from './reward-props';
 
 const srOnly = { position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)' } as const;
 const greenAction = {minHeight:48,boxSizing:'border-box',fontSize:16,lineHeight:'24px',padding:'10px 16px',
-  background:'#18543C',color:'#FFFFFF',borderRadius:12,border:'1px solid #77867B',cursor:'pointer'} as const;
+  background:'#164A31',color:'#FFFFFF',borderRadius:12,border:'1px solid #849A74',cursor:'pointer'} as const;
 type Phase='entering'|'sealed'|'opening'|'revealed'|'stowing';
 export function FirstBidReward({visible, ...props}: RewardProps) {
   return visible ? <RewardView {...props} /> : null;

@@ -77,7 +77,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
     <SafeAreaView style={[styles.safe, !showArtwork&&styles.opaque, webHeight !== undefined && { maxHeight: webHeight }]} edges={['top', 'right', 'bottom', 'left']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View testID="auth-header-region">
-          <FreshChrome locale={locale} backLabel={backLabel} onBack={onBack} flow={entry==='trade'?'onboarding':'returning'} completed={completed} compact={keyboardOpen}/>
+          <FreshChrome locale={locale} backLabel={backLabel} onBack={verified ? undefined : onBack} flow={entry==='trade'?'onboarding':'returning'} completed={completed} compact={keyboardOpen}/>
         </View>
         {showArtwork&&<FreshHeroSlot><FreshAuthPose pose={isOtp?(verified?'confirmed':'shield'):'phone'} size={poseSize} engaged={!verified&&inputFocused} pending={!verified&&pending}/></FreshHeroSlot>}
 
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   },
   columnCompact: {
     flexGrow:0,paddingVertical: space.xs,
-    gap: space.xs,
+    gap: 2,
   },
   bodyFlow:{flexGrow:1,gap:space.md},bodyFlowCompact:{flexGrow:0,gap:space.xs},
   headingSlot: { justifyContent: 'center' },
@@ -175,13 +175,13 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   cardCompact: {
-    padding: space.md,
-    gap: space.sm,
+    padding: space.sm + 2,
+    gap: space.xs,
   },
   cardBody: {
     gap: space.base,
   },
-  cardBodyCompact: { gap: space.sm },
+  cardBodyCompact: { gap: space.xs },
   cardFooter: {
     borderTopWidth: 0,
     borderTopColor: growerTheme.divider,
