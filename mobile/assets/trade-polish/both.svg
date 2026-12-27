@@ -1,15 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
- <circle cx="32" cy="32" r="29" fill="#E5F0E8"/>
- <path d="M10 21A24 24 0 0 1 40 8l3.5 1.8m-7.1-6 7.5 6-8 2.7" stroke="#18543C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M54 43A24 24 0 0 1 24 56l-3.5-1.8m7.1 6-7.5-6 8-2.7" stroke="#18543C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M17 24c0-6 3-10 8-10s8 4 8 10" stroke="#18543C" stroke-width="2.5" stroke-linecap="round"/>
- <circle cx="20" cy="24" r="5" fill="#C95D46" stroke="#18543C" stroke-width="1.8"/>
- <path d="M26 21c1-6 5-7 9-6-1 5-4 8-9 6Z" fill="#659967" stroke="#18543C" stroke-width="1.6"/>
- <path d="M11 27h27l-3.5 15h-20L11 27Z" fill="#EBC36B" stroke="#18543C" stroke-width="2.5" stroke-linejoin="round"/>
- <path d="M20 31l1 7m9-7-1 7" stroke="#18543C" stroke-width="2" stroke-linecap="round"/>
- <path d="M43 36V22" stroke="#18543C" stroke-width="3" stroke-linecap="round"/>
- <path d="M43 28c-8 0-12-5-12-11 9 0 13 4 12 11Z" fill="#659967" stroke="#18543C" stroke-width="2"/>
- <path d="M43 25c0-8 5-11 12-11 0 7-5 11-12 11Z" fill="#A8C78B" stroke="#18543C" stroke-width="2"/>
- <path d="M36 35h15l-2.5 14h-10L36 35Z" fill="#C78B56" stroke="#18543C" stroke-width="2.5" stroke-linejoin="round"/>
- <path d="M35 35h17" stroke="#18543C" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="29.2" fill="#EBF4CA" stroke="#164A31" stroke-opacity="0.18" stroke-width="1.6"/>
+  <!-- Soft harvest halo behind sprout -->
+  <circle cx="40.5" cy="19.5" r="9.5" fill="#F4B84A" fill-opacity="0.30"/>
+  <!-- Top-right: crisp sprout (Grower) -->
+  <g transform="translate(26.5, 5.5)">
+    <path d="M14 29.5V14.5" stroke="#164A31" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M13.6 20C6.5 20 3 15.5 2.8 10C8.5 9.8 13.4 13.3 13.6 20Z" fill="#2F815C" stroke="#164A31" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M14.4 18C14.6 11.7 18.8 8 25 8C24.8 14 20.6 17.8 14.4 18Z" fill="#C6E94D" stroke="#164A31" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+  <!-- Bottom-left: crisp basket (Buyer) -->
+  <g transform="translate(7.5, 20.5)">
+    <path d="M9 12C9 5.8 12.2 3 16.5 3C20.8 3 24 5.8 24 12" stroke="#164A31" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="13" cy="11.2" r="4.3" fill="#C8553D" stroke="#164A31" stroke-width="1.8"/>
+    <circle cx="20.2" cy="11.8" r="3.7" fill="#C6E94D" stroke="#164A31" stroke-width="1.7"/>
+    <path d="M4.2 13.5H28.8L26.2 24.4C25.7 26.2 24.2 27.4 22.4 27.4H10.6C8.8 27.4 7.3 26.2 6.8 24.4L4.2 13.5Z" fill="#F4B84A" stroke="#164A31" stroke-width="2.3" stroke-linejoin="round"/>
+    <path d="M11.8 17.6L12.8 23.2M21.2 17.6L20.2 23.2" stroke="#164A31" stroke-width="2" stroke-linecap="round"/>
+    <path d="M3 13.5H30" stroke="#164A31" stroke-width="2.8" stroke-linecap="round"/>
+  </g>
+  <!-- Crisp exchange badge inside safe margin -->
+  <circle cx="42.5" cy="42.5" r="8.8" fill="#164A31" stroke="#FFFEF7" stroke-width="2"/>
+  <path d="M38.2 40.4H45.8M43.6 38L46.1 40.4L43.6 42.8" stroke="#C6E94D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M46.8 44.6H39.2M41.4 42.2L38.9 44.6L41.4 47" stroke="#FFFEF7" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

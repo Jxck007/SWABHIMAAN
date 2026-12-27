@@ -6,7 +6,6 @@ import {
   BackHandler,
   Easing,
   KeyboardAvoidingView,
-  Image,
   Linking,
   Modal,
   Platform,
@@ -19,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MarketBottomNav } from '../../src/market/MarketBottomNav';
+import { RoleBadge } from '../../src/ui/RoleBadge';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
@@ -1172,7 +1172,7 @@ export default function Marketplace() {
               </View></View>:<View style={styles.topBar}>
                 <View style={styles.topInner}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`SWABHIMAAN ${onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}`} accessibilityHint={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
-                    <Image source={role==='both'&&!workspaceCompact?require('../../assets/trade-polish/both.webp'):require('../../assets/trade-polish/buyer.webp')} accessible={false} importantForAccessibility="no-hide-descendants" testID="workspace-role-art" style={styles.roleArt}/>
+                    <RoleBadge testID="workspace-role-art" role={role==='both'&&!workspaceCompact?'both':'buyer'} size={36} active />
                     <View style={styles.brandTextColumn}>
                       <BrandWordmark testID="market-brand-wordmark" compact />
                       <Text testID="buyer-active-role" style={[styles.rolePillText, regularFont]}>{onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}</Text>

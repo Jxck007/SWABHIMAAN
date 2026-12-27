@@ -5,7 +5,7 @@ import { harvestTheme } from './buyer-data';
 export const marketStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: harvestTheme.bg },
   modeSwitchInset:{paddingHorizontal:16,paddingTop:8},
-  roleArt:{width:34,height:34,borderRadius:10,backgroundColor:harvestTheme.softMint,resizeMode:'contain',flexShrink:0},
+  roleArt:{width:36,height:36,resizeMode:'contain',flexShrink:0},
   compactProgressMeter:{width:92,flexShrink:0},
   dashboardTileHeader:{flexDirection:'row',alignItems:'center',gap:4},
   priorityIcon:{width:32,height:32,borderRadius:9,backgroundColor:'#F1DEB3',alignItems:'center',justifyContent:'center',flexShrink:0},

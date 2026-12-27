@@ -12,7 +12,7 @@ import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { businessCopy } from './business-copy';
 import { MapSurface, type MapHandle } from './BusinessMapSurface';
-import { cameraWithAddress, reversePlace, searchPlaces, type Camera, type Place } from './BusinessMap-provider';
+import { cameraWithAddress, reversePlace, searchPlaces, type Camera, type MapLayerMode, type Place } from './BusinessMap-provider';
 
 export { initialCamera, pinCoordinates, type Camera } from './BusinessMap-provider';
 
@@ -28,15 +28,15 @@ type Props = {
 const mapSearchCopy = {
   en: { title: 'Find a place', field: 'Area, market or landmark', search: 'Search',
     none: 'No places found. Try a nearby landmark or market.', failed: 'Search is unavailable. Try again or enter your address.',
-    loading: 'Loading map…', searching: 'Searching…' },
+    loading: 'Loading map…', searching: 'Searching…', satellite: 'Satellite', street: 'Map' },
   ta: { title: 'இடத்தைத் தேடுங்கள்', field: 'பகுதி, சந்தை அல்லது அடையாள இடம்', search: 'தேடு',
     none: 'இடங்கள் கிடைக்கவில்லை. அருகிலுள்ள சந்தை அல்லது அடையாள இடத்தைத் தேடுங்கள்.',
     failed: 'தேடல் கிடைக்கவில்லை. மீண்டும் முயலவும் அல்லது முகவரியை உள்ளிடவும்.',
-    loading: 'வரைபடம் ஏற்றப்படுகிறது…', searching: 'தேடுகிறது…' },
+    loading: 'வரைபடம் ஏற்றப்படுகிறது…', searching: 'தேடுகிறது…', satellite: 'செயற்கைக்கோள்', street: 'வரைபடம்' },
   hi: { title: 'जगह खोजें', field: 'इलाका, बाज़ार या पहचान वाली जगह', search: 'खोजें',
     none: 'कोई जगह नहीं मिली। पास का बाज़ार या कोई पहचान वाली जगह खोजें।',
     failed: 'खोज अभी उपलब्ध नहीं है। फिर कोशिश करें या पता डालें।',
-    loading: 'नक्शा लोड हो रहा है…', searching: 'खोज रहे हैं…' },
+    loading: 'नक्शा लोड हो रहा है…', searching: 'खोज रहे हैं…', satellite: 'सैटेलाइट', street: 'नक्शा' },
 };
 
 const directions = ['north', 'south', 'west', 'east'] as const;
@@ -56,6 +56,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   const strong = { fontFamily: fonts.strong };
   const regular = { fontFamily: fonts.regular };
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [layerMode, setLayerMode] = useState<MapLayerMode>('satellite');
   const [attempt, setAttempt] = useState(1);
   // A tile/style failure may never emit a usable error event. Bound each map attempt
   // so the address fallback remains reachable on weak or offline connections.
@@ -285,8 +286,37 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
                 surface.current?.send({ action: 'pan', dx, dy });
               }} />}
           </View>
+          {!offlineMap && (
+            <View style={styles.layerToggle} testID="business-map-layer-toggle">
+              {(['satellite', 'street'] as const).map(mode => {
+                const active = layerMode === mode;
+                return (
+                  <Pressable
+                    key={mode}
+                    testID={`business-map-layer-${mode}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    aria-pressed={active}
+                    onPress={() => {
+                      if (active) return;
+                      setLayerMode(mode);
+                      surface.current?.send({ action: 'style', mode });
+                    }}
+                    style={[styles.layerBtn, active && styles.layerBtnActive]}
+                  >
+                    <Text style={[styles.layerText, strong, active && styles.layerTextActive]}>
+                      {copy[mode]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <View style={styles.attribution}>
-            {offlineMap ? <Text style={styles.credit}>{local.name}</Text> : <>
+            {offlineMap ? <Text style={styles.credit}>{local.name}</Text> : layerMode === 'satellite' ? <>
+              <Credit title="© Esri" url="https://www.esri.com/" />
+              <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
+            </> : <>
               <Credit title="© OpenMapTiles" url="https://openmaptiles.org/" />
               <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
             </>}
@@ -501,6 +531,13 @@ const styles = StyleSheet.create({
   resultName: { ...type.body, color: colors.text },
   frame: { height: 250, position: 'relative', backgroundColor: '#EDF0E7', overflow: 'hidden' },
   controls: { position: 'absolute', right: space.sm, top: space.sm, gap: space.xs, zIndex:4 },
+  layerToggle: { position: 'absolute', left: space.sm, top: space.sm, flexDirection: 'row', padding: 3, borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border, zIndex: 4,
+    shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 },
+  layerBtn: { minHeight: 36, minWidth: 58, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  layerBtnActive: { backgroundColor: colors.primary },
+  layerText: { fontSize: 12, lineHeight: 16, color: colors.primary },
+  layerTextActive: { color: colors.onPrimary },
   gps:{position:'absolute',right:space.sm,bottom:42,zIndex:3},
   control: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center',

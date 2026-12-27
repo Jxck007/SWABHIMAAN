@@ -1,8 +1,9 @@
-import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { RoleBadge, type RoleBadgeKind } from '../ui/RoleBadge';
 import { colors, radius } from '../ui/tokens';
 import { languageFonts, type Locale } from './copy';
 
-export type Artwork = { kind: 'letter'; text: string } | { kind: 'icon'; source: ImageSourcePropType };
+export type Artwork = { kind: 'letter'; text: string } | { kind: 'icon'; role: RoleBadgeKind };
 
 export function ChoiceArtwork({ artwork, locale, selected }: { artwork: Artwork; locale: Locale; selected: boolean }) {
   const letter = artwork.kind === 'letter';
@@ -10,7 +11,7 @@ export function ChoiceArtwork({ artwork, locale, selected }: { artwork: Artwork;
     <View testID="choice-artwork" pointerEvents="none" accessible={false} aria-hidden
       importantForAccessibility="no-hide-descendants" style={[styles.slot, !letter && styles.tradeSlot, letter && styles.badge, letter && selected && styles.badgeOn]}>
       {letter ? <Text allowFontScaling={false} style={[styles.letter, { fontFamily: languageFonts(locale).strong }]}>{artwork.text}</Text>
-        : <Image testID="choice-trade-icon" source={artwork.source} resizeMode="contain" style={styles.illustration} accessible={false} />}
+        : <RoleBadge testID="choice-trade-icon" role={artwork.role} size={44} active={selected} />}
     </View>
   );
 }
@@ -21,5 +22,4 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: colors.primarySoft, borderRadius: radius.control - 4 },
   badgeOn: { backgroundColor: colors.surface },
   letter: { fontSize: 17, lineHeight: 22, color: colors.primary, textAlign: 'center' },
-  illustration: { width: 42, height: 42 },
 });

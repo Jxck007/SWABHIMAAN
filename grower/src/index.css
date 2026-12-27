@@ -244,6 +244,43 @@
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
 }
 
+@keyframes swRoleBuyerBasket {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-1.2px) rotate(-2.1deg); }
+  75% { transform: translateY(-1.2px) rotate(2.1deg); }
+}
+@keyframes swRoleGrowerSprout {
+  0%, 100% { transform: rotate(-3.6deg); }
+  50% { transform: rotate(3.6deg); }
+}
+@keyframes swRoleSunPulse {
+  0%, 100% { opacity: 0.22; transform: scale(0.95); }
+  50% { opacity: 0.5; transform: scale(1.06); }
+}
+@keyframes swRoleArrowRight {
+  0%, 100% { transform: translateX(-0.65px); }
+  50% { transform: translateX(0.65px); }
+}
+@keyframes swRoleArrowLeft {
+  0%, 100% { transform: translateX(0.65px); }
+  50% { transform: translateX(-0.65px); }
+}
+.sw-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sw-role-badge.is-active { transform: scale(1.04); }
+.sw-role-buyer-g { transform-box: fill-box; transform-origin: center 72%; animation: swRoleBuyerBasket 3.2s ease-in-out infinite; }
+.sw-role-grower-g { transform-box: fill-box; transform-origin: center bottom; animation: swRoleGrowerSprout 3.4s ease-in-out infinite; }
+.sw-role-sun { transform-box: fill-box; transform-origin: center; animation: swRoleSunPulse 3.4s ease-in-out infinite; }
+.sw-role-both-sprout { transform-box: fill-box; transform-origin: 52% 96%; animation: swRoleGrowerSprout 3.6s ease-in-out infinite; }
+.sw-role-both-basket { transform-box: fill-box; transform-origin: center 75%; animation: swRoleBuyerBasket 3.8s ease-in-out infinite; }
+.sw-role-arrow-r { animation: swRoleArrowRight 2.2s ease-in-out infinite; }
+.sw-role-arrow-l { animation: swRoleArrowLeft 2.2s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-up,
   .animate-dialog-pop,
@@ -251,8 +288,18 @@
   .animate-tab-enter {
     animation: none;
   }
-  .nav-pill-glide {
+  .nav-pill-glide,
+  .sw-role-badge {
     transition: none;
+  }
+  .sw-role-buyer-g,
+  .sw-role-grower-g,
+  .sw-role-sun,
+  .sw-role-both-sprout,
+  .sw-role-both-basket,
+  .sw-role-arrow-r,
+  .sw-role-arrow-l {
+    animation: none;
   }
 }
 
