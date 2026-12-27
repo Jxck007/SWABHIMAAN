@@ -19,11 +19,11 @@ import { useIsFocused } from '@react-navigation/native';
 export type ShellProps = PropsWithChildren<{
   locale: Locale; title: string; dialogue?: string; backLabel: string; onBack: () => void;
   footer: ReactNode; flow?: ProgressFlow; completed: number; event?: MascotEvent; revision?: number;
-  webHeight?: number; compact?: boolean; auth?: boolean;
+  webHeight?: number; compact?: boolean; auth?: boolean; hero?: ReactNode;
 }>;
 
 export function OnboardingShell({ children, locale, title, dialogue, backLabel, onBack, footer,
-  flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false }: ShellProps) {
+  flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false, hero }: ShellProps) {
   const { fontScale, height } = useWindowDimensions();
   const short = height < 650;
   const fonts = languageFonts(locale);
@@ -31,7 +31,7 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
   const focused=useIsFocused(),stage=useFreshScene().height;
   return <OnboardingLayout freshTone footer={footer} webHeight={webHeight} compactKeyboard={compact}
     headerChrome={<FreshChrome locale={locale} backLabel={backLabel} onBack={onBack} flow={flow} completed={completed} compact={compact}/>}
-    heroChrome={!compact&&<FreshHeroSlot><MascotGuide size={Math.floor(stage*.78)} source={focused?anchoredMascot:undefined} event={event} eventRevision={revision}/></FreshHeroSlot>}>
+    heroChrome={!compact&&<FreshHeroSlot>{hero ?? <MascotGuide size={Math.floor(stage*.78)} source={focused?anchoredMascot:undefined} event={event} eventRevision={revision}/>}</FreshHeroSlot>}>
     <View style={[styles.content, (compact || short) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
       <View style={[styles.headingSlot, !compact && !short && { minHeight: 36 * fontScale }]}>
         <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, short && styles.headingCompact, { fontFamily: fonts.strong }]}>{title}</Text>
