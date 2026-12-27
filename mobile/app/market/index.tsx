@@ -2,7 +2,9 @@ import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-
 import { createElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   BackHandler,
+  Easing,
   KeyboardAvoidingView,
   Image,
   Linking,
@@ -16,7 +18,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { MarketBottomNav } from '../../src/market/MarketBottomNav';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
@@ -258,6 +259,22 @@ export default function Marketplace() {
   const billingReviewLedger=useSyncExternalStore(subscribeReviewLedger,getReviewLedger,getReviewLedger);
   const [voucherUsed, setVoucherUsed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const tabEnter = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      tabEnter.setValue(1);
+      return;
+    }
+    tabEnter.setValue(0);
+    const anim = Animated.timing(tabEnter, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [activeTab, reduceMotion, tabEnter]);
   const [preservedLotForBilling, setPreservedLotForBilling] = useState<ProduceLot | null>(null);
   const [draftsByLot, setDraftsByLot] = useState<
     Record<string, { priceText: string; qtyText: string }>
@@ -1198,10 +1215,20 @@ export default function Marketplace() {
               >
               {role === 'both' && activeTab!=='saved' && <View style={styles.modeSwitchInset}><TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} compact /></View>}
                 <Animated.View
-                  key={activeTab}
-                  entering={reduceMotion ? undefined : FadeInDown.duration(200).withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] }).reduceMotion(ReduceMotion.System)}
                   testID="market-home"
-                  style={[styles.mainContainer,activeTab==='market'&&styles.marketContainer]}
+                  style={[
+                    styles.mainContainer,
+                    activeTab==='market'&&styles.marketContainer,
+                    !reduceMotion && {
+                      opacity: tabEnter,
+                      transform: [{
+                        translateY: tabEnter.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [6, 0],
+                        }),
+                      }],
+                    },
+                  ]}
                 >
                   {activeTab === 'dashboard' && (
                     <>
