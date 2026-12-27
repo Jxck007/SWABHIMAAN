@@ -77,6 +77,38 @@ export function produceCropRect(width:number,height:number,zoom:number,x:number,
   const side=Math.min(width,height)/Math.min(3,Math.max(1,zoom));
   return {sx:(width-side)*Math.min(100,Math.max(0,x))/100,sy:(height-side)*Math.min(100,Math.max(0,y))/100,side};
 }
+export type FreeCropRect = { x: number; y: number; w: number; h: number };
+/** Normalized free-aspect crop rectangle (x,y,w,h in 0..1). Defaults to the full photo. */
+export function freeCropPixels(width: number, height: number, rect: FreeCropRect) {
+  fitProducePhoto(width, height);
+  if (![rect.x, rect.y, rect.w, rect.h].every(Number.isFinite)) throw new ProducePhotoError('dimensions');
+  const w = Math.min(1, Math.max(0.08, rect.w));
+  const h = Math.min(1, Math.max(0.08, rect.h));
+  const x = Math.min(1 - w, Math.max(0, rect.x));
+  const y = Math.min(1 - h, Math.max(0, rect.y));
+  const sw = Math.max(1, Math.round(width * w));
+  const sh = Math.max(1, Math.round(height * h));
+  const sx = Math.min(width - sw, Math.max(0, Math.round(width * x)));
+  const sy = Math.min(height - sh, Math.max(0, Math.round(height * y)));
+  return { sx, sy, sw, sh };
+}
+export async function cropPreparedProducePhotoRect(src: string, rect: FreeCropRect): Promise<string> {
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(src) || src.length > Math.ceil(MAX_ENCODED_BYTES / 3) * 4 + 32) throw new ProducePhotoError('type');
+  const img = new Image();
+  await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new ProducePhotoError('decode')); img.src = src; });
+  const { sx, sy, sw, sh } = freeCropPixels(img.naturalWidth, img.naturalHeight, rect);
+  const canvas = document.createElement('canvas');
+  try {
+    for (const edge of [MAX_PHOTO_EDGE, 1024, 800, 640]) {
+      const out = fitProducePhoto(sw, sh, edge);
+      canvas.width = out.width; canvas.height = out.height;
+      const ctx = canvas.getContext('2d'); if (!ctx) throw new ProducePhotoError('compress');
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      for (const quality of [.84, .72, .6]) { const encoded = await encode(canvas, quality); if (encoded.size <= MAX_ENCODED_BYTES) return await readDataUrl(encoded); }
+    }
+    throw new ProducePhotoError('compress');
+  } finally { canvas.width = canvas.height = 1; img.onload = null; img.onerror = null; }
+}
 export async function cropPreparedProducePhoto(src:string,zoom:number,x:number,y:number):Promise<string>{
   if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)||src.length>Math.ceil(MAX_ENCODED_BYTES/3)*4+32) throw new ProducePhotoError('type');
   const img=new Image();

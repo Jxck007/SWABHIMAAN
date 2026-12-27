@@ -155,10 +155,11 @@ export default function OtpRoute() {
       </OnboardingFooter> : undefined}>
       {verification ? verified ? (
         <View testID="otp-success" style={styles.verifiedCard}>
-          <View testID="otp-success-tick" aria-hidden style={styles.tickHalo}>
-            <View style={styles.tickCircle}>
-              <View style={styles.tickMark} />
-            </View>
+          <View testID="otp-success-tick" aria-hidden style={styles.starburstWrap}>
+            <View style={[styles.starburstSquare, styles.starburstRot0]} />
+            <View style={[styles.starburstSquare, styles.starburstRot30]} />
+            <View style={[styles.starburstSquare, styles.starburstRot60]} />
+            <View style={styles.tickMark} />
           </View>
           <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
             style={[styles.verifiedTitle, { fontFamily: fonts.strong }]}>{copy.verified}</Text>
@@ -223,32 +224,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
     gap: space.sm,
   },
-  tickHalo: {
+  starburstWrap: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: fresh.limeSoft,
-    borderWidth: 2,
-    borderColor: fresh.lime,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.xs,
   },
-  tickCircle: {
+  starburstSquare: {
+    position: 'absolute',
     width: 44,
     height: 44,
-    borderRadius: 22,
     backgroundColor: fresh.forest,
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  starburstRot0: {
+    transform: [{ rotate: '0deg' }],
+  },
+  starburstRot30: {
+    transform: [{ rotate: '30deg' }],
+  },
+  starburstRot60: {
+    transform: [{ rotate: '60deg' }],
   },
   tickMark: {
-    width: 11,
-    height: 19,
+    width: 14,
+    height: 26,
     borderColor: fresh.white,
-    borderRightWidth: 3,
-    borderBottomWidth: 3,
-    transform: [{ translateY: -2 }, { rotate: '45deg' }],
+    borderRightWidth: 5,
+    borderBottomWidth: 5,
+    transform: [{ translateY: -3 }, { rotate: '45deg' }],
   },
   verifiedTitle: {
     ...type.headline,
