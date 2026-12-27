@@ -86,18 +86,108 @@ export function cameraWithAddress(camera: Camera, place: Place): Camera {
 
 export async function reversePlace(camera: Camera, signal: AbortSignal): Promise<Place | null> {
   const configured = process.env.EXPO_PUBLIC_LOCATION_REVERSE_URL;
-  // Never silently send coordinates to the public service if a custom search provider was configured.
+  // Never silently send coordinates to public services if a custom search provider was configured.
   if (!configured && searchEndpoint !== defaultSearch) return null;
-  const url = new URL(configured || 'https://photon.komoot.io/reverse');
-  if (url.protocol !== 'https:') return null;
-  url.searchParams.set('lat', camera.y.toFixed(6));
-  url.searchParams.set('lon', camera.x.toFixed(6));
-  url.searchParams.set('limit', '1');
-  const response = await fetch(url.toString(), {signal,credentials:'omit',headers:{Accept:'application/json'}});
-  if (!response.ok) return null;
-  const body = await response.json() as {features?:PhotonFeature[]};
-  const nearest = Array.isArray(body.features) && body.features[0] ? parsePlace(body.features[0]) : null;
-  if (!nearest || Math.hypot((nearest.longitude-camera.x)*Math.cos(camera.y*Math.PI/180), nearest.latitude-camera.y)*111_200 > 120)
-    return null;
-  return nearest;
+
+  let photonPlace: Place | null = null;
+  try {
+    const url = new URL(configured || 'https://photon.komoot.io/reverse');
+    if (url.protocol === 'https:') {
+      url.searchParams.set('lat', camera.y.toFixed(6));
+      url.searchParams.set('lon', camera.x.toFixed(6));
+      url.searchParams.set('limit', '1');
+      const response = await fetch(url.toString(), { signal, credentials: 'omit', headers: { Accept: 'application/json' } });
+      if (response.ok) {
+        const body = await response.json() as { features?: PhotonFeature[] };
+        const candidate = Array.isArray(body.features) && body.features[0] ? parsePlace(body.features[0]) : null;
+        if (candidate && Math.hypot((candidate.longitude - camera.x) * Math.cos(camera.y * Math.PI / 180), candidate.latitude - camera.y) * 111_200 <= 500) {
+          photonPlace = candidate;
+        }
+      }
+    }
+  } catch {
+    if (signal.aborted) return null;
+  }
+
+  // If Photon gave complete details (line, city, state, and 6-digit postcode), return immediately.
+  if (photonPlace && photonPlace.postcode && photonPlace.fields.line && photonPlace.fields.city && photonPlace.fields.state) {
+    return photonPlace;
+  }
+
+  // Skip public Nominatim fallback when a custom reverse URL is configured.
+  if (configured) return photonPlace;
+
+  // Enrich/fallback via OpenStreetMap Nominatim for accurate Indian street, locality, district & PIN code.
+  try {
+    const nomUrl = new URL('https://nominatim.openstreetmap.org/reverse');
+    nomUrl.searchParams.set('format', 'jsonv2');
+    nomUrl.searchParams.set('lat', camera.y.toFixed(6));
+    nomUrl.searchParams.set('lon', camera.x.toFixed(6));
+    nomUrl.searchParams.set('addressdetails', '1');
+    nomUrl.searchParams.set('zoom', '18');
+    const res = await fetch(nomUrl.toString(), {
+      signal,
+      credentials: 'omit',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return photonPlace;
+    const data = await res.json() as {
+      name?: string;
+      display_name?: string;
+      lat?: string;
+      lon?: string;
+      address?: Record<string, string>;
+    };
+    const addr = data.address ?? {};
+    if ((addr.country_code ?? '').toLowerCase() !== 'in') return photonPlace;
+    const nomLat = Number(data.lat);
+    const nomLon = Number(data.lon);
+    const lat = Number.isFinite(nomLat) ? nomLat : camera.y;
+    const lon = Number.isFinite(nomLon) ? nomLon : camera.x;
+
+    const road = [addr.house_number, addr.road || addr.residential || addr.pedestrian || addr.footway].filter(Boolean).join(' ');
+    const placeName = asString(data.name) || asString(addr.amenity) || asString(addr.shop) || asString(addr.building);
+    const locality = asString(addr.suburb) || asString(addr.neighbourhood) || asString(addr.quarter) || asString(addr.hamlet) || asString(addr.city_district);
+    const city = asString(addr.city) || asString(addr.town) || asString(addr.village) || asString(addr.municipality) || asString(addr.county);
+    const district = asString(addr.state_district) || asString(addr.county);
+    const state = asString(addr.state);
+    const rawPostcode = asString(addr.postcode).replace(/\s+/g, '');
+    const postcode = /^[1-9][0-9]{5}$/.test(rawPostcode) ? rawPostcode : photonPlace?.postcode;
+
+    const line = [placeName, road].filter((v, i, arr) => v && arr.indexOf(v) === i).join(', ')
+      || locality
+      || photonPlace?.fields.line
+      || city;
+    const label = placeName || road || locality || city || photonPlace?.label || state;
+    if (!label) return photonPlace;
+
+    const seen = new Set([label.toLocaleLowerCase()]);
+    const detail = [road, locality, city, district, state]
+      .filter(v => {
+        const key = v.toLocaleLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .join(', ');
+
+    return {
+      label,
+      detail: detail || photonPlace?.detail || '',
+      postcode,
+      longitude: lon,
+      latitude: lat,
+      fields: {
+        ...emptyAddress,
+        line: line || photonPlace?.fields.line || '',
+        locality: locality || photonPlace?.fields.locality || '',
+        city: city || photonPlace?.fields.city || '',
+        district: district || photonPlace?.fields.district || '',
+        state: state || photonPlace?.fields.state || '',
+        postcode: postcode ?? '',
+      },
+    };
+  } catch {
+    return photonPlace;
+  }
 }

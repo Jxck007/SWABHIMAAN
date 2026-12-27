@@ -691,7 +691,7 @@ export default function Marketplace() {
   function requestPlaceBid(lot: ProduceLot) {
     if (previewLot?.id === lot.id) { previewReturnLot.current = lot; setPreviewLot(null); }
     if (pendingLots.current.has(lot.id) || bids.some(bid => bid.lotId === lot.id && bid.pendingOperation === 'submission')) return;
-    if (!journey.businessVerified) {
+    if (!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) {
       setGateLot(lot);
       return;
     }
@@ -706,7 +706,7 @@ export default function Marketplace() {
     // A modal can close during Expo navigation. Only a deliberate cancellation
     // before verification begins clears the pending navigation intent. The
     // business screen's Cancel reducer handles cancelling that workflow.
-    const navigating=verificationNavigationRef.current||journey.step==='business'||(journey.businessVerified&&!!journey.pendingOfferLotId);
+    const navigating=verificationNavigationRef.current||journey.step==='business'||(journey.businessVerified&&journey.aadhaarIdentityConfirmed===true&&!!journey.pendingOfferLotId);
     if(!navigating){pendingVerificationLotRef.current=null;dispatch({type:'clearOfferIntent'});restorePreview();}
     setGateLot(null);
   }
@@ -716,6 +716,10 @@ export default function Marketplace() {
     verificationNavigationRef.current=true;
     pendingVerificationLotRef.current = gateLot;
     dispatch({type:'rememberOfferIntent',lotId:gateLot.id});
+    if (journey.businessVerified) {
+      router.push('/setup/aadhaar');
+      return;
+    }
     dispatch({ type: 'pick', lot: 'tomato' });
     dispatch({ type: 'begin' });
     router.push('/setup/business');
@@ -1586,19 +1590,35 @@ export default function Marketplace() {
         onConfirm={handleConfirmWithdraw}
       />
 
-      {/* Business Verification Gate Modal */}
+      {/* Post-Login Verification Gate Modal (Business + Identity) */}
       <Modal
-        visible={rewardRouteFocused && !journey.showReward && Boolean(gateLot) && !(journey.businessVerified && journey.pendingOfferLotId)}
+        visible={rewardRouteFocused && !journey.showReward && Boolean(gateLot) && !(journey.businessVerified && journey.aadhaarIdentityConfirmed === true)}
         transparent
         animationType={reduceMotion ? 'none' : 'fade'}
         onRequestClose={dismissVerificationGate}
       >
         <View style={styles.gateBackdrop}>
           <View testID="market-verification-gate" style={[styles.gateCard,styles.offerGateCard]}>
-            <Text style={[styles.gateTitle, strongFont]}>{copy.verifyTitle}</Text>
-            <Text style={[styles.gateBody, regularFont]}>{copy.verifyBody}</Text>
+            <Text style={[styles.gateTitle, strongFont]}>
+              {journey.businessVerified
+                ? t('Verify your identity', 'உங்கள் அடையாளத்தை உறுதிசெய்க', 'अपनी पहचान सत्यापित करें')
+                : copy.verifyTitle}
+            </Text>
+            <Text style={[styles.gateBody, regularFont]}>
+              {journey.businessVerified
+                ? t(
+                    'You can browse freely right now. Complete identity verification to place offers.',
+                    'இப்போது நீங்கள் சுதந்திரமாகப் பார்க்கலாம். ஏலம் முன்வைக்க அடையாளச் சரிபார்ப்பை முடிக்கவும்.',
+                    'अभी आप स्वतंत्र रूप से देख सकते हैं। बोली लगाने के लिए पहचान सत्यापन पूरा करें।',
+                  )
+                : copy.verifyBody}
+            </Text>
             <Pressable accessibilityRole="button" style={styles.primaryCta} onPress={startBusinessVerification}>
-              <Text style={[styles.primaryCtaText, strongFont]}>{copy.start}</Text>
+              <Text style={[styles.primaryCtaText, strongFont]}>
+                {journey.businessVerified
+                  ? t('Verify identity', 'அடையாளத்தை உறுதிசெய்', 'पहचान सत्यापित करें')
+                  : copy.start}
+              </Text>
             </Pressable>
             <Pressable accessibilityRole="button" style={styles.secondaryCta} onPress={dismissVerificationGate}>
               <Text style={[styles.secondaryCtaText, strongFont]}>{copy.close}</Text>
