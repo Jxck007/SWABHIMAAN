@@ -551,14 +551,14 @@ export default function App() {
                   if (store.state.role === 'seller') setSellerTab('account');
                   else setBuyerTab('account');
                 }}
-                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
+                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {t("View Plans & Wallet in Profile", "திட்டங்கள் மற்றும் பணப்பையைப் பார்", "प्रोफ़ाइल में प्लान और वॉलेट देखें")}
               </button>
               <button
                 type="button"
                 onClick={() => setSubscribePromptOpen(false)}
-                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-all"
+                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {t("Cancel", "ரத்து", "रद्द करें")}
               </button>

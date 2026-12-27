@@ -113,6 +113,14 @@ import { colors } from '../../src/ui/tokens';
 
 import { LotPhoto } from '../../src/market/LotPhoto';
 import { LotGallery } from '../../src/market/LotGallery';
+import {
+  BuyerBidsFilterButton,
+  BuyerBidsFilterSheet,
+  DEFAULT_BUYER_BIDS_FILTER,
+  countActiveBuyerBidsFilters,
+  filterAndSortBuyerBids,
+  type BuyerBidsFilterState,
+} from '../../src/market/BuyerBidsFilterSheet';
 import { marketStyles as styles } from '../../src/market/market-styles';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
@@ -175,8 +183,8 @@ function getBadgeProps(
     case 'counteroffer':
       return {
         label: `${copy.statusCounter}: ${marketPrice(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg', locale)}`,
-        bg: harvestTheme.coralBg,
-        text: harvestTheme.coralText,
+        bg: harvestTheme.amberBg,
+        text: harvestTheme.amberText,
       };
     case 'top_bidder':
       return { label: copy.statusAwaiting, bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
@@ -255,8 +263,9 @@ export default function Marketplace() {
   const [gateLot, setGateLot] = useState<ProduceLot | null>(null);
   const [subscribePromptLot, setSubscribePromptLot] = useState<ProduceLot | null>(null);
   const [billingOpen, setBillingOpen] = useState(false);
-  const [billingController] = useState(makeBillingController);
-  const billingReviewLedger=useSyncExternalStore(subscribeReviewLedger,getReviewLedger,getReviewLedger);
+  const billingController = useMemo(() => makeBillingController(role), [role]);
+  const getScopedLedger = useCallback(() => getReviewLedger(role), [role]);
+  const billingReviewLedger = useSyncExternalStore(subscribeReviewLedger, getScopedLedger, getScopedLedger);
   const [voucherUsed, setVoucherUsed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const tabEnter = useRef(new Animated.Value(1)).current;
@@ -292,6 +301,8 @@ export default function Marketplace() {
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
   const sortLabel=({price_asc:t('Price: low to high','விலை: குறை முதல் அதிகம்','दर: कम से अधिक'),price_desc:t('Price: high to low','விலை: அதிகம் முதல் குறை','दर: अधिक से कम'),stock_desc:t('Highest stock','அதிக இருப்பு','अधिकतम स्टॉक')})[filters.sortBy];
   const [bidFilter, setBidFilter] = useState<BidFilterTab>('All');
+  const [bidsSheetFilter, setBidsSheetFilter] = useState<BuyerBidsFilterState>(DEFAULT_BUYER_BIDS_FILTER);
+  const [bidsFilterOpen, setBidsFilterOpen] = useState(false);
   const [bids, setBids] = useState<BuyerBid[]>(initialBuyerBids);
   const [bidsHydrated, setBidsHydrated] = useState(false);
   const [notificationsHydrated, setNotificationsHydrated] = useState(false);
@@ -664,11 +675,17 @@ export default function Marketplace() {
 
   const dealValue=useMemo(()=>acceptedDeals.reduce((sum,b)=>sum+b.offerPrice*b.quantityKg,0),[acceptedDeals]);
 
+  const lotsById = useMemo(() => new Map(allLots.map((l) => [l.id, l])), [allLots]);
+  const bidsFilterCount = useMemo(() => countActiveBuyerBidsFilters(bidsSheetFilter), [bidsSheetFilter]);
+  const bidsAfterSheet = useMemo(
+    () => filterAndSortBuyerBids(bids, lotsById, bidsSheetFilter, locale),
+    [bids, lotsById, bidsSheetFilter, locale],
+  );
   const bidTabCounts = useMemo<Record<BidFilterTab, number>>(() => {
     let active = 0;
     let accepted = 0;
     let withdrawn = 0;
-    for (const b of bids) {
+    for (const b of bidsAfterSheet) {
       if (b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder') {
         active += 1;
       } else if (b.status === 'accepted') {
@@ -678,26 +695,23 @@ export default function Marketplace() {
       }
     }
     return {
-      All: bids.length,
+      All: bidsAfterSheet.length,
       Active: active,
       Accepted: accepted,
       Withdrawn: withdrawn,
     };
-  }, [bids]);
+  }, [bidsAfterSheet]);
 
   const visibleBids = useMemo(() => {
-    if (bidFilter === 'All') {
-      const order=(bid: BuyerBid)=>bid.status==='counteroffer'?0:bid.status==='awaiting'||bid.status==='top_bidder'?1:bid.status==='accepted'?2:3;
-      return [...bids].sort((a,b)=>order(a)-order(b));
-    }
+    if (bidFilter === 'All') return bidsAfterSheet;
     if (bidFilter === 'Active') {
-      return bids.filter(
+      return bidsAfterSheet.filter(
         (b) => b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder'
       );
     }
-    if (bidFilter === 'Accepted') return bids.filter((b) => b.status === 'accepted');
-    return bids.filter((b) => b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired');
-  }, [bids, bidFilter]);
+    if (bidFilter === 'Accepted') return bidsAfterSheet.filter((b) => b.status === 'accepted');
+    return bidsAfterSheet.filter((b) => b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired');
+  }, [bidsAfterSheet, bidFilter]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (activeMode === 'grower') return <Redirect href="/grower" />;
@@ -1232,7 +1246,7 @@ export default function Marketplace() {
                 >
                   {activeTab === 'dashboard' && (
                     <>
-                      <Text testID="dashboard-trading-title" style={[styles.pageTitle,styles.dashboardPageTitle,strongFont]}>{copy.tradingDesk}</Text>
+                      <Text testID="dashboard-trading-title" accessibilityRole="header" aria-level={1} style={[styles.pageTitle,styles.dashboardPageTitle,strongFont]}>{copy.tradingDesk}</Text>
                       {(!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) && (
                         <View testID="dashboard-profile-progress" style={styles.dashboardProgressCard}>
                           <Pressable testID="dashboard-profile-next" accessibilityRole="button"
@@ -1326,7 +1340,7 @@ export default function Marketplace() {
 
                   {activeTab === 'market' && (
                     <>
-                      <View style={styles.rowBetween}><Text style={[styles.pageTitle,strongFont, styles.flex1]}>{copy.marketTab}</Text>
+                      <View style={styles.rowBetween}><Text accessibilityRole="header" aria-level={1} style={[styles.pageTitle,strongFont, styles.flex1]}>{copy.marketTab}</Text>
                         <Pressable testID="market-open-saved" style={styles.savedLink} accessibilityRole="button" accessibilityLabel={copy.savedLots+' '+saved.ids.length} onPress={()=>setActiveTab('saved')}><MarketLineIcon name="bookmark" size={20} color={harvestTheme.primary}/><Text style={[styles.categoryText,strongFont]}>{copy.savedLots} ({saved.ids.length})</Text></Pressable>
                       </View>
                       {/* Search & Filter Row */}
@@ -1422,13 +1436,50 @@ export default function Marketplace() {
                   {activeTab === 'bids' && (
                     <>
                       <View style={styles.rowBetween}>
-                        <Text style={[styles.pageTitle, strongFont]}>{copy.offersTab}</Text>
-                        <View style={[styles.badge, { backgroundColor: harvestTheme.surfaceHigh }]}>
-                          <Text style={[styles.badgeText, strongFont, { color: harvestTheme.muted }]}>
-                            {activeBids.length} {copy.activeCount}
-                          </Text>
-                        </View>
+                        <Text accessibilityRole="header" aria-level={1} style={[styles.pageTitle, strongFont]}>{copy.offersTab}</Text>
+                        <BuyerBidsFilterButton
+                          locale={locale}
+                          activeCount={bidsFilterCount}
+                          label={t('Filters', 'வடிகட்டி', 'फ़िल्टर')}
+                          onPress={() => setBidsFilterOpen(true)}
+                        />
                       </View>
+                      {bidsFilterCount > 0 && (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabRow} testID="buyer-bids-active-chips">
+                          {bidsSheetFilter.query.trim().length > 0 && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, query: '' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>“{bidsSheetFilter.query.trim()}” ×</Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.items.length > 0 && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, items: [] }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>{bidsSheetFilter.items.length} {t('items', 'பொருட்கள்', 'उपज')} ×</Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.category !== 'All' && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, category: 'All' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>{categoryLabel(bidsSheetFilter.category, locale)} ×</Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.stage !== 'all' && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, stage: 'all' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>
+                                {bidsSheetFilter.stage === 'counteroffer' ? t('Needs reply', 'பதில் தேவை', 'जवाब ज़रूरी') : bidsSheetFilter.stage === 'awaiting' ? t('Awaiting grower', 'காத்திருப்பு', 'इंतज़ार') : bidsSheetFilter.stage === 'accepted' ? t('Accepted', 'ஏற்றது', 'स्वीकृत') : t('Closed', 'முடிந்தது', 'बंद')} ×
+                              </Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.sortBy !== 'priority' && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, sortBy: 'priority' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>
+                                {bidsSheetFilter.sortBy === 'rate_asc' ? t('Lowest rate', 'குறைந்த விலை', 'सबसे कम दर') : bidsSheetFilter.sortBy === 'total_desc' ? t('Highest total', 'அதிக மதிப்பு', 'अधिक मूल्य') : bidsSheetFilter.sortBy === 'qty_desc' ? t('Largest qty', 'அதிக அளவு', 'अधिक मात्रा') : t('Ending soonest', 'விரைவில் முடியும்', 'जल्द समाप्त')} ×
+                              </Text>
+                            </Pressable>
+                          )}
+                          <Pressable testID="buyer-bids-clear-filters" accessibilityRole="button" onPress={() => setBidsSheetFilter(DEFAULT_BUYER_BIDS_FILTER)} style={styles.filterTab}>
+                            <Text style={[styles.filterTabText, strongFont]}>{t('Clear all', 'அனைத்தையும் அழி', 'सभी साफ़ करें')}</Text>
+                          </Pressable>
+                        </ScrollView>
+                      )}
 
                       {/* Compact Curved Pill Filter Tabs */}
                       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll" accessibilityRole="tablist">
@@ -1468,13 +1519,22 @@ export default function Marketplace() {
                       {visibleBids.length === 0 ? (
                         <View style={styles.emptyCard}>
                           <Text style={[styles.emptyTitle, strongFont]}>
-                            {bidFilter === 'All' ? copy.noBidsYet : copy.noFilteredBids}
+                            {bidFilter === 'All' && bidsFilterCount === 0 ? copy.noBidsYet : copy.noFilteredBids}
                           </Text>
                           <Pressable
                             style={styles.smallPrimaryBtn} accessibilityRole="button"
-                            onPress={() => setActiveTab('market')}
+                            onPress={() => {
+                              if (bidsFilterCount > 0) {
+                                setBidsSheetFilter(DEFAULT_BUYER_BIDS_FILTER);
+                                setBidFilter('All');
+                              } else {
+                                setActiveTab('market');
+                              }
+                            }}
                           >
-                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.browseMarket}</Text>
+                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>
+                              {bidsFilterCount > 0 ? t('Clear filters', 'வடிகட்டிகளை அழி', 'फ़िल्टर हटाएँ') : copy.browseMarket}
+                            </Text>
                           </Pressable>
                         </View>
                       ) : (
@@ -1509,7 +1569,7 @@ export default function Marketplace() {
                             </>;
                             return (
                               <View key={bid.id} style={styles.bidGroupRow}>
-                                {(bidFilter==='All' && (index===0 || ((bid.status==='counteroffer'?0:bid.status==='awaiting'||bid.status==='top_bidder'?1:bid.status==='accepted'?2:3)!==(visibleBids[index-1].status==='counteroffer'?0:visibleBids[index-1].status==='awaiting'||visibleBids[index-1].status==='top_bidder'?1:visibleBids[index-1].status==='accepted'?2:3)))) &&
+                                {(bidFilter==='All' && bidsSheetFilter.sortBy==='priority' && (index===0 || ((bid.status==='counteroffer'?0:bid.status==='awaiting'||bid.status==='top_bidder'?1:bid.status==='accepted'?2:3)!==(visibleBids[index-1].status==='counteroffer'?0:visibleBids[index-1].status==='awaiting'||visibleBids[index-1].status==='top_bidder'?1:visibleBids[index-1].status==='accepted'?2:3)))) &&
                                   <Text style={[styles.sectionHeading,strongFont]}>{bid.status==='counteroffer'?copy.priorityReply:bid.status==='awaiting'||bid.status==='top_bidder'?copy.statusAwaiting:bid.status==='accepted'?copy.recordedDeals:copy.filterWithdrawn}</Text>}
                               <View testID={`bid-card-${bid.id}`} style={styles.bidListCard}>
                                 {bid.status==='accepted'?<View style={styles.bidListMain}>{bidBody}</View>:<Pressable style={styles.bidListMain} accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${bidName(bid)}, ${badge.label}, ${formatPricePerKg(effectivePrice, bid.unit ?? 'kg')}, ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')}, ${formatCurrency(total)}`} onPress={() => setSelectedBidDetail(bid)}>{bidBody}</Pressable>}
@@ -1590,6 +1650,16 @@ export default function Marketplace() {
         reduceMotion={reduceMotion}
         onClose={() => setFiltersVisible(false)}
         onApply={setFilters}
+      />
+      <BuyerBidsFilterSheet
+        visible={bidsFilterOpen}
+        locale={locale}
+        initial={bidsSheetFilter}
+        bids={bids}
+        lotsById={lotsById}
+        reduceMotion={reduceMotion}
+        onClose={() => setBidsFilterOpen(false)}
+        onApply={setBidsSheetFilter}
       />
       <PlaceBidSheet
         lot={bidTargetLot}
@@ -1850,6 +1920,7 @@ export default function Marketplace() {
       {billingOpen && (
         <BillingFlow onBackRequest={onBillingBackRequest}
           locale={locale}
+          scope={role}
           entry="pricing"
           controller={billingController}
           activeMonthly={billingReviewLedger.membership?.status==='active'}

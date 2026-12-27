@@ -33,7 +33,7 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
     </View>}
     <View testID="mascot-bubble" style={[styles.bubble,freshTone&&styles.freshBubble, (compact || smallGuide) && styles.compactBubble, bubbleMin,textOnly&&styles.plainBubble]}>
       <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}
-        immediate={compact || !focused} speech={!freshTone&&event === 'languageSpeak'} auth={auth} freshTone={freshTone} />
+        immediate={compact || !focused || auth} speech={!freshTone&&event === 'languageSpeak'} auth={auth} freshTone={freshTone} />
       {!compact && !!samples?.length && <View aria-hidden pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sizers}>
         {samples.map((sample, i) => <Text key={sample.locale + ':' + i}
           onLayout={event => {

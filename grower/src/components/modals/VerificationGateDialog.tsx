@@ -33,6 +33,7 @@ export function VerificationGateDialog({
     : t('Complete setup', 'அமைப்பை முடிக்கவும்', 'सेटअप पूरा करें');
 
   const steps = [
+    { label: t('Phone', 'எண்', 'फ़ोन'), done: true },
     { label: t('Business', 'வணிகம்', 'व्यवसाय'), done: businessDone },
     { label: t('Identity', 'அடையாளம்', 'पहचान'), done: false },
   ];
@@ -67,19 +68,19 @@ export function VerificationGateDialog({
           </div>
         </div>
 
-        {/* Clean 2-step horizontal progress */}
-        <div className="flex items-center justify-center gap-2 px-2">
+        {/* Clean 3-step horizontal progress matching dashboard */}
+        <div className="flex items-center justify-center gap-1.5 px-1">
           {steps.map((step, i) => {
-            const isCurrent = i === (businessDone ? 1 : 0);
+            const isCurrent = i === (businessDone ? 2 : 1);
             return (
               <div key={step.label} className="contents">
                 {i > 0 && (
                   <span
                     aria-hidden="true"
-                    className={`h-[2px] w-12 -mt-5 rounded-full ${businessDone ? 'bg-primary-container' : 'bg-surface-container-high'}`}
+                    className={`h-[2px] w-7 -mt-5 rounded-full ${i === 1 || businessDone ? 'bg-primary-container' : 'bg-surface-container-high'}`}
                   />
                 )}
-                <div className="flex flex-col items-center gap-1.5 min-w-[76px]">
+                <div className="flex flex-col items-center gap-1.5 min-w-[64px]">
                   <span
                     aria-hidden="true"
                     className={`w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold ${

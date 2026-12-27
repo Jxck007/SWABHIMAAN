@@ -103,7 +103,7 @@ export const marketStyles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#dc2626',
+    backgroundColor: harvestTheme.coralText,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',

@@ -683,7 +683,7 @@ function BidDetailsModal({
                 onAccept(bid);
               }}
               data-emphasis={offerMeetsListing ? "primary" : "secondary"}
-              className={`min-h-12 rounded-xl ${offerMeetsListing ? "bg-primary-container hover:bg-primary text-on-primary" : "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface"} text-[13px] font-semibold active:scale-[0.98] transition-all`}
+              className={`min-h-12 rounded-xl ${offerMeetsListing ? "bg-primary-container hover:bg-primary text-on-primary" : "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface"} text-[13px] font-semibold active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]`}
             >
               {t("Accept", "ஏற்கவும்", "स्वीकारें")}
             </button>
@@ -694,7 +694,7 @@ function BidDetailsModal({
                 onCounter(bid);
               }}
               data-emphasis={offerMeetsListing ? "secondary" : "primary"}
-              className={`min-h-12 rounded-xl ${offerMeetsListing ? "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface" : "bg-primary-container hover:bg-primary text-on-primary"} text-[13px] font-semibold active:scale-[0.98] transition-all`}
+              className={`min-h-12 rounded-xl ${offerMeetsListing ? "bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface" : "bg-primary-container hover:bg-primary text-on-primary"} text-[13px] font-semibold active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]`}
             >
               {t("Counter", "எதிர் விலை", "नई दर दें")}
             </button>
@@ -704,7 +704,7 @@ function BidDetailsModal({
                 onClose();
                 onReject(bid);
               }}
-              className="min-h-12 rounded-xl bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold active:scale-[0.98] transition-all"
+              className="min-h-12 rounded-xl bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
               {t("Reject", "நிராகரி", "अस्वीकारें")}
             </button>
@@ -723,7 +723,7 @@ function BidDetailsModal({
                 onClose();
                 onReject(bid);
               }}
-              className="min-h-12 px-4 rounded-xl bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-all"
+              className="min-h-12 px-4 rounded-xl bg-transparent hover:bg-error-container/30 text-error text-[13px] font-semibold shrink-0 active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
               {t("Reject", "நிராகரி", "अस्वीकारें")}
             </button>
@@ -936,8 +936,8 @@ export function IncomingBidsView({
       )}
 
       {/* Compact Status Filter Pills */}
-      <div className="flex gap-1 items-center max-w-full sm:w-fit">
-        <div ref={filtersRef} role="group" aria-label={t("Filter bids","ஏலங்களை வடிகட்டு","बोलियाँ छाँटें")} data-testid="grower-bid-filters" className="flex flex-nowrap flex-1 min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+      <div className="relative flex gap-1 items-center max-w-full sm:w-fit">
+        <div ref={filtersRef} role="group" aria-label={t("Filter bids","ஏலங்களை வடிகட்டு","बोलियाँ छाँटें")} data-testid="grower-bid-filters" className={`flex flex-nowrap flex-1 min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0 ${filterOverflow.overflow ? 'pr-3' : ''}`}>
           {(
             [
               { id: 'all', label: `${t("All","அனைத்தும்","सभी")} (${bidsWithoutStatus.length})` },
@@ -966,7 +966,17 @@ export function IncomingBidsView({
           })}
         </div>
 
-        {filterOverflow.overflow && <button data-testid="grower-bid-filter-more" type="button" className="w-12 h-12 shrink-0 rounded-full bg-surface-container-low text-primary flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary" aria-label={filterOverflow.atEnd?t("Previous filters","முந்தைய வடிகட்டிகள்","पिछले फ़िल्टर"):t("More filters","மேலும் வடிகட்டிகள்","और फ़िल्टर")} onClick={()=>{const el=filtersRef.current;if(el)el.scrollBy({left:(filterOverflow.atEnd?-1:1)*el.clientWidth*.8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}}>{filterOverflow.atEnd?<ChevronLeft className="w-5 h-5"/>:<ChevronRight className="w-5 h-5"/>}</button>}
+        {filterOverflow.overflow && (
+          <div className="relative flex items-center shrink-0">
+            {!filterOverflow.atEnd && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-8 top-0 bottom-0 w-8 bg-gradient-to-r from-transparent to-background"
+              />
+            )}
+            <button data-testid="grower-bid-filter-more" type="button" className="relative z-10 w-12 h-12 shrink-0 rounded-full bg-surface-container-low border border-surface-container-high text-primary flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary" aria-label={filterOverflow.atEnd?t("Previous filters","முந்தைய வடிகட்டிகள்","पिछले फ़िल्टर"):t("More filters","மேலும் வடிகட்டிகள்","और फ़िल्टर")} onClick={()=>{const el=filtersRef.current;if(el)el.scrollBy({left:(filterOverflow.atEnd?-1:1)*el.clientWidth*.8,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}}>{filterOverflow.atEnd?<ChevronLeft className="w-5 h-5"/>:<ChevronRight className="w-5 h-5"/>}</button>
+          </div>
+        )}
       </div>
 
       {/* Removable active filter chips */}

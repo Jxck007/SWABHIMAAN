@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
@@ -11,7 +11,7 @@ import { billingCopy, billingLocale } from './copy';
 import { PaymentIllustration } from './PaymentIllustration';
 import { WalletCoin } from './WalletCoin';
 import { PricingCards } from './PricingCards';
-import { applyReviewPayment, getReviewLedger, subscribeReviewLedger } from './review-ledger';
+import { applyReviewPayment, getReviewLedger, subscribeReviewLedger, type BillingScope } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
 import { MembershipReveal } from './MembershipReveal';
 import {
@@ -28,12 +28,17 @@ function buildBillingController() {
   return {...controller,chooseReviewOutcome:(value:DevelopmentScenario)=>{selected=value;}};
 }
 export type BillingController=ReturnType<typeof buildBillingController>;
-let reviewController:BillingController|null=null;
-export function makeBillingController(){return getBillingConfig().source==='development'?(reviewController??=buildBillingController()):buildBillingController();}
-export function clearBillingReviewController(){reviewController=null;}
-type Props={locale:Locale;entry:'pricing'|'recharge';wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
+const reviewControllers=new Map<BillingScope,BillingController>();
+export function makeBillingController(scope:BillingScope='buyer'){
+  if(getBillingConfig().source!=='development')return buildBillingController();
+  let c=reviewControllers.get(scope);
+  if(!c){c=buildBillingController();reviewControllers.set(scope,c);}
+  return c;
+}
+export function clearBillingReviewController(){reviewControllers.clear();}
+type Props={locale:Locale;entry:'pricing'|'recharge';scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
 
-export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
+export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
@@ -83,8 +88,11 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const payment=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot);
   const config=getBillingConfig();
   const rc=reviewBillingCopy[locale];
-  const ledger=useSyncExternalStore(subscribeReviewLedger,getReviewLedger,getReviewLedger);
+  const getScopedLedger=useCallback(()=>getReviewLedger(scope),[scope]);
+  const ledger=useSyncExternalStore(subscribeReviewLedger,getScopedLedger,getScopedLedger);
   const [reviewOutcome,setReviewOutcome]=useState<DevelopmentScenario>('successful');
+  const [useWallet,setUseWallet]=useState(false);
+  const walletAppliedRef=useRef(0);
   const openMembership=useRef(false);
   const coins=(paise:number)=>new Intl.NumberFormat(billingLocale[locale]).format(coinsForPaise(paise))+' '+rc.coins;
   const input=validateRecharge(raw,config);
@@ -97,7 +105,11 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const inProgress=(payment.status==='ready'&&attemptStarted.current&&!payment.issue)||payment.status==='creatingOrder'||payment.status==='paymentOpened'||(payment.status==='processing'&&!payment.outcome);
   const hasTrackedPayment=payment.status!=='ready';
   const quote=kind==='monthly'?(activeMonthly||ledger.membership?.status==='active')?null:developmentMonthlyQuote():input.ok&&wholeCoins?developmentWalletQuote(input.paise):null;
-  useEffect(()=>{if(dev&&payment.status==='successful')applyReviewPayment(payment);},[payment,dev]);
+  const availableWalletPaise=dev?Math.max(0,ledger.walletPaise):wallet.state==='confirmed'?Math.max(0,wallet.balancePaise):0;
+  const walletApplicable=kind==='monthly'&&!!quote&&availableWalletPaise>0;
+  const walletAppliedPaise=walletApplicable&&useWallet?Math.min(availableWalletPaise,quote.totalPaise):0;
+  const payablePaise=quote?Math.max(0,quote.totalPaise-walletAppliedPaise):0;
+  useEffect(()=>{if(dev&&payment.status==='successful'){applyReviewPayment(payment,new Date(),walletAppliedRef.current,scope);walletAppliedRef.current=0;}},[payment,dev,scope]);
   const suggest=suggestRecharge(shortfall??null,config);
   const suggestedPaise=suggest?.rechargePaise;
 
@@ -149,6 +161,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const run=async()=>{
     if(attemptStarted.current||!quote||!controller.enabled||unresolved)return;
     attemptStarted.current=true;
+    walletAppliedRef.current=kind==='monthly'?walletAppliedPaise:0;
     setStage('outcome');
     try{
       if(payment.retrySafe&&hasTrackedPayment)await controller.reset();
@@ -175,7 +188,8 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     successful:outcomeKind==='wallet'?c.successfulWallet:c.successfulMonthly,
     failed:c.failed,cancelled:unresolved?c.pending:c.cancelled,pending:c.pending,expired:c.expired,unknown:c.unknown,refunded:c.refunded,
   })[status];
-  const title=stage==='pricing'?c.plans:stage==='recharge'?c.recharge:stage==='terms'
+  const onlyMonthly=entry==='pricing';
+  const title=stage==='pricing'?(onlyMonthly?c.monthly:c.plans):stage==='recharge'?c.recharge:stage==='terms'
     ?(kind==='monthly'?c.monthly:c.wallet)+' · '+c.terms:stage==='outcome'?c.statusTitle:c.review;
   const canRetry=stage==='outcome'&&status==='failed'&&payment.retrySafe;
   const illustration=inProgress||status==='ready'?'processing':status==='successful'?'successful':status==='refunded'?'refunded'
@@ -193,23 +207,32 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const confirmation=confirmLeave?<Animated.View style={[s.confirmShade,{opacity:dialogMotion}]} accessibilityViewIsModal role="alertdialog" aria-modal aria-label={c.leaveTitle}>
     <Animated.View style={[s.confirmCard,{transform:[{translateY:dialogMotion.interpolate({inputRange:[0,1],outputRange:[8,0]})},
       {scale:dialogMotion.interpolate({inputRange:[0,1],outputRange:[.98,1]})}]}]} testID="billing-confirm-leave">
-      <Text accessibilityRole="header" ref={confirmHeading} style={[s.heading,strong]}>{c.leaveTitle}</Text>
+      <Text accessibilityRole="header" aria-level={3} ref={confirmHeading} style={[s.heading,strong]}>{c.leaveTitle}</Text>
       <Text style={[s.secondary,regular]}>{unresolved||inProgress?c.leavePending:c.leaveBody}</Text>
       <PrimaryButton label={c.keepOpen} testID="billing-keep-open" disabled={dialogClosing||closing} onPress={keepOpen} {...actionProps}/>
       <SecondaryButton label={c.leave} testID="billing-leave" disabled={dialogClosing||closing} onPress={finish} {...actionProps}/>
     </Animated.View>
   </Animated.View>:undefined;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.58:0.65;
+  const payLabel=walletAppliedPaise>0
+    ?(payablePaise===0?({en:'Activate with wallet',ta:'பணப்பையிலிருந்து செயல்படுத்து',hi:'वॉलेट से सक्रिय करें'}[locale]):`${c.pay} ${money(payablePaise)}`)
+    :c.pay;
+  const walletUseCopy={
+    title:{en:'Use wallet balance',ta:'பணப்பை இருப்பைப் பயன்படுத்து',hi:'वॉलेट बैलेंस उपयोग करें'}[locale],
+    available:{en:'Available',ta:'இருப்பு',hi:'उपलब्ध'}[locale],
+    applied:{en:'Wallet balance used',ta:'பயன்படுத்திய பணப்பை இருப்பு',hi:'वॉलेट से काटा गया'}[locale],
+    toPay:{en:'To pay',ta:'செலுத்த வேண்டியது',hi:'देय राशि'}[locale],
+  };
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
-      label={c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
-    pricing={stage==='pricing'?{
+      label={payLabel} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
+    pricing={stage==='pricing'&&!onlyMonthly?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>
-    {stage==='pricing'&&<PricingCards locale={locale} config={config} expanded={expanded} onExpand={()=>setExpanded(v=>!v)}
+    {stage==='pricing'&&<PricingCards locale={locale} config={config} expanded={expanded} onlyMonthly={onlyMonthly} onExpand={()=>setExpanded(v=>!v)}
       onSelect={v=>{if(v==='monthly')review(v,'pricing');else{setKind(v);setStage('recharge');}}} onTerms={v=>terms(v,'pricing')}/>}
     {stage==='terms'&&<View testID="billing-terms" style={s.stack}>
       <Text style={[s.body,regular]}>{kind==='monthly'?c.planTerms:rc.oneWay}</Text>
@@ -274,7 +297,24 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       {quote&&<>
         {line(c.base,money(quote.basePaise))}
         {line(c.charges,money(quote.chargesPaise))}
-        {line(c.total,money(quote.totalPaise),true)}
+        {walletApplicable&&<Pressable testID="billing-use-wallet" accessibilityRole="checkbox"
+          accessibilityState={{checked:useWallet}} aria-checked={useWallet}
+          onPress={()=>setUseWallet(v=>!v)}
+          style={({pressed})=>[s.walletOption,useWallet&&s.walletOptionActive,pressed&&s.press]}>
+          <WalletCoin size={28} testID="billing-use-wallet-coin"/>
+          <View style={s.walletOptionCopy}>
+            <Text style={[s.walletOptionTitle,strong]}>{walletUseCopy.title}</Text>
+            <Text style={[s.secondary,regular]}>{walletUseCopy.available}: {coins(availableWalletPaise)}</Text>
+          </View>
+          <View style={[s.walletCheck,useWallet&&s.walletCheckActive]}>
+            {useWallet&&<Text aria-hidden style={s.walletCheckMark}>✓</Text>}
+          </View>
+        </Pressable>}
+        {walletAppliedPaise>0&&<View style={s.line}>
+          <Text style={[s.lineLabel,regular]}>{walletUseCopy.applied}</Text>
+          <Text testID="billing-wallet-deduction" style={[s.walletDeduct,strong]}>−{money(walletAppliedPaise)}</Text>
+        </View>}
+        {line(walletAppliedPaise>0?walletUseCopy.toPay:c.total,money(payablePaise),true)}
         {dev&&kind==='wallet'&&line(rc.credit,coins(quote.basePaise),false,true)}
         {dev&&kind==='monthly'&&line(c.validity,rc.renewal)}
         {quote.source==='server'&&kind==='monthly'&&quote.validity&&line(c.validityLabel,quote.validity)}
@@ -290,7 +330,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}
       {membershipGift?<MembershipReveal locale={locale} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
         <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
-        <Text accessibilityRole="header" style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
+        <Text accessibilityRole="header" aria-level={3} style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
         </View>}
       {!membershipGift&&(status==='successful'||status==='refunded')&&outcome&&<View>
@@ -340,4 +380,12 @@ const s=StyleSheet.create({
   balanceSkeleton:{minHeight:32,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:space.xs,gap:space.sm},balanceSkeletonLabel:{height:16,width:'42%',borderRadius:8,backgroundColor:colors.border},balanceSkeletonValue:{height:20,width:'29%',borderRadius:8,backgroundColor:colors.border},
   result:{...type.headline,fontSize:24,lineHeight:30,color:colors.primary,textAlign:'center'},
   resultError:{color:colors.danger},
+  walletOption:{flexDirection:'row',alignItems:'center',gap:space.sm,padding:space.md,borderRadius:radius.control,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,marginVertical:space.xs},
+  walletOptionActive:{borderColor:colors.primary,backgroundColor:colors.primarySoft},
+  walletOptionCopy:{flex:1,minWidth:0,gap:2},
+  walletOptionTitle:{fontSize:14,lineHeight:20,color:colors.text},
+  walletCheck:{width:22,height:22,borderRadius:6,borderWidth:1.5,borderColor:colors.controlBorder,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'},
+  walletCheckActive:{borderColor:colors.primary,backgroundColor:colors.primary},
+  walletCheckMark:{color:colors.onPrimary,fontSize:13,lineHeight:16,fontWeight:'700'},
+  walletDeduct:{...type.body,color:colors.primary,fontVariant:['tabular-nums']},
 });

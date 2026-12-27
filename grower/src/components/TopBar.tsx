@@ -74,7 +74,7 @@ export function TopBar({
               <span aria-hidden="true" data-testid="grower-notification-surface" className="relative inline-flex w-10 h-10 rounded-[18px] bg-secondary-container border border-surface-container-high items-center justify-center pointer-events-none">
                 <Bell className="w-[17px] h-[17px]" strokeWidth={2.1} />
                 {unreadNotifications > 0 && (
-                  <span data-testid="grower-notification-badge" className="absolute -top-px -right-px min-w-[18px] h-[18px] px-1 rounded-full bg-[#dc2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  <span data-testid="grower-notification-badge" className="absolute -top-px -right-px min-w-[18px] h-[18px] px-1 rounded-full bg-error text-on-error text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {unreadNotifications > 9 ? '9+' : unreadNotifications}
                   </span>
                 )}

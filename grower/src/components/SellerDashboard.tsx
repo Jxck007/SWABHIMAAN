@@ -75,8 +75,13 @@ export function SellerDashboard({
   const displayUnit = (unit: string) => unit === 'kg' || unit === 'box' ? c[unit] : unit;
   const formatQty = (qty: number, unit: string) => `${formatNumberIN(qty)} ${displayUnit(unit)}`;
   return (
-    <div className="space-y-2" data-testid="seller-dashboard">
-      <h1 id="grower-work-heading" data-testid="dashboard-trading-title" className="font-display text-[22px] leading-[28px] font-bold text-on-surface">{t('Your trading desk','உங்கள் வர்த்தக மேடை','आपका व्यापार केंद्र')}</h1>
+    <div className="space-y-2 md:space-y-3" data-testid="seller-dashboard">
+      <div className="flex items-center justify-between gap-3">
+        <h1 id="grower-work-heading" data-testid="dashboard-trading-title" className="font-display text-[22px] leading-[28px] font-bold text-on-surface">{t('Your trading desk','உங்கள் வர்த்தக மேடை','आपका व्यापार केंद्र')}</h1>
+        <button type="button" onClick={onAddProduce} className="hidden md:inline-flex min-h-11 px-5 rounded-full bg-action hover:bg-action-pressed text-on-action items-center gap-2 font-display font-bold text-[14px] whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]">
+          <Plus aria-hidden="true" size={18}/><span>{c.add}</span>
+        </button>
+      </div>
       {(profileCompletion===1||profileCompletion===2)&&onContinueProfile&&(
         <section data-testid="dashboard-profile-progress" aria-labelledby="profile-progress-title" className="rounded-[12px] bg-surface-container-lowest border border-surface-container-high px-3 py-[7px] flex items-center gap-[7px]">
           <button type="button" data-testid="dashboard-profile-next" onClick={onContinueProfile}
@@ -108,7 +113,7 @@ export function SellerDashboard({
             <span className="text-[11px] leading-[17px] text-on-surface-variant">{t('Review the bid terms','ஏல விதிமுறைகளைப் பாருங்கள்','बोली की शर्तें देखें')}</span>
           </span><ChevronRight size={20} aria-hidden="true" className="shrink-0"/>
         </button>
-        <button type="button" onClick={onAddProduce} data-testid="seller-add-produce" className="w-full min-h-[52px] px-4 py-3 rounded-full bg-action hover:bg-action-pressed text-on-action flex items-center gap-[9px] text-left font-display font-bold text-[15px] focus-visible:ring-2 focus-visible:ring-focus active:bg-action-pressed transition-colors">
+        <button type="button" onClick={onAddProduce} data-testid="seller-add-produce" className="md:hidden w-full min-h-[52px] px-4 py-3 rounded-full bg-action hover:bg-action-pressed text-on-action flex items-center gap-[9px] text-left font-display font-bold text-[15px] focus-visible:ring-2 focus-visible:ring-focus active:bg-action-pressed transition-colors">
           <Plus aria-hidden="true" size={22}/><span className="flex-1">{c.add}</span><ChevronRight size={20} aria-hidden="true"/>
         </button>
         <div aria-label={c.overview} className="grid grid-cols-2 gap-2">
