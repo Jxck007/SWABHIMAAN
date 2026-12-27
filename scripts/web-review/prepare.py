@@ -25,7 +25,8 @@ rewrite('mobile/src/auth/copy.ts',lambda old:re.sub(r"(?m)^(\s*preview: )'[^']+'
 replace('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
 # Keep interactive preview business/identity verification and live MapLibre map enabled in hosted web review.
 replace('mobile/src/setup/business-verification.ts',"    if (!__DEV__ && fixture !== 'approved' && fixture !== 'not-confirmed') {\n      return 'unavailable';\n    }\n",'')
-replace('mobile/src/setup/identity-verification.ts',"    if (!__DEV__ && fixture !== 'approved' && fixture !== 'not-confirmed') return 'unavailable';\n",'')
+replace('mobile/src/setup/identity-verification.ts',"    if (fixture !== 'approved' && fixture !== 'not-confirmed') return 'unavailable';\n",'')
+replace('mobile/src/setup/identity-verification.ts'," &&\n  (process.env.EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE === 'approved' ||\n    process.env.EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE === 'not-confirmed')",'')
 for f in ['mobile/src/setup/business-verification.ts','mobile/src/setup/identity-verification.ts','mobile/src/profile/benefits.ts']:
     rewrite(f,lambda old:re.sub(r"!?__DEV__\s*(&&|\|\|)\s*","",old))
 replace('mobile/src/setup/map-access.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_MAP_DISABLED !== '1'","true")

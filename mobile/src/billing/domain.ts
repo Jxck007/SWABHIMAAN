@@ -36,7 +36,7 @@ const developmentConfig: BillingConfig = Object.freeze({
 export function isDevelopmentBillingAvailable() {
   return syntheticBillingReview || (typeof __DEV__ !== 'undefined' && __DEV__ === true &&
     process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1' &&
-    process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW !== '0');
+    process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW === '1');
 }
 
 /** Release builds have no fixture or live config; an approved backend must supply one. */
@@ -380,8 +380,9 @@ export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario | 
       const resolvedPending = scenario === 'pending' && check >= 2;
       const status = updatingBenefits ? 'processing' : scenario === 'closedThenSuccessful' || resolvedPending ? 'successful' : scenario;
       const noPayment = status === 'failed' || status === 'expired' || status === 'cancelled';
+      const revision = resolvedPending ? 2 : 1;
       return {
-        orderId: order.orderId, revision: check, status, noPayment, retrySafe: noPayment,
+        orderId: order.orderId, revision, status, noPayment, retrySafe: noPayment,
         reference: order.orderId,
         failureCode: status === 'failed' ? 'declined' : undefined,
         confirmedAmountPaise: status === 'successful' || status === 'refunded' || updatingBenefits ? order.quote.totalPaise : undefined,
