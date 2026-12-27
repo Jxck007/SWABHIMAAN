@@ -286,7 +286,10 @@ export default function App() {
         </div>
       </div>}
 
-        <div className={`w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}>
+        <div
+          key={`${store.state.role}-${store.state.role === 'seller' ? sellerTab : buyerTab}`}
+          className={`animate-tab-enter w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}
+        >
         {store.state.role === 'seller' ? (
           <>
             {sellerTab === 'dashboard' && (

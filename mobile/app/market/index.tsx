@@ -16,6 +16,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { MarketBottomNav } from '../../src/market/MarketBottomNav';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
@@ -1191,7 +1193,12 @@ export default function Marketplace() {
                 keyboardShouldPersistTaps="handled"
               >
               {role === 'both' && activeTab!=='saved' && <View style={styles.modeSwitchInset}><TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} compact /></View>}
-                <View testID="market-home" style={[styles.mainContainer,activeTab==='market'&&styles.marketContainer]}>
+                <Animated.View
+                  key={activeTab}
+                  entering={reduceMotion ? undefined : FadeInDown.duration(200).withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] }).reduceMotion(ReduceMotion.System)}
+                  testID="market-home"
+                  style={[styles.mainContainer,activeTab==='market'&&styles.marketContainer]}
+                >
                   {activeTab === 'dashboard' && (
                     <>
                       <Text testID="dashboard-trading-title" style={[styles.pageTitle,styles.dashboardPageTitle,strongFont]}>{copy.tradingDesk}</Text>
@@ -1486,58 +1493,26 @@ export default function Marketplace() {
                       )}
                     </>
                   )}
-                </View>
+                </Animated.View>
               </ScrollView>
               </KeyboardAvoidingView>
 
               {/* Bottom Navigation Bar (3 Tabs: Dashboard, Market, My Bids) */}
-              {!keyboardOpen && activeTab!=='saved' && <View style={[styles.bottomNav,{width:Math.min(Math.max(width-28,0),672)}]} testID="floating-market-nav">
-                <View style={styles.bottomNavInner}>
-                  <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }}
-                    style={[styles.navItem, activeTab === 'dashboard' && styles.navItemActive]}
-                    onPress={() => setActiveTab('dashboard')}
-                  >
-                    <View style={[styles.navIconCapsule,activeTab==='dashboard'&&styles.navIconSelected]}><MarketLineIcon name="home" size={21} color={activeTab==='dashboard'?harvestTheme.onSoftMint:harvestTheme.muted}/></View>
-                    <Text
-                      style={[styles.navLabel, strongFont, activeTab === 'dashboard' && styles.navLabelActive]}
-                    >
-                      {copy.dashboardTab}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: (activeTab === 'market') }}
-                    style={[styles.navItem, (activeTab === 'market') && styles.navItemActive]}
-                    onPress={() => setActiveTab('market')}
-                  >
-                    <View style={[styles.navIconCapsule,(activeTab==='market')&&styles.navIconSelected]}><MarketLineIcon name="store" size={21} color={(activeTab==='market')?harvestTheme.onSoftMint:harvestTheme.muted}/></View>
-                    <Text
-                      style={[styles.navLabel, strongFont, (activeTab === 'market') && styles.navLabelActive]}
-                    >
-                      {copy.marketTab}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : copy.offersTab} accessibilityHint={`${activeBids.length} ${copy.activeCount}`} accessibilityState={{ selected: activeTab === 'bids' }}
-                    style={[styles.navItem, activeTab === 'bids' && styles.navItemActive]}
-                    onPress={() => setActiveTab('bids')}
-                  >
-                    <View style={[styles.navIconWrap,styles.navIconCapsule,activeTab==='bids'&&styles.navIconSelected]}>
-                      <MarketLineIcon name="file-text" size={24} color={activeTab === 'bids' ? harvestTheme.onSoftMint : harvestTheme.muted}/>
-                      {activeBids.length > 0 && (
-                        <View style={styles.navBadge} aria-hidden importantForAccessibility="no-hide-descendants">
-                          <Text style={styles.navBadgeText}>{activeBids.length}</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={[styles.navLabel, strongFont, activeTab === 'bids' && styles.navLabelActive]}>
-                      {locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>}
+              {!keyboardOpen && activeTab!=='saved' && (
+                <MarketBottomNav
+                  activeTab={activeTab}
+                  onSelect={setActiveTab}
+                  width={width}
+                  dashboardLabel={copy.dashboardTab}
+                  marketLabel={copy.marketTab}
+                  offersLabel={copy.offersTab}
+                  offersText={locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
+                  activeCount={activeBids.length}
+                  activeCountLabel={copy.activeCount}
+                  strongFont={strongFont}
+                  reduceMotion={reduceMotion}
+                />
+              )}
             </>
           )}
         </SafeAreaView>
