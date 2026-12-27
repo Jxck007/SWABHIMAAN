@@ -60,7 +60,7 @@ import {
   clearPendingBuyerBidActions,
   clearPendingBuyerBids,
   fetchAuthoritativeSync,
-  GROWER_ORIGIN,
+  getGrowerOrigin,
   GROWER_URL,
   isAuthoritativeSyncConfigured,
   isTrustedGrowerMessage,
@@ -422,7 +422,7 @@ export default function Marketplace() {
 
   const flushToGrowerBridge = useCallback(async () => {
     if (isAuthoritativeSyncConfigured || Platform.OS !== 'web' || !bridgeIframeRef.current?.contentWindow) return;
-    const targetOrigin = GROWER_ORIGIN;
+    const targetOrigin = getGrowerOrigin();
     if (!targetOrigin) return;
     const [pendingBids, pendingActions] = await Promise.all([
       loadPendingBuyerBids(),

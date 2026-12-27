@@ -13,7 +13,7 @@ import { LaunchPlayer } from './LaunchPlayer';
 
 export const launchSeenKey = 'swabhimaan.launch.seen.v2';
 const startupBudget = 240;
-const launchCanvas = '#F8FAF5';
+const launchCanvas = colors.canvas;
 const handoffMs = 110;
 const playbackBudget = { first: 5400, returning: 2700 };
 const skipCopy = { en: 'Skip intro', ta: 'அறிமுகத்தைத் தவிர்க்கவும்', hi: 'परिचय छोड़ें' };
