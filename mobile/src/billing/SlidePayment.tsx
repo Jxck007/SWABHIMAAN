@@ -59,11 +59,14 @@ export function SlidePayment({ label, tapLabel, busyLabel, font, busy, disabled,
   useEffect(() => () => position.stopAnimation(), [position]);
 
   return <View style={s.root}>
+    <Text testID="billing-slide-label" accessibilityLiveRegion={busy?'polite':undefined} style={[s.label, { fontFamily: font }]}>
+      {busy ? busyLabel : label}
+    </Text>
     <View testID="billing-slider" onLayout={e => setTrackWidth(e.nativeEvent.layout.width)}
       style={[s.track, (busy || disabled) && s.disabled]}>
-      <Text accessibilityLiveRegion={busy?'polite':undefined} style={[s.label, { fontFamily: font }]}>
-        {busy ? busyLabel : label}
-      </Text>
+      <View pointerEvents="none" style={s.rail}>
+        <Text aria-hidden style={s.railHint}>› › ›</Text>
+      </View>
       <Animated.View {...pan.panHandlers} aria-hidden testID="billing-slide-handle"
         style={[s.thumb, Platform.OS === 'web' && webTouchAction, { transform: [{ translateX: position }] }]}>
         {busy ? <ActivityIndicator size="small" color={colors.onPrimary}/> : <Text style={s.arrow}>›</Text>}
@@ -81,14 +84,16 @@ const s = StyleSheet.create({
   track: {
     minHeight: 52, justifyContent: 'center', position: 'relative', borderRadius: 27,
     backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.controlBorder,
-    paddingHorizontal: THUMB + INSET + 5,
+    paddingHorizontal: INSET + 12,
   },
   disabled: { opacity: .75 },
   thumb: {
     backgroundColor: colors.primary, width: THUMB, height: THUMB, borderRadius: THUMB / 2,
     position: 'absolute', left: INSET, alignItems: 'center', justifyContent: 'center',
   },
-  label: { color: colors.primary, fontSize: 14, lineHeight: 19, textAlign: 'center', paddingVertical: space.sm },
+  label: { color: colors.primary, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  rail: { alignItems:'flex-end',justifyContent:'center' },
+  railHint: { color: colors.controlBorder, fontSize:23,marginRight:6 },
   arrow: { color: colors.onPrimary, fontSize: 31, lineHeight: 34, marginTop: -3 },
   alternative: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   alternativeLabel: { color: colors.primary, textAlign: 'center', textDecorationLine: 'underline', fontSize: 14 },

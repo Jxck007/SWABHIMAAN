@@ -1,6 +1,6 @@
 # First contact ticket
 
-A React Native perforated ticket for the one-time free contact benefit. Pull the stub down to tear it; short or sideways drags reset without requesting an unlock. The adjacent button deliberately provides the same action without a gesture. Reduced motion removes the dragging and drop animation, not the ability to complete the action.
+A native, vertical port of the [React Bits Tear Ticket](https://reactbits.dev/c/micro/tear-ticket) layout. The photo, paper, punched seam and barcoded stub make up the entire unlock surface; there is no nested card or dialog. Pull the stub down to tear it. Short or sideways drags reset without requesting an unlock. The stub is also the accessible button, so the same action works without a gesture. Reduced motion skips the tear animation, not the action.
 
 The ticket accepts a confirmation callback and never consumes a voucher or exposes a contact by itself. A caller may only open it for an eligible first unlock tied to the active account and exact bid/contact. Only a validated, server-owned redemption receipt can let the caller render the contact. Verify that the authenticated account, request ID, and the intended bid/contact all match. Ambiguous outcomes must stay locked and reconcile against that same request; only explicit rejection before redemption permits retry. Persist the stable idempotency key outside the component once the live endpoint exists.
 

@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FreeContactTicket, type FreeContactTicketCopy, type FreeUnlockResult } from '../../src/market/FreeContactTicket';
 
+const reviewCanvas = '#E8EDE1';
+const growerArtwork = require('../../assets/market/stitch_mangoes.png');
+
 const copy: FreeContactTicketCopy = {
-  eyebrow: 'FIRST CONTACT · ONE-TIME VOUCHER',
+  eyebrow: 'FIRST CONTACT · SWABHIMAAN',
   title: 'Unlock grower contact',
-  body: 'Use your one free unlock for this grower. This does not charge your wallet.',
+  body: 'Use your one free unlock for this grower. No wallet charge.',
   drag: 'Pull down to tear',
   confirm: 'Unlock without dragging',
   cancel: 'Cancel',
@@ -50,25 +53,29 @@ export default function TicketReviewRoute() {
 
   return (
     <View style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>Contact ticket review</Text>
-      <Text style={styles.note}>Synthetic fixture. No voucher or contact is used.</Text>
-      <Text testID="contact-ticket-review-request-count" style={styles.note}>Confirmation calls: {requestCount}</Text>
-      {confirmed
-        ? <Text testID="contact-ticket-review-confirmed" style={styles.note}>Example grower contact (fixture) · Unlocked</Text>
-        : pending ? <Text testID="contact-ticket-review-pending" style={styles.note}>Contact still locked · Confirmation pending</Text>
-        : <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpen(true)}>
+      <Text testID="contact-ticket-review-request-count" style={styles.counter}>Confirmation calls: {requestCount}</Text>
+      {open ? (
+        <FreeContactTicket copy={copy} artwork={growerArtwork} surroundColor={reviewCanvas} reduceMotion={reduceMotion}
+          onCancel={() => setOpen(false)} confirmFreeUnlock={confirmPreview} />
+      ) : confirmed ? (
+        <Text testID="contact-ticket-review-confirmed" style={styles.result}>Example grower contact (fixture) · Unlocked</Text>
+      ) : pending ? (
+        <Text testID="contact-ticket-review-pending" style={styles.result}>Contact still locked · Confirmation pending</Text>
+      ) : (
+        <Pressable accessibilityRole="button" style={styles.button} onPress={() => setOpen(true)}>
           <Text style={styles.buttonText}>Use free contact unlock</Text>
-        </Pressable>}
-      {open && <FreeContactTicket copy={copy} reduceMotion={reduceMotion}
-        onCancel={() => setOpen(false)} confirmFreeUnlock={confirmPreview} />}
+        </Pressable>
+      )}
+      <Text style={styles.note}>REVIEW ONLY · NO CONTACT OR VOUCHER USED</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFF9EA', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
-  title: { color: '#143624', fontSize: 24, fontWeight: '800', textAlign: 'center' },
-  note: { color: '#4D6250', textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: reviewCanvas, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
+  counter: { position: 'absolute', top: 40, color: '#4D6250', fontSize: 11 },
+  note: { position: 'absolute', bottom: 38, color: '#4D6250', fontSize: 9, letterSpacing: 1 },
+  result: { color: '#143624', textAlign: 'center', fontSize: 18, fontWeight: '700' },
   button: { borderRadius: 12, backgroundColor: '#164A31', paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' },
   buttonText: { color: '#FFFFFF', fontWeight: '800' },
 });

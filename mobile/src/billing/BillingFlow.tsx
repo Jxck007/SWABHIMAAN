@@ -203,9 +203,11 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
       <SecondaryButton label={c.leave} testID="billing-leave" disabled={dialogClosing||closing} onPress={finish} {...actionProps}/>
     </Animated.View>
   </Animated.View>:undefined;
+  const membershipOverlay=stage==='outcome'&&membershipGift&&!closing?<MembershipReveal locale={locale} demo={dev} obscured={confirmLeave}
+    onSave={()=>{openMembership.current=true;finish();}}/>:undefined;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.56:0.65;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={membershipOverlay||confirmation?<>{membershipOverlay}{confirmation}</>:undefined}
     billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={(stage==='review'&&quote&&controller.enabled)||(stage==='outcome'&&inProgress)
@@ -285,11 +287,11 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     </View>}
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}
-      {membershipGift?<MembershipReveal locale={locale} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
+      <View style={s.resultIntro}>
         <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
         <Text accessibilityRole="header" style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
-        </View>}
+        </View>
       {!membershipGift&&(status==='successful'||status==='refunded')&&outcome&&<View>
         {outcome.walletCreditedPaise!=null
           ?line(rc.credit,coins(outcome.walletCreditedPaise),true,true)

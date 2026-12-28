@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
 
 const tearDistance = 72;
-const perforations = Array.from({ length: 22 }, (_, i) => i);
-const paper = '#FFF9EA';
-const ink = '#143624';
-const forest = '#164A31';
-const moss = '#4D6250';
-const lime = '#C6E94D';
+const fibres = Array.from({ length: 14 }, (_, i) => i);
+const barWidths = [2,1,3,1,2,1,1,3,2,1,3,1,2,2,1,3,1,2,1,3,1,2,1,3];
+const paper = '#FCFCFA';
+const ink = '#202621';
+const muted = '#565E57';
+const seam = '#D9DDD8';
+const nativeDriver = Platform.OS !== 'web';
 
 export type FreeContactTicketCopy = {
   eyebrow: string; title: string; body: string; drag: string; confirm: string;
@@ -18,6 +19,8 @@ export type FreeUnlockResult = 'confirmed' | 'rejectedBeforeRedemption' | 'unkno
 
 type Props = {
   copy: FreeContactTicketCopy;
+  artwork?: ImageSourcePropType;
+  surroundColor: string;
   reduceMotion: boolean;
   onCancel: () => void;
   /** Only a validated receipt for this account and contact may return confirmed. */
@@ -28,7 +31,7 @@ type Props = {
  * Mounted only for an eligible first unlock with a confirmation adapter.
  * This component never mutates entitlements or reads/displays contact details.
  */
-export function FreeContactTicket({ copy, reduceMotion, onCancel, confirmFreeUnlock }: Props) {
+export function FreeContactTicket({ copy, artwork, surroundColor, reduceMotion, onCancel, confirmFreeUnlock }: Props) {
   const progress = useRef(new Animated.Value(0)).current;
   const submitting = useRef(false);
   const mounted = useRef(true);
@@ -45,7 +48,7 @@ export function FreeContactTicket({ copy, reduceMotion, onCancel, confirmFreeUnl
 
   function settleBack() {
     if (latest.current.reduceMotion) progress.setValue(0);
-    else Animated.spring(progress, { toValue: 0, speed: 22, bounciness: 4, useNativeDriver: true }).start();
+    else Animated.spring(progress, { toValue: 0, speed: 22, bounciness: 4, useNativeDriver: nativeDriver }).start();
   }
 
   async function submit() {
@@ -55,7 +58,7 @@ export function FreeContactTicket({ copy, reduceMotion, onCancel, confirmFreeUnl
     if (latest.current.reduceMotion) progress.setValue(tearDistance * 2);
     else {
       drop.current = Animated.timing(progress, {
-        toValue: tearDistance * 2, duration: 250, easing: Easing.in(Easing.quad), useNativeDriver: true,
+        toValue: tearDistance * 2, duration: 250, easing: Easing.in(Easing.quad), useNativeDriver: nativeDriver,
       });
       drop.current.start();
     }
@@ -94,74 +97,92 @@ export function FreeContactTicket({ copy, reduceMotion, onCancel, confirmFreeUnl
   const busy = status === 'sending' || status === 'confirmed';
   const confirmDisabled = busy || status === 'unknown';
   const cancel = () => { if (!submitting.current || status === 'unknown') onCancel(); };
-  // PanResponder uses native touch events. On web stop browser panning on the
-  // decorative stub only, so the keyboard/button and the rest of the page work normally.
+  // A host supplies the backdrop. This is only the ticket, not a dialog or sheet.
   const webTouch: (ViewStyle & { touchAction: 'none'; userSelect: 'none' }) | undefined =
     Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } : undefined;
+  const message = status === 'failed' ? copy.failed : status === 'unknown' ? copy.uncertain : null;
 
   return (
-    <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={cancel}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet} accessibilityViewIsModal testID="free-contact-ticket">
-          <View style={styles.paper}>
-            <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
-            <Text style={styles.title} accessibilityRole="header">{copy.title}</Text>
-            <Text style={styles.body}>{copy.body}</Text>
-          </View>
-          <View {...pan.panHandlers} style={[styles.stubTarget, webTouch]} testID="free-contact-tear-handle" accessible={false} importantForAccessibility="no-hide-descendants">
-            <Animated.View pointerEvents="none" style={[styles.stub, {
-              opacity: progress.interpolate({ inputRange: [0, 72, 144], outputRange: [1, 1, 0] }),
-              transform: [
-                { translateY: progress },
-                { rotate: progress.interpolate({ inputRange: [0, 72, 144], outputRange: ['0deg', '3deg', '10deg'] }) },
-              ],
-            }]}>
-              <View style={styles.perforations} aria-hidden>
-                {perforations.map(i => {
-                  const from = 10 + 56 * (i / perforations.length);
-                  return <Animated.View key={i} style={[styles.dot, { opacity: progress.interpolate({
-                    inputRange: [from, from + 5], outputRange: [1, 0.22], extrapolate: 'clamp',
-                  }) }]} />;
-                })}
-              </View>
-              <Text style={styles.stubText} aria-hidden>{copy.drag} ↓</Text>
-            </Animated.View>
-          </View>
-          {(status === 'failed' || status === 'unknown') &&
-            <Text accessibilityRole="alert" style={styles.failure}>{status === 'failed' ? copy.failed : copy.uncertain}</Text>}
-          <Pressable
-            accessibilityRole="button" accessibilityState={{ disabled: confirmDisabled, busy }}
-            disabled={confirmDisabled} onPress={() => { void submit(); }}
-            testID="free-contact-confirm"
-            style={[styles.confirm, confirmDisabled && styles.disabled]}
-          >
-            <Text style={styles.confirmText}>{busy ? copy.pending : copy.confirm}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} onPress={cancel} style={styles.close}>
-            <Text style={styles.closeText}>{copy.cancel}</Text>
-          </Pressable>
+    <View style={styles.ticket} testID="free-contact-ticket">
+      <View style={styles.body}>
+        <View style={styles.artwork}>
+          {artwork && <Image source={artwork} resizeMode="cover" style={styles.photo} accessible={false} />}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={copy.cancel} disabled={busy}
+          accessibilityState={{ disabled: busy }} onPress={cancel} style={styles.dismiss}>
+          <Text style={styles.dismissText} aria-hidden>×</Text>
+        </Pressable>
+        <View style={styles.copy}>
+          <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
+          <Text style={styles.title} accessibilityRole="header">{copy.title}</Text>
+          <Text style={styles.bodyText}>{copy.body}</Text>
+          {message && <Text accessibilityRole="alert" style={styles.failure}>{message}</Text>}
+          {busy && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{copy.pending}</Text>}
         </View>
       </View>
-    </Modal>
+      <View pointerEvents="none" style={styles.seam} aria-hidden>
+        {fibres.map(i => {
+          const snap = 18 + i * 3.1;
+          return <View key={i} style={[styles.hole, { backgroundColor: surroundColor }]}>
+            <Animated.View style={[styles.fibre, {
+              opacity: progress.interpolate({ inputRange: [0, 4, snap, snap + 5], outputRange: [0, 1, 0.85, 0], extrapolate: 'clamp' }),
+              transform: [{ scaleY: progress.interpolate({ inputRange: [0, snap], outputRange: [0, 3.5], extrapolate: 'clamp' }) }],
+            }]} />
+          </View>;
+        })}
+        <View style={[styles.notch, styles.notchLeft, { backgroundColor: surroundColor }]} />
+        <View style={[styles.notch, styles.notchRight, { backgroundColor: surroundColor }]} />
+      </View>
+      <View {...pan.panHandlers} style={[styles.stubTarget, webTouch]} testID="free-contact-tear-handle">
+        <Animated.View style={[styles.stub, {
+          opacity: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: [1, 1, 0] }),
+          transform: [
+            { translateY: progress },
+            { rotate: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: ['0deg', '4deg', '12deg'] }) },
+          ],
+        }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={copy.confirm} accessibilityState={{ disabled: confirmDisabled, busy }}
+            disabled={confirmDisabled} onPress={() => { void submit(); }} testID="free-contact-confirm" style={styles.stubSurface}>
+            <View style={styles.stubDetails}>
+              <Text style={styles.admit}>Admit one</Text>
+              <Text style={styles.bodyText}>{copy.drag} ↓</Text>
+            </View>
+            <View style={styles.barcode} aria-hidden importantForAccessibility="no-hide-descendants">
+              {barWidths.map((width, i) => <View key={i} style={[styles.bar, { width }]} />)}
+            </View>
+          </Pressable>
+        </Animated.View>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(15,43,29,0.63)', padding: 16 },
-  sheet: { width: '100%', maxWidth: 380, backgroundColor: '#FFFEF7', padding: 18, borderRadius: 24, borderWidth: 1, borderColor: '#DAE1BB' },
-  paper: { backgroundColor: paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 18, borderWidth: 1, borderColor: '#E6D8AA', borderBottomWidth: 0 },
-  eyebrow: { color: moss, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
-  title: { color: ink, fontSize: 26, fontWeight: '800', marginVertical: 5 },
-  body: { color: moss, fontSize: 14, lineHeight: 21 },
-  stubTarget: { height: 60, overflow: 'visible', zIndex: 1 },
-  stub: { minHeight: 60, justifyContent: 'center', backgroundColor: lime, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, paddingHorizontal: 4 },
-  perforations: { flexDirection: 'row', justifyContent: 'space-between', position: 'absolute', top: -2, left: 12, right: 12 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#79964A' },
-  stubText: { color: ink, textAlign: 'center', fontSize: 15, fontWeight: '800', paddingVertical: 10 },
-  confirm: { minHeight: 48, borderRadius: 13, backgroundColor: forest, marginTop: 14, justifyContent: 'center', paddingHorizontal: 12 },
-  confirmText: { color: '#FFFFFF', textAlign: 'center', fontWeight: '800' },
-  disabled: { opacity: 0.6 },
-  close: { minHeight: 44, justifyContent: 'center' },
-  closeText: { color: moss, textAlign: 'center', fontWeight: '700' },
-  failure: { color: '#8E3221', marginTop: 12, fontWeight: '700' },
+  ticket: { width: '100%', maxWidth: 342, position: 'relative' },
+  body: { backgroundColor: paper, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderColor: seam, borderWidth: 1, borderBottomWidth: 0, position: 'relative' },
+  artwork: { margin: 8, borderRadius: 8, overflow: 'hidden', aspectRatio: 1.88, backgroundColor: '#E3E9D9' },
+  photo: { width: '100%', height: '100%' },
+  dismiss: { position: 'absolute', right: 13, top: 13, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  dismissText: { backgroundColor: paper, color: ink, width: 31, height: 31, borderRadius: 16, fontSize: 24,
+    lineHeight: 29, textAlign: 'center', fontWeight: '400' },
+  copy: { paddingHorizontal: 17, paddingTop: 6, paddingBottom: 20, gap: 4 },
+  eyebrow: { color: muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
+  title: { color: ink, fontSize: 23, fontWeight: '800' },
+  bodyText: { color: muted, fontSize: 13, lineHeight: 18 },
+  stubTarget: { minHeight: 72, overflow: 'visible', zIndex: 1 },
+  stub: { minHeight: 72, backgroundColor: paper, borderColor: seam, borderWidth: 1, borderTopWidth: 0,
+    borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  stubSurface: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 17, paddingVertical: 12 },
+  stubDetails: { flexShrink: 1, gap: 2 },
+  admit: { color: ink, fontSize: 17, fontWeight: '800' },
+  barcode: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0 },
+  bar: { height: 24, backgroundColor: ink },
+  seam: { position: 'relative', height: 6, marginTop: -3, marginBottom: -3, paddingHorizontal: 15, justifyContent: 'space-between',
+    flexDirection: 'row', alignItems: 'center', zIndex: 2, borderTopWidth: 1, borderStyle: 'dashed', borderColor: seam },
+  hole: { width: 4, height: 4, borderRadius: 2 },
+  fibre: { position: 'absolute', top: 5, left: 1, width: 1.5, height: 6, backgroundColor: '#D8DAD3' },
+  notch: { position: 'absolute', width: 14, height: 14, borderRadius: 7, top: -5 },
+  notchLeft: { left: -7 },
+  notchRight: { right: -7 },
+  failure: { color: '#8E3221', marginTop: 4, fontWeight: '700' },
 });

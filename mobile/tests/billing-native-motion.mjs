@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { stat } from 'node:fs/promises';
+import { mkdir, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const base = 'http://127.0.0.1:18949';
 const dir = resolve(process.env.BILLING_STATIC_DIR || 'dist');
+const evidence = process.env.BILLING_MOTION_SCREENSHOTS;
+if (evidence) await mkdir(evidence, { recursive:true });
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ttf': 'font/ttf',
   '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json' };
 const browser = await chromium.launch({
@@ -44,10 +46,19 @@ try {
       const track = await by('billing-slider').boundingBox();
       assert.ok(handle && track, 'handle and track are visible');
       const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+      const label = by('billing-slide-label');
+      const titleBox = await label.boundingBox();
+      const title = await label.textContent();
+      assert.ok(titleBox && titleBox.y+titleBox.height<=handle.y, 'label never shares the thumb lane');
       const total = (track.width - handle.width - 8) * ratio;
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
       for (let i=1; i<=8; i++) {
         await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+total*i/8,y}]});
+        if(i===4) {
+          assert.equal(await label.textContent(),title);
+          assert.deepEqual(await label.boundingBox(),titleBox,'text stays still and readable mid-drag');
+          if(evidence&&reducedMotion==='no-preference'&&ratio===.32) await page.screenshot({path:resolve(evidence,'01-slide-label.png')});
+        }
       }
       await cdp.send('Input.dispatchTouchEvent',{type:abort?'touchCancel':'touchEnd',touchPoints:[]});
     };
@@ -105,8 +116,17 @@ try {
     if (reducedMotion==='no-preference') {
       await slide(.97);
       await show('membership-envelope');
+      await show('membership-gift-blur');
+      if(evidence){
+        await page.waitForTimeout(700);
+        await page.screenshot({path:resolve(evidence,'02-membership-envelope.png')});
+        await page.waitForTimeout(1450);
+        await page.screenshot({path:resolve(evidence,'03-membership-opening.png')});
+      }
     } else await tap('billing-pay');
     await show('membership-gift-card');
+    await show('membership-gift-blur');
+    if(evidence&&reducedMotion==='no-preference') await page.screenshot({path:resolve(evidence,'04-membership-card.png')});
     assert.equal(await by('membership-envelope').count(),0);
     await tap('membership-gift-save');
     await show('subscription-sheet');

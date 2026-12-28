@@ -11,7 +11,7 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const unavailable = process.env.TICKET_REVIEW_DISABLED === '1';
 try {
-  const page = await browser.newPage({ ...devices['Pixel 7'], reducedMotion: 'reduce' });
+  const page = await browser.newPage({ ...devices['Pixel 7'], reducedMotion: process.env.TICKET_REVIEW_MOTION || 'reduce' });
   page.setDefaultTimeout(25_000);
   const errors = [];
   let mutations = 0;
@@ -50,6 +50,9 @@ try {
     await page.goto(origin + '/market/ticket-review' + search, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await launch().tap();
     await ticket().waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0, 'ticket is not inside a second popup');
+    assert.equal(await launch().count(), 0, 'ticket replaces the entry surface');
+    assert.equal(await ticket().getByText('Admit one').count(), 1);
   }
 
   if (unavailable) {
@@ -75,6 +78,7 @@ try {
     await contact().waitFor();
     assert.match(await count().textContent(), /1$/);
     assert.equal(await launch().count(), 0);
+    if (process.env.TICKET_REVIEW_SUCCESS_SCREENSHOT) await page.screenshot({ path: process.env.TICKET_REVIEW_SUCCESS_SCREENSHOT });
 
     await open('?result=reject');
     // Two activation events in the same browser tick must still send one request.
@@ -102,7 +106,7 @@ try {
     assert.match(await count().textContent(), /1$/);
     assert.deepEqual(errors, []);
     assert.equal(mutations, 0);
-    console.log('PASS reduced-motion touch threshold, horizontal drag, cancel, confirmed one-time tear, failed duplicate activation, ambiguous lockout and keyboard fallback; no network writes.');
+    console.log('PASS standalone ticket with ' + (process.env.TICKET_REVIEW_MOTION || 'reduce') + ' motion preference: touch, cancel, confirmation only, failure, ambiguous lockout, deduplication and keyboard; no network writes.');
   }
 } finally {
   await browser.close();
