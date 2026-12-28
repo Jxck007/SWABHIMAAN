@@ -14,6 +14,7 @@ import { PricingCards } from './PricingCards';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger, type BillingScope } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
 import { MembershipReveal } from './MembershipReveal';
+import { SlideCommit } from './SlideCommit';
 import {
   createDevelopmentPaymentAdapter, createPaymentController, developmentMonthlyQuote, developmentWalletQuote, formatInr, getBillingConfig,
   requiresReconciliation, suggestRecharge, validateRecharge, coinsForPaise, type DevelopmentScenario, type PaymentKind, type WalletBalance, type WalletShortfall,
@@ -214,21 +215,60 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     </Animated.View>
   </Animated.View>:undefined;
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.58:0.65;
-  const payLabel=walletAppliedPaise>0
-    ?(payablePaise===0?({en:'Activate with wallet',ta:'பணப்பையிலிருந்து செயல்படுத்து',hi:'वॉलेट से सक्रिय करें'}[locale]):`${c.pay} ${money(payablePaise)}`)
-    :c.pay;
+  const slideCopy={
+    slide:{en:'Slide to pay',ta:'செலுத்த இழுக்கவும்',hi:'भुगतान के लिए स्लाइड करें'}[locale],
+    activate:{en:'Slide to activate',ta:'செயல்படுத்த இழுக்கவும்',hi:'सक्रिय करने के लिए स्लाइड करें'}[locale],
+    paid:{en:'Paid',ta:'செலுத்தப்பட்டது',hi:'भुगतान हुआ'}[locale],
+    activated:{en:'Activated',ta:'செயல்படுத்தப்பட்டது',hi:'सक्रिय हुआ'}[locale],
+    failed:{en:'Payment failed',ta:'கட்டணம் தோல்வி',hi:'भुगतान विफल'}[locale],
+  };
+  const slideLabel=walletAppliedPaise>0
+    ?(payablePaise===0?slideCopy.activate:`${slideCopy.slide} ${money(payablePaise)}`)
+    :(quote?`${slideCopy.slide} ${money(quote.totalPaise)}`:slideCopy.slide);
+  const slideDoneLabel=walletAppliedPaise>0&&payablePaise===0?slideCopy.activated:slideCopy.paid;
   const walletUseCopy={
     title:{en:'Use wallet balance',ta:'பணப்பை இருப்பைப் பயன்படுத்து',hi:'वॉलेट बैलेंस उपयोग करें'}[locale],
     available:{en:'Available',ta:'இருப்பு',hi:'उपलब्ध'}[locale],
     applied:{en:'Wallet balance used',ta:'பயன்படுத்திய பணப்பை இருப்பு',hi:'वॉलेट से काटा गया'}[locale],
     toPay:{en:'To pay',ta:'செலுத்த வேண்டியது',hi:'देय राशि'}[locale],
   };
+  const handleSlideConfirm = async () => {
+    if (dev && reviewOutcome === 'failed') {
+      throw new Error('Payment failed');
+    }
+    if (dev && (reviewOutcome === 'cancelled' || reviewOutcome === 'pending')) {
+      void run();
+      return;
+    }
+    await Promise.resolve();
+  };
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
     fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
-    footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
-      label={payLabel} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
+    footer={stage==='review'&&quote&&controller.enabled?<SlideCommit
+      key={`${kind}:${payablePaise}:${reviewOutcome}`}
+      testID="billing-pay"
+      label={slideLabel}
+      accessibilityLabel={slideLabel}
+      doneLabel={slideDoneLabel}
+      errorLabel={slideCopy.failed}
+      disabled={unresolved}
+      onConfirm={handleSlideConfirm}
+      onDone={()=>{ if (!dev || reviewOutcome === 'successful') void run(); }}
+      onError={()=>{ if (dev && reviewOutcome === 'failed') void run(); }}
+      trackColor="#164A31"
+      handleColor="#FFFEF7"
+      handleIconColor="#164A31"
+      successColor="#22c55e"
+      dangerColor="#9D2F26"
+      height={56}
+      radius={28}
+      speed={50}
+      returnBounce={0.38}
+      landingDip={0.026}
+      holdMs={950}
+    />:stage==='recharge'?rechargeAction:outcomeActions}
     pricing={stage==='pricing'&&!onlyMonthly?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>

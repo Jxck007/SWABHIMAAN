@@ -3,7 +3,6 @@ import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { PrimaryButton } from '../ui/PrimaryButton';
-import { LoadingMotion } from '../ui/LoadingMotion';
 import { SetupField } from '../setup/SetupField';
 import { colors, radius, space, type } from '../ui/tokens';
 import { avatarAccept, loadAvatar, encodeAvatar, normalizeRotation, rotatedDimensions, sampleAvatar, type AvatarCrop, type AvatarRotation } from './profile-photo';
@@ -291,31 +290,80 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
           </Pressable>
         </View>
       </View>:<>
-        <Text style={[styles.label,{fontFamily:fonts.strong}]}>{c.photo}</Text>
-        <View style={styles.photoRow}>
-          {canChoose?<Pressable testID="profile-choose-photo" accessibilityRole="button" accessibilityLabel={action} disabled={busy} accessibilityState={{disabled:busy,busy,expanded:choosing}} onPress={choose}
-            style={({pressed})=>[styles.photoAction,pressed&&styles.pressed]}>
-            <View style={styles.avatarWrap}><AccountAvatar name={name} photo={photo} locale={locale} large/></View>
-            <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.icon}/>
-            <View style={{flexDirection:'row',alignItems:'center',gap:space.xs}}>{busy&&<LoadingMotion/>}<Text style={[styles.actionText,{fontFamily:fonts.strong}]}>{busy?c.photoLoading:action}</Text></View>
-          </Pressable>:<View style={styles.photoAction}><AccountAvatar name={name} photo={photo} locale={locale} large/><Text style={[styles.helper,{fontFamily:fonts.regular}]}>{c.nativePhotoHelp}</Text></View>}
-          {!!photo&&<Pressable testID="profile-remove-photo" accessibilityRole="button" accessibilityLabel={c.removePhoto}
-            onPress={remove} style={({pressed})=>[styles.removeAction,pressed&&styles.pressed]}>
-            <View style={styles.crossBadge}><Text aria-hidden style={styles.removeText}>×</Text></View>
-          </Pressable>}
+        <View style={styles.photoCard}>
+          <Pressable
+            testID="profile-choose-photo"
+            accessibilityRole="button"
+            accessibilityLabel={action}
+            disabled={!canChoose || busy}
+            accessibilityState={{ disabled: !canChoose || busy, busy, expanded: choosing }}
+            onPress={choose}
+            style={({ pressed }) => [styles.avatarButton, pressed && canChoose && styles.avatarPressed]}
+          >
+            <View style={styles.avatarRing}>
+              <AccountAvatar name={name} photo={photo} locale={locale} large />
+            </View>
+            {canChoose && (
+              <View style={styles.avatarBadge} aria-hidden importantForAccessibility="no-hide-descendants">
+                <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.badgeIcon} />
+              </View>
+            )}
+          </Pressable>
+
+          {canChoose ? (
+            !!photo && (
+              <View style={styles.photoActionsRow}>
+                <Pressable
+                  testID="profile-remove-photo"
+                  accessibilityRole="button"
+                  accessibilityLabel={c.removePhoto}
+                  onPress={remove}
+                  style={({ pressed }) => [styles.pillBtn, styles.pillBtnDanger, pressed && styles.pressedDanger]}
+                >
+                  <Text style={[styles.pillBtnDangerText, { fontFamily: fonts.strong }]}>{c.removePhoto}</Text>
+                </Pressable>
+              </View>
+            )
+          ) : (
+            <Text style={[styles.helperCentered, { fontFamily: fonts.regular }]}>{c.nativePhotoHelp}</Text>
+          )}
+
+          {choosing && canChoose && (
+            <View style={styles.sourceOptions}>
+              <Pressable
+                testID="profile-photo-files"
+                accessibilityRole="button"
+                accessibilityLabel={c.chooseFiles}
+                disabled={busy}
+                onPress={() => input.current?.click()}
+                style={({ pressed }) => [styles.sourceRow, canCamera && styles.sourceRowDivider, pressed && styles.pressed]}
+              >
+                <Text style={[styles.sourceRowText, { fontFamily: fonts.strong }]}>{c.chooseFiles}</Text>
+              </Pressable>
+              {canCamera && (
+                <Pressable
+                  testID="profile-photo-camera"
+                  accessibilityRole="button"
+                  accessibilityLabel={c.takePhoto}
+                  disabled={busy}
+                  onPress={() => camera.current?.click()}
+                  style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.sourceRowText, { fontFamily: fonts.strong }]}>{c.takePhoto}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {canChoose && <Text style={[styles.helperCentered, { fontFamily: fonts.regular }]}>{c.localPhoto}</Text>}
         </View>
-        {choosing&&canChoose&&<View style={styles.sourceOptions}>
-          <Pressable testID="profile-photo-files" accessibilityRole="button" accessibilityLabel={c.chooseFiles} disabled={busy} onPress={()=>input.current?.click()}
-            style={({pressed})=>[styles.sourceRow,pressed&&styles.pressed]}><Text style={[styles.actionText,{fontFamily:fonts.strong}]}>{c.chooseFiles}</Text></Pressable>
-          {canCamera&&<Pressable testID="profile-photo-camera" accessibilityRole="button" accessibilityLabel={c.takePhoto} disabled={busy} onPress={()=>camera.current?.click()}
-            style={({pressed})=>[styles.sourceRow,pressed&&styles.pressed]}><Text style={[styles.actionText,{fontFamily:fonts.strong}]}>{c.takePhoto}</Text></Pressable>}
-        </View>}
-        {canChoose&&<Text style={[styles.helper,{fontFamily:fonts.regular}]}>{c.localPhoto}</Text>}
       </>}
       {error&&<Text testID="profile-photo-error" accessibilityRole="alert" accessibilityLiveRegion="polite"
         style={[styles.error,{fontFamily:fonts.regular}]}>{c.photoError}</Text>}
-      {!source&&<SetupField id="profile-name" label={c.accountName} locale={locale} value={name}
-        onChangeText={setName} autoComplete="name"/>}
+      {!source&&<View style={styles.detailsCard}>
+        <SetupField id="profile-name" label={c.accountName} locale={locale} value={name}
+          onChangeText={setName} autoComplete="name" placeholder={locale==='ta'?'உங்கள் பெயரை உள்ளிடவும்':locale==='hi'?'अपना नाम लिखें':'Enter your name'}/>
+      </View>}
     </View>
   </AppBottomSheet>;
 }
@@ -329,8 +377,48 @@ const styles=StyleSheet.create({
   personLarge:{transform:[{scale:1.6}]},
   personHead:{height:10,width:10,borderRadius:5,borderWidth:2,borderColor:colors.primary},
   personBody:{width:21,height:11,borderTopLeftRadius:12,borderTopRightRadius:12,borderWidth:2,borderBottomWidth:0,borderColor:colors.primary},
-  form:{gap:space.sm},label:{...type.button,color:colors.text},
-  avatarWrap:{position:"relative",width:88,height:88,justifyContent:"center"},
+  form:{gap:space.md,paddingBottom:space.xs},
+  photoCard:{
+    alignItems:'center',
+    gap:space.sm+2,
+    paddingVertical:space.lg,
+    paddingHorizontal:space.base,
+    backgroundColor:colors.surface,
+    borderWidth:1,
+    borderColor:colors.border,
+    borderRadius:radius.panel,
+  },
+  avatarButton:{position:'relative',borderRadius:999,padding:2},
+  avatarPressed:{transform:[{scale:0.96}],opacity:0.9},
+  avatarRing:{
+    width:88,
+    height:88,
+    borderRadius:44,
+    borderWidth:2,
+    borderColor:colors.border,
+    alignItems:'center',
+    justifyContent:'center',
+    backgroundColor:colors.primarySoft,
+  },
+  avatarBadge:{
+    position:'absolute',
+    right:0,
+    bottom:0,
+    width:30,
+    height:30,
+    borderRadius:15,
+    backgroundColor:colors.primary,
+    borderWidth:2,
+    borderColor:colors.surface,
+    alignItems:'center',
+    justifyContent:'center',
+  },
+  badgeIcon:{width:14,height:14,tintColor:colors.onPrimary},
+  photoActionsRow:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:space.sm},
+  pillBtn:{minHeight:40,paddingHorizontal:space.base,borderRadius:radius.pill,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:space.xs,borderWidth:1},
+  pillBtnDanger:{backgroundColor:colors.dangerSoft,borderColor:'rgba(157, 47, 38, 0.18)'},
+  pillBtnDangerText:{fontSize:14,lineHeight:18,color:colors.danger},
+  pressedDanger:{opacity:0.82},
   cropEditor:{alignItems:"center",gap:space.md},
   cropToolbar:{width:'100%',maxWidth:320,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:space.base,paddingTop:space.xs,paddingBottom:space.xs},
   cropIconBtn:{width:52,height:52,borderRadius:26,alignItems:'center',justifyContent:'center'},
@@ -338,12 +426,18 @@ const styles=StyleSheet.create({
   cropRotateBtn:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.border},
   cropConfirmBtn:{backgroundColor:colors.primary,borderWidth:1,borderColor:colors.primary},
   cropBtnPressed:{transform:[{scale:0.94}],opacity:0.9},
-  sourceOptions:{borderWidth:1,borderColor:colors.border,borderRadius:radius.control,overflow:"hidden"},sourceRow:{minHeight:48,paddingHorizontal:space.base,justifyContent:"center"},photoRow:{position:"relative",flexDirection:'row',alignItems:'center',gap:space.md},
-
-  photoAction:{minHeight:48,flex:1,borderRadius:radius.control,paddingVertical:space.xs,paddingHorizontal:0,flexDirection:'row',alignItems:'center',gap:space.sm},
-  icon:{width:18,height:18,tintColor:colors.primary,flexShrink:0},
-  actionText:{...type.body,color:colors.primary,flexShrink:1},
-  removeAction:{position:"absolute",top:-4,left:52,width:48,height:48,justifyContent:"center",alignItems:"center",borderRadius:24},crossBadge:{width:28,height:28,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,alignItems:"center",justifyContent:"center"},
-  removeText:{fontSize:23,lineHeight:25,color:colors.danger},
-  pressed:{backgroundColor:colors.primarySoft},helper:{...type.caption,color:colors.secondary,marginBottom:space.sm},error:{...type.caption,color:colors.danger},
+  sourceOptions:{width:'100%',borderWidth:1,borderColor:colors.border,borderRadius:radius.control,backgroundColor:colors.canvas,overflow:"hidden"},
+  sourceRow:{minHeight:48,paddingHorizontal:space.base,alignItems:'center',justifyContent:"center"},
+  sourceRowDivider:{borderBottomWidth:1,borderBottomColor:colors.border},
+  sourceRowText:{fontSize:14,lineHeight:20,color:colors.primary},
+  detailsCard:{
+    padding:space.base,
+    backgroundColor:colors.surface,
+    borderWidth:1,
+    borderColor:colors.border,
+    borderRadius:radius.panel,
+  },
+  pressed:{backgroundColor:colors.primarySoft},
+  helperCentered:{...type.caption,color:colors.secondary,textAlign:'center'},
+  error:{...type.caption,color:colors.danger,paddingHorizontal:space.xs},
 });

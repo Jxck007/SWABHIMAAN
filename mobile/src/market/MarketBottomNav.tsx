@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { useEffect } from 'react';
+import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -7,20 +7,18 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { RubberSegment } from '../ui/RubberSegment';
 import { MarketLineIcon } from './MarketLineIcon';
 import { harvestTheme } from './buyer-data';
 
 export type MarketTabId = 'dashboard' | 'market' | 'bids';
 
 const GLIDE_EASE = Easing.bezier(0.22, 1, 0.36, 1);
-const BAR_PADDING = 5;
-const PILL_RADIUS = 19;
 
 type TabMeta = {
   id: MarketTabId;
   label: string;
   icon: 'home' | 'store' | 'file-text';
-  iconSize: number;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -52,15 +50,13 @@ export function MarketBottomNav({
   strongFont: TextStyle;
   reduceMotion: boolean;
 }) {
-  const [innerWidth, setInnerWidth] = useState(0);
   const tabs: TabMeta[] = [
-    { id: 'dashboard', label: dashboardLabel, icon: 'home', iconSize: 21, accessibilityLabel: dashboardLabel },
-    { id: 'market', label: marketLabel, icon: 'store', iconSize: 21, accessibilityLabel: marketLabel },
+    { id: 'dashboard', label: dashboardLabel, icon: 'home', accessibilityLabel: dashboardLabel },
+    { id: 'market', label: marketLabel, icon: 'store', accessibilityLabel: marketLabel },
     {
       id: 'bids',
       label: offersText,
       icon: 'file-text',
-      iconSize: 21,
       testID: 'market-bids-tab',
       accessibilityLabel: Platform.OS === 'web' ? undefined : offersLabel,
       accessibilityHint: `${activeCount} ${activeCountLabel}`,
@@ -68,78 +64,49 @@ export function MarketBottomNav({
     },
   ];
 
-  const activeIndex = Math.max(0, tabs.findIndex(tab => tab.id === activeTab));
-  const pillX = useSharedValue(0);
-  const pillWidth = useSharedValue(0);
-  const pillOpacity = useSharedValue(0);
-
-  useEffect(() => {
-    if (innerWidth <= 0) return;
-    const slotW = innerWidth / tabs.length;
-    const targetW = Math.max(0, slotW - 2);
-    const targetX = slotW * activeIndex + 1;
-    pillWidth.value = targetW;
-    if (pillOpacity.value === 0 || reduceMotion) {
-      pillX.value = targetX;
-      pillOpacity.value = 1;
-      return;
-    }
-    pillX.value = withTiming(targetX, {
-      duration: 240,
-      easing: GLIDE_EASE,
-      reduceMotion: ReduceMotion.System,
-    });
-  }, [activeIndex, innerWidth, pillOpacity, pillWidth, pillX, reduceMotion, tabs.length]);
-
-  const indicatorStyle = useAnimatedStyle(() => ({
-    opacity: pillOpacity.value,
-    width: pillWidth.value,
-    transform: [{ translateX: pillX.value }],
-  }));
-
   return (
-    <View style={[styles.bottomNav, { width: Math.min(Math.max(width - 28, 0), 672) }]} testID="floating-market-nav">
-      <View
-        style={styles.bottomNavInner}
-        onLayout={event => setInnerWidth(event.nativeEvent.layout.width)}
-      >
-        <Animated.View
-          pointerEvents="none"
-          aria-hidden
-          importantForAccessibility="no-hide-descendants"
-          testID="market-nav-indicator"
-          style={[styles.slidingPill, indicatorStyle]}
-        />
-        {tabs.map(tab => {
-          const isActive = activeTab === tab.id;
-          return (
-            <Pressable
-              key={tab.id}
-              testID={tab.testID}
-              accessibilityRole="button"
-              accessibilityLabel={tab.accessibilityLabel}
-              accessibilityHint={tab.accessibilityHint}
-              accessibilityState={{ selected: isActive }}
-              onPress={() => onSelect(tab.id)}
-              style={({ pressed }) => [
-                styles.navItem,
-                pressed && !reduceMotion && styles.navItemPressed,
-              ]}
-            >
+    <View style={[styles.bottomNavWrap, { width: Math.min(Math.max(width - 28, 0), 672) }]} testID="floating-market-nav">
+      <RubberSegment
+        items={tabs.map(tab => ({
+          value: tab.id,
+          label: tab.label,
+          testID: tab.testID,
+          accessibilityLabel: tab.accessibilityLabel,
+          accessibilityHint: tab.accessibilityHint,
+          render: active => (
+            <View style={styles.slotContent}>
               <NavTabIcon
                 icon={tab.icon}
-                size={tab.iconSize}
-                active={isActive}
+                size={21}
+                active={active}
                 badge={tab.badge}
                 reduceMotion={reduceMotion}
               />
-              <Text style={[styles.navLabel, strongFont, isActive && styles.navLabelActive]}>
+              <Text style={[styles.navLabel, strongFont, active && styles.navLabelActive]}>
                 {tab.label}
               </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+            </View>
+          ),
+        }))}
+        value={activeTab}
+        onChange={val => onSelect(val as MarketTabId)}
+        trackColor={harvestTheme.surface}
+        thumbColor={harvestTheme.softMint}
+        thumbBorderColor="rgba(22, 74, 49, 0.10)"
+        textColor={harvestTheme.muted}
+        activeTextColor={harvestTheme.onSoftMint}
+        size="md"
+        radius={24}
+        inset={5}
+        equalSlots
+        stretch={100}
+        squash={3}
+        speed={1}
+        glide={75}
+        draggable
+        reduceMotion={reduceMotion}
+        indicatorTestID="market-nav-indicator"
+      />
     </View>
   );
 }
@@ -189,53 +156,15 @@ function NavTabIcon({
 }
 
 const styles = StyleSheet.create({
-  bottomNav: {
+  bottomNavWrap: {
     alignSelf: 'center',
     marginBottom: 12,
-    alignItems: 'stretch',
-    backgroundColor: harvestTheme.surface,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    borderRadius: 24,
-    padding: BAR_PADDING,
-    shadowColor: '#143624',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.09,
-    shadowRadius: 10,
-    elevation: 3,
     flexShrink: 0,
-    minHeight: 64,
   },
-  bottomNavInner: {
-    position: 'relative',
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    width: '100%',
-    maxWidth: 672,
-  },
-  slidingPill: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: PILL_RADIUS,
-    backgroundColor: harvestTheme.softMint,
-    borderWidth: 1,
-    borderColor: 'rgba(22, 74, 49, 0.10)',
-  },
-  navItem: {
-    flex: 1,
-    minWidth: 48,
-    minHeight: 54,
-    borderRadius: PILL_RADIUS,
+  slotContent: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-  },
-  navItemPressed: {
-    transform: [{ scale: 0.96 }],
   },
   navIconWrap: {
     position: 'relative',
