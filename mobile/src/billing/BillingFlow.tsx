@@ -14,6 +14,8 @@ import { PricingCards } from './PricingCards';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
 import { MembershipReveal } from './MembershipReveal';
+import { SlidePayment } from './SlidePayment';
+import { paymentSlideCopy } from './payment-motion-copy';
 import {
   createDevelopmentPaymentAdapter, createPaymentController, developmentMonthlyQuote, developmentWalletQuote, formatInr, getBillingConfig,
   requiresReconciliation, suggestRecharge, validateRecharge, coinsForPaise, type DevelopmentScenario, type PaymentKind, type WalletBalance, type WalletShortfall,
@@ -78,6 +80,7 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const ledger=useSyncExternalStore(subscribeReviewLedger,getReviewLedger,getReviewLedger);
   const [reviewOutcome,setReviewOutcome]=useState<DevelopmentScenario>('successful');
   const openMembership=useRef(false);
+  const initiatedAttempt=useRef<string|null>(null);
   const coins=(paise:number)=>new Intl.NumberFormat(billingLocale[locale]).format(coinsForPaise(paise))+' '+rc.coins;
   const input=validateRecharge(raw,config);
   const wholeCoins=input.ok&&Number.isSafeInteger(coinsForPaise(input.paise));
@@ -145,7 +148,9 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     try{
       if(payment.retrySafe&&hasTrackedPayment)await controller.reset();
       controller.chooseReviewOutcome(reviewOutcome);
-      await controller.start(quote,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
+      const key=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+      initiatedAttempt.current=key;
+      await controller.start(quote,key);
     }finally{attemptStarted.current=false;}
   };
   const line=(label:string,value:string,total=false,coin=false)=><View style={[s.line,total&&s.total,coin&&s.lineCoin]}>
@@ -176,7 +181,14 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
   const amountConfirmed=outcome?.confirmedAmountPaise;
   const note=status==='refunded'?c.refundedBody:status==='cancelled'&&outcome?.noPayment?c.cancelledBody:
     unresolved&&!inProgress?c.pendingBody:status==='expired'?c.expiredBody:status==='failed'?c.failureBody:null;
-  const membershipGift=dev&&status==='successful'&&outcomeKind==='monthly'&&payment.attempt?.quote.source==='development';
+  const settledMembership=status==='successful'&&outcome?.status==='successful'&&outcomeKind==='monthly'&&
+    payment.attempt?.key===initiatedAttempt.current&&payment.attempt?.orderId===outcome.orderId&&
+    outcome.confirmedAmountPaise===payment.attempt.quote.totalPaise;
+  const membershipGift=settledMembership&&(
+    payment.attempt?.quote.source==='development'
+      ?dev&&ledger.membership?.status==='active'&&ledger.transactions.some(t=>t.id==='review-'+outcome.orderId)
+      :Date.parse(outcome.membershipExpiresAt??'')>Date.now()
+  );
   const outcomeActions=stage!=='outcome'||inProgress||membershipGift?null:unresolved?<PrimaryButton label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
     :status==='cancelled'?null:<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:c.goToReview}
       onPress={status==='successful'||status==='refunded'?finish:status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
@@ -196,8 +208,11 @@ export function BillingFlow({locale,entry,wallet,activeMonthly,onClose,controlle
     fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
-    footer={stage==='review'&&quote&&controller.enabled?<PrimaryButton testID="billing-pay"
-      label={c.pay} disabled={unresolved} onPress={()=>void run()} {...actionProps}/>:stage==='recharge'?rechargeAction:outcomeActions}
+    footer={(stage==='review'&&quote&&controller.enabled)||(stage==='outcome'&&inProgress)
+      ?<SlidePayment label={paymentSlideCopy[locale]} tapLabel={c.pay} busyLabel={c.checking}
+        font={f.strong} disabled={unresolved||confirmLeave||closing} busy={stage==='outcome'}
+        reducedMotion={reducedMotion} onCommit={()=>void run()}/>
+      :stage==='recharge'?rechargeAction:outcomeActions}
     pricing={stage==='pricing'?{
       expanded,expand:()=>setExpanded(true),collapse:()=>setExpanded(false),collapseRatio:ratio,
     }:undefined}>

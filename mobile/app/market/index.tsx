@@ -113,6 +113,7 @@ import { LotPhoto } from '../../src/market/LotPhoto';
 import { LotGallery } from '../../src/market/LotGallery';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
+import { MarketRubberNav } from '../../src/market/MarketRubberNav';
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
 
@@ -1492,13 +1493,14 @@ export default function Marketplace() {
 
               {/* Bottom Navigation Bar (3 Tabs: Dashboard, Market, My Bids) */}
               {!keyboardOpen && activeTab!=='saved' && <View style={[styles.bottomNav,{width:Math.min(Math.max(width-28,0),672)}]} testID="floating-market-nav">
-                <View style={styles.bottomNavInner}>
+                <MarketRubberNav index={activeTab === 'dashboard' ? 0 : activeTab === 'market' ? 1 : 2} style={styles.bottomNavInner}>
+                  {measureCapsule => <>
                   <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }}
+                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }} {...(Platform.OS === 'web' ? { 'aria-pressed': activeTab === 'dashboard' } : {})}
                     style={[styles.navItem, activeTab === 'dashboard' && styles.navItemActive]}
                     onPress={() => setActiveTab('dashboard')}
                   >
-                    <View style={[styles.navIconCapsule,activeTab==='dashboard'&&styles.navIconSelected]}><MarketLineIcon name="home" size={21} color={activeTab==='dashboard'?harvestTheme.onSoftMint:harvestTheme.muted}/></View>
+                    <View style={styles.navIconCapsule} onLayout={event => measureCapsule(0, event)}><MarketLineIcon name="home" size={21} color={activeTab==='dashboard'?harvestTheme.onSoftMint:harvestTheme.muted}/></View>
                     <Text
                       style={[styles.navLabel, strongFont, activeTab === 'dashboard' && styles.navLabelActive]}
                     >
@@ -1507,11 +1509,11 @@ export default function Marketplace() {
                   </Pressable>
 
                   <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: (activeTab === 'market') }}
+                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: (activeTab === 'market') }} {...(Platform.OS === 'web' ? { 'aria-pressed': activeTab === 'market' } : {})}
                     style={[styles.navItem, (activeTab === 'market') && styles.navItemActive]}
                     onPress={() => setActiveTab('market')}
                   >
-                    <View style={[styles.navIconCapsule,(activeTab==='market')&&styles.navIconSelected]}><MarketLineIcon name="store" size={21} color={(activeTab==='market')?harvestTheme.onSoftMint:harvestTheme.muted}/></View>
+                    <View style={styles.navIconCapsule} onLayout={event => measureCapsule(1, event)}><MarketLineIcon name="store" size={21} color={(activeTab==='market')?harvestTheme.onSoftMint:harvestTheme.muted}/></View>
                     <Text
                       style={[styles.navLabel, strongFont, (activeTab === 'market') && styles.navLabelActive]}
                     >
@@ -1520,11 +1522,11 @@ export default function Marketplace() {
                   </Pressable>
 
                   <Pressable
-                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : copy.offersTab} accessibilityHint={`${activeBids.length} ${copy.activeCount}`} accessibilityState={{ selected: activeTab === 'bids' }}
+                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : copy.offersTab} accessibilityHint={`${activeBids.length} ${copy.activeCount}`} accessibilityState={{ selected: activeTab === 'bids' }} {...(Platform.OS === 'web' ? { 'aria-pressed': activeTab === 'bids' } : {})}
                     style={[styles.navItem, activeTab === 'bids' && styles.navItemActive]}
                     onPress={() => setActiveTab('bids')}
                   >
-                    <View style={[styles.navIconWrap,styles.navIconCapsule,activeTab==='bids'&&styles.navIconSelected]}>
+                    <View style={[styles.navIconWrap,styles.navIconCapsule]} onLayout={event => measureCapsule(2, event)}>
                       <MarketLineIcon name="file-text" size={24} color={activeTab === 'bids' ? harvestTheme.onSoftMint : harvestTheme.muted}/>
                       {activeBids.length > 0 && (
                         <View style={styles.navBadge} aria-hidden importantForAccessibility="no-hide-descendants">
@@ -1536,7 +1538,8 @@ export default function Marketplace() {
                       {locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
                     </Text>
                   </Pressable>
-                </View>
+                  </>}
+                </MarketRubberNav>
               </View>}
             </>
           )}
@@ -3145,7 +3148,6 @@ const styles = StyleSheet.create({
   navItemActive: {},
   navIconWrap: {position:'relative'},
   navIconCapsule:{width:54,height:26,alignItems:'center',justifyContent:'center',borderRadius:16},
-  navIconSelected:{backgroundColor:harvestTheme.softMint},
   navBadge: {
     position: 'absolute',
     top: -4,
