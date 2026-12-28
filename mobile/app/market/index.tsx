@@ -1496,7 +1496,7 @@ export default function Marketplace() {
                 <MarketRubberNav index={activeTab === 'dashboard' ? 0 : activeTab === 'market' ? 1 : 2} style={styles.bottomNavInner}>
                   {measureCapsule => <>
                   <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }}
+                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }} {...(Platform.OS === 'web' ? { 'aria-pressed': activeTab === 'dashboard' } : {})}
                     style={[styles.navItem, activeTab === 'dashboard' && styles.navItemActive]}
                     onPress={() => setActiveTab('dashboard')}
                   >
@@ -1509,7 +1509,7 @@ export default function Marketplace() {
                   </Pressable>
 
                   <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: (activeTab === 'market') }}
+                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: (activeTab === 'market') }} {...(Platform.OS === 'web' ? { 'aria-pressed': activeTab === 'market' } : {})}
                     style={[styles.navItem, (activeTab === 'market') && styles.navItemActive]}
                     onPress={() => setActiveTab('market')}
                   >
@@ -1522,7 +1522,7 @@ export default function Marketplace() {
                   </Pressable>
 
                   <Pressable
-                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : copy.offersTab} accessibilityHint={`${activeBids.length} ${copy.activeCount}`} accessibilityState={{ selected: activeTab === 'bids' }}
+                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : copy.offersTab} accessibilityHint={`${activeBids.length} ${copy.activeCount}`} accessibilityState={{ selected: activeTab === 'bids' }} {...(Platform.OS === 'web' ? { 'aria-pressed': activeTab === 'bids' } : {})}
                     style={[styles.navItem, activeTab === 'bids' && styles.navItemActive]}
                     onPress={() => setActiveTab('bids')}
                   >

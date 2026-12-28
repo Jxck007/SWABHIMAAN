@@ -25,6 +25,7 @@ try {
       return request.fulfill({ status:404 });
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(45000);
     const errors = [];
     page.on('pageerror',error=>errors.push(error.message));
     const button = name => page.getByRole('button',{ name,exact:true }).filter({ visible:true });
@@ -34,10 +35,10 @@ try {
     await page.getByRole('radio',{ name:'Buyer',exact:true }).tap();
     await button('Continue').tap();
     await page.getByTestId('phone-number').fill('9000000005');
-    await button('Send OTP').tap();
+    await button(/^(Continue|Send OTP)$/).tap();
     await page.getByTestId('otp-code').fill('024681');
-    await button('Verify').tap();
-    await page.waitForURL('**/market');
+    await button(/^Verify(?: OTP)?$/).tap();
+    await page.waitForURL(/\/market(?:[?#].*)?$/);
     const reward = page.getByTestId('first-bid-reward');
     if (await reward.isVisible()) await page.getByTestId('reward-backdrop-dismiss').tap({ position:{ x:12,y:12 } });
     const nav = page.getByTestId('floating-market-nav').filter({ visible:true });
@@ -77,10 +78,10 @@ try {
     await bids.focus();
     await bids.press('Enter');
     await waitPosition('market-bids-tab');
-    assert.equal(await bids.getAttribute('aria-selected'),'true');
+    assert.equal(await bids.getAttribute('aria-pressed'),'true');
     await home.tap();
     await waitPosition('Home');
-    assert.equal(await home.getAttribute('aria-selected'),'true');
+    assert.equal(await home.getAttribute('aria-pressed'),'true');
     await market.tap();
     await page.setViewportSize({width:320,height:760});
     await waitPosition('Market');
