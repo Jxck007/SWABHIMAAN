@@ -1,6 +1,6 @@
 import { useGrowerLocale } from '../locale';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Pencil, Receipt, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronRight, Clock, Pencil, Receipt, Shield, X } from 'lucide-react';
 import voucherEn from '../assets/images/voucher-en.webp';
 import { RoleBadge } from './RoleBadge';
 import voucherTa from '../../../mobile/assets/rewards/voucher-ta.webp';
@@ -130,7 +130,47 @@ export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDe
         {panel==='wallet'&&<><div className={card}><h4 className="font-semibold">{t('0 coins · Add credits in mobile app','0 நாணயங்கள்','0 कॉइन')}</h4><p className="text-sm text-on-surface-variant mt-2">{unavailable}</p></div><EmptyHistory/></>}
         {panel==='language'&&<div className="space-y-2" role="group" aria-label={title.language}>{(Object.keys(choices) as Array<keyof typeof choices>).map(lang=><button key={lang} type="button" aria-pressed={draftLanguage===lang} className={`${secondary} text-left ${draftLanguage===lang?'bg-primary-fixed border-primary':''}`} onClick={()=>setDraftLanguage(lang)}>{choices[lang]}</button>)}<button data-testid="grower-profile-apply" type="button" className={action} disabled={draftLanguage===locale} onClick={()=>{changeLocale(draftLanguage);close();}}>{t('Apply','பயன்படுத்து','लागू करें')}</button></div>}
         {panel==='mode'&&<div role="group" aria-label={title.mode} className="space-y-2">{(['seller','buyer'] as UserRole[]).map(mode=><button key={mode} type="button" aria-pressed={draftMode===mode} className={`${secondary} flex items-center gap-3 text-left ${draftMode===mode?'bg-primary-fixed border-primary':''}`} onClick={()=>setDraftMode(mode)}><RoleBadge role={mode==='buyer'?'buyer':'grower'} size={36} active={draftMode===mode}/><span>{roleLabel(mode)}</span></button>)}<button data-testid="grower-profile-apply" type="button" className={action} disabled={draftMode===role} onClick={()=>{if(draftMode==='buyer'&&window.parent!==window&&document.referrer){try{window.parent.postMessage({type:'switch-role',role:'buyer'},new URL(document.referrer).origin);}catch{onToggleRole(draftMode);}}else onToggleRole(draftMode);close();}}>{t('Apply','பயன்படுத்து','लागू करें')}</button></div>}
-        {panel==='notifications'&&<><div>{(['trading','deals','renewals'] as const).map((key,index)=><label className="flex items-center justify-between gap-3 min-h-12 py-2 border-b border-outline-variant" key={key}><span>{[t('Trading updates','வர்த்தக அறிவிப்புகள்','व्यापार अपडेट'),t('Deal updates','ஒப்பந்த அறிவிப்புகள்','सौदे के अपडेट'),t('Subscription reminders','சந்தா நினைவூட்டல்கள்','सदस्यता की याद')][index]}</span><input type="checkbox" className={`w-5 h-5 shrink-0 accent-primary ${focus}`} checked={prefs[key]} onChange={e=>updatePref(key,e.target.checked)}/></label>)}</div><p className="text-sm text-on-surface-variant">{t('Preferences are stored on this device. Push delivery is not connected.','விருப்பங்கள் இந்தச் சாதனத்தில் சேமிக்கப்படும். புஷ் அறிவிப்புகள் இணைக்கப்படவில்லை.','प्राथमिकताएँ इस डिवाइस पर सहेजी जाती हैं। पुश सूचनाएँ जुड़ी नहीं हैं।')}</p></>}
+        {panel==='notifications'&&<div className="space-y-3">
+          <div className="flex items-start gap-3 p-3.5 rounded-2xl border border-primary/15 bg-[#f5f9e8]">
+            <span aria-hidden="true" className="w-[34px] h-[34px] rounded-full shrink-0 bg-secondary-container text-primary flex items-center justify-center"><Shield size={16} strokeWidth={2.2}/></span>
+            <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <h4 className="font-bold text-[15px] leading-snug text-on-surface">{t('Account and security notices','கணக்கு மற்றும் பாதுகாப்பு அறிவிப்புகள்','खाता और सुरक्षा सूचनाएँ')}</h4>
+                <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold bg-secondary-container text-primary border border-primary/15">{t('Always on','எப்போதும் இயக்கத்தில்','हमेशा चालू')}</span>
+              </div>
+              <p className="text-[12.5px] leading-snug text-on-surface-variant">{t('These notices are separate and can’t be turned off here.','இந்த அறிவிப்புகள் தனியானவை. இங்கே அவற்றை நிறுத்த முடியாது.','ये सूचनाएँ अलग हैं। इन्हें यहाँ बंद नहीं किया जा सकता।')}</p>
+            </div>
+          </div>
+
+          <section className="rounded-2xl border border-outline-variant bg-surface-container-lowest px-3.5 pt-3 pb-1">
+            <h4 className="text-[13px] font-semibold text-on-surface-variant mb-1">{t('Optional updates','விருப்ப அறிவிப்புகள்','वैकल्पिक सूचनाएँ')}</h4>
+            {([
+              { key:'trading' as const, title:t('Trading updates','வர்த்தக அறிவிப்புகள்','व्यापार अपडेट'), desc:t('New bids, counteroffers, and market activity','புதிய ஏலங்கள், எதிர் விலைகள் மற்றும் சந்தை நகர்வுகள்','नई बोलियाँ, नई दरें और बाज़ार गतिविधि'), icon:<ArrowLeftRight size={15} strokeWidth={2.2}/>, cls:'bg-[#f8edd3] text-[#684b0b]' },
+              { key:'deals' as const, title:t('Deal updates','ஒப்பந்த அறிவிப்புகள்','सौदे के अपडेट'), desc:t('Accepted deals and status changes','ஏற்றுக்கொண்ட ஒப்பந்தங்கள் மற்றும் நிலை மாற்றங்கள்','स्वीकार किए गए सौदे और स्थिति बदलाव'), icon:<Check size={16} strokeWidth={2.5}/>, cls:'bg-[#dcf0d9] text-primary' },
+              { key:'renewals' as const, title:t('Subscription reminders','சந்தா நினைவூட்டல்கள்','सदस्यता की याद'), desc:t('Membership expiry and renewal alerts','உறுப்பினர் திட்டக் காலாவதி நினைவூட்டல்கள்','सदस्यता समाप्ति और नवीनीकरण की याद'), icon:<Clock size={15} strokeWidth={2.2}/>, cls:'bg-[#eef1e6] text-[#354f3b]' },
+            ]).map((row, idx, list) => (
+              <div key={row.key} className={`flex items-center gap-3 min-h-[64px] py-3 ${idx < list.length - 1 ? 'border-b border-outline-variant' : ''}`}>
+                <span aria-hidden="true" className={`w-[34px] h-[34px] rounded-full shrink-0 flex items-center justify-center ${row.cls}`}>{row.icon}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-semibold leading-tight text-on-surface">{row.title}</p>
+                  <p className="text-[12.5px] leading-snug text-on-surface-variant mt-0.5">{row.desc}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs[row.key]}
+                  aria-label={row.title}
+                  onClick={() => updatePref(row.key, !prefs[row.key])}
+                  className={`relative shrink-0 w-[46px] h-[26px] rounded-full p-[3px] transition-colors duration-200 flex items-center ${focus} ${prefs[row.key] ? 'bg-primary' : 'bg-[#cfd2b4]'}`}
+                >
+                  <span aria-hidden="true" className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${prefs[row.key] ? 'translate-x-5' : 'translate-x-0'}`} />
+                </button>
+              </div>
+            ))}
+          </section>
+
+          <p className="text-[12.5px] leading-relaxed text-on-surface-variant px-1">{t('Preferences are stored on this device. Push delivery is not connected.','விருப்பங்கள் இந்தச் சாதனத்தில் சேமிக்கப்படும். புஷ் அறிவிப்புகள் இணைக்கப்படவில்லை.','प्राथमिकताएँ इस डिवाइस पर सहेजी जाती हैं। पुश सूचनाएँ जुड़ी नहीं हैं।')}</p>
+        </div>}
         {panel==='permissions'&&<p className="text-sm text-on-surface-variant">{t('Manage permissions in your browser settings. This screen does not request device permissions.','உலாவி அமைப்புகளில் அனுமதிகளை நிர்வகிக்கலாம். இத்திரை சாதன அனுமதிகளைக் கோராது.','ब्राउज़र की सेटिंग में अनुमतियाँ प्रबंधित करें। यह स्क्रीन डिवाइस की अनुमति नहीं माँगती।')}</p>}
         {panel==='about'&&<p className="text-sm text-on-surface-variant">{t('SWABHIMAAN · Grower and buyer marketplace','SWABHIMAAN · விவசாயி மற்றும் வாங்குபவர் சந்தை','SWABHIMAAN · उत्पादक और खरीदार बाज़ार')}</p>}
         {panel==='signout'&&<div className="space-y-3"><p className="text-sm text-on-surface-variant">{t('Sign out and clear this device’s local trading changes? No account will be deleted.','வெளியேறி இந்தச் சாதனத்தின் வர்த்தக மாற்றங்களை அழிக்கவா? கணக்கு நீக்கப்படாது.','साइन आउट करके इस डिवाइस के व्यापार बदलाव मिटाएँ? कोई खाता नहीं हटेगा।')}</p><button type="button" className={`w-full min-h-14 px-4 py-3 rounded-xl bg-error text-on-error font-semibold text-[15px] active:scale-[0.99] transition-[background-color,transform] duration-150 ${focus}`} onClick={()=>{onResetDemoData();close();onShowToast(t('Local session reset','அமர்வு மீட்டமைக்கப்பட்டது','स्थानीय सत्र रीसेट हुआ'));}}>{title.signout}</button><button data-dialog-safe type="button" className={secondary} onClick={close}>{t('Cancel','ரத்து','रद्द करें')}</button></div>}
