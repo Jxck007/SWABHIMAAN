@@ -1,3 +1,7 @@
 graphify-out/
 **/__pycache__/
 *.py[cod]
+
+# Local development tooling and caches
+/.local/
+/grower/.setup-npm-cache/
