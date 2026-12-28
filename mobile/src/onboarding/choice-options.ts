@@ -2,9 +2,9 @@ import { languages, onboardingCopy, roles, type Locale } from './copy';
 
 const badges={en:'A',ta:'அ',hi:'अ'} as const;
 const roleIcons={
-  buyer:require('../../assets/trade-polish/buyer.webp'),
-  grower:require('../../assets/trade-polish/grower.webp'),
-  both:require('../../assets/trade-polish/both.webp'),
+  buyer:require('../../assets/trading-preference/buyer.webp'),
+  grower:require('../../assets/trading-preference/grower.webp'),
+  both:require('../../assets/trading-preference/both.webp'),
 } as const;
 
 export const languageOptions=languages.map(option=>({
