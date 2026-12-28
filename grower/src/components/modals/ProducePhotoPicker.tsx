@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { Camera, ImagePlus, Plus, X, Check } from 'lucide-react';
-import { MAX_PRODUCE_PHOTOS, prepareProducePhoto, cropPreparedProducePhotoRect, PRODUCE_IMAGE_ACCEPT, ProducePhotoError, reviewProducePhotosSessionOnly, type FreeCropRect, type PhotoFailure } from '../../domain/producePhotos';
+import { Camera, ImagePlus, Plus, RotateCw, X, Check } from 'lucide-react';
+import { MAX_PRODUCE_PHOTOS, prepareProducePhoto, cropPreparedProducePhotoRect, normalizeProduceRotation, PRODUCE_IMAGE_ACCEPT, ProducePhotoError, reviewProducePhotosSessionOnly, type FreeCropRect, type PhotoFailure, type ProduceRotation } from '../../domain/producePhotos';
 import { ProduceImage } from '../ProduceImage';
 import { photoLocale, producePhotoCopy } from './produce-photo-copy';
 export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:{photos:string[];onChange:Dispatch<SetStateAction<string[]>>;onBusy:(busy:boolean)=>void;requiredError?:boolean}) {
@@ -37,11 +37,11 @@ export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:
    }finally{if(alive.current){if(candidates.length)setCropQueue(candidates);else release();}}
  }
  function nextCrop(){setCropQueue(prev=>prev.slice(1));if(cropQueue.length<=1)release();}
- async function confirmCrop(rect:FreeCropRect){
+ async function confirmCrop(rect:FreeCropRect, rotation:ProduceRotation){
    if(cropping||!cropQueue[0])return;
    setCropping(true);
    try{
-     const data=await cropPreparedProducePhotoRect(cropQueue[0],rect);
+     const data=await cropPreparedProducePhotoRect(cropQueue[0],rect,rotation);
      if(!alive.current)return;
      if(photos.includes(data))setError('duplicate');
      else{onChange(prev=>prev.length<MAX_PRODUCE_PHOTOS&&!prev.includes(data)?[...prev,data]:prev);setError(null);}
@@ -115,7 +115,7 @@ function scaleRectAroundCenter(r: FreeCropRect, factor: number): FreeCropRect {
   return clampRect({ x: cx - w / 2, y: cy - h / 2, w, h });
 }
 
-function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: string; locale: 'en' | 'ta' | 'hi'; busy: boolean; onConfirm: (rect: FreeCropRect) => void; onCancel: () => void }) {
+function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: string; locale: 'en' | 'ta' | 'hi'; busy: boolean; onConfirm: (rect: FreeCropRect, rotation: ProduceRotation) => void; onCancel: () => void }) {
   const copy = {
     en: {
       title: 'Crop photo',
@@ -127,6 +127,7 @@ function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: st
         w: 'Adjust left edge', e: 'Adjust right edge',
       },
       cancel: 'Cancel crop',
+      rotate: 'Rotate 90°',
       done: 'Confirm crop',
     },
     ta: {
@@ -139,6 +140,7 @@ function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: st
         w: 'இடது ஓரத்தை மாற்று', e: 'வலது ஓரத்தை மாற்று',
       },
       cancel: 'வெட்டுதலை ரத்து செய்',
+      rotate: '90° சுழற்று',
       done: 'வெட்டுதலை உறுதிசெய்',
     },
     hi: {
@@ -151,15 +153,19 @@ function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: st
         w: 'बायाँ किनारा बदलें', e: 'दायाँ किनारा बदलें',
       },
       cancel: 'क्रॉप रद्द करें',
+      rotate: '90° घुमाएँ',
       done: 'क्रॉप की पुष्टि करें',
     },
   }[locale];
 
   const [rect, setRect] = useState<FreeCropRect>(FULL_CROP);
-  const [disp, setDisp] = useState<{ w: number; h: number } | null>(null);
+  const [rotation, setRotation] = useState<ProduceRotation>(0);
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [active, setActive] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const previewCanvas = useRef<HTMLCanvasElement>(null);
+  const loadedImg = useRef<HTMLImageElement | null>(null);
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gesture = useRef<
     | { kind: 'pan'; pointerId: number; px: number; py: number; rect: FreeCropRect }
@@ -175,11 +181,41 @@ function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: st
     let alive = true;
     const img = new Image();
     img.onload = () => {
-      if (alive) setDisp(fitInside(img.naturalWidth, img.naturalHeight));
+      if (!alive) return;
+      loadedImg.current = img;
+      setNat({ w: img.naturalWidth, h: img.naturalHeight });
     };
     img.src = src;
-    return () => { alive = false; img.onload = null; };
+    return () => { alive = false; img.onload = null; loadedImg.current = null; };
   }, [src]);
+
+  const disp = nat
+    ? fitInside(rotation === 90 || rotation === 270 ? nat.h : nat.w, rotation === 90 || rotation === 270 ? nat.w : nat.h)
+    : null;
+
+  useEffect(() => {
+    const img = loadedImg.current;
+    const cvs = previewCanvas.current;
+    if (!img || !cvs || !disp) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cvs.width = Math.max(1, Math.round(disp.w * dpr));
+    cvs.height = Math.max(1, Math.round(disp.h * dpr));
+    const ctx = cvs.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    ctx.translate(cvs.width / 2, cvs.height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    const drawW = rotation === 90 || rotation === 270 ? cvs.height : cvs.width;
+    const drawH = rotation === 90 || rotation === 270 ? cvs.width : cvs.height;
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  }, [disp, rotation]);
+
+  function handleRotate() {
+    if (busy || !nat) return;
+    setRotation(current => normalizeProduceRotation(current + 90));
+    setRect(FULL_CROP);
+  }
 
   // Non-passive wheel zoom so desktop trackpad/mouse wheel zooms smoothly without scrolling the sheet.
   useEffect(() => {
@@ -326,11 +362,10 @@ function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: st
       >
         {disp ? (
           <div className="relative shrink-0" style={{ width: disp.w, height: disp.h }}>
-            <img
-              src={src}
-              alt=""
-              draggable={false}
-              className="block w-full h-full object-fill pointer-events-none select-none"
+            <canvas
+              ref={previewCanvas}
+              aria-hidden="true"
+              className="block w-full h-full pointer-events-none select-none"
             />
             <div
               data-testid="produce-crop-frame"
@@ -393,9 +428,37 @@ function ProduceCropEditor({ src, locale, busy, onConfirm, onCancel }: { src: st
         )}
       </div>
       <p id="produce-crop-hint" className="text-[12px] text-center text-on-surface-variant">{copy.hint}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" data-testid="produce-crop-cancel" disabled={busy} onClick={onCancel} className="min-h-12 border border-outline rounded-full text-primary text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-80 disabled:opacity-60">{copy.cancel}</button>
-        <button type="button" data-testid="produce-crop-confirm" disabled={!disp || busy} onClick={() => onConfirm(rect)} className="min-h-12 flex justify-center items-center gap-1 rounded-full bg-primary-container text-on-primary text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-90 disabled:opacity-60"><Check size={18} aria-hidden="true" />{copy.done}</button>
+      <div className="flex items-center justify-between max-w-[320px] mx-auto px-4 pt-1">
+        <button
+          type="button"
+          data-testid="produce-crop-cancel"
+          aria-label={copy.cancel}
+          disabled={busy}
+          onClick={onCancel}
+          className="w-[52px] h-[52px] rounded-full flex items-center justify-center bg-surface-container-lowest border border-outline-variant text-on-surface active:scale-[0.94] transition-[transform,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+        >
+          <X size={22} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid="produce-crop-rotate"
+          aria-label={copy.rotate}
+          disabled={!disp || busy}
+          onClick={handleRotate}
+          className="w-[52px] h-[52px] rounded-full flex items-center justify-center bg-secondary-container border border-outline-variant text-primary active:scale-[0.94] transition-[transform,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+        >
+          <RotateCw size={21} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid="produce-crop-confirm"
+          aria-label={copy.done}
+          disabled={!disp || busy}
+          onClick={() => onConfirm(rect, rotation)}
+          className="w-[52px] h-[52px] rounded-full flex items-center justify-center bg-primary text-on-primary border border-primary active:scale-[0.94] transition-[transform,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+        >
+          <Check size={24} strokeWidth={2.6} aria-hidden="true" />
+        </button>
       </div>
     </section>
   );

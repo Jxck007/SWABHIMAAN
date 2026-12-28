@@ -37,7 +37,7 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
   const [layout,setLayout]=useState<{width:number;height:number}|null>(null);
   const {width,height}=layout??windowSize;
   const copy=rewardCopy[locale];
-  const finishLabel=presentationOnly?copy.done:copy.save;
+  const finishLabel=presentationOnly?copy.close:copy.save;
   const cardFrame=rect??rewardCardFrame(width,height);
   useEffect(()=>setRect(null),[width,height]);
   const giftSize=Math.min(340,width*.86,height*.59)*.65;
@@ -127,7 +127,6 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
     <View style={styles.veil}/>
     {presentationOnly&&phase==='revealed'&&<View pointerEvents="none" style={styles.previewNote} testID="reward-preview-note">
       <Text style={[styles.previewTitle,{fontFamily:copy.titleFont}]}>{copy.previewTitle}</Text>
-      <Text style={[styles.previewMessage,{fontFamily:copy.bodyFont}]}>{copy.previewReplayNote}</Text>
     </View>}
 
     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>{if(phase==='revealed')dismiss();}}/>
@@ -151,13 +150,13 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
         }}/>
     </View>}
     {(phase==='sealed'||phase==='revealed')&&<Pressable ref={action} accessibilityRole="button" accessibilityLanguage={locale}
-      accessibilityLabel={phase==='revealed'?`${copy.contact}. ${presentationOnly?copy.previewReplayNote:copy.terms} ${finishLabel}`:copy.open}
+      accessibilityLabel={phase==='revealed'?`${copy.contact}. ${copy.terms} ${finishLabel}`:copy.open}
       testID={phase==='revealed'?'reward-voucher-save':'reward-box-touch'} onPress={phase==='revealed'?dismiss:open}
-      style={[styles.action,{top:visualFrame.top,left:visualFrame.left+(visualFrame.width-actionWidth)/2,width:actionWidth,minHeight:visualFrame.height+(phase==='revealed'?60:0)}]}>
+      style={[styles.action,{top:visualFrame.top,left:visualFrame.left+(visualFrame.width-actionWidth)/2,width:actionWidth,minHeight:visualFrame.height+(phase==='revealed'&&!presentationOnly?60:0)}]}>
       <View pointerEvents="none" style={{height:visualFrame.height,width:visualFrame.width,alignSelf:'center'}}>
         {!virtual&&<Image accessible={false} source={phase==='revealed'?voucherArt[locale]:giftArt} resizeMode="contain" style={styles.art}/>}
       </View>
-      {phase==='revealed'&&<View pointerEvents="none" style={styles.prompt} testID="reward-save-prompt">
+      {phase==='revealed'&&!presentationOnly&&<View pointerEvents="none" style={styles.prompt} testID="reward-save-prompt">
         <Text accessible={false} style={[styles.promptText,{fontFamily:copy.bodyFont}]}>{finishLabel}</Text>
       </View>}
     </Pressable>}
@@ -191,7 +190,6 @@ const styles=StyleSheet.create({
   closeText:{color:'#FFFFFF',fontSize:24,lineHeight:28},
   previewNote:{position:'absolute',top:12,left:16,right:16,alignItems:'center',zIndex:2},
   previewTitle:{fontSize:16,lineHeight:22,textAlign:'center',color:'#FFFFFF'},
-  previewMessage:{fontSize:14,lineHeight:20,textAlign:'center',color:'#FFFFFF'},
   motionStatus:{position:'absolute',bottom:18,left:24,right:24,textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
   web:{backgroundColor:'transparent'},
 });
