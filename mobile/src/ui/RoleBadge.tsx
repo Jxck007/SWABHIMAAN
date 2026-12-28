@@ -11,7 +11,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-export type RoleBadgeKind = 'buyer' | 'grower' | 'both';
+import { tradingPreferenceBadgeSources, type RoleBadgeKind } from './roleBadgeArtwork';
+export type { RoleBadgeKind } from './roleBadgeArtwork';
 
 const sources: Record<RoleBadgeKind, ReturnType<typeof require>> = {
   buyer: require('../../assets/trade-polish/buyer.webp'),
@@ -26,11 +27,13 @@ export function RoleBadge({
   size = 44,
   active = false,
   testID,
+  tradingPreference = false,
 }: {
   role: RoleBadgeKind;
   size?: number;
   active?: boolean;
   testID?: string;
+  tradingPreference?: boolean;
 }) {
   const sway = useSharedValue(0);
   const pop = useSharedValue(active ? 1.03 : 1);
@@ -74,7 +77,7 @@ export function RoleBadge({
       importantForAccessibility="no-hide-descendants"
       style={[styles.wrap, { width: size, height: size }, animStyle]}
     >
-      <Image source={sources[role]} resizeMode="contain" style={{ width: size, height: size }} accessible={false} />
+      <Image source={(tradingPreference ? tradingPreferenceBadgeSources : sources)[role]} resizeMode="contain" style={{ width: size, height: size }} accessible={false} />
     </Animated.View>
   );
 }

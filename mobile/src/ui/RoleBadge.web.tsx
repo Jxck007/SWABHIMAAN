@@ -1,6 +1,8 @@
 import { useId } from 'react';
 
-export type RoleBadgeKind = 'buyer' | 'grower' | 'both';
+import { Image } from 'react-native';
+import { tradingPreferenceBadgeSources, type RoleBadgeKind } from './roleBadgeArtwork';
+export type { RoleBadgeKind } from './roleBadgeArtwork';
 
 const ANIM_CSS = `
 @keyframes swRoleBuyerBasket{0%,100%{transform:translateY(0px) rotate(0deg)}25%{transform:translateY(-1.2px) rotate(-2.1deg)}75%{transform:translateY(-1.2px) rotate(2.1deg)}}
@@ -17,7 +19,11 @@ const ANIM_CSS = `
 .sw-role-both-basket{transform-box:fill-box;transform-origin:center 75%;animation:swRoleBuyerBasket 3.8s ease-in-out infinite}
 .sw-role-arrow-r{animation:swRoleArrowRight 2.2s ease-in-out infinite}
 .sw-role-arrow-l{animation:swRoleArrowLeft 2.2s ease-in-out infinite}
+.sw-role-illustration{display:inline-flex;transform-origin:center 72%;animation:swRoleBuyerBasket 3.2s ease-in-out infinite}
+.sw-role-illustration.is-grower{transform-origin:center bottom;animation:swRoleGrowerSprout 3.4s ease-in-out infinite}
+.sw-role-illustration.is-both{animation-duration:3.8s}
 @media (prefers-reduced-motion: reduce){
+  .sw-role-illustration{animation:none!important}
   .sw-role-badge,.sw-role-buyer-g,.sw-role-grower-g,.sw-role-sun,.sw-role-both-sprout,.sw-role-both-basket,.sw-role-arrow-r,.sw-role-arrow-l{animation:none!important;transition:none!important}
 }
 `;
@@ -27,11 +33,13 @@ export function RoleBadge({
   size = 44,
   active = false,
   testID,
+  tradingPreference = false,
 }: {
   role: RoleBadgeKind;
   size?: number;
   active?: boolean;
   testID?: string;
+  tradingPreference?: boolean;
 }) {
   const uid = useId().replace(/:/g, '');
   return (
@@ -42,7 +50,11 @@ export function RoleBadge({
       style={{ width: size, height: size, pointerEvents: 'none' }}
     >
       <style>{ANIM_CSS}</style>
-      {role === 'buyer' ? (
+      {tradingPreference ? (
+        <span className={`sw-role-illustration is-${role}`}>
+          <Image source={tradingPreferenceBadgeSources[role]} resizeMode="contain" style={{ width: size, height: size }} accessible={false} />
+        </span>
+      ) : role === 'buyer' ? (
         <svg viewBox="0 0 64 64" width={size} height={size} fill="none">
           <defs>
             <clipPath id={`bc-${uid}`}><circle cx="32" cy="32" r="29" /></clipPath>
