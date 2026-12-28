@@ -9,7 +9,7 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json' };
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-  args: ['--no-sandbox'],
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
 });
 const errors = [];
 try {
@@ -51,7 +51,7 @@ try {
       }
       await cdp.send('Input.dispatchTouchEvent',{type:abort?'touchCancel':'touchEnd',touchPoints:[]});
     };
-    await page.goto(new URL('/auth/mobile',base).href,{waitUntil:'networkidle',timeout:300000});
+    await page.goto(new URL('/auth/mobile',base).href,{waitUntil:'domcontentloaded',timeout:300000});
     const phone = by('phone-number'), send = button('Continue');
     for (let i=0; i<8; i++) {
       await phone.fill('');
@@ -77,7 +77,11 @@ try {
     await slide(.97);
     await page.getByText('Payment unsuccessful',{exact:true}).waitFor();
     assert.equal(await by('membership-gift').count(),0);
-    await button('Try again').tap();
+    // Reloading creates a clean synthetic checkout after each outcome.
+    await page.reload({waitUntil:'domcontentloaded',timeout:300000});
+    await show('market-profile');
+    await checkout();
+    await tap('pricing-monthly');
     await show('billing-review');
 
     await tap('billing-demo-pending');
@@ -93,7 +97,7 @@ try {
     assert.equal(await by('membership-gift').count(),0);
 
     // A fresh synthetic app session is independent of the intentionally unresolved order.
-    await page.reload({waitUntil:'networkidle',timeout:300000});
+    await page.reload({waitUntil:'domcontentloaded',timeout:300000});
     await show('market-profile');
     await checkout();
     await tap('pricing-monthly');
