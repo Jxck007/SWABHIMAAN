@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType, type ViewStyle } from 'react-native';
 
 const tearDistance = 72;
-const fibres = Array.from({ length: 14 }, (_, i) => i);
+const fibres = Array.from({ length: 11 }, (_, i) => i);
 const barWidths = [2,1,3,1,2,1,1,3,2,1,3,1,2,2,1,3,1,2,1,3,1,2,1,3];
-const paper = '#FCFCFA';
-const ink = '#202621';
-const muted = '#565E57';
-const seam = '#D9DDD8';
+const paper = '#F7F7F5';
+const ink = '#121412';
+const muted = '#595B59';
+const leftPaper = require('../../assets/market/contact-ticket-body.png');
+const rightPaper = require('../../assets/market/contact-ticket-stub.png');
 const nativeDriver = Platform.OS !== 'web';
 
 export type FreeContactTicketCopy = {
@@ -20,7 +21,7 @@ export type FreeUnlockResult = 'confirmed' | 'rejectedBeforeRedemption' | 'unkno
 type Props = {
   copy: FreeContactTicketCopy;
   artwork?: ImageSourcePropType;
-  surroundColor: string;
+  surroundColor?: string;
   reduceMotion: boolean;
   onCancel: () => void;
   /** Only a validated receipt for this account and contact may return confirmed. */
@@ -31,7 +32,12 @@ type Props = {
  * Mounted only for an eligible first unlock with a confirmation adapter.
  * This component never mutates entitlements or reads/displays contact details.
  */
-export function FreeContactTicket({ copy, artwork, surroundColor, reduceMotion, onCancel, confirmFreeUnlock }: Props) {
+export function FreeContactTicket({ copy, artwork, reduceMotion, onCancel, confirmFreeUnlock }: Props) {
+  const { width } = useWindowDimensions();
+  const w = Math.min(460, width - 40);
+  const scale = w / 460;
+  const h = 250 * scale;
+  const bodyWidth = 310 * scale;
   const progress = useRef(new Animated.Value(0)).current;
   const submitting = useRef(false);
   const mounted = useRef(true);
@@ -103,86 +109,92 @@ export function FreeContactTicket({ copy, artwork, surroundColor, reduceMotion, 
   const message = status === 'failed' ? copy.failed : status === 'unknown' ? copy.uncertain : null;
 
   return (
-    <View style={styles.ticket} testID="free-contact-ticket">
-      <View style={styles.body}>
-        <View style={styles.artwork}>
-          {artwork && <Image source={artwork} resizeMode="cover" style={styles.photo} accessible={false} />}
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={copy.cancel} disabled={busy}
-          accessibilityState={{ disabled: busy }} onPress={cancel} style={styles.dismiss}>
-          <Text style={styles.dismissText} aria-hidden>×</Text>
-        </Pressable>
-        <View style={styles.copy}>
-          <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
-          <Text style={styles.title} accessibilityRole="header">{copy.title}</Text>
-          <Text style={styles.bodyText}>{copy.body}</Text>
-          {message && <Text accessibilityRole="alert" style={styles.failure}>{message}</Text>}
-          {busy && <Text accessibilityLiveRegion="polite" style={styles.bodyText}>{copy.pending}</Text>}
-        </View>
-      </View>
-      <View pointerEvents="none" style={styles.seam} aria-hidden>
-        {fibres.map(i => {
-          const snap = 18 + i * 3.1;
-          return <View key={i} style={[styles.hole, { backgroundColor: surroundColor }]}>
-            <Animated.View style={[styles.fibre, {
-              opacity: progress.interpolate({ inputRange: [0, 4, snap, snap + 5], outputRange: [0, 1, 0.85, 0], extrapolate: 'clamp' }),
-              transform: [{ scaleY: progress.interpolate({ inputRange: [0, snap], outputRange: [0, 3.5], extrapolate: 'clamp' }) }],
-            }]} />
-          </View>;
-        })}
-        <View style={[styles.notch, styles.notchLeft, { backgroundColor: surroundColor }]} />
-        <View style={[styles.notch, styles.notchRight, { backgroundColor: surroundColor }]} />
-      </View>
-      <View {...pan.panHandlers} style={[styles.stubTarget, webTouch]} testID="free-contact-tear-handle">
-        <Animated.View style={[styles.stub, {
-          opacity: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: [1, 1, 0] }),
-          transform: [
-            { translateY: progress },
-            { rotate: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: ['0deg', '4deg', '12deg'] }) },
-          ],
-        }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={copy.confirm} accessibilityState={{ disabled: confirmDisabled, busy }}
-            disabled={confirmDisabled} onPress={() => { void submit(); }} testID="free-contact-confirm" style={styles.stubSurface}>
-            <View style={styles.stubDetails}>
-              <Text style={styles.admit}>Admit one</Text>
-              <Text style={styles.bodyText}>{copy.drag} ↓</Text>
-            </View>
-            <View style={styles.barcode} aria-hidden importantForAccessibility="no-hide-descendants">
-              {barWidths.map((width, i) => <View key={i} style={[styles.bar, { width }]} />)}
-            </View>
-          </Pressable>
+    <View style={styles.surface}>
+      <View style={[styles.ticket, (status === 'ready' || status === 'failed') && styles.shadow, { width: w, height: h }]} testID="free-contact-ticket">
+        <Animated.View style={[styles.body, { width: bodyWidth, height: h, transform: [{ translateX: progress.interpolate({
+          inputRange: [0, tearDistance, tearDistance * 2], outputRange: [0, 0, 75 * scale],
+        }) }] }]}>
+          <Image source={leftPaper} style={styles.paper} resizeMode="stretch" accessible={false} />
+          <View style={[styles.artwork, { left: 8 * scale, top: 8 * scale, width: bodyWidth - 16 * scale, height: h * .78 - 16 * scale }]}>
+            {artwork && <Image source={artwork} resizeMode="cover" style={styles.photo} accessible={false} />}
+          </View>
+          <View style={[styles.caption, { top: h * .78, paddingHorizontal: 18 * scale }]}>
+            <Text style={[styles.title, { fontSize: 19 * scale }]} accessibilityRole="header">{copy.title}</Text>
+            <Text style={[styles.edition, { fontSize: 12 * scale }]} aria-hidden>01</Text>
+          </View>
         </Animated.View>
+        <View {...pan.panHandlers} style={[styles.stubTarget, webTouch, { left: bodyWidth, width: w - bodyWidth, height: h }]} testID="free-contact-tear-handle">
+          <Animated.View style={[styles.stub, {
+            opacity: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: [1, 1, 0] }),
+            transform: [
+              { translateX: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: [0, 2, 16] }) },
+              { translateY: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: [0, 7, 126] }) },
+              { rotate: progress.interpolate({ inputRange: [0, tearDistance, tearDistance * 2], outputRange: ['0deg', '18deg', '52deg'] }) },
+            ],
+          }]}>
+            <Image source={rightPaper} style={styles.paper} resizeMode="stretch" accessible={false} />
+            <Pressable accessibilityRole="button" accessibilityLabel={copy.confirm} accessibilityHint={copy.body}
+              accessibilityState={{ disabled: confirmDisabled, busy }} disabled={confirmDisabled} onPress={() => { void submit(); }}
+              testID="free-contact-confirm" style={[styles.stubSurface, { paddingHorizontal: 17 * scale, paddingTop: 21 * scale, paddingBottom: 16 * scale }]}>
+              <View style={styles.stubDetails}>
+                <Text style={[styles.admit, { fontSize: 17 * scale }]}>Admit one</Text>
+                <Text style={[styles.stubCopy, { fontSize: 12 * scale, lineHeight: 17 * scale }]}>First contact</Text>
+                <Text style={[styles.stubCopy, { fontSize: 12 * scale, lineHeight: 17 * scale }]}>{copy.drag} ↓</Text>
+              </View>
+              <View aria-hidden importantForAccessibility="no-hide-descendants">
+                <View style={[styles.barcode, { gap: scale }]}>
+                  {barWidths.map((bar, i) => <View key={i} style={[styles.bar, { width: bar * scale, height: 29 * scale }]} />)}
+                </View>
+                <Text style={[styles.serial, { fontSize: 8.7 * scale }]}>0 0 0 0 0 1</Text>
+              </View>
+            </Pressable>
+          </Animated.View>
+        </View>
+        <View pointerEvents="none" style={[styles.seam, { top: 15 * scale, bottom: 15 * scale, left: bodyWidth - 1 }]} aria-hidden>
+          {fibres.map(i => {
+            const snap = 13 + i * 5.05;
+            return <Animated.View key={i} style={[styles.fibre, {
+              opacity: progress.interpolate({ inputRange: [0, 5, snap, snap + 5], outputRange: [0, 1, 0.72, 0], extrapolate: 'clamp' }),
+              transform: [
+                { scaleX: progress.interpolate({ inputRange: [0, snap], outputRange: [0, 4.2], extrapolate: 'clamp' }) },
+                { translateY: progress.interpolate({ inputRange: [0, snap], outputRange: [0, 3.5], extrapolate: 'clamp' }) },
+              ],
+            }]} />;
+          })}
+        </View>
       </View>
+      {message && <Text accessibilityRole="alert" style={styles.failure}>{message}</Text>}
+      {busy && <Text accessibilityLiveRegion="polite" style={styles.status}>{copy.pending}</Text>}
+      <Pressable accessibilityRole="button" accessibilityLabel={copy.cancel} disabled={busy} accessibilityState={{ disabled: busy }}
+        onPress={cancel} style={styles.dismiss}><Text style={styles.dismissText}>{copy.cancel}</Text></Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  ticket: { width: '100%', maxWidth: 342, position: 'relative' },
-  body: { backgroundColor: paper, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderColor: seam, borderWidth: 1, borderBottomWidth: 0, position: 'relative' },
-  artwork: { margin: 8, borderRadius: 8, overflow: 'hidden', aspectRatio: 1.88, backgroundColor: '#E3E9D9' },
+  surface: { width: '100%', alignItems: 'center' },
+  ticket: { position: 'relative', transform: [{ rotate: '3deg' }], borderRadius: 12 },
+  shadow: { boxShadow: '0 2px 2px rgba(0,0,0,.10), 0 14px 18px rgba(0,0,0,.12)' },
+  body: { position: 'absolute', left: 0, top: 0 },
+  paper: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, width: '100%', height: '100%' },
+  artwork: { position: 'absolute', borderRadius: 6, overflow: 'hidden', backgroundColor: paper },
   photo: { width: '100%', height: '100%' },
-  dismiss: { position: 'absolute', right: 13, top: 13, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  dismissText: { backgroundColor: paper, color: ink, width: 31, height: 31, borderRadius: 16, fontSize: 24,
-    lineHeight: 29, textAlign: 'center', fontWeight: '400' },
-  copy: { paddingHorizontal: 17, paddingTop: 6, paddingBottom: 20, gap: 4 },
-  eyebrow: { color: muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
-  title: { color: ink, fontSize: 23, fontWeight: '800' },
-  bodyText: { color: muted, fontSize: 13, lineHeight: 18 },
-  stubTarget: { minHeight: 72, overflow: 'visible', zIndex: 1 },
-  stub: { minHeight: 72, backgroundColor: paper, borderColor: seam, borderWidth: 1, borderTopWidth: 0,
-    borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  stubSurface: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 17, paddingVertical: 12 },
-  stubDetails: { flexShrink: 1, gap: 2 },
-  admit: { color: ink, fontSize: 17, fontWeight: '800' },
-  barcode: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0 },
-  bar: { height: 24, backgroundColor: ink },
-  seam: { position: 'relative', height: 6, marginTop: -3, marginBottom: -3, paddingHorizontal: 15, justifyContent: 'space-between',
-    flexDirection: 'row', alignItems: 'center', zIndex: 2, borderTopWidth: 1, borderStyle: 'dashed', borderColor: seam },
-  hole: { width: 4, height: 4, borderRadius: 2 },
-  fibre: { position: 'absolute', top: 5, left: 1, width: 1.5, height: 6, backgroundColor: '#D8DAD3' },
-  notch: { position: 'absolute', width: 14, height: 14, borderRadius: 7, top: -5 },
-  notchLeft: { left: -7 },
-  notchRight: { right: -7 },
-  failure: { color: '#8E3221', marginTop: 4, fontWeight: '700' },
+  caption: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'space-between' },
+  title: { color: ink, fontWeight: '700', flexShrink: 1 },
+  edition: { color: muted },
+  stubTarget: { position: 'absolute', top: 0, overflow: 'visible', zIndex: 1 },
+  stub: { flex: 1, transformOrigin: '0% 100%' },
+  stubSurface: { flex: 1, justifyContent: 'space-between' },
+  stubDetails: { gap: 1 },
+  admit: { color: ink, fontWeight: '700', marginBottom: 3 },
+  stubCopy: { color: muted },
+  barcode: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+  bar: { backgroundColor: ink },
+  serial: { marginTop: 3, color: muted, textAlign: 'left', letterSpacing: 1 },
+  seam: { position: 'absolute', width: 10, justifyContent: 'space-around', zIndex: 2 },
+  fibre: { width: 4, height: 1, backgroundColor: '#E6E5DF', transformOrigin: '0% 50%' },
+  dismiss: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, marginTop: 18 },
+  dismissText: { color: muted, fontSize: 13 },
+  status: { color: muted, marginTop: 10, fontSize: 13 },
+  failure: { color: '#8E3221', marginTop: 16, paddingHorizontal: 20, textAlign: 'center', fontWeight: '700' },
 });

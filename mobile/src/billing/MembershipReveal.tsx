@@ -64,11 +64,9 @@ export function MembershipReveal({ locale, demo, obscured, onSave }: {
   return <View style={s.stage} testID="membership-gift" accessibilityViewIsModal={!obscured}
     accessibilityElementsHidden={obscured} importantForAccessibility={obscured?'no-hide-descendants':'yes'}
     role="dialog" aria-modal={!obscured} aria-hidden={obscured} accessibilityLabel={c.card} pointerEvents={obscured?'none':'auto'}>
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: preference===false?backdrop:1 }]}>
-      <BlurView testID="membership-gift-blur" tint="dark" intensity={38}
-        experimentalBlurMethod={Platform.OS==='android'?'dimezisBlurView':undefined} style={StyleSheet.absoluteFill}/>
-      <View style={s.shade}/>
-    </Animated.View>
+    <BlurView pointerEvents="none" testID="membership-gift-blur" tint="dark" intensity={38}
+      experimentalBlurMethod={Platform.OS==='android'?'dimezisBlurView':undefined} style={StyleSheet.absoluteFill}/>
+    <Animated.View pointerEvents="none" style={[s.shade,{ opacity: preference===false?backdrop:1 }]}/>
     {revealNow ? <View style={s.revealed}>
       {demo&&<Text style={[s.note,{fontFamily:font.regular}]}>{c.review}</Text>}
       <View testID="membership-gift-card" accessibilityLiveRegion="polite">{card(false)}</View>
