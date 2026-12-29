@@ -241,6 +241,12 @@ class WorkflowIsolation(unittest.TestCase):
             self.assertNotIn("__DEV__",identity)
             self.assertIn("EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE === 'approved'",identity)
             self.assertIn("!identityReviewEnabled || signal.aborted",identity)
+            business=(review/"mobile/src/setup/business-verification.ts").read_text()
+            self.assertNotIn("fetch(",business)
+            self.assertNotIn("EXPO_PUBLIC_API_URL",business)
+            self.assertIn("!businessReviewEnabled || signal.aborted",business)
+            self.assertIn("fixture !== 'approved' && fixture !== 'not-confirmed'",business)
+            self.assertIn("fetch(",(root/"mobile/src/setup/business-verification.ts").read_text())
             for name in ("mobile/src/setup/business-verification.ts","mobile/src/profile/benefits.ts"):
                 transformed=(review/name).read_text()
                 self.assertNotIn("__DEV__",transformed)

@@ -15,9 +15,28 @@ p.write_text(json.dumps(d,indent=2)+'\n')
 edit('mobile/src/auth/service.ts',"__DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'","process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'")
 edit('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
 # Only this isolated review-package build admits synthetic verification.
-edit('mobile/src/setup/business-verification.ts',"export const businessReviewEnabled = __DEV__ && ","export const businessReviewEnabled = ")
-edit('mobile/src/setup/business-verification.ts',"      !__DEV__ ||\n","")
+# Replace only the isolated review copy, never the live verification service.
+# Only explicit fixtures are accepted, and the review copy has no API call.
+p=root/'mobile/src/setup/business-verification.ts'
+data=p.read_text()
+prefix='export const businessReviewEnabled = '
+if data.count(prefix) != 1 or data.count('export const businessVerification: BusinessVerificationService = {') != 1:
+ raise RuntimeError('Review transform mismatch: business verification service')
+p.write_text(data.split(prefix,1)[0]+'''export const businessReviewEnabled = process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+
+export const businessVerification: BusinessVerificationService = {
+  async verify(_profile, signal) {
+    const fixture = process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE;
+    if (!businessReviewEnabled || signal.aborted || (fixture !== 'approved' && fixture !== 'not-confirmed')) {
+      return 'unavailable';
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    return signal.aborted ? 'unavailable' : fixture;
+  },
+};
+''')
 edit('mobile/src/setup/identity-verification.ts',"export const identityReviewEnabled = __DEV__ &&\n  ","export const identityReviewEnabled =\n  ")
+edit('mobile/src/setup/identity-verification.ts',"!__DEV__ || process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1' || signal.aborted","!identityReviewEnabled || signal.aborted")
 edit('mobile/src/profile/benefits.ts',"if (!__DEV__ || process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return emptyBenefits;","if (process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return emptyBenefits;")
 edit('mobile/src/profile/benefits.ts',"if (!__DEV__ || process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return undefined;","if (process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1') return undefined;")
 # Disable all outbound hand-offs from the buyer panel in this demo.
