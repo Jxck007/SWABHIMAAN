@@ -3,7 +3,8 @@ import {mkdir, stat, writeFile} from 'node:fs/promises';
 import {extname, resolve, sep} from 'node:path';
 import {chromium} from 'playwright-core';
 
-const base = 'https://otp-slot-test.example';
+const base = process.env.OTP_TEST_ORIGIN || 'https://otp-slot-test.example';
+const publicReview=process.env.OTP_PUBLIC_REVIEW==='1';
 const root = resolve(process.env.OTP_STATIC_DIR ?? 'dist');
 const out = resolve(process.env.OTP_EVIDENCE_DIR ?? 'test-results/otp-slot-edit');
 await mkdir(out,{recursive:true});
@@ -47,10 +48,10 @@ try {
   const paste=async text=>{await otp.focus();await otp.press('Control+A');await p.evaluate(s=>navigator.clipboard.writeText(s),text);await otp.press('Control+V');};
   const screenshot=name=>p.screenshot({path:resolve(dir,name+'.png')});
   try{
-    const t=copy[locale]; await p.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
+    const t={...copy[locale],...(publicReview?{en:{send:'Continue',verify:'Verify OTP'},ta:{send:'தொடரவும்',verify:'OTP-ஐ சரிபார்'},hi:{send:'जारी रखें',verify:'OTP की पुष्टि करें'}}[locale]:{})}; await p.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
     await btn('Get Started').tap();await p.getByRole('radio',{name:t.lang,exact:true}).tap();await btn(t.next).tap();await p.getByRole('radio',{name:t.role,exact:true}).tap();await btn(t.next).tap();
     await by('phone-number').fill('9000000005');await btn(t.send).tap();await otp.waitFor();
-    assert.equal(await otp.count(),1);assert.equal(await slots.count(),6);assert.equal(await otp.getAttribute('autocomplete'),'one-time-code');assert.equal(await otp.getAttribute('inputmode'),'numeric');
+    assert.equal(await otp.count(),1);assert.equal(await slots.count(),6);assert.equal(await otp.getAttribute('autocomplete'),publicReview?'off':'one-time-code');assert.equal(await otp.getAttribute('inputmode'),'numeric');
     assert.equal(await otp.evaluate(e=>getComputedStyle(e).opacity),'0','the browser input must not paint selected characters');
     assert.equal(await otp.evaluate(e=>e.parentElement.querySelector('[aria-hidden=true]')?.getAttribute('aria-hidden')),'true','decorative slots hidden from a11y');
     await otp.fill('2538');await value('2538');await select(2);await screenshot('middle-selected');

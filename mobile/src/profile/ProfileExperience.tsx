@@ -58,7 +58,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const c=profileCopy[locale], strong={fontFamily:languageFonts(locale).strong}, regular={fontFamily:languageFonts(locale).regular};
   const labels=settingsCopy[locale];
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
-  const [billingController]=useState(makeBillingController);
+  const billingController=useMemo(()=>makeBillingController(role),[role]);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const triggerRef=useRef<string|null>(null);
   const walletFromMembership=useRef(false);
@@ -66,7 +66,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   useEffect(()=>{onOverlayChange(!!panel);return ()=>onOverlayChange(false);},[panel,onOverlayChange]);
   const [editFocused,setEditFocused]=useState(false);
   const [signoutFocused,setSignoutFocused]=useState(false);
-  const ledger=useSyncExternalStore(subscribeReviewLedger,getReviewLedger,getReviewLedger);
+  const getScopedLedger=useCallback(()=>getReviewLedger(role),[role]);
+  const ledger=useSyncExternalStore(subscribeReviewLedger,getScopedLedger,getScopedLedger);
   const [baseAccount,setAccount]=useState<Benefits|null>(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
   const account=baseAccount?mergeReviewLedger(baseAccount,ledger):null;
   const [prefs,setPrefs]=useState({trading:true,deals:true,renewals:true,optional:false});
@@ -131,7 +132,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   });
   const sampleBenefits=Boolean((fixture||ledger.transactions.length)&&account&&(account.membership.status!=='none'||account.wallet.enabled||account.transactions.length));
   const row=(label:string,p:Panel,detail?:string,first=false)=> <Row label={label} detail={detail} first={first} onPress={()=>open(p)} testID={'profile-'+p} locale={locale}/>;
-  const header=(text:string)=> <Text accessibilityRole="header" style={[styles.heading,strong]}>{text}</Text>;
+  const header=(text:string)=> <Text accessibilityRole="header" aria-level={2} style={[styles.heading,strong]}>{text}</Text>;
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
   const businessStatus=hasBusinessVerification?(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified):c.verifyBusiness;
@@ -142,7 +143,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
   return <View style={styles.root} testID="profile-experience">
     {!titleInParent&&<View style={styles.settingsHeader}>
-      <Text testID="settings-heading" accessibilityRole="header" style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
+      <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>}
     <View style={styles.identityCard} testID="profile-identity">
       <View style={styles.identityTop}>
@@ -186,8 +187,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           <Row first label={c.business} subtitle={businesses?businesses.market+' · '+addressSummary(businesses.location.address):undefined} onPress={()=>open('security','profile-business-summary-action')} testID="profile-business-summary-action" locale={locale}/>
         </View>
           <Row label={c.accountSecurity} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
-          <Row label={c.subscription} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
-          <Row label={c.wallet} coin onPress={()=>open('wallet')} testID="profile-wallet" locale={locale}/>
+          <Row label={c.membershipAndWallet} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
         </View>
       </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
@@ -217,11 +217,11 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onSave={(name,photo)=>{dispatch({type:'editAccount',name,photo});close();}} onClose={close}/>}
     {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={()=>returnToAccount('profile-business-action')}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
-    {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
+    {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} scope={role} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onWallet={()=>{walletFromMembership.current=true;setPanel('wallet');}} onClose={close}/>}
-    {!billing && panel==='wallet' && <WalletManagementSheet locale={locale} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('recharge')}
+    {!billing && panel==='wallet' && <WalletManagementSheet locale={locale} scope={role} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('recharge')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
-    {billing&&<BillingFlow locale={locale} entry={billing} controller={billingController}
+    {billing&&<BillingFlow locale={locale} scope={role} entry={billing} controller={billingController}
       activeMonthly={account?.membership.status==='active'} onBackRequest={updateBillingBack} onEntitlementSaved={kind=>setPanel(kind==='monthly'?'membership':'wallet')} onClose={()=>setBilling(null)}
       wallet={error?{state:'unavailable'}:!account?{state:'loading'}:account.wallet.enabled
         ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0

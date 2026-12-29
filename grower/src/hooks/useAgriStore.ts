@@ -107,19 +107,19 @@ function ensureBidExpiry(bids: BidRecord[]): BidRecord[] {
 function makeInitialNotifications(): AppNotification[] {
   return [
     {
-      id: 'notif-seed-1',
-      kind: 'accepted',
-      title: 'Deal Accepted',
-      detail: 'Fresh Nashik Tomatoes · 500 kg @ ₹28/kg accepted.',
-      timestamp: 'Yesterday',
-      read: false,
-    },
-    {
       id: 'notif-seed-2',
       kind: 'countered',
       title: 'Counteroffer Active',
       detail: 'Fresh Nashik Tomatoes · Waiting on buyer response.',
       timestamp: '2h ago',
+      read: false,
+    },
+    {
+      id: 'notif-seed-1',
+      kind: 'accepted',
+      title: 'Deal Accepted',
+      detail: 'Fresh Nashik Tomatoes · 500 kg @ ₹28/kg accepted.',
+      timestamp: 'Yesterday',
       read: true,
     },
   ];

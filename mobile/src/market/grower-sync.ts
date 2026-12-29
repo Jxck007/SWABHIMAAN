@@ -8,22 +8,42 @@ const GROWER_BID_STATUS_KEY = 'swabhimaan.grower.bid_statuses.v1';
 const BUYER_BIDS_KEY = 'swabhimaan.buyer.bids.v1';
 const VOUCHER_USED_KEY = 'swabhimaan.voucher.used.v1';
 
-export const GROWER_URL = process.env.EXPO_PUBLIC_GROWER_URL ?? 'http://localhost:3000/';
+export const GROWER_URL =
+  process.env.EXPO_PUBLIC_GROWER_URL ||
+  process.env.EXPO_PUBLIC_SWABHIMAAN_GROWER_URL ||
+  'http://localhost:3000/';
 export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');
 export const isAuthoritativeSyncConfigured = API_BASE_URL.length > 0;
-export const GROWER_ORIGIN = (() => {
+export function getGrowerOrigin(): string {
   try {
-    return new URL(GROWER_URL).origin;
+    const base = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : undefined;
+    return new URL(GROWER_URL, base).origin;
   } catch {
     return '';
   }
-})();
+}
+export function resolveGrowerEntryUrl(locale: string): string {
+  try {
+    const base = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : undefined;
+    const url = new URL(GROWER_URL, base);
+    url.searchParams.set('locale', locale);
+    return url.toString();
+  } catch {
+    return GROWER_URL;
+  }
+}
+export const GROWER_ORIGIN = getGrowerOrigin();
 
 export function isTrustedGrowerMessage(
   event: MessageEvent,
   expectedSource?: Window | null
 ): boolean {
-  if (!GROWER_ORIGIN || event.origin !== GROWER_ORIGIN || !expectedSource || event.source !== expectedSource) return false;
+  const origin = getGrowerOrigin();
+  if (!origin || event.origin !== origin || !expectedSource || event.source !== expectedSource) return false;
   return true;
 }
 
@@ -83,7 +103,7 @@ export function resolveGrowerImageUrl(imageUrl: string): string {
   if(imageUrl.startsWith('data:'))return imageUrl.length<=1_500_000 &&
     /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(imageUrl)?imageUrl:'';
   if(/^https?:\/\//i.test(imageUrl)){
-    try{return GROWER_ORIGIN&&new URL(imageUrl).origin===GROWER_ORIGIN?imageUrl:'';}catch{return '';}
+    try{const origin=getGrowerOrigin();return origin&&new URL(imageUrl,origin).origin===origin?imageUrl:'';}catch{return '';}
   }
   // Preserve existing same-origin bundled assets under the Grower dashboard path.
   if(!/^\/?src\/assets\/[A-Za-z0-9_./-]+$/.test(imageUrl)||imageUrl.includes('..'))return '';

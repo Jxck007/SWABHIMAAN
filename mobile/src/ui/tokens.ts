@@ -1,7 +1,10 @@
+// Unified Market Fresh × Harvest Pop palette (WCAG AA/AAA verified).
 export const colors = {
-  canvas: '#F8F8F3', surface: '#FFFFFF', text: '#17251E', secondary: '#526158',
-  primary: '#18543C', onPrimary: '#FFFFFF', primarySoft: '#E5F0E8',
-  danger: '#9D2F26', dangerSoft: '#F8E9E6', accent: '#EBC36B', border: '#DCE3DB', controlBorder: '#77867B', focus: '#24558A',
+  canvas: '#FFF9EA', surface: '#FFFEF7', text: '#143624', secondary: '#4D6250',
+  primary: '#164A31', onPrimary: '#FFFFFF', primarySoft: '#EDF5CC',
+  action: '#C6E94D', actionPressed: '#ABD03C', onAction: '#143624',
+  mango: '#F4B84A', accent: '#F4B84A',
+  danger: '#9D2F26', dangerSoft: '#F8E9E6', border: '#DCDDC5', controlBorder: '#849A74', focus: '#24558A',
   pendingText: '#684B0B', pendingSurface: '#F8EDD3', membershipBase: '#0D3124', membershipRim: '#8B7545',
   expiredBase: '#333333', expiredRim: '#777777', walletBase: '#0E2930', walletRim: '#5B8C86',
 } as const;

@@ -91,7 +91,7 @@ export function AcceptBidDialog({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-95 transition-all"
+            className="min-h-12 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-95 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
             {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
@@ -101,7 +101,7 @@ export function AcceptBidDialog({
               onConfirm(bid.id);
               onClose();
             }}
-            className="min-h-12 py-2 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-95 transition-all shadow-xs"
+            className="min-h-12 py-2 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-95 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-xs"
           >
             {t("Confirm Accept", "உறுதிசெய்", "पुष्टि करें")}
           </button>

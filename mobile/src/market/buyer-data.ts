@@ -121,7 +121,7 @@ export function formatCurrency(amount: number): string {
 }
 
 export function formatWeight(qty: number, unit: TradeUnit = 'kg'): string {
-  const label = unit === 'box' ? 'box' : 'Kg';
+  const label = unit === 'box' ? 'box' : 'kg';
   return `${Math.round(qty).toLocaleString('en-IN')} ${label}`;
 }
 
@@ -241,14 +241,14 @@ export const initialBuyerBids: BuyerBid[] = [
   },
   {
     id: 'bid-4',
-    lotId: 'lot-tomatoes',
-    title: 'Fresh Nashik Tomatoes',
+    lotId: 'lot-onions',
+    title: 'Red Onions',
     location: 'Nashik, MH',
-    growerCode: 'Grower #G-402',
-    image: require('../../assets/market/stitch_tomatoes.png'),
+    growerCode: 'Grower #G-319',
+    image: require('../../assets/market/red_onions.jpg'),
     status: 'accepted',
-    offerPrice: 28,
-    quantityKg: 1000,
+    offerPrice: 24,
+    quantityKg: 1200,
     confirmationSource: 'local',
     updatedAt: 'Yesterday',
   },

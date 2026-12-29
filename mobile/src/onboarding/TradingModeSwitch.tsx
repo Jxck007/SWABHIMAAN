@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { languageFonts, onboardingCopy, type Locale } from './copy';
 import type { TradingMode } from './trading-mode';
+import { RoleBadge } from '../ui/RoleBadge';
 import { colors, radius, size, space, type } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
 
@@ -47,6 +48,7 @@ export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:L
         onFocus={event=>setFocused(Platform.OS!=='web'||(event.target as unknown as HTMLElement)?.matches?.(':focus-visible')?item:null)}
         onBlur={()=>setFocused(null)}
         style={({pressed})=>[styles.segment,item===mode&&(compact?styles.compactSelected:styles.selected),focused===item&&styles.focused,pressed&&styles.pressed]}>
+        <RoleBadge role={item} size={24} active={item === mode} />
         <Text style={[styles.label,{fontFamily:fonts.strong},item===mode&&(compact?styles.compactSelectedLabel:styles.selectedLabel)]}>{c[item]}</Text>
       </Pressable>)}
     </View>
@@ -55,7 +57,7 @@ export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:L
 const styles=StyleSheet.create({
   outer:{backgroundColor:colors.canvas,paddingHorizontal:space.base,paddingVertical:space.xs},
   group:{flexDirection:'row',alignSelf:'center',width:'100%',maxWidth:size.contentMax,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,padding:space.xs/2,backgroundColor:colors.surface,gap:space.xs},
-  segment:{flex:1,minHeight:size.touch,margin:1,borderRadius:radius.control,justifyContent:'center',alignItems:'center',paddingVertical:space.sm,paddingHorizontal:space.xs},
+  segment:{flex:1,minHeight:size.touch,margin:1,borderRadius:radius.control,flexDirection:'row',gap:space.xs+2,justifyContent:'center',alignItems:'center',paddingVertical:space.sm,paddingHorizontal:space.sm},
   outerCompact:{paddingHorizontal:0,paddingVertical:0},
   compactSelected:{backgroundColor:colors.primarySoft},
   compactSelectedLabel:{color:colors.primary},

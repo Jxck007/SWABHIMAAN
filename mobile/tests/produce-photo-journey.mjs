@@ -58,7 +58,7 @@ try{
  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),picker.getByTestId('produce-photo-add').click()]);await chooser.setFiles({name:'synthetic-portrait.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')});
  await crop.waitFor();await crop.getByTestId('produce-crop-cancel').click();await crop.waitFor({state:'hidden'});await waitSelected(0);
  await input.setInputFiles({name:'synthetic-portrait.png',mimeType:'image/png',buffer:Buffer.from(portrait,'base64')});await crop.waitFor();
- const offset=crop.getByTestId('produce-crop-y');await offset.focus();await offset.press('Home');await confirmCrop();await crop.waitFor({state:'hidden'});await waitSelected(1);
+ const cropFrame=crop.getByTestId('produce-crop-frame');await cropFrame.focus();await cropFrame.press('+');await cropFrame.press('+');await cropFrame.press('Home');await confirmCrop();await crop.waitFor({state:'hidden'});await waitSelected(1);
  const photo1=picker.getByRole('img',{name:'Photo 1',exact:true});
  await photo1.evaluate(img=>img.decode());
  const portraitMeta=await photo1.evaluate(img=>{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(img,0,0,1,1);return {w:img.naturalWidth,h:img.naturalHeight,src:img.getAttribute('src'),pixel:Array.from(g.getImageData(0,0,1,1).data)};});

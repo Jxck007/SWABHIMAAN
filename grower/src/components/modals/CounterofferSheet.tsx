@@ -187,7 +187,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-w-0 min-h-12 rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
+            className="flex-1 min-w-0 min-h-12 rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
             {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
@@ -195,7 +195,7 @@ export function CounterofferSheet({ bid, onClose, onSubmit }: CounterofferSheetP
             type="button"
             disabled={!validTotal}
             onClick={handleConfirm}
-            className="flex-[1.5] min-w-0 min-h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs disabled:opacity-50"
+            className="flex-[1.5] min-w-0 min-h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-xs disabled:opacity-50"
           >
             {t("Send Counteroffer", "எதிர் விலை அனுப்பு", "नई दर भेजें")}
           </button>

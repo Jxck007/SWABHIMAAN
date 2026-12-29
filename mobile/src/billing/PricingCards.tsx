@@ -8,8 +8,8 @@ import { reviewBillingCopy } from './review-copy';
 import { billingCopy, billingLocale } from './copy';
 import { contactCoinPackPaise, coinsForPaise, formatInr, type BillingConfig, type PaymentKind } from './domain';
 
-type CardsProps={locale:Locale;config:BillingConfig;expanded:boolean;onExpand:()=>void;onSelect:(kind:PaymentKind)=>void;onTerms:(kind:PaymentKind)=>void};
-export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:CardsProps) {
+type CardsProps={locale:Locale;config:BillingConfig;expanded:boolean;onlyMonthly?:boolean;onExpand:()=>void;onSelect:(kind:PaymentKind)=>void;onTerms:(kind:PaymentKind)=>void};
+export function PricingCards({locale,config,expanded,onlyMonthly=false,onExpand,onSelect,onTerms}:CardsProps) {
   const reduced=useReducedMotion();
   const tableMotion=useRef(new Animated.Value(expanded?1:0)).current;
   const [retainTable,setRetainTable]=useState(expanded);
@@ -37,15 +37,15 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
       <Text style={[s.small,s.underlined,regular,monthly&&s.onDark]}>{c.terms}</Text>
     </Pressable>;
   return <View testID="pricing-content" accessibilityLanguage={locale}>
-    <View style={[s.deck,stacked&&s.stacked]}>
-      {(['monthly','wallet'] as const).map(kind=>{
+    <View style={[s.deck,(stacked||onlyMonthly)&&s.stacked]}>
+      {(onlyMonthly?(['monthly'] as const):(['monthly','wallet'] as const)).map(kind=>{
         const monthly=kind==='monthly';
         
-        return <View key={kind} testID={'pricing-card-'+kind} style={[s.card,monthly?s.monthly:s.wallet,!monthly&&!stacked&&s.lower]}>
+        return <View key={kind} testID={'pricing-card-'+kind} style={[s.card,monthly?s.monthly:s.wallet,onlyMonthly&&s.singleCard,!onlyMonthly&&s.cardFlex,!monthly&&!stacked&&!onlyMonthly&&s.lower]}>
           <View pointerEvents="none" accessible={false} aria-hidden style={s.art}>
             <View style={[s.arc,monthly?s.arcDark:s.arcLight]}/><View style={[s.arc,s.arcInner,monthly?s.arcDark:s.arcLight]}/>
           </View>
-          <View style={s.planRow}><Text accessibilityRole="header" style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text></View>
+          <View style={s.planRow}><Text accessibilityRole="header" aria-level={3} style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text></View>
           <View style={s.priceRow}>{!monthly&&<WalletCoin size={34} testID="wallet-coin-pricing"/>}<Text style={[s.price,!monthly&&s.walletPrice,strong,monthly&&s.onDark]}>{monthly
             ? config.monthlyAmountPaise==null?c.pricingMissing:money(config.monthlyAmountPaise)
             : money(contactCoinPackPaise)}</Text></View>
@@ -61,11 +61,11 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
         </View>;
       })}
     </View>
-    <Pressable testID="pricing-compare" accessibilityRole="button" accessibilityState={{expanded}} aria-expanded={expanded}
+    {!onlyMonthly&&<Pressable testID="pricing-compare" accessibilityRole="button" accessibilityState={{expanded}} aria-expanded={expanded}
       onPress={onExpand} style={({pressed})=>[s.compare,expanded&&s.compareExpanded,pressed&&s.press,focused==='compare'&&s.focus]} {...focus('compare')}>
       <View aria-hidden style={[s.chevron,expanded&&s.down]}/><Text style={[s.compareText,regular]}>{expanded?c.collapse:c.compare}</Text>
-    </Pressable>
-    {(expanded||retainTable)&&<Animated.View testID="pricing-comparison" aria-hidden={!expanded}
+    </Pressable>}
+    {!onlyMonthly&&(expanded||retainTable)&&<Animated.View testID="pricing-comparison" aria-hidden={!expanded}
       importantForAccessibility={expanded?'auto':'no-hide-descendants'} pointerEvents={expanded?'auto':'none'}
       style={[s.table,{opacity:tableMotion,transform:[{translateY:tableMotion.interpolate({inputRange:[0,1],outputRange:[6,0]})}]}]}>
       {[[c.features,c.shortMonthly,c.wallet],[c.contacts,c.covered,rc.contact],
@@ -82,14 +82,16 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
 const s=StyleSheet.create({
   deck:{flexDirection:'row',alignItems:'stretch',gap:space.sm},
   stacked:{flexDirection:'column'},
-  card:{flex:1.08,minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,paddingTop:space.md,paddingHorizontal:space.sm},
+  card:{minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,paddingTop:space.md,paddingHorizontal:space.sm},
+  cardFlex:{flex:1.08},
   monthly:{backgroundColor:colors.primary,borderColor:colors.primary},
+  singleCard:{width:'100%',padding:space.lg,gap:space.xs},
   wallet:{backgroundColor:colors.primarySoft,borderColor:colors.border},
   lower:{marginTop:9,flex:.86},
   art:{position:'absolute',right:0,top:0,width:55,height:48,overflow:'hidden'},
   arc:{position:'absolute',borderWidth:1,width:76,height:76,right:-31,top:-44,borderRadius:38},
   arcInner:{width:56,height:56,right:-19,top:-30,borderRadius:28},
-  arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#18543C24'},
+  arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#164A3124'},
   planRow:{flexDirection:'row',alignItems:'center',gap:4},
   plan:{flexShrink:1,fontSize:13,lineHeight:19,color:colors.text},
   priceRow:{flexDirection:'row',alignItems:'center',gap:4,marginTop:space.sm,minHeight:34},

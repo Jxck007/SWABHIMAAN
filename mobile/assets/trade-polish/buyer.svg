@@ -1,11 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
- <circle cx="32" cy="32" r="29" fill="#E5F0E8"/>
- <path d="M19 28c0-13 6-19 13-19s13 6 13 19" stroke="#18543C" stroke-width="3.5" stroke-linecap="round"/>
- <path d="M16 29c-1-6 3-12 9-12 4 0 7 3 7 7 1-2 5-4 9-2 5 2 7 5 7 10" fill="#EBC36B" stroke="#18543C" stroke-width="2.3" stroke-linejoin="round"/>
- <path d="M33 24c-1-6 2-10 8-12 0 6-3 10-8 12Z" fill="#659967" stroke="#18543C" stroke-width="1.8" stroke-linejoin="round"/>
- <circle cx="23" cy="26" r="6.5" fill="#C95D46" stroke="#18543C" stroke-width="2"/>
- <path d="M23 20c-1-3 1-5 4-5" stroke="#18543C" stroke-width="2" stroke-linecap="round"/>
- <path d="M10 32h44l-5.4 19a5 5 0 0 1-4.8 3.6H20.2a5 5 0 0 1-4.8-3.6L10 32Z" fill="#EBC36B" stroke="#18543C" stroke-width="3" stroke-linejoin="round"/>
- <path d="m22 39 2 9m8-9v9m10-9-2 9" stroke="#18543C" stroke-width="2.6" stroke-linecap="round"/>
- <path d="M10 32h44" stroke="#18543C" stroke-width="4" stroke-linecap="round"/>
+  <defs>
+    <clipPath id="buyerClip"><circle cx="32" cy="32" r="29"/></clipPath>
+  </defs>
+  <circle cx="32" cy="32" r="29.2" fill="#EBF4CA" stroke="#164A31" stroke-opacity="0.18" stroke-width="1.6"/>
+  <g clip-path="url(#buyerClip)" transform="translate(0, 1)">
+    <path d="M21 30C21 19 25.5 14 32 14C38.5 14 43 19 43 30" stroke="#164A31" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M31.5 29C31 22 35.5 17.5 42.5 17C42.5 24 38 28.5 31.5 29Z" fill="#2F815C" stroke="#164A31" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M34 26.5L39.5 20.5" stroke="#C6E94D" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="36.5" cy="29.5" r="5.6" fill="#C6E94D" stroke="#164A31" stroke-width="2"/>
+    <circle cx="25.5" cy="28.5" r="6.5" fill="#C8553D" stroke="#164A31" stroke-width="2.1"/>
+    <path d="M23.5 26C24.2 24.8 25.3 24.4 26.2 24.5" stroke="#FFFEF7" stroke-opacity="0.7" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M25.5 22.2V19.6" stroke="#164A31" stroke-width="2" stroke-linecap="round"/>
+    <path d="M13.5 31.5H50.5L46.4 47.6C45.8 49.9 43.8 51.5 41.4 51.5H22.6C20.2 51.5 18.2 49.9 17.6 47.6L13.5 31.5Z" fill="#F4B84A" stroke="#164A31" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M15.4 34.5H48.6L47.7 37.8H16.3L15.4 34.5Z" fill="#DF9F32" fill-opacity="0.55"/>
+    <path d="M23.5 38.2L25.2 46.2M32 38.2V46.2M40.5 38.2L38.8 46.2" stroke="#164A31" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M11.5 31.5H52.5" stroke="#164A31" stroke-width="3.4" stroke-linecap="round"/>
+  </g>
 </svg>

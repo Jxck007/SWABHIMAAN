@@ -17,8 +17,9 @@ import { useMarketJourney } from '../../src/market/state';
 import {
   clearPendingBuyerBidActions,
   clearPendingBuyerBids,
+  getGrowerOrigin,
   GROWER_ORIGIN,
-  GROWER_URL,
+  resolveGrowerEntryUrl,
   isTrustedGrowerMessage,
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
@@ -52,8 +53,7 @@ const loadCopy={
   hi:{loading:'उत्पादक का कार्यक्षेत्र खुल रहा है…',failure:'उत्पादक का कार्यक्षेत्र नहीं खुल सका।',retry:'फिर कोशिश करें',frame:'उत्पादक कार्यक्षेत्र',back:'उत्पादक कार्यक्षेत्र पर लौटें'},
 };
 function growerEntry(locale:string){
-  try{const url=new URL(GROWER_URL);url.searchParams.set('locale',locale);return url.toString();}
-  catch{return GROWER_URL;}
+  return resolveGrowerEntryUrl(locale);
 }
 
 export default function GrowerDashboardRoute() {
@@ -117,8 +117,9 @@ export default function GrowerDashboardRoute() {
     }
     if(growerBackDepth>0){
       const message={type:'agriconnect:back'};
-      if(Platform.OS==='web'&&iframeRef.current?.contentWindow&&GROWER_ORIGIN){
-        iframeRef.current.contentWindow.postMessage(message,GROWER_ORIGIN);return true;
+      const origin=getGrowerOrigin();
+      if(Platform.OS==='web'&&iframeRef.current?.contentWindow&&origin){
+        iframeRef.current.contentWindow.postMessage(message,origin);return true;
       }
       if(webViewRef.current){
         webViewRef.current.injectJavaScript(`window.postMessage(${JSON.stringify(message)},window.location.origin);true;`);return true;
@@ -142,8 +143,9 @@ export default function GrowerDashboardRoute() {
   const sendGrowerLocale = useCallback(() => {
     const payload = { type: 'agriconnect:locale', locale };
     if (Platform.OS === 'web') {
-      if (iframeRef.current?.contentWindow && GROWER_ORIGIN) {
-        iframeRef.current.contentWindow.postMessage(payload, GROWER_ORIGIN);
+      const origin = getGrowerOrigin();
+      if (iframeRef.current?.contentWindow && origin) {
+        iframeRef.current.contentWindow.postMessage(payload, origin);
       }
     } else {
       webViewRef.current?.injectJavaScript(`window.postMessage(${JSON.stringify(payload)}, window.location.origin);true;`);
@@ -203,8 +205,8 @@ export default function GrowerDashboardRoute() {
     ]);
 
     if (Platform.OS === 'web') {
-      if (!iframeRef.current?.contentWindow || !GROWER_ORIGIN) return;
-      const targetOrigin = GROWER_ORIGIN;
+      const targetOrigin = getGrowerOrigin();
+      if (!iframeRef.current?.contentWindow || !targetOrigin) return;
       iframeRef.current.contentWindow.postMessage({ type: 'agriconnect:locale', locale }, targetOrigin);
       iframeRef.current.contentWindow.postMessage(progress,targetOrigin);
       if (savedName || savedCity) {

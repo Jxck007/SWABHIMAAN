@@ -15,8 +15,16 @@ export function detectAvatarType(bytes:Uint8Array):string|null {
 export function isSessionAvatar(value:unknown):value is string {
   return value===sampleAvatar||(typeof value==='string'&&value.length<=280000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value));
 }
-export type AvatarCrop={zoom:number;x:number;y:number};
-export const defaultAvatarCrop:AvatarCrop={zoom:1,x:.5,y:.5};
+export type AvatarRotation = 0 | 90 | 180 | 270;
+export type AvatarCrop={zoom:number;x:number;y:number;rotation?:AvatarRotation};
+export const defaultAvatarCrop:AvatarCrop={zoom:1,x:.5,y:.5,rotation:0};
+export function rotatedDimensions(width:number,height:number,rotation:AvatarRotation=0){
+  return rotation===90||rotation===270?{width:height,height:width}:{width,height};
+}
+export function normalizeRotation(value:number):AvatarRotation{
+  const r=((value%360)+360)%360;
+  return (r===90||r===180||r===270?r:0) as AvatarRotation;
+}
 export function avatarCropRect(width:number,height:number,crop:AvatarCrop){
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||width*height>maxAvatarPixels)throw new Error('dimensions');
   const clamp=(value:number,min:number,max:number,fallback:number)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
@@ -34,12 +42,27 @@ export async function loadAvatar(file:File):Promise<HTMLImageElement>{
     return image;
   }finally{image.onload=null;image.onerror=null;URL.revokeObjectURL(url);}
 }
+export function renderRotatedSource(image:HTMLImageElement,rotation:AvatarRotation=0):HTMLCanvasElement{
+  const r=normalizeRotation(rotation);
+  const {width,height}=rotatedDimensions(image.naturalWidth,image.naturalHeight,r);
+  const surface=document.createElement('canvas');
+  surface.width=width;surface.height=height;
+  const ctx=surface.getContext('2d');if(!ctx)throw new Error('decode');
+  ctx.translate(width/2,height/2);
+  ctx.rotate((r*Math.PI)/180);
+  ctx.drawImage(image,-image.naturalWidth/2,-image.naturalHeight/2);
+  return surface;
+}
 export function drawAvatar(canvas:HTMLCanvasElement,image:HTMLImageElement,crop:AvatarCrop){
-  const {x,y,edge}=avatarCropRect(image.naturalWidth,image.naturalHeight,crop);
+  const r=normalizeRotation(crop.rotation??0);
+  const src=r?renderRotatedSource(image,r):null;
+  const dims=rotatedDimensions(image.naturalWidth,image.naturalHeight,r);
+  const {x,y,edge}=avatarCropRect(dims.width,dims.height,crop);
   canvas.width=canvas.height=avatarEdge;
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('decode');
   ctx.fillStyle='#ffffff';ctx.fillRect(0,0,avatarEdge,avatarEdge);
-  ctx.drawImage(image,x,y,edge,edge,0,0,avatarEdge,avatarEdge);
+  ctx.drawImage(src??image,x,y,edge,edge,0,0,avatarEdge,avatarEdge);
+  if(src){src.width=src.height=1;}
 }
 export function encodeAvatar(image:HTMLImageElement,crop:AvatarCrop):string {
   const canvas=document.createElement('canvas');

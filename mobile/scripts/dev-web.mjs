@@ -19,8 +19,17 @@ const services = [
   },
 ];
 
+const devEnv = process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'
+  ? {
+      ...process.env,
+      EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW ?? '1',
+      EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: process.env.EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE ?? 'approved',
+      EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE ?? 'approved',
+    }
+  : process.env;
+
 const children = services.map(({ cwd, script, args }) =>
-  spawn(process.execPath, [script, ...args], { cwd, stdio: 'inherit' })
+  spawn(process.execPath, [script, ...args], { cwd, stdio: 'inherit', env: devEnv })
 );
 let stopping = false;
 let exitCode = 0;
