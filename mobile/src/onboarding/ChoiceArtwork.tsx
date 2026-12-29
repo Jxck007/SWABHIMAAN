@@ -11,7 +11,7 @@ export function ChoiceArtwork({ artwork, locale, selected }: { artwork: Artwork;
     <View testID="choice-artwork" pointerEvents="none" accessible={false} aria-hidden
       importantForAccessibility="no-hide-descendants" style={[styles.slot, !letter && styles.tradeSlot, letter && styles.badge, letter && selected && styles.badgeOn]}>
       {letter ? <Text allowFontScaling={false} style={[styles.letter, { fontFamily: languageFonts(locale).strong }]}>{artwork.text}</Text>
-        : <RoleBadge testID="choice-trade-icon" role={artwork.role} size={44} active={selected} />}
+        : <RoleBadge testID="choice-trade-icon" role={artwork.role} size={44} active={selected} tradingPreference />}
     </View>
   );
 }
