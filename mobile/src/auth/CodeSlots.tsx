@@ -5,6 +5,7 @@ import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { editOtp, OTP_LENGTH } from './format';
+import { fresh } from '../onboarding/fresh-theme';
 
 
 const danger = colors.danger;
@@ -203,12 +204,12 @@ const styles = StyleSheet.create({
   field: { position: 'relative', width: '100%' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, width: '100%' },
   cell: { flex: 1, minWidth: 0 },
-  slot: { width: '100%', minWidth: 0, minHeight: 50, borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface,
+  slot: { width: '100%', minWidth: 0, height: 54, borderRadius: 8, borderWidth: 2, borderTopColor: 'transparent', borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomWidth: 3, borderBottomColor: fresh.fieldEdge, backgroundColor: fresh.cream,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
-  active: { borderWidth: 2, borderColor: colors.primary },
+  active: { borderColor: fresh.forest, borderTopColor: fresh.forest, borderLeftColor: fresh.forest, borderRightColor: fresh.forest, borderBottomColor: fresh.forest, backgroundColor:fresh.limeSoft },
   invalid: { borderColor: danger, backgroundColor: dangerSoft },
   digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
-  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: colors.primary },
+  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: fresh.forest },
   // color: transparent alone is insufficient: Android Chromium can paint
   // selected native input glyphs in its selection color above the slots.
   // Hide the entire painted input (not its semantics or interaction region).
@@ -216,8 +217,8 @@ const styles = StyleSheet.create({
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', borderWidth: 0, padding: 0, margin: 0, fontSize: 19 },
   caretFailure: { backgroundColor: danger },
   verifiedOutcome: { minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.sm,
-    borderRadius: radius.control, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.primarySoft,
+    borderRadius: radius.control, borderWidth: 1, borderColor: fresh.edge, backgroundColor: fresh.limeSoft,
     alignItems: 'center', justifyContent: 'center' },
-  status: { ...type.button, color: colors.primary, textAlign: 'center' },
+  status: { ...type.button, color: fresh.forest, textAlign: 'center' },
   error: { ...type.caption, color: danger },
 });

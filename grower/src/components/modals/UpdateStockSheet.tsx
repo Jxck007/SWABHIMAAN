@@ -207,7 +207,7 @@ export function UpdateStockSheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-w-0 min-h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-all"
+            className="flex-1 min-w-0 min-h-12 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-low active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
             {t("Cancel", "ரத்து", "रद्द करें")}
           </button>
@@ -215,7 +215,7 @@ export function UpdateStockSheet({
             type="button"
             disabled={!parsedRate.ok || parsedStock === null}
             onClick={handleSave}
-            className="flex-1 min-w-0 min-h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-all shadow-xs disabled:opacity-50"
+            className="flex-1 min-w-0 min-h-12 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary active:scale-[0.98] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-xs disabled:opacity-50"
           >
             {hasActiveBids ? t("Queue Stock Update", "இருப்பு மாற்றத்தை ஒதுக்கு", "बदलाव कतार में रखें") : t("Save Changes", "மாற்றங்களைச் சேமி", "बदलाव सहेजें")}
           </button>

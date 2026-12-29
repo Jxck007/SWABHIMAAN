@@ -181,6 +181,11 @@ try {
     const icons = page.getByTestId('choice-trade-icon').filter({ visible: true });
     const sources = await icons.locator('img').evaluateAll(items => items.map(item => item.getAttribute('src')));
     assert.equal(new Set(sources).size, 3, 'Each trading role must have distinct artwork');
+    const illustrations = icons.locator('.sw-role-illustration');
+    assert.equal(await illustrations.count(), 3);
+    assert(await illustrations.evaluateAll(items => items.every(item =>
+      getComputedStyle(item).animationName === 'none' && item.getAnimations().length === 0)),
+    'Trading preference artwork must respect reduced motion');
     assert.equal(await page.getByTestId('mascot-guide').filter({ visible: true }).count(), 1);
     assert.equal(await page.getByRole('radiogroup').filter({ visible: true }).getByTestId('mascot-guide').count(), 0);
     assert.equal(await page.getByRole('radio', { name: 'दोनों' }).getAttribute('aria-checked'), 'true');

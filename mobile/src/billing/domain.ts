@@ -376,10 +376,13 @@ export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario | 
       checks.set(order.key, check);
       if (scenario === 'closedThenSuccessful' && check === 1) return null;
       const updatingBenefits = scenario === 'activationPending' || scenario === 'creditPending';
-      const status = updatingBenefits ? 'processing' : scenario === 'closedThenSuccessful' ? 'successful' : scenario;
+      // Allow demo "pending" to show pending on submit and confirm on "Check status".
+      const resolvedPending = scenario === 'pending' && check >= 2;
+      const status = updatingBenefits ? 'processing' : scenario === 'closedThenSuccessful' || resolvedPending ? 'successful' : scenario;
       const noPayment = status === 'failed' || status === 'expired' || status === 'cancelled';
+      const revision = resolvedPending ? 2 : 1;
       return {
-        orderId: order.orderId, revision: 1, status, noPayment, retrySafe: noPayment,
+        orderId: order.orderId, revision, status, noPayment, retrySafe: noPayment,
         reference: order.orderId,
         failureCode: status === 'failed' ? 'declined' : undefined,
         confirmedAmountPaise: status === 'successful' || status === 'refunded' || updatingBenefits ? order.quote.totalPaise : undefined,

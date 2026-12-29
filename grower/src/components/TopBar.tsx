@@ -1,5 +1,5 @@
-import { Bell, MapPin, ShoppingBag, Sprout, User } from 'lucide-react';
-import growerRole from '../assets/images/role-grower.webp';
+import { Bell, MapPin, ShoppingBag, User } from 'lucide-react';
+import { RoleBadge } from './RoleBadge';
 import { dashboardCopy, type DashboardLocale } from '../dashboard-copy';
 import type { BuyerTab, SellerTab, UserRole } from '../types';
 
@@ -42,8 +42,12 @@ export function TopBar({
           }
           className="flex items-center gap-2 text-left min-w-0 min-h-12 flex-1 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
         >
-          <div className="flex w-[34px] h-[34px] rounded-[10px] bg-secondary-container items-center justify-center text-primary shrink-0 transition-transform duration-150 group-active:scale-95">
-            {role==='seller'?<img src={growerRole} alt="" className="w-[34px] h-[34px] object-contain rounded-[10px]" />:<Sprout className="w-5 h-5" />}
+          <div className="flex w-[36px] h-[36px] items-center justify-center shrink-0 transition-transform duration-150 group-active:scale-95">
+            <RoleBadge
+              role={role === 'seller' ? (bothWorkspaces && !workspaceCompact ? 'both' : 'grower') : 'buyer'}
+              size={36}
+              active
+            />
           </div>
           <div className="min-w-0 flex-1 pt-[6px]">
             <div className="flex flex-col min-w-0">
@@ -74,7 +78,7 @@ export function TopBar({
               <span aria-hidden="true" data-testid="grower-notification-surface" className="relative inline-flex w-10 h-10 rounded-[18px] bg-secondary-container border border-surface-container-high items-center justify-center pointer-events-none">
                 <Bell className="w-[17px] h-[17px]" strokeWidth={2.1} />
                 {unreadNotifications > 0 && (
-                  <span data-testid="grower-notification-badge" className="absolute -top-px -right-px min-w-[18px] h-[18px] px-1 rounded-full bg-[#dc2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  <span data-testid="grower-notification-badge" className="absolute -top-px -right-px min-w-[18px] h-[18px] px-1 rounded-full bg-error text-on-error text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {unreadNotifications > 9 ? '9+' : unreadNotifications}
                   </span>
                 )}

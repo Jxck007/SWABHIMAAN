@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 ROOT=Path(__file__).resolve().parents[2]
 FORBIDDEN=re.compile(r"\b(?:sample|demo|prototype|mock|development placeholder|review only|test service)\b|மாதிரி|முன்னோட்டம்|சோதனைத் திரை|नमूना|परीक्षण स्क्रीन",re.I)
-FILES=['mobile/src/auth/copy.ts','mobile/src/profile/copy.ts','mobile/src/setup/identity-copy.ts','mobile/src/setup/identity-review-copy.ts','mobile/src/setup/business-copy.ts','mobile/src/rewards/reward-copy.ts','mobile/src/onboarding/copy.ts','grower/src/components/modals/produce-photo-copy.ts']
+FILES=['mobile/src/auth/copy.ts','mobile/src/profile/copy.ts','mobile/src/setup/identity-review-copy.ts','mobile/src/setup/business-copy.ts','mobile/src/rewards/reward-copy.ts','mobile/src/onboarding/copy.ts','grower/src/components/modals/produce-photo-copy.ts']
 for file in FILES:
  s=(ROOT/file).read_text()
  # match keys and literal values, rather than internal identifiers

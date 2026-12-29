@@ -3,7 +3,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Map } from 'maplibre-gl';
 import { OfflineMapSurface } from './BusinessMapOfflineSurface.web';
 import { offlineMap } from './BusinessMap-offline';
-import { mapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
+import { satelliteMapStyle, streetMapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
 
 export type MapHandle = { send: (command: MapCommand) => void };
 
@@ -18,9 +18,10 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
       const map = mapRef.current;
       if (!map) return;
       switch (command.action) {
-        case 'center': map.jumpTo({ center: [command.camera.x, command.camera.y], zoom: command.camera.zoom }); break;
-        case 'zoom': map.jumpTo({ zoom: map.getZoom() + command.amount }); break;
+        case 'center': map.easeTo({ center: [command.camera.x, command.camera.y], zoom: command.camera.zoom, duration: 320 }); break;
+        case 'zoom': map.easeTo({ zoom: map.getZoom() + command.amount, duration: 200 }); break;
         case 'pan': map.panBy([command.dx, command.dy], { duration: 0 }); break;
+        case 'style': map.setStyle(command.mode === 'street' ? streetMapStyle : satelliteMapStyle); break;
       }
     },
   }), []);
@@ -33,40 +34,55 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
       if (!mounted || !node.current) return;
       const { x, y, zoom } = latest.current.camera;
       const map = new Map({
-        container: node.current, style: mapStyle, center: [x, y], zoom,
-        minZoom: 5, maxZoom: 18, maxBounds: [[67, 6], [98, 38]], attributionControl: false,
-        dragRotate: false, pitchWithRotate: false, scrollZoom: false, touchPitch: false, renderWorldCopies: false,
+        container: node.current, style: satelliteMapStyle, center: [x, y], zoom,
+        minZoom: 5, maxZoom: 19, maxBounds: [[67, 6], [98, 38]], attributionControl: false,
+        dragRotate: false, pitchWithRotate: false, dragPan: true, scrollZoom: true, touchPitch: false, renderWorldCopies: false,
       });
       mapRef.current = map;
       map.touchZoomRotate.disableRotation();
+      let fellBackToStreet = false;
       function markReady() {
         if (ready || !mounted) return;
         ready = true;
-        map.off('render', detectStreets);
+        map.off('render', detectTiles);
         latest.current.onReady();
       }
-      function detectStreets() {
-        if (!map.isStyleLoaded() || !map.getSource('openmaptiles')) return;
-        // Source event metadata can vary; visible features prove a real tile rendered.
-        if (map.queryRenderedFeatures().some(feature => feature.source === 'openmaptiles')) markReady();
+      function detectTiles() {
+        if (!map.isStyleLoaded()) return;
+        if (map.getSource('esri-imagery')) { markReady(); return; }
+        if (map.getSource('openmaptiles') && map.queryRenderedFeatures().some(feature => feature.source === 'openmaptiles')) markReady();
       }
-      map.on('render', detectStreets);
+      map.on('render', detectTiles);
       map.on('sourcedata', event => {
-        if (event.tile?.state === 'loaded' && event.sourceId === 'openmaptiles') markReady();
+        if (event.tile?.state === 'loaded' && (event.sourceId === 'esri-imagery' || event.sourceId === 'openmaptiles')) markReady();
       });
       map.on('error', event => {
-        const url = (event.error as { url?: string }).url;
-        if (mounted && !ready && (url === mapStyle || url === 'https://tiles.openfreemap.org/planet')) latest.current.onFailure();
+        const url = (event.error as { url?: string }).url ?? '';
+        if (!mounted || ready) return;
+        if (url.includes('arcgisonline.com') && !fellBackToStreet) {
+          fellBackToStreet = true;
+          map.setStyle(streetMapStyle);
+          return;
+        }
+        if (url === streetMapStyle || url === 'https://tiles.openfreemap.org/planet') latest.current.onFailure();
       });
       map.on('webglcontextlost', () => latest.current.onFailure());
-      map.on('movestart', () => { if (ready) latest.current.onMoving(); });
+      let isUserMoving = false;
+      map.on('movestart', () => {
+        if (!ready) return;
+        isUserMoving = true;
+        latest.current.onMoving();
+      });
       map.on('moveend', () => {
         if (!ready) return;
+        isUserMoving = false;
         const point = map.getCenter();
         latest.current.onMove({ x: point.lng, y: point.lat, zoom: map.getZoom() });
       });
       map.getCanvas().setAttribute('aria-label', latest.current.mapLabel);
-      resize = new ResizeObserver(() => map.resize());
+      resize = new ResizeObserver(() => {
+        if (!isUserMoving) map.resize();
+      });
       resize.observe(node.current);
     }).catch(() => { if (mounted && !ready) latest.current.onFailure(); });
     return () => { mounted = false; resize?.disconnect(); mapRef.current?.remove(); mapRef.current = null; };

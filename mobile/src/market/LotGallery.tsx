@@ -91,11 +91,11 @@ export function LotGallery({
       </View>
       <View pointerEvents="box-none" style={[styles.controls,compact&&styles.compactControls]}>
         <Pressable testID={previousTestID} accessibilityRole="button" accessibilityLabel={previousLabel}
-          onPress={() => change(-1)} style={styles.hit}>
+          onPress={() => change(-1)} style={[styles.hit,compact&&styles.compactHit,compact&&styles.compactHitLeft]}>
           <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronLeft]} /></View>
         </Pressable>
         <Pressable testID={nextTestID} accessibilityRole="button" accessibilityLabel={nextLabel}
-          onPress={() => change(1)} style={styles.hit}>
+          onPress={() => change(1)} style={[styles.hit,compact&&styles.compactHit,compact&&styles.compactHitRight]}>
           <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronRight]} /></View>
         </Pressable>
       </View>
@@ -110,10 +110,13 @@ const styles = StyleSheet.create({
   counter: { position:'absolute', left:8, bottom:6, backgroundColor:'rgba(17,30,24,.76)', paddingHorizontal:7, paddingVertical:3,borderRadius:999 },
   counterText: { fontFamily:'NotoSans600', fontSize:11, lineHeight:15,color:'#fff' },
   controls: { position:'absolute', left:0,right:0,top:'50%',marginTop:-24,flexDirection:'row',justifyContent:'space-between' },
-  compactControls:{top:0,marginTop:0},
+  compactControls:{top:'50%',marginTop:-22},
   hit: { width:48,height:48,alignItems:'center',justifyContent:'center' },
+  compactHit: { width:44,height:44 },
+  compactHitLeft: { alignItems:'flex-start', paddingLeft:4 },
+  compactHitRight: { alignItems:'flex-end', paddingRight:4 },
   arrow: { width:40,height:40,borderRadius:20,backgroundColor:'rgba(255,255,255,.94)',alignItems:'center',justifyContent:'center' },
-  smallArrow: { width:26,height:26,borderRadius:13 },
+  smallArrow: { width:24,height:24,borderRadius:12,backgroundColor:'rgba(255,255,255,.88)' },
   // Draw the chevron rather than relying on a downloadable icon-font glyph.
   chevron:{width:12,height:12,borderTopWidth:2.5,borderRightWidth:2.5,borderColor:harvestTheme.text},
   compactChevron:{width:9,height:9,borderTopWidth:2,borderRightWidth:2},

@@ -104,7 +104,7 @@ export function BuyerMarketplaceView({
             type="button"
             aria-pressed={category===cat}
             onClick={() => setCategory(cat)}
-            className={`shrink-0 min-h-12 px-4 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all active:scale-95 ${
+            className={`shrink-0 min-h-12 px-4 rounded-full text-[12px] font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 ${
               category === cat
                 ? 'bg-primary-container text-on-primary shadow-xs'
                 : 'bg-surface-container-lowest text-on-surface-variant border border-surface-container-high hover:bg-surface-container-low'

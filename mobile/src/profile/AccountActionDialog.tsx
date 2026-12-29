@@ -60,7 +60,7 @@ export function AccountActionDialog(props: Props) {
 
 const styles = StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: '#17251E66' },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: '#14362466' },
   dialog: { width: '100%', maxWidth: 420, maxHeight: '100%', flexShrink: 1, backgroundColor: colors.canvas,
     borderColor: colors.border, borderWidth: 1, borderRadius: radius.panel },
   scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },

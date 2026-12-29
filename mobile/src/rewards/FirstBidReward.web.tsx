@@ -11,7 +11,7 @@ import type { RewardProps } from './reward-props';
 
 const srOnly = { position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)' } as const;
 const greenAction = {minHeight:48,boxSizing:'border-box',fontSize:16,lineHeight:'24px',padding:'10px 16px',
-  background:'#18543C',color:'#FFFFFF',borderRadius:12,border:'1px solid #77867B',cursor:'pointer'} as const;
+  background:'#164A31',color:'#FFFFFF',borderRadius:12,border:'1px solid #849A74',cursor:'pointer'} as const;
 type Phase='entering'|'sealed'|'opening'|'revealed'|'stowing';
 export function FirstBidReward({visible, ...props}: RewardProps) {
   return visible ? <RewardView {...props} /> : null;
@@ -19,7 +19,7 @@ export function FirstBidReward({visible, ...props}: RewardProps) {
 
 function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: Omit<RewardProps,'visible'>) {
   const copy = rewardCopy[locale];
-  const finishLabel = presentationOnly ? copy.done : copy.save;
+  const finishLabel = presentationOnly ? copy.close : copy.save;
   const { width, height } = useWindowDimensions();
   const reduced = useMotionPreference();
   const [phase,setPhase] = useState<Phase>('entering');
@@ -155,13 +155,13 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
           cursor:'pointer',borderRadius:14,pointerEvents:phase==='revealed'?'auto':'none'}}>
         <img alt="" src={ticketSource} width={640} height={400} draggable={false}
           style={{display:'block',width:'100%',height:'100%',objectFit:'fill'}} />
-        {phase==='revealed' && <span data-testid="reward-save-prompt" style={{...greenAction,position:'absolute',
+        {phase==='revealed' && !presentationOnly && <span data-testid="reward-save-prompt" style={{...greenAction,position:'absolute',
           top:'100%',left:'50%',translate:'-50% 12px',width:'max-content',maxWidth:'min(276px, 84vw)',
           display:'flex',justifyContent:'center',alignItems:'center',fontFamily:copy.bodyFont}}>{finishLabel}</span>}
       </button>
       {phase==='revealed' && <div role="status" aria-live="polite" style={srOnly}>
         <span data-testid="reward-voucher-title">{presentationOnly?copy.previewTitle:locale==='en'?'1 free contact':copy.contact}</span>{' '}
-        <span id="reward-voucher-description">{presentationOnly?copy.previewReplayNote:copy.terms}</span>
+        <span id="reward-voucher-description">{copy.terms}</span>
       </div>}
     </>
   );
@@ -176,7 +176,6 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
           top:'max(12px, env(safe-area-inset-top))',left:16,right:16,zIndex:3,textAlign:'center',pointerEvents:'none',
           color:'#FFFFFF',fontFamily:copy.bodyFont,fontSize:14,lineHeight:'20px'}}>
         <strong style={{display:'block',fontSize:16,lineHeight:'22px'}}>{copy.previewTitle}</strong>
-        <span>{copy.previewReplayNote}</span>
       </div>}
       {staticReveal ? card : reduced===false && <GiftBox size={size} grow={1.16} theme="dark" cardUI neutralCard cardFace={ticketSource}
         label={copy.open} posterOnly={posterOnly} fallbackSprite={spriteSource}

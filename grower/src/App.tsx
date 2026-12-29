@@ -14,6 +14,7 @@ import { AddProduceSheet } from './components/modals/AddProduceSheet';
 import { CounterofferSheet } from './components/modals/CounterofferSheet';
 import { RejectBidDialog } from './components/modals/RejectBidDialog';
 import { UpdateStockSheet } from './components/modals/UpdateStockSheet';
+import { VerificationGateDialog } from './components/modals/VerificationGateDialog';
 import { useAgriStore } from './hooks/useAgriStore';
 import { parseDashboardLocale, type DashboardLocale } from './dashboard-copy';
 import type { BidRecord, BuyerTab, ProduceListing, SellerTab } from './types';
@@ -122,6 +123,15 @@ export default function App() {
   const [counterofferBid, setCounterofferBid] = useState<BidRecord | null>(null);
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
+  const [verifyGateOpen, setVerifyGateOpen] = useState(false);
+  const needsVerification = embedded && profileCompletion !== 3;
+  const requireVerified = (action: () => void) => {
+    if (needsVerification) {
+      setVerifyGateOpen(true);
+      return;
+    }
+    action();
+  };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   useEffect(() => {
@@ -286,7 +296,10 @@ export default function App() {
         </div>
       </div>}
 
-        <div className={`w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}>
+        <div
+          key={`${store.state.role}-${store.state.role === 'seller' ? sellerTab : buyerTab}`}
+          className={`animate-tab-enter w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}
+        >
         {store.state.role === 'seller' ? (
           <>
             {sellerTab === 'dashboard' && (
@@ -300,7 +313,7 @@ export default function App() {
                 recentOrder={recentSellerOrder}
                 recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}
-                onAddProduce={() => setIsAddProduceOpen(true)}
+                onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
                 onOpenBids={handleOpenBids}
                 onOpenStock={() => setSellerTab('stock')}
                 profileCompletion={profileCompletion}
@@ -312,9 +325,9 @@ export default function App() {
               <MyStockView
                 listings={store.ownListings}
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
-                onAddProduce={() => setIsAddProduceOpen(true)}
-                onUpdateStock={(listing) => setStockSheetListing(listing)}
-                onToggleListInBids={(listing, listed, reason) => {
+                onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
+                onUpdateStock={(listing) => requireVerified(() => setStockSheetListing(listing))}
+                onToggleListInBids={(listing, listed, reason) => requireVerified(() => {
                   const res = store.toggleListInBids(listing.id, listed, reason);
                   if (!res.ok) {
                     showToast(res.reason==='active-bids'?t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'):t('Could not update this listing.','பட்டியலைப் புதுப்பிக்க முடியவில்லை.','सूची अपडेट नहीं हुई।'));
@@ -325,7 +338,7 @@ export default function App() {
                   } else {
                     showToast(`${listing.name} · ${t('unlisted','ஏலத்திலிருந்து நீக்கப்பட்டது','बोली सूची से हटाई गई')}`);
                   }
-                }}
+                })}
                 onViewBids={(listingId) => handleOpenBids(listingId)}
               />
             )}
@@ -336,21 +349,21 @@ export default function App() {
                 listingFilterId={bidListingFilter}
                 listings={store.ownListings}
                 onClearListingFilter={() => setBidListingFilter(null)}
-                onRequestAccept={(bid) => {
+                onRequestAccept={(bid) => requireVerified(() => {
                   if (freeBidUsed && !subscribed) {
                     setSubscribePromptOpen(true);
                     return;
                   }
                   setAcceptDialogBid(bid);
-                }}
-                onRequestCounter={(bid) => {
+                })}
+                onRequestCounter={(bid) => requireVerified(() => {
                   if (freeBidUsed && !subscribed) {
                     setSubscribePromptOpen(true);
                     return;
                   }
                   setCounterofferBid(bid);
-                }}
-                onRequestReject={(bid) => setRejectDialogBid(bid)}
+                })}
+                onRequestReject={(bid) => requireVerified(() => setRejectDialogBid(bid))}
                 onShowToast={showToast}
               />
             )}
@@ -363,7 +376,7 @@ export default function App() {
                 totalVolumeKg={store.totalSaleVolumeKg}
                 totalDealValue={store.totalDealValue}
                 onToggleRole={store.setRole}
-                onUpdateProfile={store.updateProfile}
+                onUpdateProfile={(updates) => requireVerified(() => store.updateProfile(updates))}
                 onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
                 subscribed={subscribed}
@@ -376,7 +389,7 @@ export default function App() {
             {buyerTab === 'marketplace' && (
               <BuyerMarketplaceView
                 listings={store.marketplaceListings}
-                onPlaceBid={(listingId, qty, rate) => {
+                onPlaceBid={(listingId, qty, rate) => requireVerified(() => {
                   if (freeBidUsed && !subscribed) {
                     setSubscribePromptOpen(true);
                     return;
@@ -393,14 +406,14 @@ export default function App() {
                   } else {
                     showToast(t("Unable to place bid — check stock and rate", "ஏலம் முன்வைக்க முடியவில்லை. இருப்பும் விலையும் சரிபார்.", "बोली नहीं लग सकी। स्टॉक और दर जाँचें।"));
                   }
-                }}
+                })}
               />
             )}
 
             {buyerTab === 'my-bids' && (
               <BuyerBidsView
                 bids={store.buyerPlacedBids}
-                onAcceptCounter={(bid) => setAcceptDialogBid(bid)}
+                onAcceptCounter={(bid) => requireVerified(() => setAcceptDialogBid(bid))}
                 onBrowseMarket={() => setBuyerTab('marketplace')}
                 onShowToast={showToast}
               />
@@ -414,7 +427,7 @@ export default function App() {
                 totalVolumeKg={store.totalSaleVolumeKg}
                 totalDealValue={store.totalDealValue}
                 onToggleRole={store.setRole}
-                onUpdateProfile={store.updateProfile}
+                onUpdateProfile={(updates) => requireVerified(() => store.updateProfile(updates))}
                 onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
                 subscribed={subscribed}
@@ -441,6 +454,16 @@ export default function App() {
       />
 
       {/* Interactive Bottom Sheets & Confirmation Dialogs */}
+      <VerificationGateDialog
+        isOpen={verifyGateOpen}
+        profileCompletion={profileCompletion}
+        onClose={() => setVerifyGateOpen(false)}
+        onContinue={() => {
+          setVerifyGateOpen(false);
+          continueProfileProgress();
+        }}
+      />
+
       <AddProduceSheet
         isOpen={isAddProduceOpen}
         onClose={() => setIsAddProduceOpen(false)}
@@ -528,14 +551,14 @@ export default function App() {
                   if (store.state.role === 'seller') setSellerTab('account');
                   else setBuyerTab('account');
                 }}
-                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
+                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {t("View Plans & Wallet in Profile", "திட்டங்கள் மற்றும் பணப்பையைப் பார்", "प्रोफ़ाइल में प्लान और वॉलेट देखें")}
               </button>
               <button
                 type="button"
                 onClick={() => setSubscribePromptOpen(false)}
-                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-all"
+                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {t("Cancel", "ரத்து", "रद्द करें")}
               </button>
