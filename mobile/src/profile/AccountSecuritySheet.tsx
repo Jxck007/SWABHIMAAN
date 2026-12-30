@@ -56,7 +56,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
           labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerifyIdentity}/>}
       </View>}
       {section!=='identity'&&<View style={[ui.panel,styles.group]} testID="profile-business">
-        <View style={ui.header}>
+        <View style={[ui.header,styles.nowrap]}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{section==='all'?c.business:business?c.businessShort:c.noBusiness}</Text>
           <View style={styles.actions}>
             <Pressable testID="profile-business-action" accessibilityRole="button" accessibilityLanguage={locale}
@@ -94,7 +94,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
 }
 
 const styles=StyleSheet.create({
-  group:{gap:space.sm},
+  group:{gap:space.sm},nowrap:{flexWrap:'nowrap'},
   businessFields:{gap:space.sm},
   businessIdentity:{gap:space.xs},
   fields:{gap:space.sm},
