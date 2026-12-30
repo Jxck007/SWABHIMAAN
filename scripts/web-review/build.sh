@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Build the sample-data web review into review-dist/. Works on a hosting provider or locally.
-# EXPO_PUBLIC_GOOGLE_MAPS_KEY is read from the build environment only; never commit it.
+# The Google key (GOOGLE_MAPS_KEY or EXPO_PUBLIC_GOOGLE_MAPS_KEY) is read from the build environment only; never commit it.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export SWABHIMAAN_SOURCE_COMMIT="${VERCEL_GIT_COMMIT_SHA:-$(git -C "$root" rev-parse HEAD)}"
+export EXPO_PUBLIC_GOOGLE_MAPS_KEY="${EXPO_PUBLIC_GOOGLE_MAPS_KEY:-${GOOGLE_MAPS_KEY:-}}"
 # prepare.py rewrites files, so it only ever runs on a copy without Git.
 tar -C "$root" --exclude=.git --exclude=node_modules --exclude=dist --exclude=review-dist --exclude='.env*' -cf - . | tar -C "$work" -xf -
 cd "$work"
