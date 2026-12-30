@@ -1,0 +1,25 @@
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion, ZoomIn } from 'react-native-reanimated';
+import { PrimaryButton } from './PrimaryButton';
+import { colors, motion, radius, size, space, type } from './tokens';
+
+/** The primary action turns into a short, announced "Saved" check in the same place. */
+export function SavingButton({ label, savedLabel, saved, onPress, labelFontFamily, accessibilityLanguage }: {
+  label: string; savedLabel: string; saved: boolean; onPress: () => void; labelFontFamily?: string; accessibilityLanguage?: string;
+}) {
+  if (!saved) return <PrimaryButton label={label} onPress={onPress} labelFontFamily={labelFontFamily} accessibilityLanguage={accessibilityLanguage} />;
+  return (
+    <Animated.View testID="settings-saved" accessible accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLabel={savedLabel}
+      accessibilityLanguage={accessibilityLanguage} entering={FadeIn.duration(motion.press).reduceMotion(ReduceMotion.System)} style={styles.saved}>
+      <Animated.View entering={ZoomIn.duration(180).reduceMotion(ReduceMotion.System)} style={styles.chip}><View style={styles.tick} /></Animated.View>
+      <Text style={[styles.label, !!labelFontFamily && { fontFamily: labelFontFamily }]}>{savedLabel}</Text>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  saved: { minHeight: size.action, borderRadius: radius.control, backgroundColor: colors.primarySoft, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.base },
+  chip: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 7, height: 12, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.onPrimary, transform: [{ translateY: -1 }, { rotate: '45deg' }] },
+  label: { ...type.button, color: colors.primary },
+});

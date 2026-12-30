@@ -13,7 +13,10 @@ import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import { manageSheet as ui } from './manage-sheet-styles';
 
-export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,onVerify,identityConfirmed,onVerifyIdentity,restoreFocus}:{
+/** 'all' is the full account overview; the others open one subject directly. */
+export type AccountSection='all'|'identity'|'business';
+
+export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,onVerify,identityConfirmed,onVerifyIdentity,restoreFocus,section='all'}:{
   locale:Locale;
   phoneHint:string;
   phoneVerified:boolean;
@@ -25,34 +28,36 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
   identityConfirmed:boolean;
   onVerifyIdentity:()=>void;
   restoreFocus?:'profile-business-action';
+  section?:AccountSection;
 }) {
-  const c=profileCopy[locale], fonts=languageFonts(locale);
+  const c=profileCopy[locale], fonts=languageFonts(locale,Platform.OS==='web');
+  const title=section==='identity'?identityReviewCopy[locale].title:section==='business'?c.business:c.account;
   const regular={fontFamily:fonts.regular}, strong={fontFamily:fonts.strong};
   const maskedNumber=/^[0-9]{4}$/.test(phoneHint)?maskPhone(phoneHint):null;
   const status=(text:string,verified:boolean)=> <Text style={[ui.badge,strong,verified&&ui.positive]}>{text}</Text>;
-  return <AppBottomSheet locale={locale} title={c.account} closeLabel={c.closeSheet} onClose={onClose} onShow={()=>{
+  return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} slide onShow={()=>{
     if(Platform.OS==='web'&&restoreFocus) requestAnimationFrame(()=>{
       document.querySelector<HTMLElement>('[data-testid="'+restoreFocus+'"]')?.focus({preventScroll:true});
     });
   }}>
     <View testID="account-security-sheet" accessibilityLanguage={locale} style={ui.content}>
-      <View style={[ui.panel,styles.group]} testID="security-mobile">
+      {section==='all'&&<View style={[ui.panel,styles.group]} testID="security-mobile">
         <View style={ui.header}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.mobileNumber}</Text>
           {status(phoneVerified&&!!maskedNumber?(previewAuth?c.phonePreviewConfirmed:c.phoneVerified):c.phoneNotVerified,phoneVerified&&!!maskedNumber&&!previewAuth)}
         </View>
         <Text testID="security-masked-phone" style={[ui.heading,strong]}>{maskedNumber??c.unverifiedPhone}</Text>
         <Text style={[ui.divider,ui.label,regular]} testID="security-phone-readonly">{c.phoneReadOnly}</Text>
-      </View>
-      <View style={[ui.panel,styles.group]} testID="security-aadhaar">
-        <View style={ui.header}><Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>
+      </View>}
+      {section!=='business'&&<View style={[ui.panel,styles.group]} testID="security-aadhaar">
+        <View style={ui.header}>{section==='all'&&<Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>}
           {status(identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending,identityConfirmed)}</View>
         {!identityConfirmed&&<SecondaryButton testID="profile-aadhaar-verification-action" label={identityReviewCopy[locale].open}
           labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerifyIdentity}/>}
-      </View>
-      <View style={[ui.panel,styles.group]} testID="profile-business">
+      </View>}
+      {section!=='identity'&&<View style={[ui.panel,styles.group]} testID="profile-business">
         <View style={ui.header}>
-          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.business}</Text>
+          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{section==='all'?c.business:business?c.businessShort:c.noBusiness}</Text>
           <View style={styles.actions}>
             <Pressable testID="profile-business-action" accessibilityRole="button" accessibilityLanguage={locale}
               accessibilityLabel={business?c.editBusiness:c.addBusiness}
@@ -80,10 +85,10 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
               <Text testID="account-business-address" style={[ui.value,regular]}>{addressSummary(business.location.address)}</Text>
             </View>
           </View>
-        </View> : <Text style={[ui.label,regular]}>{c.noBusiness}</Text>}
+        </View> : section==='all'&&<Text style={[ui.label,regular]}>{c.noBusiness}</Text>}
         {!businessVerified&&<SecondaryButton testID="profile-business-verification-action" label={c.verifyBusiness}
           labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerify}/>}
-      </View>
+      </View>}
     </View>
   </AppBottomSheet>;
 }
