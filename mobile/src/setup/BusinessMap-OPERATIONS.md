@@ -1,5 +1,18 @@
 # Business location
 
+## Google Maps (optional)
+
+Set `EXPO_PUBLIC_GOOGLE_MAPS_KEY` to switch the full map, its search and its address lookup to Google. Without it, or when Google rejects the key or fails to load within 10 seconds, the open providers below are used.
+
+- Put the key in `mobile/.env.local`, which Git ignores, then restart with `npx expo start --clear` or `npm run web`. Never put it in source, `app.json`, a workflow file, an issue or a chat. The review APK workflow does not set it.
+- `EXPO_PUBLIC_` values ship inside the app and can be read from it. Protect the key in Google Cloud instead: allow only Maps JavaScript API, Places API (New) and Geocoding API, and set daily quotas. Use a separate key for each environment.
+- The app uses the Maps JavaScript API, in the existing WebView on Android and iOS, plus the Places and Geocoding web services. It does not use the native Maps SDK for Android, which Google's demo key page does not list. Android package restrictions therefore do not work for this key. Google also warns that website restrictions are unreliable for pages bundled in an app. Before launch, move search and lookup behind the backend and serve the map page from a domain you control.
+- A [Maps Demo Key](https://developers.google.com/maps/demo-key) allows 100 requests a day to each API and is for testing only.
+- Suggestions start at three characters, 350 ms after typing stops. A typed search and its pick share one session token. Google results are not cached and appear only with the Google map. Its logo and credits stay uncovered.
+- Google's policies restrict storing Places content and require public Terms and Privacy pages that reference Google's. Review both before saving Google-supplied addresses in production.
+
+## Open providers
+
 - Map: [OpenFreeMap Liberty](https://openfreemap.org/) via MapLibre 5.24.1 (package and native WebView CDN use the same pinned release and matching SHA-384 SRI). The OpenFreeMap public instance advertises commercial use without key or per-view quotas, but no production availability commitment. Keep the visible OpenMapTiles and OpenStreetMap links. OpenFreeMap’s notice expressly permits omitting the OpenFreeMap name.
 - Search: [Photon](https://github.com/komoot/photon#public-demo-server), answering live India queries. The shared server is a low-volume preview default with reasonable-use terms, no SLA and possible throttling/changes. Do not use it for sustained production traffic. Set `EXPO_PUBLIC_LOCATION_SEARCH_URL` to an HTTPS URL of your maintained Photon endpoint before commercial rollout. A protected geocoder key, if used in a different deployment, belongs on a backend, never in this public environment variable. No account or payment is needed for the review.
 - Typed queries go to the geocoder only after explicit Search or keyboard submission. A settled moved pin triggers one debounced reverse lookup; it sends only latitude and longitude. A custom search provider needs a separately configured HTTPS reverse endpoint (`EXPO_PUBLIC_LOCATION_REVERSE_URL`); otherwise it does not fall back to the public reverse API. Results are cached in memory for this screen; no app-level location persistence. Search an area, market or landmark. Live services receive the submitted query and normal network metadata, so add the provider disclosures to the production privacy notice. Map viewport requests are sent to the tile provider. No background GPS.

@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Map } from 'maplibre-gl';
 import { OfflineMapSurface } from './BusinessMapOfflineSurface.web';
+import { GoogleMapSurface } from './BusinessMapGoogleSurface.web';
 import { offlineMap } from './BusinessMap-offline';
 import { satelliteMapStyle, streetMapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
 
@@ -100,5 +101,6 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
 }
 
 export function MapSurface(props: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+  if (props.provider === 'google') return <GoogleMapSurface {...props} />;
   return offlineMap ? <OfflineMapSurface {...props} /> : <LiveMapSurface {...props} />;
 }

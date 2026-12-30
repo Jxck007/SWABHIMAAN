@@ -1,7 +1,9 @@
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { satelliteMapStyle, streetMapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
 import { offlineMap } from './BusinessMap-offline';
+import { googleMapDocument } from './BusinessMapGoogleDocument';
 import { offlineMapDocument } from './BusinessMapOfflineDocument';
 
 export type MapHandle = { send: (command: MapCommand) => void };
@@ -48,15 +50,20 @@ window.mapCommand=(command)=>{
 </script></body></html>`;
 }
 
-export function MapSurface({ ref, camera, locale, mapLabel, onReady, onFailure, onMoving, onMove, onRotate }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+export function MapSurface({ ref, camera, locale, provider, mapLabel, onReady, onFailure, onMoving, onMove, onRotate }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
   const webView = useRef<WebView>(null);
-  const [source] = useState(() => ({ html: offlineMap ? offlineMapDocument(camera,locale) : mapHtml(camera), baseUrl: HTML_ORIGIN }));
+  const [source] = useState(() => ({ html: provider === 'google' ? googleMapDocument(camera, locale ?? 'en') : offlineMap ? offlineMapDocument(camera,locale) : mapHtml(camera), baseUrl: HTML_ORIGIN }));
   useImperativeHandle(ref, () => ({
     send(command) { webView.current?.injectJavaScript(`window.mapCommand?.(${JSON.stringify(command)});true;`); },
   }), []);
   return <WebView ref={webView} source={source}
     testID="business-map-pan" accessibilityLabel={mapLabel}
-    onShouldStartLoadWithRequest={event => event.url === 'about:blank' || event.url === HTML_ORIGIN}
+    onShouldStartLoadWithRequest={event => {
+      if (event.url === 'about:blank' || event.url === HTML_ORIGIN) return true;
+      // Google's logo and terms links open outside the app, never inside this map.
+      if (provider === 'google' && event.isTopFrame !== false && /^https:\/\/(www|maps)\.google\.com\//.test(event.url)) void Linking.openURL(event.url).catch(() => {});
+      return false;
+    }}
     originWhitelist={['*']}
     setSupportMultipleWindows={false} javaScriptCanOpenWindowsAutomatically={false}
     allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false} mixedContentMode="never"

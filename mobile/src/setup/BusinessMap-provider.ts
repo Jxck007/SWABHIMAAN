@@ -1,6 +1,7 @@
 import { emptyAddress, type BusinessAddress } from './address';
 export type Camera = { x: number; y: number; zoom: number; address?: string; detail?: string; label?: string; postcode?: string; fields?: BusinessAddress };
-export type Place = { label: string; detail: string; postcode?: string; longitude: number; latitude: number; fields: BusinessAddress };
+/** placeId marks a Google suggestion whose position is still to be fetched. */
+export type Place = { placeId?: string; label: string; detail: string; postcode?: string; longitude: number; latitude: number; fields: BusinessAddress };
 export type MapLayerMode = 'satellite' | 'street';
 export type MapCommand =
   | { action: 'center'; camera: Camera }
@@ -8,7 +9,9 @@ export type MapCommand =
   | { action: 'pan'; dx: number; dy: number }
   | { action: 'north' }
   | { action: 'style'; mode: MapLayerMode };
+export type MapProvider = 'google' | 'open';
 export type MapSurfaceProps = {
+  provider?: MapProvider;
   camera: Camera;
   mapLabel: string;
   locale?: import('../onboarding/copy').Locale;
