@@ -1,0 +1,63 @@
+[
+  {
+    "name": "en-buyer-320",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "en-buyer-360",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "en-buyer-412",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "ta-buyer-320",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "ta-buyer-412",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "hi-buyer-320",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "hi-buyer-412",
+    "overflow": {
+      "bad": [],
+      "small": []
+    },
+    "errors": []
+  },
+  {
+    "name": "en-grower-412",
+    "failed": "TimeoutError: locator.boundingBox: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByTestId('profile-experience').filter({ visible: true })\n",
+    "errors": []
+  }
+]
