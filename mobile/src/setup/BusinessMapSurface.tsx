@@ -23,8 +23,9 @@ const send=(event, data)=>window.ReactNativeWebView.postMessage(JSON.stringify({
 try{
 const satellite=${JSON.stringify(satelliteMapStyle)};
 const street=${JSON.stringify(streetMapStyle)};
-const map=new maplibregl.Map({container:'map',style:satellite,center:${position},zoom:${zoom},minZoom:5,maxZoom:19,maxBounds:[[67,6],[98,38]],attributionControl:false,dragRotate:false,pitchWithRotate:false,scrollZoom:false,touchPitch:false,renderWorldCopies:false});
-map.touchZoomRotate.disableRotation();
+const map=new maplibregl.Map({container:'map',style:satellite,center:${position},zoom:${zoom},minZoom:5,maxZoom:19,maxBounds:[[67,6],[98,38]],attributionControl:false,dragRotate:false,pitchWithRotate:false,scrollZoom:false,touchPitch:false,trackResize:false,renderWorldCopies:false});
+let lastBearing=0;
+map.on('rotate',()=>{const bearing=Math.round(map.getBearing());if(bearing!==lastBearing){lastBearing=bearing;send('rotate',bearing);}});
 let ready=false;
 const markReady=()=>{if(!ready){ready=true;map.off('render',detectTiles);send('ready');}};
 const detectTiles=()=>{if(map.isStyleLoaded()&&(map.getSource('esri-imagery')||(map.getSource('openmaptiles')&&map.queryRenderedFeatures().some(feature=>feature.source==='openmaptiles'))))markReady();};
@@ -32,19 +33,22 @@ map.on('render',detectTiles);
 map.on('sourcedata',e=>{if(e.tile?.state==='loaded'&&(e.sourceId==='esri-imagery'||e.sourceId==='openmaptiles'))markReady();});
 map.on('error',e=>{if(!ready&&(e.error?.url===street||e.error?.url==='https://tiles.openfreemap.org/planet'))send('failure');});
 map.on('webglcontextlost',()=>send('failure'));
-map.on('movestart',()=>{if(ready)send('moving');});
-map.on('moveend',()=>{if(ready){const point=map.getCenter();send('move',{x:point.lng,y:point.lat,zoom:map.getZoom()});}});
+let moving=false,resizePending=false;
+map.on('movestart',()=>{moving=true;if(ready)send('moving');});
+map.on('moveend',()=>{moving=false;if(ready){const point=map.getCenter();send('move',{x:point.lng,y:point.lat,zoom:map.getZoom()});}if(resizePending){resizePending=false;map.resize();}});
+new ResizeObserver(()=>{if(moving)resizePending=true;else map.resize();}).observe(document.getElementById('map'));
 window.mapCommand=(command)=>{
  if(command.action==='center')map.jumpTo({center:[command.camera.x,command.camera.y],zoom:command.camera.zoom});
  if(command.action==='zoom')map.jumpTo({zoom:map.getZoom()+command.amount});
  if(command.action==='pan')map.panBy([command.dx,command.dy],{duration:0});
+ if(command.action==='north')map.resetNorth({duration:300});
  if(command.action==='style')map.setStyle(command.mode==='street'?street:satellite);
 };
 }catch{send('failure');}
 </script></body></html>`;
 }
 
-export function MapSurface({ ref, camera, locale, mapLabel, onReady, onFailure, onMoving, onMove }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+export function MapSurface({ ref, camera, locale, mapLabel, onReady, onFailure, onMoving, onMove, onRotate }: MapSurfaceProps & { ref: Ref<MapHandle> }) {
   const webView = useRef<WebView>(null);
   const [source] = useState(() => ({ html: offlineMap ? offlineMapDocument(camera,locale) : mapHtml(camera), baseUrl: HTML_ORIGIN }));
   useImperativeHandle(ref, () => ({
@@ -65,8 +69,9 @@ export function MapSurface({ ref, camera, locale, mapLabel, onReady, onFailure, 
         if (event === 'ready') onReady();
         else if (event === 'failure') onFailure();
         else if (event === 'moving') onMoving();
+        else if (event === 'rotate' && Number.isFinite(data)) onRotate?.(data);
         else if (event === 'move' && data && Number.isFinite(data.x) && Number.isFinite(data.y) && Number.isFinite(data.zoom)) {
-          if (data.x < 67 || data.x > 98 || data.y < 6 || data.y > 38 || data.zoom < 4.5 || data.zoom > 18) return;
+          if (data.x < 67 || data.x > 98 || data.y < 6 || data.y > 38 || data.zoom < 4.5 || data.zoom > 19) return;
           onMove({ x: data.x, y: data.y, zoom: data.zoom },data.selected===true);
         }
       } catch { /* Ignore a malformed bridge message. */ }

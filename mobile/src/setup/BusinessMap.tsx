@@ -11,8 +11,9 @@ import { LoadingMotion } from '../ui/LoadingMotion';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { businessCopy } from './business-copy';
+import { BusinessMapControls } from './BusinessMapControls';
 import { MapSurface, type MapHandle } from './BusinessMapSurface';
-import { cameraWithAddress, reversePlace, searchPlaces, type Camera, type MapLayerMode, type Place } from './BusinessMap-provider';
+import { cameraWithAddress, liveMaxZoom, liveMinZoom, reversePlace, searchPlaces, type Camera, type MapLayerMode, type Place } from './BusinessMap-provider';
 
 export { initialCamera, pinCoordinates, type Camera } from './BusinessMap-provider';
 
@@ -71,6 +72,10 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   const [gpsStatus,setGpsStatus] = useState<'idle' | 'loading' | 'failed' | 'denied'>('idle');
   const mounted = useRef(true);
   const [moving, setMoving] = useState(false);
+  const [bearing, setBearing] = useState(0);
+  const [frameHeight, setFrameHeight] = useState(0);
+  // A lookup stopped by zooming or turning the map restarts if the pin never moved.
+  const lookupInterrupted = useRef(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [searchStatus, setSearchStatus] = useState<'idle' | 'searching' | 'failed' | 'empty'>('idle');
@@ -108,6 +113,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
 
   function runReverseLookup(point: Camera, delayMs = 420) {
     if (offlineMap) { setAddressStatus('idle'); return; }
+    lookupInterrupted.current = false;
     reverseRequest.current?.abort();
     const request = new AbortController();
     reverseRequest.current = request;
@@ -158,6 +164,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     if(samePoint(point,before)) {
       if(selected)setHasSelection(true);
       if(Math.abs(before.zoom-point.zoom)>.01)setCamera({...before,zoom:point.zoom});
+      if(lookupInterrupted.current)runReverseLookup(live.current,120);
       return;
     }
     setHasSelection(true);
@@ -257,11 +264,13 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
       </ScrollView>}
     </>;
   const editor = <View style={[styles.mapCard,styles.fullCard]} testID="business-map-widget">
-      <View style={[styles.frame,styles.fullFrame]} testID="business-map-surface">
+      <View style={[styles.frame,styles.fullFrame]} testID="business-map-surface" onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}>
         {status !== 'failed' && <MapSurface key={attempt} ref={surface} camera={camera} locale={locale} mapLabel={label.map}
           onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
           onFailure={() => { setMoving(false); setStatus('failed'); }}
+          onRotate={value => setBearing(Math.round(value))}
           onMoving={() => {
+            if (reverseRequest.current) lookupInterrupted.current = true;
             reverseRequest.current?.abort();
             reverseRequest.current = null;
             setAddressStatus('idle');
@@ -274,9 +283,11 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             <View style={[styles.pinShadow, moving && styles.pinShadowLifted]} />
             <View style={[styles.pin, moving && styles.pinLifted]}><View style={styles.pinDot} /></View>
           </View>
-          <View style={styles.controls}>
-            <MapControl kind="plus" disabled={offlineMap&&camera.zoom>=offlineMaxZoom} label={label.zoomIn} id="business-map-zoom-in" onPress={() => surface.current?.send({ action: 'zoom', amount: 1 })} />
-            <MapControl kind="minus" disabled={offlineMap&&camera.zoom<=offlineMinZoom} label={label.zoomOut} id="business-map-zoom-out" onPress={() => surface.current?.send({ action: 'zoom', amount: -1 })} />
+          <BusinessMapControls split={frameHeight < 270}
+            zoomIn={{ label: label.zoomIn, disabled: camera.zoom >= (offlineMap ? offlineMaxZoom : liveMaxZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: 1 }) }}
+            zoomOut={{ label: label.zoomOut, disabled: camera.zoom <= (offlineMap ? offlineMinZoom : liveMinZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: -1 }) }}
+            compass={offlineMap ? undefined : { label: label.northUp, bearing, onPress: () => surface.current?.send({ action: 'north' }) }}
+            locate={offlineMap ? undefined : { label: addressCopy[locale].gps, busy: gpsStatus === 'loading', onPress: () => void findMyLocation() }}>
             {Platform.OS !== 'web' && <Pressable style={styles.srPan} accessible accessibilityLabel={label.map}
               accessibilityRole="adjustable" accessibilityActions={directions.map(name => ({ name, label: label[name] }))}
               onAccessibilityAction={event => {
@@ -285,7 +296,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
                 const [dx, dy] = delta[name];
                 surface.current?.send({ action: 'pan', dx, dy });
               }} />}
-          </View>
+          </BusinessMapControls>
           {!offlineMap && (
             <View style={styles.layerToggle} testID="business-map-layer-toggle">
               {(['satellite', 'street'] as const).map(mode => {
@@ -322,7 +333,6 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             </>}
           </View>
         </>}
-        {mapReady && !offlineMap && <View style={styles.gps}><MapControl kind="location" label={addressCopy[locale].gps} id="business-map-recenter" onPress={() => void findMyLocation()} /></View>}
         {status === 'failed' && <View style={styles.cover} accessibilityLiveRegion="polite">
           <Text style={[styles.message, strong]}>{label.fallback}</Text>
           <SecondaryButton label={label.retry} labelFontFamily={fonts.strong}
@@ -448,20 +458,6 @@ function PlaceRow({ result, locale, onPress }: { result: Place; locale: Locale; 
   </Pressable>;
 }
 
-function MapControl({ kind, label, id, onPress, disabled=false }: { kind:'plus'|'minus'|'location'; label: string; id: string; onPress: () => void; disabled?:boolean }) {
-  const [focused, setFocused] = useState(false);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} testID={id}
-    disabled={disabled} onPress={onPress} onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)}
-    style={({pressed})=>[styles.control,focused&&styles.focus,pressed&&styles.controlPressed,disabled&&styles.controlDisabled]}>
-    <View pointerEvents="none" aria-hidden accessible={false} style={styles.controlSymbol}>
-      {kind==='location'?<View style={styles.locationRing}><View style={styles.locationDot}/></View>:<>
-        <View style={styles.symbolHorizontal}/>
-        {kind==='plus'&&<View style={styles.symbolVertical}/>}
-      </>}
-    </View>
-  </Pressable>;
-}
-
 function Credit({ title, url }: { title: string; url: string }) {
   return <Text accessibilityRole="link" style={styles.credit} onPress={() => void Linking.openURL(url).catch(() => {})}>{title}</Text>;
 }
@@ -530,7 +526,6 @@ const styles = StyleSheet.create({
   resultActive: { backgroundColor: colors.primarySoft },
   resultName: { ...type.body, color: colors.text },
   frame: { height: 250, position: 'relative', backgroundColor: '#EDF0E7', overflow: 'hidden' },
-  controls: { position: 'absolute', right: space.sm, top: space.sm, gap: space.xs, zIndex:4 },
   layerToggle: { position: 'absolute', left: space.sm, top: space.sm, flexDirection: 'row', padding: 3, borderRadius: radius.pill,
     backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border, zIndex: 4,
     shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 },
@@ -538,17 +533,6 @@ const styles = StyleSheet.create({
   layerBtnActive: { backgroundColor: colors.primary },
   layerText: { fontSize: 12, lineHeight: 16, color: colors.primary },
   layerTextActive: { color: colors.onPrimary },
-  gps:{position:'absolute',right:space.sm,bottom:42,zIndex:3},
-  control: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border,
-    backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center',
-    shadowColor:'#143624',shadowOffset:{width:0,height:2},shadowOpacity:.12,shadowRadius:6,elevation:3 },
-  controlPressed:{backgroundColor:colors.primarySoft},
-  controlDisabled:{opacity:.45},
-  controlSymbol:{width:22,height:22,alignItems:'center',justifyContent:'center'},
-  symbolHorizontal:{width:18,height:2.5,borderRadius:2,backgroundColor:colors.primary,position:'absolute'},
-  symbolVertical:{width:2.5,height:18,borderRadius:2,backgroundColor:colors.primary,position:'absolute'},
-  locationRing:{width:18,height:18,borderRadius:9,borderWidth:2,borderColor:colors.primary,alignItems:'center',justifyContent:'center'},
-  locationDot:{width:6,height:6,borderRadius:3,backgroundColor:colors.primary},
   focus: { borderColor: colors.focus, borderWidth: 2 },
   srPan: { width: 44, height: 12 },
   pinAnchor: { position: 'absolute', left: '50%', top: '50%' },

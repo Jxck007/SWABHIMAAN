@@ -6,6 +6,7 @@ export type MapCommand =
   | { action: 'center'; camera: Camera }
   | { action: 'zoom'; amount: number }
   | { action: 'pan'; dx: number; dy: number }
+  | { action: 'north' }
   | { action: 'style'; mode: MapLayerMode };
 export type MapSurfaceProps = {
   camera: Camera;
@@ -14,9 +15,12 @@ export type MapSurfaceProps = {
   onReady: () => void;
   onFailure: () => void;
   onMoving: () => void;
+  onRotate?: (bearing: number) => void;
   onMove: (camera: Camera, selected?: boolean) => void;
 };
 export const initialCamera: Camera = { x: 80.2707, y: 13.0827, zoom: 15 };
+export const liveMinZoom = 5;
+export const liveMaxZoom = 19;
 export const streetMapStyle = 'https://tiles.openfreemap.org/styles/liberty';
 export const satelliteMapStyle = {
   version: 8 as const,
