@@ -11,7 +11,7 @@ export const colors = {
 
 export const space = { xs: 4, sm: 8, md: 12, base: 16, lg: 20, xl: 24, xxl: 32, section: 40 } as const;
 export const size = { action: 56, touch: 48, settingsRow: 52, contentMax: 480 } as const;
-export const motion = { press: 120, sheetOpen: 260, sheetClose: 240, sheetResize: 275, cardFlip: 360 } as const;
+export const motion = { press: 120, sheetOpen: 260, sheetClose: 240, sheetResize: 275, cardFlip: 360, enter: 220, stagger: 40, savedHold: 500 } as const;
 export const radius = { control: 12, panel: 16, pill: 999 } as const;
 export const type = {
   display: { fontFamily: 'Manrope700', fontSize: 36, lineHeight: 44, letterSpacing: -0.72 },

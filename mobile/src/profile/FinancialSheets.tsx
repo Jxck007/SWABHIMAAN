@@ -74,7 +74,7 @@ function FinancialSheet({locale,scope='buyer',account,error,onRetry,onClose,onPr
   const transactionBadge=(entry:Transaction)=>badge(entry.status==='refunded'?billing.refunded:c[entry.status],
     entry.status==='successful'||entry.status==='refunded'?'positive':entry.status);
   return <AppBottomSheet locale={locale} title={selected?description(selected):title} closeLabel={billing.back}
-    onClose={()=>selected?setSelected(null):onClose()} backHeader lockPassiveDismiss={!!selected}>
+    onClose={onClose} slide onBackStep={selected?()=>setSelected(null):undefined} backHeader lockPassiveDismiss={!!selected}>
     {selected?<View testID="finance-transaction-detail" style={[ui.panel,styles.summary]}>
       {(sample||selected.id.startsWith('review-'))&&label(rc.reviewHistory)}
       <Text style={[styles.amount,strong]}>{money(selected.amountPaise)}</Text>

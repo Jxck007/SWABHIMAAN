@@ -103,8 +103,8 @@ for(const [w,h,locale] of (process.env.LOCATION_LOCALES ? [[360,800,"ta"],[430,9
     const preview=by('business-map-thumbnail');
     assert.equal(await by('business-map-pan').count(),0);
     const frame=await preview.boundingBox();
-    assert.equal(frame.width,68);
-    assert.equal(frame.height,50);
+    assert.ok(Math.abs(frame.width-frame.height)<=1);
+    assert.ok(Math.abs(frame.width-(await manual.boundingBox()).width)<=1);
     assert.ok((await map.boundingBox()).height>=48 && (await manual.boundingBox()).height>=48);
     if(w===390) {
       const nextButton=await btn(next).boundingBox();

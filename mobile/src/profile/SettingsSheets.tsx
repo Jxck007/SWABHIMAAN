@@ -1,14 +1,16 @@
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MarketLineIcon } from '../market/MarketLineIcon';
 import { ChoiceGroup } from '../onboarding/ChoiceGroup';
 import { languageOptions, tradingOptions } from '../onboarding/choice-options';
 import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
-import { PrimaryButton } from '../ui/PrimaryButton';
+import { AnimatedSwitch } from '../ui/AnimatedSwitch';
+import { SavingButton } from '../ui/SavingButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, radius, space, type } from '../ui/tokens';
+import { colors, motion, radius, space, type } from '../ui/tokens';
 import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 
@@ -52,53 +54,37 @@ const notifMeta: Record<Locale, {
   },
 };
 
-function BrandSwitch({ checked, label, locale, testID, onToggle }: {
-  checked: boolean; label: string; locale: Locale; testID: string; onToggle: (next: boolean) => void;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityLanguage={locale}
-      accessibilityState={{ checked }}
-      aria-checked={checked}
-      onPress={() => onToggle(!checked)}
-      style={({ pressed }) => [styles.switchHit, pressed && styles.switchPressed]}
-    >
-      <View style={[styles.switchTrack, checked ? styles.switchTrackOn : styles.switchTrackOff]}>
-        <View style={[styles.switchThumb, checked ? styles.switchThumbOn : styles.switchThumbOff]} />
-      </View>
-    </Pressable>
-  );
+const prefIcons={
+  security:{bg:colors.primarySoft,fg:colors.primary,icon:'shield'},
+  trading:{bg:colors.pendingSurface,fg:colors.pendingText,icon:'gavel'},
+  deals:{bg:'#DCF0D9',fg:colors.primary,icon:'circle-check'},
+  renewals:{bg:'#EEF1E6',fg:'#354F3B',icon:'clock'},
+  optional:{bg:'#F3EFE4',fg:'#5D6150',icon:'info'},
+} as const;
+function PrefIcon({ kind }: { kind: keyof typeof prefIcons }) {
+  const {bg,fg,icon}=prefIcons[kind];
+  return <View style={[styles.prefIcon,{backgroundColor:bg}]}><MarketLineIcon name={icon} size={18} color={fg}/></View>;
 }
 
-function PrefIcon({ kind }: { kind: NotificationKey | 'security' }) {
-  const palette = kind === 'security'
-    ? { bg: '#EDF5CC', fg: colors.primary, glyph: '🛡' }
-    : kind === 'trading'
-      ? { bg: '#F8EDD3', fg: '#684B0B', glyph: '⇄' }
-      : kind === 'deals'
-        ? { bg: '#DCF0D9', fg: colors.primary, glyph: '✓' }
-        : kind === 'renewals'
-          ? { bg: '#EEF1E6', fg: '#354F3B', glyph: '◷' }
-          : { bg: '#F3EFE4', fg: '#5D6150', glyph: '✦' };
-  return (
-    <View style={[styles.prefIcon, { backgroundColor: palette.bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
-      <Text style={[styles.prefGlyph, { color: palette.fg }]}>{palette.glyph}</Text>
-    </View>
-  );
-}
-
-export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,preferences,onPreference,onClose}:{
+export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,preferences,onPreference,preferenceError,onClose}:{
   panel:SettingsPanel; locale:Locale; role:TradingRole; onSelectLanguage:(value:Locale)=>void; onSelectMode:(value:TradingRole)=>void;
-  preferences:Record<NotificationKey,boolean>; onPreference:(key:NotificationKey,value:boolean)=>void; onClose:()=>void;
+  preferences:Record<NotificationKey,boolean>; onPreference:(key:NotificationKey,value:boolean)=>void; preferenceError:boolean; onClose:()=>void;
 }) {
-  const c=profileCopy[locale],s=settingsCopy[locale],meta=notifMeta[locale],font=languageFonts(locale);
+  const c=profileCopy[locale],s=settingsCopy[locale],meta=notifMeta[locale],font=languageFonts(locale,Platform.OS==='web');
   const strong={fontFamily:font.strong},regular={fontFamily:font.regular},button={labelFontFamily:font.strong,accessibilityLanguage:locale};
   const [draftLocale,setDraftLocale]=useState(locale),[draftRole,setDraftRole]=useState(role);
   const [loc,setLoc]=useState<LocationStatus>('unknown');
   const [error,setError]=useState(false);
+  const [saved,setSaved]=useState(false),[leaving,setLeaving]=useState(false);
+  const savedTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(savedTimer.current),[]);
+  // The choice applies at once; the check stays just long enough to be read.
+  const apply=(changed:boolean,commit:()=>void)=>{
+    if(saved||leaving)return;
+    if(!changed){setLeaving(true);return;}
+    commit();setSaved(true);
+    savedTimer.current=setTimeout(()=>setLeaving(true),motion.savedHold);
+  };
   const title=c[panel];
   useEffect(()=>{
     if(panel!=='permissions')return;
@@ -128,16 +114,16 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
   },[panel]);
 
   const heading=(label:string)=><Text accessibilityRole="header" style={[styles.heading,strong]}>{label}</Text>;
-  const line=(label:string,value:string)=><View style={styles.row}><Text style={[styles.label,strong]}>{label}</Text><Text style={[styles.detail,regular]}>{value}</Text></View>;
+  const line=(label:string,value:string,last=false)=><View style={[styles.row,last&&styles.rowLast]}><Text style={[styles.label,strong]}>{label}</Text><Text style={[styles.detail,regular]}>{value}</Text></View>;
   const links=(items:readonly (readonly [string,string])[])=>items.map(([label,url])=>
     <Pressable key={url} accessibilityRole="link" accessibilityLabel={label} style={styles.link}
       onPress={()=>{if(Platform.OS!=='web'){setError(false);void Linking.openURL(url).catch(()=>setError(true));}}}
       {...(Platform.OS==='web'?{href:url,hrefAttrs:{target:'_blank',rel:'noopener noreferrer'}}:{})}>
       <Text style={[styles.linkText,strong]}>{label}</Text>
     </Pressable>);
-  const footer=panel==='language'?<PrimaryButton {...button} label={s.apply} onPress={()=>onSelectLanguage(draftLocale)}/>:
-    panel==='mode'?<PrimaryButton {...button} label={s.apply} onPress={()=>onSelectMode(draftRole)}/>:undefined;
-  return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} footer={footer}>
+  const footer=panel==='language'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftLocale!==locale,()=>onSelectLanguage(draftLocale))}/>:
+    panel==='mode'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftRole!==role,()=>onSelectMode(draftRole))}/>:undefined;
+  return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} slide closeRequested={leaving} footer={footer}>
     <View testID={'profile-panel-'+panel} accessibilityLanguage={locale} style={styles.content}>
       {panel==='language'&&<ChoiceGroup label={title} options={languageOptions} selected={draftLocale} onSelect={setDraftLocale}/>}
       {panel==='mode'&&<ChoiceGroup label={title} options={tradingOptions(locale)} selected={draftRole} onSelect={setDraftRole}/>}
@@ -164,7 +150,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
                 <Text style={[styles.prefTitle, strong]}>{c[key]}</Text>
                 <Text style={[styles.rowDesc, regular]}>{meta.desc[key]}</Text>
               </View>
-              <BrandSwitch
+              <AnimatedSwitch
                 testID={'profile-notification-' + key}
                 label={c[key]}
                 locale={locale}
@@ -175,17 +161,18 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
           ))}
         </View>
 
+        {preferenceError&&<Text testID="notification-save-error" accessibilityRole="alert" style={[styles.saveError,regular]}>{s.saveFailed}</Text>}
         <Text style={[styles.footnote, regular]}>{c.notificationHelp}</Text>
       </>}
       {panel==='permissions'&&<>
-        <View style={styles.group}>{line(s.location,s[loc])}{line(s.notificationPermission,s.notUsed)}{line(s.photos,Platform.OS==='web'?s.photoFilePicker:s.notUsed)}</View>
+        <View style={styles.group}>{line(s.location,s[loc])}{line(s.notificationPermission,s.notUsed)}{line(s.photos,Platform.OS==='web'?s.photoFilePicker:s.notUsed,true)}</View>
         <Text style={[styles.detail,regular]}>{c.permissionHelp}</Text>
         {Platform.OS==='web'?<Text style={[styles.detail,regular]}>{s.browserHelp}</Text>:
           <SecondaryButton {...button} label={s.settings} onPress={()=>{setError(false);void Linking.openSettings().catch(()=>setError(true));}}/>}
         {error&&<Text accessibilityRole="alert" style={[styles.detail,regular]}>{s.settingsFailed}</Text>}
       </>}
       {panel==='about'&&<>
-        <View style={styles.group}>{line(s.version,Constants.expoConfig?.version??s.unknown)}</View>
+        <View style={styles.group}>{line(s.version,Constants.expoConfig?.version??s.unknown,true)}</View>
         <View style={styles.group}>{heading(s.mapCredits)}{links(maps)}</View>
         <View style={styles.group}>{heading(s.licenses)}{links(fontsUsed)}</View>
         {error&&<Text accessibilityRole="alert" style={[styles.detail,regular]}>{s.linkFailed}</Text>}
@@ -199,6 +186,7 @@ const styles=StyleSheet.create({
   group:{paddingHorizontal:space.base,paddingVertical:space.sm,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,backgroundColor:colors.surface},
   heading:{...type.button,color:colors.text,marginVertical:space.xs},
   row:{minHeight:48,paddingVertical:space.xs,flexDirection:'row',flexWrap:'wrap',gap:space.sm,justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border},
+  rowLast:{borderBottomWidth:0},saveError:{fontSize:14,lineHeight:20,color:colors.danger,paddingHorizontal:4},
   label:{...type.body,color:colors.text,flexShrink:1},
   detail:{...type.caption,color:colors.secondary,flexShrink:1,marginVertical:space.xs},
   link:{paddingVertical:space.sm,minHeight:48,justifyContent:'center'},
@@ -239,17 +227,8 @@ const styles=StyleSheet.create({
   },
   prefRowLast:{borderBottomWidth:0},
   prefIcon:{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',flexShrink:0},
-  prefGlyph:{fontSize:15,lineHeight:18,fontWeight:'700'},
   prefTextCol:{flex:1,minWidth:0,gap:2},
   prefTitle:{fontSize:15,lineHeight:20,color:colors.text},
   rowDesc:{fontSize:12.5,lineHeight:17,color:colors.secondary},
   footnote:{fontSize:12.5,lineHeight:18,color:colors.secondary,paddingHorizontal:4},
-  switchHit:{minWidth:48,minHeight:44,alignItems:'flex-end',justifyContent:'center',flexShrink:0},
-  switchPressed:{opacity:0.85},
-  switchTrack:{width:46,height:26,borderRadius:13,padding:3,justifyContent:'center'},
-  switchTrackOn:{backgroundColor:colors.primary},
-  switchTrackOff:{backgroundColor:'#CFD2B4'},
-  switchThumb:{width:20,height:20,borderRadius:10,backgroundColor:colors.onPrimary,shadowColor:'#143624',shadowOffset:{width:0,height:1},shadowOpacity:0.2,shadowRadius:2,elevation:2},
-  switchThumbOn:{alignSelf:'flex-end'},
-  switchThumbOff:{alignSelf:'flex-start'},
 });
