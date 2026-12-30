@@ -5,6 +5,7 @@ import { colors, radius, space, type } from '../ui/tokens';
 import { addressSummary, type BusinessAddress } from './address';
 import { addressCopy } from './address-copy';
 import { businessCopy } from './business-copy';
+import { BusinessMapPreview } from './BusinessMapPreview';
 
 export function BusinessLocationPicker({locale,address,openMap,openManual,disabled=false}:{
   locale:Locale;address?:BusinessAddress;openMap?:()=>void;openManual:()=>void;disabled?:boolean;
@@ -26,15 +27,12 @@ export function BusinessLocationPicker({locale,address,openMap,openManual,disabl
       onPress={openMap} disabled={disabled} accessibilityLanguage={locale} accessibilityState={{disabled}}
       onFocus={e=>{if(Platform.OS!=='web'||(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocus('map');}}
       onBlur={()=>setFocus(null)}
-      style={({pressed})=>[styles.mapControl,pressed&&styles.pressed,focus==='map'&&styles.focus,disabled&&styles.disabled]}>
-      <View testID="business-map-thumbnail" style={styles.preview} aria-hidden pointerEvents="none">
-        <View style={styles.park}/><View style={styles.water}/>
-        <View style={[styles.street,styles.main]}/><View style={[styles.street,styles.cross]}/>
-        <View style={[styles.street,styles.side]}/><View style={[styles.street,styles.side2]}/>
-        <View style={styles.pin}><View style={styles.dot}/></View>
+      style={({pressed})=>[styles.mapControl,pressed&&styles.mapPressed,focus==='map'&&styles.focus,disabled&&styles.disabled]}>
+      <BusinessMapPreview/>
+      <View style={styles.mapLink} aria-hidden>
+        <Text style={[styles.mapLinkText,strong]}>{labels.chooseMap}</Text>
+        <Text style={styles.mapLinkIcon}>⤢</Text>
       </View>
-      <Text style={[styles.choose,strong]}>{labels.chooseMap}</Text>
-      <Text aria-hidden style={styles.icon}>⤢</Text>
     </Pressable>}
     <Pressable testID="business-location-manual" accessibilityRole="button" accessibilityLabel={details.manual} onPress={openManual} disabled={disabled} accessibilityLanguage={locale} accessibilityState={{disabled}}
       onFocus={e=>{if(Platform.OS!=='web'||(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))setFocus('manual');}}
@@ -52,23 +50,16 @@ const styles=StyleSheet.create({
   single:{borderTopWidth:0,minHeight:56},
   disabled:{opacity:0.6},
   card:{borderWidth:1,borderColor:colors.controlBorder,borderRadius:radius.control,backgroundColor:colors.surface,overflow:'hidden'},
-  mapControl:{minHeight:68,paddingHorizontal:space.md,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.md},
+  mapControl:{width:'100%'},
+  mapPressed:{opacity:.88},
   pressed:{backgroundColor:colors.primarySoft},
   focus:{outlineStyle:'solid',outlineWidth:2,outlineColor:colors.focus,outlineOffset:-2},
-  preview:{width:68,height:50,backgroundColor:'#E7ECE1',borderRadius:8,overflow:'hidden',alignItems:'center',justifyContent:'center'},
-  park:{position:'absolute',width:'33%',height:26,top:4,right:3,backgroundColor:'#D5E4CF',borderRadius:12,transform:[{rotate:'-14deg'}]},
-  water:{position:'absolute',width:16,height:85,left:8,top:-15,backgroundColor:'#D2E5E3',transform:[{rotate:'28deg'}]},
-  street:{position:'absolute',backgroundColor:'#FAFBF6'},
-  main:{height:7,width:'120%',top:28,transform:[{rotate:'-13deg'}]},
-  cross:{height:6,width:'120%',top:17,transform:[{rotate:'21deg'}]},
-  side:{width:5,height:90,left:'27%',top:-20,transform:[{rotate:'10deg'}]},
-  side2:{width:4,height:95,right:'25%',top:-20,transform:[{rotate:'-16deg'}]},
-  pin:{width:21,height:21,backgroundColor:colors.primary,borderWidth:2,borderColor:colors.surface,
-    borderTopLeftRadius:18,borderTopRightRadius:18,borderBottomLeftRadius:18,borderBottomRightRadius:4,
-    transform:[{rotate:'45deg'}],alignItems:'center',justifyContent:'center',marginBottom:4},
-  dot:{width:5,height:5,borderRadius:5,backgroundColor:colors.surface},
+  mapLink:{position:'absolute',left:space.md,bottom:space.md,maxWidth:'90%',minHeight:36,flexDirection:'row',alignItems:'center',gap:space.sm,
+    paddingHorizontal:space.md,paddingVertical:space.xs,borderRadius:radius.pill,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,
+    shadowColor:'#143624',shadowOffset:{width:0,height:2},shadowOpacity:.14,shadowRadius:6,elevation:3},
+  mapLinkText:{...type.button,fontSize:14,lineHeight:22,color:colors.primary,flexShrink:1},
+  mapLinkIcon:{color:colors.primary,fontSize:16,lineHeight:20},
   icon:{color:colors.primary,fontSize:22,lineHeight:26},
-  choose:{...type.button,color:colors.primary,flex:1,minWidth:0},
   manual:{minHeight:48,borderTopWidth:1,borderColor:colors.border,paddingHorizontal:space.md,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.md},
   pencilBox:{width:24,height:24,justifyContent:'center',alignItems:'center'},
   pencil:{width:16,height:5,borderRadius:2,borderWidth:1.5,borderColor:colors.primary,transform:[{rotate:'-42deg'}]},

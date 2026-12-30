@@ -15,7 +15,7 @@ export function AccountAvatar({name,photo,locale,large=false,size}:{name:string;
     {photo?<Image testID={large?'profile-photo-preview':'profile-avatar-photo'}
       source={photo===sampleAvatar?orchardSample:{uri:photo}} accessible={false}
       style={styles.avatarImage} resizeMode="cover"/>:initials?
-      <Text style={[styles.initials,{fontFamily:languageFonts(locale).strong},large&&styles.largeInitials,size!==undefined&&{fontSize:Math.round(size*.36),lineHeight:Math.round(size*.45)}]}>{initials}</Text>:
+      <Text style={[styles.initials,{fontFamily:languageFonts(locale,Platform.OS==='web').strong},large&&styles.largeInitials,size!==undefined&&{fontSize:Math.round(size*.36),lineHeight:Math.round(size*.45)}]}>{initials}</Text>:
       <View style={[styles.person,large&&styles.personLarge]}>
         <View style={styles.personHead}/><View style={styles.personBody}/>
       </View>}
@@ -61,7 +61,7 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
   locale:Locale;accountName:string;accountPhoto?:string;
   onSave:(name:string,photo:string|null)=>void;onClose:()=>void;
 }){
-  const c=profileCopy[locale], fonts=languageFonts(locale);
+  const c=profileCopy[locale], fonts=languageFonts(locale,Platform.OS==='web');
   const rotateLabel = locale === 'ta' ? '90° சுழற்று' : locale === 'hi' ? '90° घुमाएँ' : 'Rotate 90°';
   const [name,setName]=useState(accountName);
   const [photo,setPhoto]=useState(accountPhoto);
