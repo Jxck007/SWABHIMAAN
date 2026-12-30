@@ -14,10 +14,6 @@ export function smooth(k: number) {
   return v * v * (3 - 2 * v);
 }
 
-// Voucher stays small until above the closed box; the lid moves away first.
-export const REWARD_OPEN_MS = 1450;
-export const REWARD_BOX_FADE_START = 0.62;
-export const REWARD_BOX_GONE = 0.76;
 
 // One-time presentation budgets, not entitlement expiry or payment timing.
 export const REWARD_READY_BUDGET_MS = 6000;

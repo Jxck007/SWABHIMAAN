@@ -43,7 +43,7 @@ function saveWebp(pngPath, targetPath, grayscale) {
     '    img = Image.merge("RGBA", (gray, gray, gray, a))',
     'img.save(sys.argv[2], "WEBP", quality=94, method=6)',
   ].join('\n');
-  execFileSync('python', ['-c', py, pngPath, targetPath, grayscale ? '1' : '0']);
+  execFileSync(process.env.PYTHON ?? 'python3', ['-c', py, pngPath, targetPath, grayscale ? '1' : '0']);
 }
 
 const temp = await mkdtemp(join(tmpdir(), 'sw-ticket-'));

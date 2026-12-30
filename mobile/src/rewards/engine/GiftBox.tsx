@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createGiftScene } from './giftScene';
+import { GIFT_BOX_COLOR, GIFT_RIBBON_COLOR } from './gift-colors';
 import { createOpening, OPEN_END, TIMES } from './opening';
 import { createEntrance, ENTRANCE_SECONDS, HINT_WAIT, HINT_SECONDS, sampleIdleHint } from './entrance';
 import { REWARD_PLAYBACK_RATE, REWARD_SHADER_BUDGET_MS, rewardDuration, rewardCardFrame } from '../reward-motion';
@@ -55,8 +56,8 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       theme = 'dark',
       size = 360,
       grow = 1.2,
-      boxColor = '#c8102e',
-      ribbonColor = '#f5c518',
+      boxColor = GIFT_BOX_COLOR,
+      ribbonColor = GIFT_RIBBON_COLOR,
       openOnClick = true,
       label = 'Open the gift',
       actionText, actionFont, posterOnly=false,

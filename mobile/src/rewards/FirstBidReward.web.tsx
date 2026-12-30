@@ -8,6 +8,8 @@ import { giftArt, giftOpeningSprite, voucherArt } from './reward-art';
 import { rewardCopy } from './reward-copy';
 import { REWARD_OPEN_BUDGET_MS, REWARD_READY_BUDGET_MS, rewardCardFrame, rewardDuration } from './reward-motion';
 import type { RewardProps } from './reward-props';
+import { SkipAnimation } from './SkipAnimation';
+import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from './Celebration';
 
 const srOnly = { position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)' } as const;
 const greenAction = {minHeight:48,boxSizing:'border-box',fontSize:16,lineHeight:'24px',padding:'10px 16px',
@@ -123,7 +125,7 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
   useEffect(() => {
     if(phase==='stowing')return;
     const frame = requestAnimationFrame(() => {
-      const id=phase==='revealed'?'reward-voucher-save':phase==='sealed'?'reward-box-touch':'reward-close';
+      const id=phase==='revealed'?'reward-voucher-save':phase==='sealed'?'reward-box-touch':'reward-skip';
       dialog.current?.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.focus({preventScroll:true});
     });
     return () => cancelAnimationFrame(frame);
@@ -165,13 +167,16 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
       </div>}
     </>
   );
+  const gift=size*.65;
+  const celebration={mood:phase==='revealed'?'won':phase==='opening'?'opening':'waiting',subject:phase==='revealed'?frame:{width:gift,height:gift},still:reduced!==false} as const;
   return <View style={styles.overlay} testID={presentationOnly?"reward-preview":"first-bid-reward"}>
     <BlurView testID="reward-backdrop-blur" intensity={38} tint="dark" style={StyleSheet.absoluteFill} />
     <View style={styles.veil} />
+    {phase!=='entering'&&phase!=='stowing'&&<CelebrationGlow {...celebration}/>}
     <div ref={dialog} lang={locale} role="dialog" aria-modal="true" aria-label={presentationOnly?copy.previewTitle:copy.eyebrow}
-      style={{position:'absolute',inset:0}} onClick={e => { if (e.target===e.currentTarget && phase==='revealed') dismiss(); }}
+      style={{position:'absolute',inset:0,zIndex:1}} onClick={e => { if (e.target===e.currentTarget && phase==='revealed') dismiss(); }}
       data-testid="reward-backdrop-dismiss">
-      <style>{'.sw-reward-action:focus-visible,[data-testid="reward-box-touch"]:focus-visible,[data-testid="reward-close"]:focus-visible{outline:2px solid #f8df9c;outline-offset:5px}'}</style>
+      <style>{'.sw-reward-action:focus-visible,[data-testid="reward-box-touch"]:focus-visible,[data-testid="reward-skip"]:focus-visible,[data-testid="reward-close"]:focus-visible{outline:2px solid #f8df9c;outline-offset:5px}'}</style>
       {presentationOnly && phase==='revealed' && <div data-testid="reward-preview-note" style={{position:'absolute',
           top:'max(12px, env(safe-area-inset-top))',left:16,right:16,zIndex:3,textAlign:'center',pointerEvents:'none',
           color:'#FFFFFF',fontFamily:copy.bodyFont,fontSize:14,lineHeight:'20px'}}>
@@ -190,16 +195,15 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
           color:'#FFFFFF',fontSize:16,lineHeight:'24px',fontFamily:copy.bodyFont,textAlign:'center',pointerEvents:'none'}}>
         {phase==='entering'?copy.surprise:copy.opening}
       </div>}
-      {phase!=='stowing'&&<button type="button" data-testid="reward-close" aria-label={copy.close}
-        onClick={dismiss} style={{position:'absolute',top:'max(12px, env(safe-area-inset-top))',right:16,zIndex:4,
-          width:44,height:44,padding:0,display:'grid',placeItems:'center',background:'transparent',
-          border:0,color:'#FFFFFF',fontSize:24,lineHeight:1,cursor:'pointer',borderRadius:'50%'}}>
-        <span aria-hidden="true">×</span>
-      </button>}
+      {(phase==='entering'||phase==='sealed'||phase==='opening')&&<SkipAnimation testID="reward-skip" locale={locale} onPress={()=>{interacted.current=true;skip();}}/>}
+      {phase==='revealed'&&presentationOnly&&<SkipAnimation testID="reward-close" locale={locale} label={copy.close} onPress={dismiss}/>}
     </div>
+    {phase!=='entering'&&phase!=='stowing'&&<CelebrationStars {...celebration}/>}
+    {(phase==='sealed'||(phase==='revealed'&&!presentationOnly))&&<CelebrationHeadline key={phase} locale={locale} still={celebration.still}
+      text={phase==='sealed'?copy.special:copy.yours} above={phase==='sealed'?gift/2+8:height/2-frame.top+24}/>}
   </View>;
 }
 const styles=StyleSheet.create({
   overlay:{...StyleSheet.absoluteFillObject,zIndex:30,overflow:'hidden'},
-  veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,0.57)'},
+  veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,0.7)'},
 });
