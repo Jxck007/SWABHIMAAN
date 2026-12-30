@@ -1,5 +1,6 @@
+import { WalletCelebration } from './WalletCelebration';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -245,6 +246,20 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     }
     await Promise.resolve();
   };
+  const completion=useRef(closeAfterMotion);
+  useEffect(()=>{completion.current=closeAfterMotion;});
+  const completed=useRef(false);
+  const endCelebration=useCallback(()=>{
+    if(completed.current)return;
+    completed.current=true;
+    completion.current();
+  },[]);
+  if(stage==='outcome'&&status==='successful'&&outcomeKind==='wallet'&&outcome?.walletCreditedPaise!=null){
+    return <Modal transparent visible animationType="none" onRequestClose={endCelebration}>
+      <WalletCelebration amount={coinsForPaise(outcome.walletCreditedPaise)} locale={billingLocale[locale]}
+        label={rc.coins} reduced={reducedMotion} onEnd={endCelebration}/>
+    </Modal>;
+  }
   // The paid membership is revealed on its own blurred screen, not in the drawer:
   // the sheet slides away first, then the envelope takes over.
   if(membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectMembership}
