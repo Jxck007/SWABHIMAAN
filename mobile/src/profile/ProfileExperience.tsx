@@ -154,7 +154,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const walletLine=account?.wallet.enabled?`${c.wallet} · ${coins}`:c.walletInactive;
   const mutedPlan=!!planStatus&&planStatus!=='active';
   const [heroWidth,setHeroWidth]=useState(0);
-  const twoColumn=heroWidth>=(locale==='en'?336:368);
+  const twoColumn=heroWidth>=(locale==='en'?336:locale==='hi'?368:460);
   const verificationValue=hasBusinessVerification?(businessReviewEnabled?c.businessShort:c.verifiedShort):c.notVerified;
   const verificationCaption=hasBusinessVerification&&businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessShort;
   const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
@@ -189,7 +189,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
             </View>}
           </Pressable>
         </View>
-        <View style={[styles.identityMeta,twoColumn&&styles.identityMetaCentered]}>
+        <View style={[styles.identityMeta,twoColumn?styles.identityMetaCentered:styles.identityMetaRow]}>
           <Text testID="profile-account-name" numberOfLines={2} style={[styles.name,strong,twoColumn&&styles.centerText]}>{actualName || c.guest}</Text>
           <Text testID="profile-phone" style={[styles.phone,regular,twoColumn&&styles.centerText]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
         </View>
@@ -211,11 +211,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
             <Text style={[styles.statusValue,strong]}>{verificationValue}</Text>
-            <Text style={[styles.statusCaption,regular]}>{verificationCaption}</Text>
+            <View style={styles.statusFoot}>
+              <Text style={[styles.statusCaption,styles.statusCaptionFlex,regular]}>{verificationCaption}</Text>
+              {hasBusinessVerification
+                ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,businessReviewEnabled&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
+                :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{c.verifyShort}</Text></View>}
+            </View>
           </View>
-          {hasBusinessVerification
-            ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,businessReviewEnabled&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
-            :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{c.verifyShort}</Text></View>}
         </Pressable>
       </View>
     </View>
@@ -317,7 +319,7 @@ const styles=StyleSheet.create({
   editBadge:{width:34,height:34,borderRadius:17,backgroundColor:colors.action,borderWidth:3,borderColor:colors.surface,alignItems:'center',justifyContent:'center'},
   editBadgePressed:{backgroundColor:colors.actionPressed},
   editIcon:{width:15,height:15,tintColor:colors.onAction},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
-  identityMeta:{flex:1,minWidth:0,gap:2},identityMetaCentered:{flex:0,alignItems:'center',alignSelf:'stretch'},
+  identityMeta:{minWidth:0,gap:2},identityMetaRow:{flex:1},identityMetaCentered:{alignItems:'center',alignSelf:'stretch'},
   name:{...type.headline,fontSize:20,lineHeight:26,color:colors.text},
   phone:{...type.caption,fontSize:14,lineHeight:20,color:colors.secondary,fontVariant:['tabular-nums']},
   centerText:{textAlign:'center'},
@@ -326,7 +328,8 @@ const styles=StyleSheet.create({
   statusCell:{minHeight:60,flexDirection:'row',alignItems:'center',gap:space.sm,paddingVertical:space.sm,paddingHorizontal:space.xs,borderRadius:radius.control},
   statusText:{flex:1,minWidth:0,gap:1},
   statusValue:{...type.headline,fontSize:18,lineHeight:24,color:colors.text},
-  statusCaption:{...type.caption,fontSize:13,lineHeight:18,color:colors.secondary},
+  statusCaption:{...type.caption,fontSize:13,lineHeight:18,color:colors.secondary},statusCaptionFlex:{flex:1,minWidth:0},
+  statusFoot:{flexDirection:'row',alignItems:'center',gap:space.sm,marginTop:2},
   statusDivider:{height:1,backgroundColor:colors.border,marginHorizontal:space.xs},
   verifyChip:{minHeight:32,minWidth:56,paddingHorizontal:space.md,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0},
   verifyChipText:{fontSize:14,lineHeight:20,color:colors.onAction},
