@@ -23,7 +23,7 @@ jobs:
           EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '1'
           EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
           EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
-        run: npx expo export --platform web --output-dir ../web-dist
+        run: npx expo export --platform web --dev --output-dir ../web-dist
       - name: Capture
         working-directory: mobile
         env:
