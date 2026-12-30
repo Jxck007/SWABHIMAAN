@@ -18,7 +18,7 @@ import { useOnboardingPreferences } from '../onboarding/preferences';
 import { ProfileRewards } from '../rewards/ProfileRewards';
 import { rewardCopy } from '../rewards/reward-copy';
 import { businessReviewEnabled } from '../setup/business-verification';
-import { identityReviewCopy } from '../setup/identity-review-copy';
+import { identityReviewEnabled } from '../setup/identity-verification';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
@@ -137,7 +137,6 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;router.push('/setup/aadhaar');};
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
-  const businessStatus=hasBusinessVerification?(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified):c.verifyBusiness;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];
   const {width}=useWindowDimensions();
@@ -153,8 +152,18 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const mutedPlan=!!planStatus&&planStatus!=='active';
   const [heroWidth,setHeroWidth]=useState(0);
   const twoColumn=heroWidth>=(locale==='en'?336:locale==='hi'?368:460);
-  const verificationValue=hasBusinessVerification?(businessReviewEnabled?c.businessShort:c.verifiedShort):c.notVerified;
-  const verificationCaption=hasBusinessVerification&&businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessShort;
+  // One Verify covers both checks and always opens the next unfinished one.
+  // Business verification already continues to Aadhaar when that is still open.
+  const allVerified=hasBusinessVerification&&identityConfirmed;
+  const sampleChecks=businessReviewEnabled||identityReviewEnabled;
+  const verificationValue=!allVerified?c.notVerified:sampleChecks?c.verifyBoth:c.verifiedShort;
+  const verificationCaption=allVerified?(sampleChecks?c.sampleChecks:c.verifyBoth)
+    :hasBusinessVerification?c.aadhaarShort:identityConfirmed?c.businessShort:c.verifyBoth;
+  const verifyNext=()=>{
+    if(allVerified)open('security','profile-verification-status');
+    else if(hasBusinessVerification)verifyIdentity();
+    else onVerify();
+  };
   const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
       onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
@@ -206,14 +215,14 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
         <View aria-hidden style={styles.statusDivider}/>
         <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={c.businessVerification+', '+businessStatus} onPress={()=>hasBusinessVerification?open('security','profile-verification-status','business'):onVerify()}
+          accessibilityLabel={(allVerified?'':c.verifyShort+', ')+verificationValue+', '+verificationCaption} onPress={verifyNext}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
             <Text style={[styles.statusValue,strong]}>{verificationValue}</Text>
             <View style={styles.statusFoot}>
               <Text style={[styles.statusCaption,styles.statusCaptionFlex,regular]}>{verificationCaption}</Text>
-              {hasBusinessVerification
-                ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,businessReviewEnabled&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
+              {allVerified
+                ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,sampleChecks&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
                 :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{c.verifyShort}</Text></View>}
             </View>
           </View>
@@ -228,14 +237,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         {tile('profile-security',c.accountSecurity,marketReady?c.phoneVerified:c.phoneNotVerified,'security',()=>open('security'))}
       </View>
     </Enter>
-    <Enter step={1}>
-      <SettingsItemGroup>
-        <SettingsItem testID="profile-identity-row" locale={locale} icon="id-card" title={identityReviewCopy[locale].title}
-          description={identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending}
-          onPress={()=>identityConfirmed?open('security','profile-identity-row'):verifyIdentity()}/>
-      </SettingsItemGroup>
-    </Enter>
-    <Enter step={2} style={styles.primaryCard} testID="profile-primary-card">
+    <Enter step={1} style={styles.primaryCard} testID="profile-primary-card">
       {error ? <View style={styles.benefitError}>{info(c.failure)}<SecondaryButton label={c.retry} onPress={()=>{setError(false);setAttempt(x=>x+1);}}/></View>
         : account ? <Pressable testID="profile-membership" accessibilityRole="button" accessibilityLanguage={locale}
             accessibilityLabel={[c.membershipAndWallet,membershipLine,walletLine,sampleBenefits?c.sampleBenefit:''].filter(Boolean).join(', ')}
@@ -260,7 +262,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <Text style={[styles.replayText,strong]}>{journey.reward==='none'?c.previewGift:c.replayGift}</Text>
       <Text aria-hidden style={styles.arrow}>›</Text>
     </Pressable>}
-    <Enter step={3} style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
+    <Enter step={2} style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <SettingsItemGroup>
           <SettingsItem testID="profile-language" locale={locale} icon="globe" title={c.language} description={languageDetail} onPress={()=>open('language')}/>
