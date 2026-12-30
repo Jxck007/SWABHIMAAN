@@ -4,6 +4,9 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { WalletCoin } from '../billing/WalletCoin';
+import { coinsForPaise } from '../billing/domain';
+import { billingCopy } from '../billing/copy';
+import { reviewBillingCopy } from '../billing/review-copy';
 import { BillingFlow, clearBillingReviewController, makeBillingController } from '../billing/BillingFlow';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
@@ -25,9 +28,11 @@ import { AccountActionDialog } from './AccountActionDialog';
 import { SubscriptionManagementSheet, WalletManagementSheet } from './FinancialSheets';
 import { SettingsSheets, type SettingsPanel } from './SettingsSheets';
 import { profileCopy } from './copy';
-import { settingsCopy } from './settings-copy';
-import { BenefitCard } from './BenefitCard';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
+
+const localeTags = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN' } as const;
+const foil = { membership: require('../../assets/profile/subscription-foil.jpg'), muted: require('../../assets/profile/subscription-muted-foil.jpg') };
+const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png') };
 
 type Panel = 'edit'|'business'|'membership'|'wallet'|'security'|'signout'|SettingsPanel;
 function Row({label, subtitle, detail, onPress, chosen, first=false, verification=false, coin=false, testID, locale}: {label:string;subtitle?:string;detail?:string;onPress:()=>void;chosen?:boolean;first?:boolean;verification?:boolean;coin?:boolean;testID?:string;locale?:Locale}) {
@@ -56,7 +61,6 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
   const c=profileCopy[locale], strong={fontFamily:languageFonts(locale).strong}, regular={fontFamily:languageFonts(locale).regular};
-  const labels=settingsCopy[locale];
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
   const billingController=useMemo(()=>makeBillingController(role),[role]);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
@@ -141,37 +145,106 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const {width}=useWindowDimensions();
   const wide=width>=768;
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
+  const plan=account?.membership;
+  const planStatus=plan&&plan.status!=='none'?plan.status:null;
+  const planEnd=plan?.expires&&Number.isFinite(Date.parse(plan.expires))?new Intl.DateTimeFormat(localeTags[locale],{dateStyle:'medium',timeZone:'UTC'}).format(new Date(plan.expires)):'';
+  const membershipLine=planStatus?(planEnd?`${c[planStatus]} · ${planStatus==='expired'?c.ended:c.end} ${planEnd}`:`${c.membership} · ${c[planStatus]}`):c.none;
+  const coins=account&&Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
+    ?`${new Intl.NumberFormat(localeTags[locale]).format(coinsForPaise(account.wallet.availablePaise))} ${reviewBillingCopy[locale].coins}`:billingCopy[locale].balanceMissing;
+  const walletLine=account?.wallet.enabled?`${c.wallet} · ${coins}`:c.walletInactive;
+  const mutedPlan=!!planStatus&&planStatus!=='active';
+  const [heroWidth,setHeroWidth]=useState(0);
+  const twoColumn=heroWidth>=(locale==='en'?336:368);
+  const verificationValue=hasBusinessVerification?(businessReviewEnabled?c.businessShort:c.verifiedShort):c.notVerified;
+  const verificationCaption=hasBusinessVerification&&businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessShort;
+  const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
+    <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
+      onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
+      <View style={[styles.tileArt,art==='security'&&styles.tileArtSoft]}>
+        <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
+          resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:styles.tileMascot}/>
+      </View>
+      <View style={styles.tileText}>
+        <Text numberOfLines={2} style={[styles.tileLabel,strong]}>{label}</Text>
+        <Text numberOfLines={2} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
+      </View>
+    </Pressable>;
   return <View style={styles.root} testID="profile-experience">
     {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>}
-    <View style={styles.identityCard} testID="profile-identity">
-      <View style={styles.identityTop}>
-      <View style={styles.avatarSlot} testID="profile-avatar" aria-hidden>
-        <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale}/>
-        {hasBusinessVerification&&<View aria-hidden testID="profile-business-tick" style={[styles.avatarBadge,businessReviewEnabled&&{backgroundColor:colors.secondary}]}>
-          <View style={styles.avatarTick}/>
-        </View>}
+    <View style={[styles.identityCard,twoColumn&&styles.identityCardRow]} testID="profile-identity"
+      onLayout={event=>setHeroWidth(Math.round(event.nativeEvent.layout.width))}>
+      <View style={[styles.identityMain,twoColumn&&styles.identityMainColumn]}>
+        <View style={styles.avatarSlot} testID="profile-avatar">
+          <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={twoColumn?104:88}/>
+          <Pressable accessibilityRole="button" accessibilityLabel={c.edit} accessibilityLanguage={locale}
+            testID="profile-edit" onPress={()=>open('edit')} onFocus={event=>{
+              const target=event.target as unknown as HTMLElement;
+              setEditFocused(Platform.OS!=='web'||!!target?.matches?.(':focus-visible'));
+            }} onBlur={()=>setEditFocused(false)}
+            style={[styles.editBadgeHit, editFocused&&styles.editFocus]}>
+            {({pressed})=><View style={[styles.editBadge,pressed&&styles.editBadgePressed]}>
+              <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.editIcon}/>
+            </View>}
+          </Pressable>
+        </View>
+        <View style={[styles.identityMeta,twoColumn&&styles.identityMetaCentered]}>
+          <Text testID="profile-account-name" numberOfLines={2} style={[styles.name,strong,twoColumn&&styles.centerText]}>{actualName || c.guest}</Text>
+          <Text testID="profile-phone" style={[styles.phone,regular,twoColumn&&styles.centerText]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
+        </View>
       </View>
-      <View style={styles.identityMeta}>
-        <Text testID="profile-account-name" style={[styles.name,strong]}>{actualName || c.guest}</Text>
-        <Text testID="profile-phone" style={[styles.phone,regular]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
+      <View aria-hidden style={twoColumn?styles.heroDividerVertical:styles.heroDivider}/>
+      <View style={[styles.statusColumn,twoColumn&&styles.statusColumnSide]}>
+        <Pressable testID="profile-mode" accessibilityRole="button" accessibilityLanguage={locale}
+          accessibilityLabel={c.tradingMode+', '+modeDetail} onPress={()=>open('mode')}
+          style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
+          <View style={styles.statusText}>
+            <Text numberOfLines={1} style={[styles.statusValue,strong]}>{modeDetail}</Text>
+            <Text style={[styles.statusCaption,regular]}>{c.tradingMode}</Text>
+          </View>
+          <View aria-hidden style={styles.chevron}/>
+        </Pressable>
+        <View aria-hidden style={styles.statusDivider}/>
+        <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLanguage={locale}
+          accessibilityLabel={c.businessVerification+', '+businessStatus} onPress={()=>open('security','profile-verification-status')}
+          style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
+          <View style={styles.statusText}>
+            <Text style={[styles.statusValue,strong]}>{verificationValue}</Text>
+            <Text style={[styles.statusCaption,regular]}>{verificationCaption}</Text>
+          </View>
+          {hasBusinessVerification
+            ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,businessReviewEnabled&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
+            :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{c.verifyShort}</Text></View>}
+        </Pressable>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={c.edit} accessibilityLanguage={locale}
-        testID="profile-edit" onPress={()=>open('edit')} onFocus={event=>{
-          const target=event.target as unknown as HTMLElement;
-          setEditFocused(Platform.OS!=='web'||!!target?.matches?.(':focus-visible'));
-        }} onBlur={()=>setEditFocused(false)}
-        style={({pressed})=>[styles.editIconButton, pressed&&styles.pressed, editFocused&&styles.editFocus]}>
-        <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.editIcon}/>
-      </Pressable>
+    </View>
+    <View style={styles.tiles}>
+      <View testID="profile-business-summary" style={styles.tileSlot}>
+        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+addressSummary(businesses.location.address):c.noBusiness,'business',()=>open('security','profile-business-summary-action'))}
       </View>
-      <Row label={c.businessVerification} detail={hasBusinessVerification?businessStatus:c.verifyShort} first verification onPress={()=>open('security','profile-verification-status')} testID="profile-verification-status" locale={locale}/>
+      <View style={styles.tileSlot}>
+        {tile('profile-security',c.accountSecurity,marketReady?c.phoneVerified:c.phoneNotVerified,'security',()=>open('security'))}
+      </View>
     </View>
     <View style={styles.primaryCard} testID="profile-primary-card">
-      {error ? <>{info(c.failure)}<SecondaryButton label={c.retry} onPress={()=>{setError(false);setAttempt(x=>x+1);}}/></>
-        : account ? <BenefitCard locale={locale} account={account} sample={sampleBenefits}/>
-        : <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={styles.benefitSkeleton}><View style={styles.skeletonBrand}/><View style={styles.skeletonTitle}/><View style={styles.skeletonCaption}/><View style={styles.skeletonFooter}/></View>}
+      {error ? <View style={styles.benefitError}>{info(c.failure)}<SecondaryButton label={c.retry} onPress={()=>{setError(false);setAttempt(x=>x+1);}}/></View>
+        : account ? <Pressable testID="profile-membership" accessibilityRole="button" accessibilityLanguage={locale}
+            accessibilityLabel={[c.membershipAndWallet,membershipLine,walletLine,sampleBenefits?c.sampleBenefit:''].filter(Boolean).join(', ')}
+            onPress={()=>open('membership')} style={({pressed})=>[styles.membershipCard,mutedPlan&&styles.membershipMuted,pressed&&styles.membershipPressed]}>
+            <Image source={mutedPlan?foil.muted:foil.membership} resizeMode="cover" accessible={false} aria-hidden style={styles.membershipArt}/>
+            <View testID="benefit-card" style={styles.membershipRow}>
+              <WalletCoin size={40} testID="benefit-card-wallet-coin"/>
+              <View aria-hidden style={styles.goldRule}/>
+              <View testID="membership-face" style={styles.membershipText}>
+                <Text style={[styles.membershipTitle,strong]}>{c.membershipAndWallet}</Text>
+                <Text testID="membership-card-status" style={[styles.membershipLine,regular]}>{membershipLine}</Text>
+                <Text testID="benefit-card-wallet-coins" style={[styles.membershipLine,regular]}>{walletLine}</Text>
+              </View>
+              <View aria-hidden style={[styles.chevron,styles.chevronLight]}/>
+            </View>
+          </Pressable>
+        : <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={styles.benefitSkeleton}><View style={styles.skeletonCoin}/><View style={styles.skeletonLines}><View style={styles.skeletonTitle}/><View style={styles.skeletonCaption}/><View style={styles.skeletonCaption}/></View></View>}
     </View>
     {(journey.reward!=='none')&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
@@ -180,28 +253,17 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <Text aria-hidden style={styles.arrow}>›</Text>
     </Pressable>}
     <View style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
-      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]} testID="profile-manage">
-        {header(labels.manage)}
-        <View style={styles.cardList}>
-        <View testID="profile-business-summary">
-          <Row first label={c.business} subtitle={businesses?businesses.market+' · '+addressSummary(businesses.location.address):undefined} onPress={()=>open('security','profile-business-summary-action')} testID="profile-business-summary-action" locale={locale}/>
-        </View>
-          <Row label={c.accountSecurity} onPress={()=>open('security')} testID="profile-security" locale={locale}/>
-          <Row label={c.membershipAndWallet} onPress={()=>open('membership')} testID="profile-membership" locale={locale}/>
-        </View>
-      </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <View style={styles.cardList}>
           {row(c.language,'language',languageDetail,true)}
-          {row(c.mode,'mode',modeDetail)}
           {row(c.notifications,'notifications')}
         </View>
       </View>
-      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.privacy)}
-        <View style={styles.cardList}>{row(c.permissions,'permissions',undefined,true)}</View>
-      </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.support)}
-        <View style={styles.cardList}>{row(c.about,'about',undefined,true)}</View>
+        <View style={styles.cardList}>
+          {row(c.permissions,'permissions',undefined,true)}
+          {row(c.about,'about')}
+        </View>
       </View>
     </View>
     <View style={styles.signoutWrap} testID="profile-account-actions">
@@ -238,44 +300,75 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onConfirm={()=>{Keyboard.dismiss();setPanel(null);dispatch({type:'reset'});clearReviewLedger();clearBillingReviewController();signOut();router.dismissTo('/');}}/>}
   </View>;
 }
-const growerTheme = {
-  bg: colors.canvas,
-  card: colors.surface,
-  cardBorder: colors.border,
-  divider: colors.border,
-  primary: colors.primary,
-  pillBg: colors.primarySoft,
-  text: colors.text,
-  muted: colors.secondary,
-  softHover: colors.primarySoft,
-} as const;
+const shadow = Platform.select({
+  web: { boxShadow: '0 6px 18px rgba(20,54,36,0.08)' },
+  default: { shadowColor: colors.text, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+}) as object;
 
 const styles=StyleSheet.create({
-  root:{gap:space.md},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
-  screenTitle:{...type.headline,fontSize:24,lineHeight:32,color:growerTheme.text},
-  identityCard:{gap:space.md},
-  identityTop:{flexDirection:'row',alignItems:'center',gap:space.md,minHeight:56},
-  avatarSlot:{width:56,height:56,flexShrink:0,position:'relative'},
-  name:{...type.headline,fontSize:17,lineHeight:24,color:growerTheme.text,flexShrink:1},
-  phone:{...type.caption,fontSize:14,lineHeight:21,color:growerTheme.muted},
-  identityMeta:{flex:1,minWidth:0,gap:2},
-  editIconButton:{width:48,height:48,flexShrink:0,borderRadius:24,backgroundColor:growerTheme.softHover,alignItems:'center',justifyContent:'center'},
-  editIcon:{width:20,height:20,tintColor:growerTheme.primary},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
-  primaryCard:{gap:space.sm},benefitSkeleton:{height:190,borderRadius:radius.panel,backgroundColor:colors.primarySoft,padding:space.base,gap:space.md},skeletonBrand:{height:12,width:106,borderRadius:6,backgroundColor:colors.border},skeletonTitle:{height:28,width:'65%',borderRadius:8,backgroundColor:colors.border},skeletonCaption:{height:14,width:'80%',borderRadius:6,backgroundColor:colors.border},skeletonFooter:{marginTop:'auto',height:1,width:'100%',backgroundColor:colors.border},replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
-  replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:growerTheme.muted},
-  avatarBadge:{position:'absolute',right:-1,bottom:-1,width:18,height:18,borderRadius:9,borderWidth:2,borderColor:growerTheme.card,backgroundColor:growerTheme.primary,alignItems:'center',justifyContent:'center'},
-  avatarTick:{width:5,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.onPrimary,transform:[{translateY:-.5},{rotate:'45deg'}]},
-  cardsGrid:{gap:space.md},
+  root:{gap:space.base},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  screenTitle:{...type.headline,fontSize:28,lineHeight:36,color:colors.text},
+  identityCard:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:space.base,gap:space.md,...shadow},
+  identityCardRow:{flexDirection:'row',alignItems:'stretch',gap:space.base,paddingVertical:space.lg},
+  identityMain:{flexDirection:'row',alignItems:'center',gap:space.base},
+  identityMainColumn:{flex:1.05,minWidth:0,flexDirection:'column',justifyContent:'center',gap:space.sm},
+  avatarSlot:{position:'relative',flexShrink:0,padding:3,borderRadius:999,borderWidth:2,borderColor:colors.action},
+  editBadgeHit:{position:'absolute',right:-10,bottom:-10,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'},
+  editBadge:{width:34,height:34,borderRadius:17,backgroundColor:colors.action,borderWidth:3,borderColor:colors.surface,alignItems:'center',justifyContent:'center'},
+  editBadgePressed:{backgroundColor:colors.actionPressed},
+  editIcon:{width:15,height:15,tintColor:colors.onAction},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
+  identityMeta:{flex:1,minWidth:0,gap:2},identityMetaCentered:{flex:0,alignItems:'center',alignSelf:'stretch'},
+  name:{...type.headline,fontSize:20,lineHeight:26,color:colors.text},
+  phone:{...type.caption,fontSize:14,lineHeight:20,color:colors.secondary,fontVariant:['tabular-nums']},
+  centerText:{textAlign:'center'},
+  heroDivider:{height:1,backgroundColor:colors.border},heroDividerVertical:{width:1,backgroundColor:colors.border},
+  statusColumn:{gap:0},statusColumnSide:{flex:1,minWidth:0,justifyContent:'center'},
+  statusCell:{minHeight:60,flexDirection:'row',alignItems:'center',gap:space.sm,paddingVertical:space.sm,paddingHorizontal:space.xs,borderRadius:radius.control},
+  statusText:{flex:1,minWidth:0,gap:1},
+  statusValue:{...type.headline,fontSize:18,lineHeight:24,color:colors.text},
+  statusCaption:{...type.caption,fontSize:13,lineHeight:18,color:colors.secondary},
+  statusDivider:{height:1,backgroundColor:colors.border,marginHorizontal:space.xs},
+  verifyChip:{minHeight:32,minWidth:56,paddingHorizontal:space.md,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0},
+  verifyChipText:{fontSize:14,lineHeight:20,color:colors.onAction},
+  verifiedBadge:{width:28,height:28,borderRadius:14,backgroundColor:colors.primary,alignItems:'center',justifyContent:'center',flexShrink:0},
+  avatarTick:{width:7,height:12,borderRightWidth:2,borderBottomWidth:2,borderColor:colors.onPrimary,transform:[{translateY:-1},{rotate:'45deg'}]},
+  tiles:{flexDirection:'row',gap:space.md},tileSlot:{flex:1,minWidth:0},
+  tile:{flex:1,backgroundColor:colors.surface,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,overflow:'hidden',...shadow},
+  tilePressed:{backgroundColor:colors.primarySoft},
+  tileArt:{height:96,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  tileArtSoft:{backgroundColor:colors.pendingSurface},
+  tilePhoto:{width:'100%',height:'100%'},tileMascot:{width:92,height:92},
+  tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},
+  tileLabel:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
+  tileSubtitle:{...type.caption,fontSize:12,lineHeight:17,color:colors.secondary},
+  primaryCard:{gap:space.sm},
+  membershipCard:{minHeight:96,borderRadius:radius.panel,borderWidth:1.5,borderColor:colors.membershipRim,backgroundColor:colors.membershipBase,overflow:'hidden',justifyContent:'center'},
+  membershipMuted:{borderColor:colors.expiredRim,backgroundColor:colors.expiredBase},membershipPressed:{opacity:.92},
+  membershipArt:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
+  membershipRow:{flexDirection:'row',alignItems:'center',gap:space.md,paddingHorizontal:space.base,paddingVertical:space.base},
+  goldRule:{width:1,alignSelf:'stretch',backgroundColor:'#F4D88F66'},
+  membershipText:{flex:1,minWidth:0,gap:2},
+  membershipTitle:{...type.headline,fontSize:18,lineHeight:24,color:'#FFFCF0'},
+  membershipLine:{...type.caption,fontSize:13,lineHeight:19,color:'#EDF5CC'},
+  benefitError:{gap:space.sm,padding:space.base,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},
+  benefitSkeleton:{minHeight:96,borderRadius:radius.panel,backgroundColor:colors.primarySoft,padding:space.base,gap:space.md,flexDirection:'row',alignItems:'center'},
+  skeletonCoin:{width:40,height:40,borderRadius:20,backgroundColor:colors.border},skeletonLines:{flex:1,gap:space.sm},
+  skeletonTitle:{height:18,width:'60%',borderRadius:6,backgroundColor:colors.border},skeletonCaption:{height:12,width:'80%',borderRadius:6,backgroundColor:colors.border},
+  replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
+  replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:colors.secondary},
+  cardsGrid:{gap:space.base},
   cardsGridWide:{flexDirection:'row',flexWrap:'wrap',alignItems:'stretch'},
   sectionCard:{gap:space.sm},
   sectionCardHalf:{flexBasis:'48.5%',flexGrow:1},
-  cardList:{backgroundColor:growerTheme.card,borderRadius:radius.panel,borderWidth:1,borderColor:growerTheme.cardBorder,paddingHorizontal:space.md},
-  signoutWrap:{paddingTop:space.xs},signout:{minHeight:56,borderWidth:1,borderColor:colors.danger,borderRadius:12,justifyContent:'center',alignItems:'center',paddingHorizontal:space.md,paddingVertical:space.sm},
+  cardList:{backgroundColor:colors.surface,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,paddingHorizontal:space.md},
+  signoutWrap:{paddingTop:space.xs},signout:{minHeight:56,borderWidth:1,borderColor:colors.danger,borderRadius:radius.pill,justifyContent:'center',alignItems:'center',paddingHorizontal:space.md,paddingVertical:space.sm},
   signoutPressed:{backgroundColor:colors.dangerSoft},signoutText:{...type.button,color:colors.danger,textAlign:'center'},
-  heading:{...type.headline,color:growerTheme.text,fontSize:17,lineHeight:24},
-  row:{minHeight:48,flexDirection:'row',alignItems:'center',gap:space.sm,
-    borderTopWidth:1,borderColor:growerTheme.divider,paddingVertical:space.sm},rowFirst:{borderTopWidth:0},verification:{minHeight:64,paddingHorizontal:space.md,borderWidth:1,borderTopWidth:1,borderRadius:radius.control,borderColor:colors.border,backgroundColor:colors.surface},chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3},rowLabel:{flex:1,minWidth:0,gap:2},rowText:{...type.body,fontSize:14,lineHeight:20,color:growerTheme.text},
-  rowSubtitle:{...type.caption,fontSize:13,lineHeight:19,color:growerTheme.muted},
-  detail:{...type.caption,fontSize:13,lineHeight:19,color:growerTheme.primary,flexShrink:1,maxWidth:'48%'},arrow:{...type.button,color:growerTheme.primary,minWidth:12,textAlign:'right'},
-  pressed:{backgroundColor:growerTheme.softHover},
+  heading:{...type.headline,color:colors.text,fontSize:19,lineHeight:26},
+  row:{minHeight:52,flexDirection:'row',alignItems:'center',gap:space.sm,
+    borderTopWidth:1,borderColor:colors.border,paddingVertical:space.sm},rowFirst:{borderTopWidth:0},verification:{minHeight:64,paddingHorizontal:space.md,borderWidth:1,borderTopWidth:1,borderRadius:radius.control,borderColor:colors.border,backgroundColor:colors.surface},
+  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:'#FFFCF0'},
+  rowLabel:{flex:1,minWidth:0,gap:2},rowText:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
+  rowSubtitle:{...type.caption,fontSize:13,lineHeight:19,color:colors.secondary},
+  detail:{...type.caption,fontSize:14,lineHeight:20,color:colors.secondary,flexShrink:1,maxWidth:'48%'},arrow:{...type.button,color:colors.primary,minWidth:12,textAlign:'right'},
+  pressed:{backgroundColor:colors.primarySoft},
 });
