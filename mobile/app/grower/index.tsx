@@ -43,7 +43,7 @@ import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewa
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
 import { colors, radius, size, space, type } from '../../src/ui/tokens';
-import { LoadingMotion } from '../../src/ui/LoadingMotion';
+import { DashboardSkeleton } from '../../src/ui/Skeleton';
 import { useReducedMotion } from '../../src/ui/useReducedMotion';
 
 const nativeGrowerOrigin = GROWER_ORIGIN;
@@ -302,7 +302,7 @@ export default function GrowerDashboardRoute() {
             <View style={styles.loader} testID="grower-load-state" accessibilityLiveRegion="polite">
               {loadFailed?<><Text accessibilityRole="alert" style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.failure}</Text>
                 <Pressable accessibilityRole="button" testID="grower-retry" onPress={retryFrame} style={({pressed})=>[styles.retry,pressed&&{opacity:.82}]}><Text style={[styles.retryLabel,{fontFamily:language.strong}]}>{statusCopy.retry}</Text></Pressable></>:
-                <><LoadingMotion/><Text style={[styles.loadMessage,{fontFamily:language.regular}]}>{statusCopy.loading}</Text></>}
+                <View testID="grower-skeleton" accessible accessibilityLabel={statusCopy.loading} accessibilityState={{busy:true}} style={styles.skeleton}><DashboardSkeleton/></View>}
             </View>
           )}
           {Platform.OS === 'web' ? (
@@ -392,6 +392,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
     zIndex: 1,gap:space.md,padding:space.xl,
   },
+  skeleton:{flex:1,alignSelf:'stretch',justifyContent:'flex-start',overflow:'hidden'},
   loadMessage:{...type.body,color:colors.text,textAlign:'center',maxWidth:320},
   retry:{minHeight:size.touch,paddingHorizontal:space.xl,paddingVertical:space.sm,borderRadius:radius.control,backgroundColor:colors.primary,justifyContent:'center',alignItems:'center'},
   retryLabel:{...type.button,color:colors.onPrimary},

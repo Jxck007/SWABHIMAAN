@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { useReducedMotion } from '../ui/useReducedMotion';
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { useMotionPreference, useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { editOtp, OTP_LENGTH } from './format';
@@ -10,6 +10,7 @@ import { fresh } from '../onboarding/fresh-theme';
 
 const danger = colors.danger;
 const dangerSoft = colors.dangerSoft;
+const slotHeight = 56;
 const indices = Array.from({ length: OTP_LENGTH }, (_, index) => index);
 
 type Props = TextInputProps & {
@@ -57,6 +58,7 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
     transform: [{ scale: 0.95 + 0.05 * confirmation.value }],
   }));
   const width = useRef(0);
+  const [rowWidth, setRowWidth] = useState(0);
   const node = useRef<TextInput>(null);
   const latestValue = useRef(value);
   latestValue.current = value;
@@ -134,12 +136,13 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
   return (
     <View style={styles.group}>
       <Text nativeID={fieldId + '-label'} style={[styles.label, { fontFamily: fonts.strong }]}>{label}</Text>
-      <View testID="otp-slot-field" style={styles.field} onLayout={event => { width.current = event.nativeEvent.layout.width; }}>
+      <View testID="otp-slot-field" style={styles.field} onLayout={event => { width.current = event.nativeEvent.layout.width; setRowWidth(width.current); }}>
         {!verified && <Animated.View testID="otp-slot-feedback" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.row, rejectionMotion]}>
           {indices.map(index => (
             <CodeSlot key={index} digit={value[index]?.trim() || undefined}
               rejected={rejected} active={focused && active === index} />
           ))}
+          <FocusFrame index={active} width={rowWidth} visible={focused && !rejected && props.editable !== false} reduced={reduced} />
         </Animated.View>}
         {verified && <Animated.View testID="otp-success" style={[styles.verifiedOutcome, confirmationMotion]}>
           <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
@@ -192,10 +195,58 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
 });
 
 function CodeSlot({ digit, rejected, active }: { digit?: string; rejected: boolean; active: boolean }) {
-  return <View style={styles.cell}><View testID="otp-slot" style={[styles.slot, active && styles.active, rejected && styles.invalid]}>
-    {active && !digit && <View style={[styles.caret, rejected && styles.caretFailure]} />}
-    <Text maxFontSizeMultiplier={1.65} style={styles.digit}>{digit}</Text>
+  return <View style={styles.cell}><View testID="otp-slot" style={[styles.slot, !!digit && styles.filled, active && styles.active, rejected && styles.invalid]}>
+    {active && !digit && <Caret rejected={rejected} />}
+    {!!digit && <Digit key={digit} digit={digit} rejected={rejected} />}
   </View></View>;
+}
+
+/** One frame slides from box to box, after ExpoKit's OTP input. Its leading edge arrives first, so it stretches on the way. */
+function FocusFrame({ index, width, visible, reduced }: { index: number; width: number; visible: boolean; reduced: boolean }) {
+  const cell = (width - space.sm * (OTP_LENGTH - 1)) / OTP_LENGTH;
+  const x = index * (cell + space.sm);
+  const left = useSharedValue(0);
+  const right = useSharedValue(0);
+  const opacity = useSharedValue(0);
+  const place = useRef<{ x: number; cell: number } | null>(null);
+  useEffect(() => {
+    if (width <= 0) return;
+    const from = place.current;
+    place.current = { x, cell };
+    const fast = { damping: 26, stiffness: 420, mass: 0.7 };
+    const slow = { damping: 25, stiffness: 210, mass: 0.8 };
+    // Resizing the row must not look like a move.
+    const slide = !reduced && !!from && from.cell === cell && from.x !== x;
+    left.value = slide ? withSpring(x, x > from.x ? slow : fast) : x;
+    right.value = slide ? withSpring(x + cell, x > from.x ? fast : slow) : x + cell;
+  }, [cell, left, reduced, right, width, x]);
+  useEffect(() => { opacity.value = withTiming(visible ? 1 : 0, { duration: 120, reduceMotion: ReduceMotion.System }); }, [opacity, visible]);
+  const frame = useAnimatedStyle(() => ({ left: left.value, width: Math.max(0, right.value - left.value), opacity: opacity.value }));
+  return <Animated.View testID="otp-focus-frame" pointerEvents="none" style={[styles.frame, frame]} />;
+}
+
+function Digit({ digit, rejected }: { digit: string; rejected: boolean }) {
+  const reduced = useMotionPreference();
+  const pop = useSharedValue(reduced === false ? 0.4 : 1);
+  useEffect(() => {
+    // Only the arrival of a digit is animated, never a change of preference.
+    pop.value = reduced === null || reduced ? 1 : withSequence(withTiming(0.4, { duration: 0 }), withSpring(1, { damping: 12, stiffness: 340, mass: 0.6 }));
+  }, [pop, reduced]);
+  const scale = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  return <Animated.Text maxFontSizeMultiplier={1.65} style={[styles.digit, rejected && styles.digitFailure, scale]}>{digit}</Animated.Text>;
+}
+
+function Caret({ rejected }: { rejected: boolean }) {
+  const reduced = useReducedMotion();
+  const on = useSharedValue(1);
+  useEffect(() => {
+    cancelAnimation(on);
+    on.value = 1;
+    if (!reduced) on.value = withRepeat(withSequence(withDelay(450, withTiming(0, { duration: 140 })), withDelay(300, withTiming(1, { duration: 140 }))), -1, false);
+    return () => cancelAnimation(on);
+  }, [on, reduced]);
+  const blink = useAnimatedStyle(() => ({ opacity: on.value }));
+  return <Animated.View style={[styles.caret, rejected && styles.caretFailure, blink]} />;
 }
 
 const styles = StyleSheet.create({
@@ -204,11 +255,14 @@ const styles = StyleSheet.create({
   field: { position: 'relative', width: '100%' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, width: '100%' },
   cell: { flex: 1, minWidth: 0 },
-  slot: { width: '100%', minWidth: 0, height: 54, borderRadius: 8, borderWidth: 2, borderTopColor: 'transparent', borderLeftColor: 'transparent', borderRightColor: 'transparent', borderBottomWidth: 3, borderBottomColor: fresh.fieldEdge, backgroundColor: fresh.cream,
+  slot: { width: '100%', minWidth: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 1.5, borderColor: fresh.fieldEdge, backgroundColor: fresh.cream,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
-  active: { borderColor: fresh.forest, borderTopColor: fresh.forest, borderLeftColor: fresh.forest, borderRightColor: fresh.forest, borderBottomColor: fresh.forest, backgroundColor:fresh.limeSoft },
+  filled: { borderColor: fresh.muted, backgroundColor: fresh.surface },
+  active: { borderWidth: 2, backgroundColor: fresh.limeSoft },
+  frame: { position: 'absolute', top: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 2, borderColor: fresh.forest },
   invalid: { borderColor: danger, backgroundColor: dangerSoft },
   digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
+  digitFailure: { color: danger },
   caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: fresh.forest },
   // color: transparent alone is insufficient: Android Chromium can paint
   // selected native input glyphs in its selection color above the slots.

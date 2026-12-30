@@ -33,6 +33,7 @@ import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
+import { Bone } from '../ui/Skeleton';
 
 const localeTags = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN' } as const;
 const foil = { membership: require('../../assets/profile/subscription-foil.jpg'), muted: require('../../assets/profile/subscription-muted-foil.jpg') };
@@ -254,7 +255,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
               <View aria-hidden style={[styles.chevron,styles.chevronLight]}/>
             </View>
           </Pressable>
-        : <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={styles.benefitSkeleton}><View style={styles.skeletonCoin}/><View style={styles.skeletonLines}><View style={styles.skeletonTitle}/><View style={styles.skeletonCaption}/><View style={styles.skeletonCaption}/></View></View>}
+        : <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={styles.benefitSkeleton}><Bone width={40} height={40} round={20}/><View style={styles.skeletonLines}><Bone width="60%" height={18}/><Bone width="80%" height={12} order={1}/><Bone width="72%" height={12} order={2}/></View></View>}
     </Enter>
     {(journey.reward!=='none')&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
@@ -287,7 +288,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       </Pressable>
     </View>
     {panel==='edit'&&<EditProfileSheet locale={locale} accountName={actualName} accountPhoto={journey.accountPhoto}
-      onSave={(name,photo)=>{dispatch({type:'editAccount',name,photo});close();}} onClose={close}/>}
+      onSave={(name,photo)=>dispatch({type:'editAccount',name,photo})} onClose={close}/>}
     {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={()=>returnToAccount('profile-business-action')}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
     {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} scope={role} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
@@ -364,8 +365,7 @@ const styles=StyleSheet.create({
   membershipLine:{...type.caption,fontSize:13,lineHeight:19,color:'#EDF5CC'},
   benefitError:{gap:space.sm,padding:space.base,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},
   benefitSkeleton:{minHeight:96,borderRadius:radius.panel,backgroundColor:colors.primarySoft,padding:space.base,gap:space.md,flexDirection:'row',alignItems:'center'},
-  skeletonCoin:{width:40,height:40,borderRadius:20,backgroundColor:colors.border},skeletonLines:{flex:1,gap:space.sm},
-  skeletonTitle:{height:18,width:'60%',borderRadius:6,backgroundColor:colors.border},skeletonCaption:{height:12,width:'80%',borderRadius:6,backgroundColor:colors.border},
+  skeletonLines:{flex:1,gap:space.sm},
   replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
   replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:colors.secondary},
   cardsGrid:{gap:space.base},

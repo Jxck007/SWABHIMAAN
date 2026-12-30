@@ -3,11 +3,14 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { colors, radius, space } from '../ui/tokens';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { localizeBuyerSystemText } from './system-copy';
+import { BellIcon } from './BuyerIcons';
+import { RowSkeleton } from '../ui/Skeleton';
+import { RollingLabel } from '../ui/RollingLabel';
 
 const copy = {
-  en: { title: 'Notifications', close: 'Close', markRead: 'Mark all as read', empty: 'No notifications yet', emptySub: 'Updates on your offers and deals will show here.', unread: 'Unread', unreadCount: (n: number) => `${n} unread` },
-  ta: { title: 'அறிவிப்புகள்', close: 'மூடு', markRead: 'அனைத்தையும் படித்ததாகக் குறி', empty: 'இன்னும் அறிவிப்புகள் இல்லை', emptySub: 'உங்கள் ஏலம் மற்றும் ஒப்பந்த புதுப்பிப்புகள் இங்கே வரும்.', unread: 'படிக்காதது', unreadCount: (n: number) => `${n} படிக்காதது` },
-  hi: { title: 'सूचनाएँ', close: 'बंद करें', markRead: 'सभी को पढ़ा हुआ चिह्नित करें', empty: 'अभी कोई सूचना नहीं', emptySub: 'आपकी बोलियों और सौदों के अपडेट यहाँ दिखेंगे।', unread: 'अपठित', unreadCount: (n: number) => `${n} अपठित` },
+  en: { title: 'Notifications', close: 'Close', markRead: 'Mark all as read', caughtUp: 'All caught up', empty: 'No notifications yet', emptySub: 'Updates on your offers and deals will show here.', unread: 'Unread', unreadCount: (n: number) => `${n} unread` },
+  ta: { title: 'அறிவிப்புகள்', close: 'மூடு', markRead: 'அனைத்தையும் படித்ததாகக் குறி', caughtUp: 'அனைத்தும் படிக்கப்பட்டன', empty: 'இன்னும் அறிவிப்புகள் இல்லை', emptySub: 'உங்கள் ஏலம் மற்றும் ஒப்பந்த புதுப்பிப்புகள் இங்கே வரும்.', unread: 'படிக்காதது', unreadCount: (n: number) => `${n} படிக்காதது` },
+  hi: { title: 'सूचनाएँ', close: 'बंद करें', markRead: 'सभी को पढ़ा हुआ चिह्नित करें', caughtUp: 'सभी सूचनाएँ पढ़ लीं', empty: 'अभी कोई सूचना नहीं', emptySub: 'आपकी बोलियों और सौदों के अपडेट यहाँ दिखेंगे।', unread: 'अपठित', unreadCount: (n: number) => `${n} अपठित` },
 } as const;
 
 type NoticeKind = 'counter' | 'accepted' | 'rejected' | 'expired' | 'general';
@@ -46,7 +49,9 @@ function ScriptDetail({text,locale}:{text:string;locale:Locale}) {
   return <Text style={[styles.detail,{fontFamily:font.regular}]}>{runs.map((run,index)=><Text key={index} style={{fontFamily:/[\u0B80-\u0BFF\u0900-\u097F]/u.test(run)?font.regular:'NotoSans400'}}>{run}</Text>)}</Text>;
 }
 
-export function BuyerNotificationsSheet({ locale, notifications, closing, onClose, onClosed, onMarkRead }: {
+export function BuyerNotificationsSheet({ locale, notifications, loading, closing, onClose, onClosed, onMarkRead }: {
+  /** Saved notifications are still being read from the device. */
+  loading: boolean;
   locale: Locale;
   notifications: { id: string; title: string; detail: string; time: string; read: boolean }[];
   closing: boolean;
@@ -64,22 +69,26 @@ export function BuyerNotificationsSheet({ locale, notifications, closing, onClos
     <AppBottomSheet locale={locale} title={c.title} closeLabel={c.close} onClose={onClose} stableRatio={0.62}
       billingMotion={{ closing, onClosed, contentKey: 'notifications' }}>
       <View testID="buyer-notification-list" style={styles.list}>
-        {unreadCount > 0 && (
+        {!loading && notifications.length > 0 && (
           <View style={styles.toolbar}>
-            <View style={styles.countPill}>
-              <View style={styles.countDot} aria-hidden />
-              <Text style={[strong, styles.countText]}>{c.unreadCount(unreadCount)}</Text>
+            <View testID="notification-count" accessibilityLiveRegion="polite" style={styles.countPill}>
+              {unreadCount > 0 ? <View style={styles.countDot} aria-hidden /> : <View style={styles.tick} aria-hidden />}
+              <RollingLabel text={unreadCount > 0 ? c.unreadCount(unreadCount) : c.caughtUp} style={[strong, styles.countText]} />
             </View>
-            <Pressable testID="notification-mark-read" accessibilityRole="button" onPress={onMarkRead}
+            {unreadCount > 0 && <Pressable testID="notification-mark-read" accessibilityRole="button" onPress={onMarkRead}
               style={({ pressed }) => [styles.markRead, pressed && styles.pressed]}>
               <Text style={[strong, styles.markReadText]}>{c.markRead}</Text>
-            </Pressable>
+            </Pressable>}
           </View>
         )}
-        {notifications.length === 0 ? (
+        {loading ? (
+          <View testID="notification-skeleton" accessible accessibilityLabel={c.title} accessibilityState={{ busy: true }} style={styles.cards}>
+            {[0, 1, 2].map(order => <RowSkeleton key={order} order={order} />)}
+          </View>
+        ) : notifications.length === 0 ? (
           <View style={styles.emptyWrap}>
             <View style={styles.emptyIcon} aria-hidden>
-              <Text style={styles.emptyGlyph}>🔔</Text>
+              <BellIcon color={colors.primary} />
             </View>
             <Text style={[strong, styles.emptyTitle]}>{c.empty}</Text>
             <Text style={[regular, styles.emptySub]}>{c.emptySub}</Text>
@@ -129,7 +138,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
-    minHeight: 44,
+    flexWrap: 'wrap',
+    minHeight: 57,
     paddingBottom: space.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -143,18 +153,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
   },
+  tick: { width: 6, height: 10, marginRight: 2, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.primary, transform: [{ translateY: -1 }, { rotate: '45deg' }] },
   countDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
   countText: { fontSize: 12, lineHeight: 16, color: colors.primary },
   markRead: {
     justifyContent: 'center',
     alignItems: 'center',
-    minHeight: 40,
+    flexShrink: 1,
+    minHeight: 48,
     minWidth: 48,
     paddingHorizontal: space.sm,
     borderRadius: radius.control,
   },
   pressed: { backgroundColor: colors.primarySoft },
-  markReadText: { color: colors.primary, fontSize: 13, lineHeight: 18 },
+  markReadText: { color: colors.primary, fontSize: 14, lineHeight: 20, textAlign: 'right' },
   cards: { gap: 10, paddingTop: 2 },
   item: {
     flexDirection: 'row',
@@ -172,9 +184,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(22, 74, 49, 0.22)',
   },
   iconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -186,9 +198,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: space.sm,
+    // A long Tamil or Hindi title keeps the row; the time moves under it.
+    flexWrap: 'wrap',
+    columnGap: space.sm,
   },
-  titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  titleWrap: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, flexShrink: 0 },
   title: { color: colors.text, fontSize: 15, lineHeight: 21, flexShrink: 1 },
   titleRead: { color: colors.text },
@@ -196,7 +210,6 @@ const styles = StyleSheet.create({
   time: { color: colors.secondary, fontSize: 12, lineHeight: 18, flexShrink: 0, fontVariant: ['tabular-nums'], paddingTop: 1 },
   emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: space.xxl, gap: space.xs },
   emptyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  emptyGlyph: { fontSize: 22 },
   emptyTitle: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   emptySub: { color: colors.secondary, fontSize: 13.5, lineHeight: 20, textAlign: 'center', maxWidth: 260 },
   srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },

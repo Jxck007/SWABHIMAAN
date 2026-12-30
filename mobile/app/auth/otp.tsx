@@ -15,6 +15,7 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
+import { VerifyOverlay, VerifyStatus } from '../../src/ui/VerifyStatus';
 import { colors, radius, space, type } from '../../src/ui/tokens';
 import { fresh } from '../../src/onboarding/fresh-theme';
 
@@ -34,6 +35,8 @@ export default function OtpRoute() {
   const confirmation={en:{title:'You’re all set',helper:'Opening your marketplace…'},ta:{title:'தயாராகிவிட்டது',helper:'உங்கள் சந்தை திறக்கப்படுகிறது…'},hi:{title:'सब तैयार है',helper:'आपका बाज़ार खुल रहा है…'}}[locale];
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<Failure | null>(null);
+  const [crossShown, setCrossShown] = useState(false);
+  const hideCross = useCallback(() => setCrossShown(false), []);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(Date.now);
   const input = useRef<TextInput>(null);
@@ -103,6 +106,7 @@ export default function OtpRoute() {
           switch (result.error.kind) {
             case 'invalidCode':
               setError('incorrect');
+              setCrossShown(true);
               focusAfter.current = true;
               break;
             case 'expiredCode': setError('expired'); break;
@@ -155,12 +159,7 @@ export default function OtpRoute() {
       </OnboardingFooter> : undefined}>
       {verification ? verified ? (
         <View testID="otp-success" style={styles.verifiedCard}>
-          <View testID="otp-success-tick" aria-hidden style={styles.starburstWrap}>
-            <View style={[styles.starburstSquare, styles.starburstRot0]} />
-            <View style={[styles.starburstSquare, styles.starburstRot30]} />
-            <View style={[styles.starburstSquare, styles.starburstRot60]} />
-            <View style={styles.tickMark} />
-          </View>
+          <VerifyStatus testID="otp-success-tick" state="success" size={120} />
           <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
             style={[styles.verifiedTitle, { fontFamily: fonts.strong }]}>{copy.verified}</Text>
           <View style={styles.verifiedMeta}>
@@ -174,14 +173,16 @@ export default function OtpRoute() {
           <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
-          rejected={error === 'incorrect'} verified={false}
+          rejected={error === 'incorrect' && !crossShown} verified={false}
           verifiedLabel={copy.verified}
           error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending}
           inputMode="numeric" keyboardType="number-pad"
           {...(publicAccessOnly ? {autoComplete:'off' as const} : Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
-          onChangeText={value => { setOtp(value); if (error !== 'expired') setError(null); }}
+          onChangeText={value => { setOtp(value); setCrossShown(false); if (error !== 'expired') setError(null); }}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={verify} />
+        <VerifyOverlay state={pending === 'verify' ? 'checking' : crossShown ? 'error' : null}
+          label={pending === 'verify' ? copy.verifying : undefined} fontFamily={fonts.strong} language={locale} onErrorShown={hideCross} />
       </> : <TextAction label={copy.backPhone} font={fonts.strong} onPress={change} />}
     </AuthLayout>
   );
@@ -223,36 +224,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.sm,
     gap: space.sm,
-  },
-  starburstWrap: {
-    width: 64,
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.xs,
-  },
-  starburstSquare: {
-    position: 'absolute',
-    width: 44,
-    height: 44,
-    backgroundColor: fresh.forest,
-  },
-  starburstRot0: {
-    transform: [{ rotate: '0deg' }],
-  },
-  starburstRot30: {
-    transform: [{ rotate: '30deg' }],
-  },
-  starburstRot60: {
-    transform: [{ rotate: '60deg' }],
-  },
-  tickMark: {
-    width: 14,
-    height: 26,
-    borderColor: fresh.white,
-    borderRightWidth: 5,
-    borderBottomWidth: 5,
-    transform: [{ translateY: -3 }, { rotate: '45deg' }],
   },
   verifiedTitle: {
     ...type.headline,

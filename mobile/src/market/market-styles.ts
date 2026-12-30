@@ -96,23 +96,6 @@ export const marketStyles = StyleSheet.create({
   },
   topActionSurface:{width:40,height:40,borderRadius:18,backgroundColor:harvestTheme.softMint,alignItems:'center',justifyContent:'center',position:'relative'},
   notificationSurface:{borderWidth:1,borderColor:harvestTheme.border},
-  bellBadge: {
-    position: 'absolute',
-    top: -1,
-    right: -1,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: harvestTheme.coralText,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bellBadgeText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 10,
-    color: '#ffffff',
-  },
   profileIconBtn: {
     width: 48,height: 48,borderRadius:12,alignItems:'center',justifyContent:'center',
   },

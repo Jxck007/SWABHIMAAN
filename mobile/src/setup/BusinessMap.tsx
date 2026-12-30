@@ -8,6 +8,7 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
 import { OnboardingHeader } from '../onboarding/OnboardingHeader';
 import { LoadingMotion } from '../ui/LoadingMotion';
+import { Bone } from '../ui/Skeleton';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { businessCopy } from './business-copy';
@@ -342,7 +343,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             setMoving(true);
           }}
           onMove={publishCamera} />}
-        {status === 'loading' && <View style={styles.cover}><LoadingMotion /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
+        {status === 'loading' && <View style={styles.cover}><Bone height="100%" round={0} style={StyleSheet.absoluteFill} /><LoadingMotion /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
         {mapReady && <>
           <View style={styles.pinAnchor} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
             <View style={[styles.pinShadow, moving && styles.pinShadowLifted]} />

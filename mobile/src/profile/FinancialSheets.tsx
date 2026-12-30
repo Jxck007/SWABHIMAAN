@@ -5,6 +5,7 @@ import { billingCopy } from '../billing/copy';
 import { coinsForPaise, formatInr, getBillingConfig } from '../billing/domain';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
+import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, radius, space, type } from '../ui/tokens';
 import { type Benefits, type Transaction } from './benefits';
@@ -87,9 +88,9 @@ function FinancialSheet({locale,scope='buyer',account,error,onRetry,onClose,onPr
         <Text style={[ui.sectionTitle,strong]}>{c.failure}</Text>
         <SecondaryButton label={c.retry} onPress={onRetry} labelFontFamily={fonts.strong} accessibilityLanguage={locale}/>
       </View>:!account?<View accessibilityLabel={c.working} accessible style={ui.content}>
-      <View style={[ui.panel,styles.skeletonPanel,!isWallet&&styles.skeletonHero]}><View style={styles.skeletonLine}/><View style={[styles.skeletonLine,styles.skeletonAmount]}/><View style={[styles.skeletonLine,{width:'82%'}]}/><View style={[styles.skeletonLine,styles.skeletonAction]}/></View>
-      {!isWallet&&<View style={[ui.panel,styles.skeletonPanel]}><View style={styles.skeletonLine}/><View style={styles.skeletonLine}/></View>}
-      <View style={[ui.panel,styles.skeletonPanel]}><View style={styles.skeletonLine}/></View>
+      <View style={[ui.panel,styles.skeletonPanel,!isWallet&&styles.skeletonHero]}><Bone width="48%" height={13}/><Bone width="55%" height={34} order={1}/><Bone width="82%" height={13} order={2}/><Bone width="62%" height={38} order={3} style={styles.skeletonAction}/></View>
+      {!isWallet&&<View style={[ui.panel,styles.skeletonPanel]}><Bone width="48%" height={13}/><Bone width="48%" height={13}/></View>}
+      <View style={[ui.panel,styles.skeletonPanel]}><Bone width="48%" height={13}/></View>
     </View>:<>
         {!isWallet&&plan&&showPlans&&<>
           {section(c.membership)}
@@ -193,9 +194,7 @@ const styles=StyleSheet.create({
   pressed:{opacity:.75},
   detailStatus:{alignSelf:'flex-start'},
   skeletonPanel:{gap:space.sm,minHeight:56},
-  skeletonHero:{minHeight:168,backgroundColor:colors.primarySoft},skeletonAction:{width:'62%',height:38,marginTop:space.xs},
-  skeletonLine:{width:'48%',height:13,borderRadius:8,backgroundColor:colors.border},
-  skeletonAmount:{height:34,width:'55%'},
+  skeletonHero:{minHeight:168,backgroundColor:colors.primarySoft},skeletonAction:{marginTop:space.xs},
   summaryTitle:{flex:1,minWidth:112},
   walletSummary:{backgroundColor:'#ECF5F0',borderColor:'#CBDFD2'},
   activeSummary:{backgroundColor:'#F2F7F2',borderColor:'#CBDFD2'},
