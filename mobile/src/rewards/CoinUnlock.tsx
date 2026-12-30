@@ -21,7 +21,7 @@ function Flying({ index, time, rise, size }: { index: number; time: SharedValue<
   const side = index % 2 ? 1 : -1, bow = side * (50 + ((index * 29) % 60));
   const style = useAnimatedStyle(() => {
     const k = Math.min(1, Math.max(0, (time.value - FIRST - index * STEP) / FLIGHT)), ease = k * k * (3 - 2 * k);
-    return { opacity: k <= 0 || k >= 1 ? 0 : Math.min(1, k * 6), transform: [{ translateX: Math.sin(k * Math.PI) * bow }, { translateY: (1 - ease) * rise }, 
+    return { opacity: k <= 0 || k >= 1 ? 0 : Math.min(1, k * 6), transform: [{ translateX: Math.sin(k * Math.PI) * bow }, { translateY: (1 - ease) * rise },
       { scaleX: 0.35 + 0.65 * Math.abs(Math.cos(k * Math.PI * 3)) }, { scale: 1 - Math.max(0, k - 0.65) * 2 }] };
   });
   return <Animated.Image source={coinArt.coin} fadeDuration={0} style={[styles.coin, { width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 }, style]}/>;

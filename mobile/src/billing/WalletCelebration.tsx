@@ -19,7 +19,7 @@ function Coin({ coin, time, unit }: { coin: JarCoin; time: SharedValue<number>; 
   const size = JAR.coin * unit;
   const style = useAnimatedStyle(() => {
     const at = coinAt(coin, time.value);
-    return { opacity: at.visible ? 1 : 0, transform: [{ translateX: at.x * unit - size / 2 }, { translateY: at.y * unit - size / 2 }, 
+    return { opacity: at.visible ? 1 : 0, transform: [{ translateX: at.x * unit - size / 2 }, { translateY: at.y * unit - size / 2 },
       { rotate: `${coin.turn * at.k}deg` }, { scaleX: 0.3 + 0.7 * Math.abs(Math.cos((1 - at.k) * Math.PI * 2 * coin.spins)) }] };
   });
   const glint = useAnimatedStyle(() => {
