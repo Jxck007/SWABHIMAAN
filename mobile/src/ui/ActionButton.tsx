@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { colors, radius, size, space, type } from './tokens';
 import { LoadingMotion } from './LoadingMotion';
+import { RollingLabel } from './RollingLabel';
 
 export type ActionButtonProps = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; arrow?: boolean; disabled?: boolean; loading?: boolean; labelFontFamily?: string; accessibilityLanguage?: string; freshTone?: boolean };
 
@@ -22,7 +23,7 @@ export function ActionButton({ label, onPress, variant = 'primary', arrow, testI
         disabled && styles.disabled,
       ]}>
       {loading && <LoadingMotion testID="action-loading-indicator" color={variant === 'danger' ? colors.onPrimary : filled ? colors.onAction : colors.primary} />}
-      <Text style={[styles.label, labelFontFamily && { fontFamily: labelFontFamily }, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary]}>{label}</Text>
+      <RollingLabel text={label} style={[styles.label, !!labelFontFamily && { fontFamily: labelFontFamily }, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary]} />
       {arrow && <Text accessible={false} importantForAccessibility="no" aria-hidden style={[styles.arrow, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary]}>→</Text>}
     </Pressable>
   );

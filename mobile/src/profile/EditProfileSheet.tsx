@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
-import { PrimaryButton } from '../ui/PrimaryButton';
+import { ActionSheet, type SheetAction } from '../ui/ActionSheet';
+import { LoadingMotion } from '../ui/LoadingMotion';
+import { SavingButton } from '../ui/SavingButton';
+import { settingsCopy } from './settings-copy';
 import { SetupField } from '../setup/SetupField';
-import { colors, radius, space, type } from '../ui/tokens';
+import { colors, motion, radius, space, type } from '../ui/tokens';
 import { avatarAccept, loadAvatar, encodeAvatar, normalizeRotation, rotatedDimensions, sampleAvatar, type AvatarCrop, type AvatarRotation } from './profile-photo';
 import { profileCopy } from './copy';
 
@@ -67,6 +71,8 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
   const [photo,setPhoto]=useState(accountPhoto);
   const [busy,setBusy]=useState(false),[error,setError]=useState(false);
   const [choosing,setChoosing]=useState(false);
+  const [saved,setSaved]=useState(false);
+  const leave=useRef(onClose);leave.current=onClose;
   const [source,setSource]=useState<HTMLImageElement|null>(null);
   const [rotation,setRotation]=useState<AvatarRotation>(0);
   const [box,setBox]=useState<CropBox>({ x: 0, y: 0, edge: MAX_STAGE });
@@ -86,6 +92,13 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
   const canCamera=canChoose&&typeof navigator!=='undefined'&&(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1));
   const stage=source?fitImage(source.naturalWidth,source.naturalHeight,rotation):null;
   useEffect(()=>()=>{attempt.current++;},[]);
+  // The change is saved at once; the check stays just long enough to be read.
+  useEffect(()=>{
+    if(!saved)return;
+    const timer=setTimeout(()=>leave.current(),motion.savedHold);
+    return ()=>clearTimeout(timer);
+  },[saved]);
+  const save=()=>{if(saved)return;Keyboard.dismiss();onSave(name,photo??null);setSaved(true);};
   useEffect(()=>{
     if(!source)return;
     const fitted=fitImage(source.naturalWidth,source.naturalHeight,rotation);
@@ -114,7 +127,7 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
     setBusy(true);setError(false);
     try{
       const image=await loadAvatar(file);
-      if(attempt.current===id){setRotation(0);setSource(image);setChoosing(false);}
+      if(attempt.current===id){setRotation(0);setSource(image);}
     }catch{if(attempt.current===id){setError(true);}}
     finally{if(attempt.current===id)setBusy(false);}
   };
@@ -128,12 +141,17 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
     }catch{setError(true);}
   };
   const rotate=()=>{setRotation(current=>normalizeRotation(current+90));};
-  const remove=()=>{attempt.current++;setBusy(false);setError(false);setPhoto(undefined);setChoosing(false);cancelCrop();};
+  const remove=()=>{attempt.current++;setBusy(false);setError(false);setPhoto(undefined);cancelCrop();};
   const action=photo?c.changePhoto:c.addPhoto;
   const fileChange=(event:React.ChangeEvent<HTMLInputElement>)=>{
     const file=event.currentTarget.files?.[0];event.currentTarget.value='';void pick(file);
   };
-  const choose=()=>{setError(false);setChoosing(value=>!value);};
+  const choose=()=>{Keyboard.dismiss();setError(false);setChoosing(true);};
+  const photoActions:SheetAction[]=[
+    ...(canCamera?[{label:c.takePhoto,icon:'camera' as const,testID:'profile-photo-camera',onPress:()=>camera.current?.click()}]:[]),
+    {label:c.chooseFiles,icon:'image',testID:'profile-photo-files',onPress:()=>input.current?.click()},
+    ...(photo?[{label:c.removePhoto,icon:'trash-2' as const,testID:'profile-remove-photo',destructive:true,onPress:remove}]:[]),
+  ];
   const beginPinch=()=>{
     if(pointers.current.size<2)return;
     const [a,b]=Array.from(pointers.current.values());
@@ -230,8 +248,10 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
     const drawH=rotation%180!==0?cvs.width:cvs.height;
     ctx.drawImage(source,-drawW/2,-drawH/2,drawW,drawH);
   },[source,stage,rotation]);
-  return <AppBottomSheet locale={locale} title={source?c.cropPhoto:c.edit} closeLabel={c.cancel} lockPassiveDismiss={dirty||busy||!!source} onClose={source?cancelCrop:onClose}
-    footer={source?undefined:<PrimaryButton testID="profile-save-edits" label={c.save} onPress={()=>onSave(name,photo??null)}
+  return <AppBottomSheet locale={locale} title={source?c.cropPhoto:c.edit} closeLabel={c.cancel} lockPassiveDismiss={!choosing&&(dirty||busy||!!source||saved)}
+    onDismissRequest={choosing?()=>setChoosing(false):undefined}
+    overlay={choosing?<ActionSheet locale={locale} title={c.photo} message={c.localPhoto} cancelLabel={c.cancel} actions={photoActions} onClose={()=>setChoosing(false)}/>:undefined} onClose={source?cancelCrop:onClose}
+    footer={source?undefined:<SavingButton testID="profile-save-edits" label={c.save} saved={saved} savedLabel={settingsCopy[locale].saved} onPress={save}
       disabled={busy||!valid||!dirty} labelFontFamily={fonts.strong} accessibilityLanguage={locale}/>}>
     <View style={styles.form}>
       {canChoose&&<input ref={input} data-testid="profile-photo-input" type="file" accept={avatarAccept} tabIndex={-1} style={{display:'none'}} onChange={fileChange}/>}
@@ -296,65 +316,24 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
             accessibilityRole="button"
             accessibilityLabel={action}
             disabled={!canChoose || busy}
-            accessibilityState={{ disabled: !canChoose || busy, busy, expanded: choosing }}
+            accessibilityState={{ disabled: !canChoose || busy, busy }}
             onPress={choose}
             style={({ pressed }) => [styles.avatarButton, pressed && canChoose && styles.avatarPressed]}
           >
             <View style={styles.avatarRing}>
-              <AccountAvatar name={name} photo={photo} locale={locale} large />
+              <AccountAvatar name={name} photo={photo} locale={locale} large size={96} />
+              {busy && <View style={styles.avatarBusy}><LoadingMotion size={36} color={colors.onPrimary} /></View>}
             </View>
             {canChoose && (
               <View style={styles.avatarBadge} aria-hidden importantForAccessibility="no-hide-descendants">
-                <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.badgeIcon} />
+                <Feather name="camera" size={17} color={colors.onPrimary} />
               </View>
             )}
           </Pressable>
 
-          {canChoose ? (
-            !!photo && (
-              <View style={styles.photoActionsRow}>
-                <Pressable
-                  testID="profile-remove-photo"
-                  accessibilityRole="button"
-                  accessibilityLabel={c.removePhoto}
-                  onPress={remove}
-                  style={({ pressed }) => [styles.pillBtn, styles.pillBtnDanger, pressed && styles.pressedDanger]}
-                >
-                  <Text style={[styles.pillBtnDangerText, { fontFamily: fonts.strong }]}>{c.removePhoto}</Text>
-                </Pressable>
-              </View>
-            )
-          ) : (
-            <Text style={[styles.helperCentered, { fontFamily: fonts.regular }]}>{c.nativePhotoHelp}</Text>
-          )}
-
-          {choosing && canChoose && (
-            <View style={styles.sourceOptions}>
-              <Pressable
-                testID="profile-photo-files"
-                accessibilityRole="button"
-                accessibilityLabel={c.chooseFiles}
-                disabled={busy}
-                onPress={() => input.current?.click()}
-                style={({ pressed }) => [styles.sourceRow, canCamera && styles.sourceRowDivider, pressed && styles.pressed]}
-              >
-                <Text style={[styles.sourceRowText, { fontFamily: fonts.strong }]}>{c.chooseFiles}</Text>
-              </Pressable>
-              {canCamera && (
-                <Pressable
-                  testID="profile-photo-camera"
-                  accessibilityRole="button"
-                  accessibilityLabel={c.takePhoto}
-                  disabled={busy}
-                  onPress={() => camera.current?.click()}
-                  style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}
-                >
-                  <Text style={[styles.sourceRowText, { fontFamily: fonts.strong }]}>{c.takePhoto}</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
-
+          {canChoose
+            ? <Text style={[styles.photoAction, { fontFamily: fonts.strong }]} aria-hidden importantForAccessibility="no">{action}</Text>
+            : <Text style={[styles.helperCentered, { fontFamily: fonts.regular }]}>{c.nativePhotoHelp}</Text>}
           {canChoose && <Text style={[styles.helperCentered, { fontFamily: fonts.regular }]}>{c.localPhoto}</Text>}
         </View>
       </>}
@@ -391,34 +370,30 @@ const styles=StyleSheet.create({
   avatarButton:{position:'relative',borderRadius:999,padding:2},
   avatarPressed:{transform:[{scale:0.96}],opacity:0.9},
   avatarRing:{
-    width:88,
-    height:88,
-    borderRadius:44,
-    borderWidth:2,
-    borderColor:colors.border,
+    width:110,
+    height:110,
+    borderRadius:55,
+    borderWidth:3,
+    borderColor:colors.mango,
     alignItems:'center',
     justifyContent:'center',
-    backgroundColor:colors.primarySoft,
+    backgroundColor:colors.surface,
   },
   avatarBadge:{
     position:'absolute',
     right:0,
     bottom:0,
-    width:30,
-    height:30,
-    borderRadius:15,
+    width:36,
+    height:36,
+    borderRadius:18,
     backgroundColor:colors.primary,
     borderWidth:2,
     borderColor:colors.surface,
     alignItems:'center',
     justifyContent:'center',
   },
-  badgeIcon:{width:14,height:14,tintColor:colors.onPrimary},
-  photoActionsRow:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:space.sm},
-  pillBtn:{minHeight:40,paddingHorizontal:space.base,borderRadius:radius.pill,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:space.xs,borderWidth:1},
-  pillBtnDanger:{backgroundColor:colors.dangerSoft,borderColor:'rgba(157, 47, 38, 0.18)'},
-  pillBtnDangerText:{fontSize:14,lineHeight:18,color:colors.danger},
-  pressedDanger:{opacity:0.82},
+  avatarBusy:{position:'absolute',width:96,height:96,borderRadius:48,backgroundColor:'#14362499',alignItems:'center',justifyContent:'center'},
+  photoAction:{fontSize:15,lineHeight:22,color:colors.primary},
   cropEditor:{alignItems:"center",gap:space.md},
   cropToolbar:{width:'100%',maxWidth:320,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:space.base,paddingTop:space.xs,paddingBottom:space.xs},
   cropIconBtn:{width:52,height:52,borderRadius:26,alignItems:'center',justifyContent:'center'},
@@ -426,10 +401,6 @@ const styles=StyleSheet.create({
   cropRotateBtn:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.border},
   cropConfirmBtn:{backgroundColor:colors.primary,borderWidth:1,borderColor:colors.primary},
   cropBtnPressed:{transform:[{scale:0.94}],opacity:0.9},
-  sourceOptions:{width:'100%',borderWidth:1,borderColor:colors.border,borderRadius:radius.control,backgroundColor:colors.canvas,overflow:"hidden"},
-  sourceRow:{minHeight:48,paddingHorizontal:space.base,alignItems:'center',justifyContent:"center"},
-  sourceRowDivider:{borderBottomWidth:1,borderBottomColor:colors.border},
-  sourceRowText:{fontSize:14,lineHeight:20,color:colors.primary},
   detailsCard:{
     padding:space.base,
     backgroundColor:colors.surface,
@@ -437,7 +408,6 @@ const styles=StyleSheet.create({
     borderColor:colors.border,
     borderRadius:radius.panel,
   },
-  pressed:{backgroundColor:colors.primarySoft},
   helperCentered:{...type.caption,color:colors.secondary,textAlign:'center'},
   error:{...type.caption,color:colors.danger,paddingHorizontal:space.xs},
 });

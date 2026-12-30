@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
@@ -20,6 +20,7 @@ import { aadhaarCopy } from '../../src/setup/aadhaar-copy';
 import { AadhaarNumber, numberError } from '../../src/setup/AadhaarNumber';
 import { AadhaarPhotos } from '../../src/setup/AadhaarPhotos';
 import { CodeSlots } from '../../src/auth/CodeSlots';
+import { verifyHold, VerifyOverlay, type VerifyState } from '../../src/ui/VerifyStatus';
 
 export default function AadhaarVerificationRoute() {
   const { marketReady } = useAuthDraft();
@@ -40,6 +41,10 @@ export default function AadhaarVerificationRoute() {
   const [focused, setFocused] = useState(false);
   const { keyboardOpen, webHeight } = useKeyboardViewport(focused);
   const input = useRef<TextInput>(null);
+  const [answer, setAnswer] = useState<Exclude<VerifyState, 'checking'> | null>(null);
+  const hideAnswer = useCallback(() => setAnswer(null), []);
+  const leave = useRef(() => {});
+  leave.current = close;
   const otp = summary !== null;
   const ready = otp ? /^\d{6}$/.test(value) : hasPhoto || !numberError(value);
   const resendLabel = seconds ? t.again + ' 0:' + String(seconds).padStart(2, '0') : t.resend;
@@ -53,8 +58,15 @@ export default function AadhaarVerificationRoute() {
     return () => clearTimeout(timer);
   }, [seconds]);
 
+  // The result is already saved here; the check only stays long enough to be seen.
+  useEffect(() => {
+    if (answer !== 'success') return;
+    const timer = setTimeout(() => leave.current(), verifyHold.success);
+    return () => clearTimeout(timer);
+  }, [answer]);
+
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
-  if (journey.aadhaarIdentityConfirmed) return <Redirect href={home} />;
+  if (journey.aadhaarIdentityConfirmed && answer !== 'success') return <Redirect href={home} />;
 
   function reset(next: string | null) {
     setValue('');
@@ -66,13 +78,15 @@ export default function AadhaarVerificationRoute() {
   }
 
   function submit() {
-    if (pending || !ready) return;
+    if (pending || !ready || answer === 'success') return;
+    setAnswer(null);
     setError(undefined);
     if (!otp) return reset(hasPhoto ? t.selected : 'XXXX XXXX ' + value.slice(-4));
     const correct = value === '246810';
     setValue('');
     if (!correct) {
       setError('wrong');
+      setAnswer('error');
       input.current?.focus();
       return;
     }
@@ -81,19 +95,23 @@ export default function AadhaarVerificationRoute() {
       try {
         const status = await identityVerification.verify(signal);
         if (signal.aborted) return;
-        if (status !== 'confirmed') return setResult(status);
+        if (status !== 'confirmed') {
+          setAnswer('error');
+          return setResult(status);
+        }
+        Keyboard.dismiss();
+        setAnswer('success');
         dispatch({ type: 'aadhaarIdentityVerification', confirmed: true });
-        close();
-      } catch { if (!signal.aborted) setResult('unavailable'); }
+      } catch { if (!signal.aborted) { setAnswer('error'); setResult('unavailable'); } }
     });
   }
 
   // Native compact mode scrolls to the end. Keep the number above the upload area in view.
-  return <OnboardingLayout dockFooter webHeight={webHeight} revealEnd={hasPhoto ? 1 : 0}
+  return <View style={styles.screen}><OnboardingLayout dockFooter webHeight={webHeight} revealEnd={hasPhoto ? 1 : 0}
     compactKeyboard={keyboardOpen && (otp || Platform.OS === 'web')}
     headerChrome={<OnboardingHeader locale={locale} backLabel={setup.backMarket} onBack={close}/> }
     footer={<OnboardingFooter>
-      <PrimaryButton {...buttonProps} testID="verify-sample-identity" disabled={!!pending || !ready}
+      <PrimaryButton {...buttonProps} testID="verify-sample-identity" disabled={!!pending || !ready || answer === 'success'} loading={!!pending}
         label={pending ? copy.checking : otp ? t.verify : t.next} onPress={submit}/>
     </OnboardingFooter>}>
     <View testID="aadhaar-verification" style={[styles.form, keyboardOpen && styles.compact]}>
@@ -114,13 +132,14 @@ export default function AadhaarVerificationRoute() {
         <View style={styles.group}>
           <Text style={[styles.note, regular]} accessibilityLiveRegion="polite">{t.hint}</Text>
           <CodeSlots ref={input} fieldId="aadhaar-otp" label={t.otp} locale={locale}
-            focused={focused} rejected={error === 'wrong'} verifiedLabel={copy.completed}
+            focused={focused} rejected={error === 'wrong' && answer !== 'error'} verifiedLabel={copy.completed}
             error={error ? t[error] : result === 'not-confirmed' ? copy.failed : result ? copy.unavailable : undefined}
             value={value} editable={!pending} autoFocus inputMode="numeric" keyboardType="number-pad"
             autoComplete="off" importantForAutofill="no" accessibilityHint={t.hint}
             onChangeText={code => {
               setValue(code);
               setError(undefined);
+              setAnswer(null);
               setResult(null);
             }}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={submit}/>
@@ -134,10 +153,14 @@ export default function AadhaarVerificationRoute() {
         </Pressable>
       </>}
     </View>
-  </OnboardingLayout>;
+  </OnboardingLayout>
+    <VerifyOverlay state={pending ? 'checking' : answer} size={144} fullScreen fontFamily={fonts.strong} language={locale} onErrorShown={hideAnswer}
+      label={pending ? copy.checking : answer === 'success' ? copy.completed : undefined}/>
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   form: { gap: space.lg, paddingTop: space.xl, paddingBottom: space.base },
   compact: { gap: space.base, paddingTop: space.sm },
   title: { ...type.headline, color: colors.text },

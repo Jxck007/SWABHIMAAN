@@ -1,4 +1,4 @@
-import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef } from 'react';
+import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
@@ -36,7 +36,10 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const completed = (entry === 'trade' ? 2 : 0) + Number(isOtp) + Number(isOtp && verified);
   const resend = resendAction ? <View testID="otp-resend-region">{resendAction}</View> : null;
   const compact = keyboardOpen || height < 650;
-  const lockOtpScroll = isOtp && !verified && height >= 520;
+  // Long Tamil copy on a short phone must still reach Resend, so only lock what already fits.
+  const [viewport, setViewport] = useState(0);
+  const [content, setContent] = useState(0);
+  const lockOtpScroll = isOtp && !verified && height >= 520 && content <= viewport + 1;
   const showArtwork=!keyboardOpen&&fontScale<=1.35;
   const {height:stageHeight,setQuiet}=useFreshScene();
   const poseSize=Math.floor(stageHeight*.88);
@@ -87,6 +90,8 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
 
         <ScrollView
           ref={scroll}
+          onLayout={event => setViewport(event.nativeEvent.layout.height)}
+          onContentSizeChange={(_, value) => setContent(value)}
           scrollEnabled={!lockOtpScroll}
           bounces={!lockOtpScroll}
           overScrollMode={lockOtpScroll ? 'never' : 'auto'}
