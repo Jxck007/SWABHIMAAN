@@ -6,6 +6,7 @@ import {Platform} from 'react-native';
  * entries. At workspace depth zero no guard entry is inserted or Back trapped.
  */
 const FIELD='swabhimaanLocalBack';
+const RETURN_CHECKS=20,RETURN_INTERVAL=50;
 type Marker={scope:string;depth:number};
 function currentPath(){return location.pathname+location.search;}
 function stateMarker(value:unknown):Marker|undefined{
@@ -22,6 +23,7 @@ export function useLocalBackHistory(focused:boolean,depth:number,onBack:()=>bool
   const state=useRef({path:'',id:undefined as unknown,depth:0,programmatic:false,pending:false});
   const latest=useRef({depth,onBack,focused});latest.current={depth,onBack,focused};
   const [revision,update]=useState(0);
+  const returning=useRef(0);
   useEffect(()=>{
     if(Platform.OS!=='web'||!focused)return;
     const pop=(event:PopStateEvent)=>{
@@ -46,9 +48,19 @@ export function useLocalBackHistory(focused:boolean,depth:number,onBack:()=>bool
     return ()=>window.removeEventListener('popstate',pop,true);
   },[focused]);
   useEffect(()=>{
-    if(Platform.OS!=='web'||!focused)return;
+    if(Platform.OS!=='web')return;
     const tracked=state.current;
+    if(!focused){if(tracked.path)returning.current=RETURN_CHECKS;return;}
     const path=currentPath(),id=history.state?.id;
+    // On return from another route, focus arrives before Expo restores the URL.
+    // Entries pushed on the outgoing URL would be popped by Expo and mistaken
+    // for a Back press, closing a layer the person left open.
+    if(returning.current>0&&path!==tracked.path){
+      returning.current-=1;
+      const timer=setTimeout(()=>update(n=>n+1),RETURN_INTERVAL);
+      return ()=>clearTimeout(timer);
+    }
+    returning.current=0;
     if(tracked.path!==path||tracked.id!==id){
       tracked.path=path;tracked.id=id;
       const mark=stateMarker(history.state);

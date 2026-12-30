@@ -36,7 +36,7 @@ import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
 const localeTags = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN' } as const;
 const foil = { membership: require('../../assets/profile/subscription-foil.jpg'), muted: require('../../assets/profile/subscription-muted-foil.jpg') };
-const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png') };
+const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
 
 type Panel = 'edit'|'business'|'membership'|'wallet'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
@@ -134,6 +134,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const header=(text:string)=> <Text accessibilityRole="header" aria-level={2} style={[styles.heading,strong]}>{text}</Text>;
   const updatesOn=Object.values(prefs).filter(Boolean).length;
   const identityConfirmed=journey.aadhaarIdentityConfirmed===true;
+  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;router.push('/setup/aadhaar');};
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
   const businessStatus=hasBusinessVerification?(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified):c.verifyBusiness;
@@ -157,7 +158,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
       onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
-      <View style={[styles.tileArt,art==='security'&&styles.tileArtSoft]}>
+      <View style={styles.tileArt}>
+        {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
         <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
           resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:styles.tileMascot}/>
       </View>
@@ -204,7 +206,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
         <View aria-hidden style={styles.statusDivider}/>
         <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={c.businessVerification+', '+businessStatus} onPress={()=>open('security','profile-verification-status','business')}
+          accessibilityLabel={c.businessVerification+', '+businessStatus} onPress={()=>hasBusinessVerification?open('security','profile-verification-status','business'):onVerify()}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
             <Text style={[styles.statusValue,strong]}>{verificationValue}</Text>
@@ -230,7 +232,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <SettingsItemGroup>
         <SettingsItem testID="profile-identity-row" locale={locale} icon="id-card" title={identityReviewCopy[locale].title}
           description={identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending}
-          onPress={()=>open('security','profile-identity-row','identity')}/>
+          onPress={()=>identityConfirmed?open('security','profile-identity-row'):verifyIdentity()}/>
       </SettingsItemGroup>
     </Enter>
     <Enter step={2} style={styles.primaryCard} testID="profile-primary-card">
@@ -299,7 +301,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     {routeFocused && panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
       onVerify={onVerify} identityConfirmed={identityConfirmed}
-      onVerifyIdentity={()=>{if(identityNavigation.current)return;identityNavigation.current=true;router.push('/setup/aadhaar');}} restoreFocus={accountFocus.current} section={accountSection}/>}
+      onVerifyIdentity={verifyIdentity} restoreFocus={accountFocus.current} section={accountSection}/>}
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
       onSelectLanguage={setLocale} onSelectMode={setRole} preferenceError={prefError}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}
@@ -344,7 +346,7 @@ const styles=StyleSheet.create({
   tile:{flex:1,backgroundColor:colors.surface,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,overflow:'hidden',...shadow},
   tilePressed:{backgroundColor:colors.primarySoft},
   tileArt:{height:96,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},
-  tileArtSoft:{backgroundColor:colors.pendingSurface},
+  tileFields:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
   tilePhoto:{width:'100%',height:'100%'},tileMascot:{width:92,height:92},
   tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},
   tileLabel:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
