@@ -28,7 +28,7 @@ export function PricingCards({locale,config,expanded,onlyMonthly=false,onExpand,
     const target=e.target as {matches?:(selector:string)=>boolean}|null;
     if(Platform.OS!=='web'||target?.matches?.(':focus-visible'))setFocused(id);
   }});
-  const stacked=width<315||fontScale>1.22;
+  const stacked=width<360||fontScale>1.22||locale!=='en'&&width<440;
   const f=languageFonts(locale), regular={fontFamily:f.regular}, strong={fontFamily:f.strong};
   const money=(n:number)=>formatInr(n,billingLocale[locale]);
   const terms=(kind:PaymentKind,monthly:boolean)=><Pressable testID={'pricing-terms-'+kind}
@@ -80,14 +80,14 @@ export function PricingCards({locale,config,expanded,onlyMonthly=false,onExpand,
 }
 
 const s=StyleSheet.create({
-  deck:{flexDirection:'row',alignItems:'stretch',gap:space.sm},
+  deck:{flexDirection:'row',alignItems:'stretch',gap:space.md},
   stacked:{flexDirection:'column'},
   card:{minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,paddingTop:space.md,paddingHorizontal:space.sm},
   cardFlex:{flex:1.08},
-  monthly:{backgroundColor:colors.primary,borderColor:colors.primary},
+  monthly:{backgroundColor:colors.membershipBase,borderColor:colors.membershipRim},
   singleCard:{width:'100%',padding:space.lg,gap:space.xs},
   wallet:{backgroundColor:colors.primarySoft,borderColor:colors.border},
-  lower:{marginTop:9,flex:.86},
+  lower:{flex:1},
   art:{position:'absolute',right:0,top:0,width:55,height:48,overflow:'hidden'},
   arc:{position:'absolute',borderWidth:1,width:76,height:76,right:-31,top:-44,borderRadius:38},
   arcInner:{width:56,height:56,right:-19,top:-30,borderRadius:28},
@@ -102,7 +102,7 @@ const s=StyleSheet.create({
   onDark:{color:colors.onPrimary},softDark:{color:colors.primarySoft},
   cardActions:{marginTop:'auto'},
   cta:{minHeight:48,borderRadius:radius.control,borderWidth:1,paddingVertical:space.sm,paddingHorizontal:space.xs,alignItems:'center',justifyContent:'center'},
-  subscribe:{backgroundColor:colors.surface,borderColor:colors.surface},
+  subscribe:{backgroundColor:colors.action,borderColor:colors.action},
   recharge:{backgroundColor:colors.surface,borderColor:colors.primary},
   ctaText:{fontSize:15,lineHeight:21,textAlign:'center',color:colors.primary,flexShrink:1},
   focus:{outlineColor:colors.focus,outlineWidth:2,outlineOffset:2,outlineStyle:'solid' as const},

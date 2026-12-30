@@ -14,6 +14,9 @@ import { PricingCards } from './PricingCards';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger, type BillingScope } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
 import { MembershipReveal } from './MembershipReveal';
+import { entitlements, type PassState } from './entitlements';
+import { entitlementCopy } from './entitlement-copy';
+import { useEntitlementNow } from './useEntitlementNow';
 import { SlideCommit } from './SlideCommit';
 import {
   createDevelopmentPaymentAdapter, createPaymentController, developmentMonthlyQuote, developmentWalletQuote, formatInr, getBillingConfig,
@@ -37,9 +40,9 @@ export function makeBillingController(scope:BillingScope='buyer'){
   return c;
 }
 export function clearBillingReviewController(){reviewControllers.clear();}
-type Props={locale:Locale;entry:'pricing'|'recharge';scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
+type Props={locale:Locale;entry:'pricing'|'recharge';scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;pass?:PassState;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
 
-export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
+export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,pass='none',onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
@@ -106,11 +109,19 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
   const attemptStarted=useRef(false);
   const inProgress=(payment.status==='ready'&&attemptStarted.current&&!payment.issue)||payment.status==='creatingOrder'||payment.status==='paymentOpened'||(payment.status==='processing'&&!payment.outcome);
   const hasTrackedPayment=payment.status!=='ready';
-  const quote=kind==='monthly'?(activeMonthly||ledger.membership?.status==='active')?null:developmentMonthlyQuote():input.ok&&wholeCoins?developmentWalletQuote(input.paise):null;
+  const entitlementNow=useEntitlementNow(ledger.membership?.expires);
+  const shared=entitlements({now:entitlementNow,verified:true,membership:ledger.membership,pass,wallet});
+  const membershipActive=activeMonthly||shared.active;
+  const quote=kind==='monthly'?membershipActive?null:developmentMonthlyQuote():input.ok&&wholeCoins?developmentWalletQuote(input.paise):null;
   const availableWalletPaise=dev?Math.max(0,ledger.walletPaise):wallet.state==='confirmed'?Math.max(0,wallet.balancePaise):0;
   const walletApplicable=kind==='monthly'&&!!quote&&availableWalletPaise>0;
   const walletAppliedPaise=walletApplicable&&useWallet?Math.min(availableWalletPaise,quote.totalPaise):0;
   const payablePaise=quote?Math.max(0,quote.totalPaise-walletAppliedPaise):0;
+  const ec=entitlementCopy[locale];
+  const coinsSaved=Math.max(0,(shared.walletPaise??availableWalletPaise)-walletAppliedPaise);
+  const savedCount=new Intl.NumberFormat(billingLocale[locale]).format(coinsForPaise(coinsSaved));
+  const savedPass=shared.pass==='ready'||shared.pass==='saved';
+  const savedLine=savedPass&&coinsSaved>0?ec.savedBoth(savedCount):savedPass?ec.savedPass:coinsSaved>0?ec.savedCoins(savedCount):null;
   useEffect(()=>{if(dev&&payment.status==='successful'){applyReviewPayment(payment,new Date(),walletAppliedRef.current,scope);walletAppliedRef.current=0;}},[payment,dev,scope]);
   const suggest=suggestRecharge(shortfall??null,config);
   const suggestedPaise=suggest?.rechargePaise;
@@ -158,7 +169,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
   const terms=(v:PaymentKind,from:Stage)=>{Keyboard.dismiss();setKind(v);setTermsFrom(from);setStage('terms');};
   const review=(v:PaymentKind,from:'pricing'|'recharge')=>{
     Keyboard.dismiss();
-    setKind(v);setReviewFrom(from);
+    setKind(v);setReviewFrom(from);setUseWallet(false);
     if(hasTrackedPayment&&!payment.retrySafe)setStage('outcome');
     else setStage('review');
   };
@@ -248,7 +259,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
   // The paid membership is revealed on its own blurred screen, not in the drawer:
   // the sheet slides away first, then the envelope takes over.
   if(membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectMembership}
-    expires={ledger.membership?.expires?`${c.expiry} ${fmt(ledger.membership.expires)}`:undefined}/>;
+    expires={ledger.membership?.expires}/>;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
     fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing:closing||membershipGift,onClosed:()=>{if(closing)closeAfterMotion();else setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
@@ -364,6 +375,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
         {line(walletAppliedPaise>0?walletUseCopy.toPay:c.total,money(payablePaise),true)}
         {dev&&kind==='wallet'&&line(rc.credit,coins(quote.basePaise),false,true)}
         {dev&&kind==='monthly'&&line(c.validity,rc.renewal)}
+        {kind==='monthly'&&savedLine&&<Text testID="membership-saved-benefits" style={[s.secondary,regular]}>{savedLine}</Text>}
         {quote.source==='server'&&kind==='monthly'&&quote.validity&&line(c.validityLabel,quote.validity)}
         {quote.source==='server'&&kind==='monthly'&&quote.renewal&&line(c.renewal,quote.renewal==='oneTime'?c.oneTime:c.automatic)}
       </>}
@@ -371,7 +383,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
       <Pressable accessibilityRole="button" style={s.terms} onPress={()=>terms(kind,'review')}>
         <Text style={[s.link,strong]}>{c.terms}</Text>
       </Pressable>
-      {!quote&&<Text style={[s.body,regular]}>{(activeMonthly||ledger.membership?.status==='active')&&kind==='monthly'?c.alreadyActive:c.paymentOff}</Text>}
+      {!quote&&<Text style={[s.body,regular]}>{membershipActive&&kind==='monthly'?c.alreadyActive:c.paymentOff}</Text>}
     </View>}
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}

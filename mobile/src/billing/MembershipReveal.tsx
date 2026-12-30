@@ -11,7 +11,7 @@ import { SkipAnimation } from '../rewards/SkipAnimation';
 import { useMotionPreference } from '../ui/useReducedMotion';
 import { colors, radius, space } from '../ui/tokens';
 import { reviewBillingCopy } from './review-copy';
-import { WalletCoin } from './WalletCoin';
+import { MembershipCard } from './MembershipCard';
 
 const CARD_RATIO = 1.75, ENVELOPE_RATIO = 640 / 410, FLAP_RATIO = 640 / 262;
 const OPEN_MS = 2100, BURST_AT = 1200;
@@ -51,8 +51,6 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
   // The stage is exactly the card at rest, so the card ends in the true centre.
   const cardWidth = Math.min(330, width - 48, Math.max(220, height * 0.34 * CARD_RATIO));
   const cardHeight = cardWidth / CARD_RATIO;
-  // Tamil and Hindi names are longer: keep them on one line, whole.
-  const roomy = cardWidth >= 300, titleSize = locale === 'en' ? 21 : roomy ? 18 : 16;
   const envelope = cardWidth * 0.86, envelopeHeight = envelope / ENVELOPE_RATIO, flapHeight = envelope / FLAP_RATIO;
   const envelopeTop = (cardHeight - envelopeHeight) / 2;
   const inside = (envelope * 0.9) / cardWidth;
@@ -140,14 +138,8 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
       </Animated.View>
       <Animated.View testID="membership-gift-card" aria-hidden importantForAccessibility="no-hide-descendants"
         style={[styles.card, { width: cardWidth, height: cardHeight }, cardStyle]}>
-        <Image source={require('../../assets/profile/subscription-foil.jpg')} style={[StyleSheet.absoluteFill, styles.fill]} resizeMode="cover" accessible={false}/>
-        <Animated.View style={[styles.shine, { height: cardHeight * 1.6, top: -cardHeight * 0.3 }, shineStyle]}/>
-        <View style={styles.cardTop}><Text maxFontSizeMultiplier={1.2} style={[styles.brand, { fontFamily: 'Manrope700' }]}>SWABHIMAAN</Text><WalletCoin size={38} testID="membership-gift-emblem"/></View>
-        <View style={styles.cardText}>
-          <Text maxFontSizeMultiplier={1.2} style={[styles.title, { fontFamily: font.strong, fontSize: titleSize, lineHeight: Math.round(titleSize * 1.45) }]}>{c.card}</Text>
-          {roomy && <Text maxFontSizeMultiplier={1.2} style={[styles.sub, { fontFamily: font.regular }]}>{c.included}</Text>}
-          {!!expires && <Text testID="membership-gift-expiry" maxFontSizeMultiplier={1.2} style={[styles.sub, styles.gold, { fontFamily: font.strong }]}>{expires}</Text>}
-        </View>
+        <MembershipCard testID="membership-gift-face" locale={locale} status="active" expires={expires} compact/>
+        <Animated.View pointerEvents="none" style={[styles.shine, { height: cardHeight * 1.6, top: -cardHeight * 0.3 }, shineStyle]}/>
       </Animated.View>
       <Animated.View needsOffscreenAlphaCompositing style={[styles.layer, envelopeBox, envelopeStyle, frontLayer]}>
         <Image source={envelopeArt.front} fadeDuration={0} accessible={false} style={fill}/>

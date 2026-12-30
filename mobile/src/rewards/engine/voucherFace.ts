@@ -1,8 +1,8 @@
 export const faceSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
 <defs>
-<linearGradient id="body" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#091f19"/><stop offset=".54" stop-color="#214837"/><stop offset="1" stop-color="#32664c"/></linearGradient>
-<linearGradient id="foil" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f5c572"/><stop offset=".29" stop-color="#e8ad62"/><stop offset=".49" stop-color="#ffe6a3"/><stop offset=".56" stop-color="#f8d28c"/><stop offset=".79" stop-color="#d49e66"/><stop offset="1" stop-color="#edb879"/></linearGradient>
-<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f8e5a9"/><stop offset=".53" stop-color="#90805c"/><stop offset="1" stop-color="#ffde90"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#0D3124"/><stop offset=".54" stop-color="#164A31"/><stop offset="1" stop-color="#164A31"/></linearGradient>
+<linearGradient id="foil" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#F4B84A"/><stop offset=".29" stop-color="#D6AA5F"/><stop offset=".49" stop-color="#F7DB91"/><stop offset=".56" stop-color="#EAC57B"/><stop offset=".79" stop-color="#B88945"/><stop offset="1" stop-color="#F4B84A"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f8e5a9"/><stop offset=".53" stop-color="#8B7545"/><stop offset="1" stop-color="#ffde90"/></linearGradient>
 <linearGradient id="sweep"><stop stop-color="#ffedb4" stop-opacity="0"/><stop offset=".52" stop-color="#fff2ce" stop-opacity=".065"/><stop offset="1" stop-color="#fff2ce" stop-opacity="0"/></linearGradient>
 <clipPath id="shape"><path d="M20 0H474C474 9 481 16 490 16S506 9 506 0H620Q640 0 640 20V380Q640 400 620 400H506C506 391 499 384 490 384S474 391 474 400H20Q0 400 0 380V20Q0 0 20 0Z"/></clipPath>
 <pattern id="lines" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M-6 23 23-6M6 35 35 6" stroke="#7d3f38" stroke-opacity=".18" stroke-width="1"/></pattern>
@@ -18,9 +18,11 @@ export const faceSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" heig
 <g clip-path="url(#shape)"><g mask="url(#perforation)">
 <path fill="url(#body)" d="M0 0h640v400H0z"/>
 <path fill="url(#foil)" d="M490 0h150v400H490z"/>
-<path fill="url(#micro)" d="M490 0h150v400H490z"/>
-<path fill="url(#fiber)" d="M0 0h640v400H0z"/>
-<g fill="none" stroke="#e6df8f" stroke-opacity=".24" stroke-width="1"><path d="M-28 338.0C57 372,129 320.0,215 359S374 390.0,495 322.0"/><path d="M-28 340.5C57 366,129 322.3,215 355S374 386.6,495 325.2"/><path d="M-28 343.0C57 360,129 324.6,215 351S374 383.2,495 328.4"/><path d="M-28 345.5C57 354,129 326.9,215 347S374 379.8,495 331.6"/><path d="M-28 348.0C57 348,129 329.2,215 343S374 376.4,495 334.8"/><path d="M-28 350.5C57 342,129 331.5,215 339S374 373.0,495 338.0"/><path d="M-28 353.0C57 336,129 333.8,215 335S374 369.6,495 341.2"/><path d="M-28 355.5C57 330,129 336.1,215 331S374 366.2,495 344.4"/><path d="M-28 358.0C57 324,129 338.4,215 327S374 362.8,495 347.6"/><path d="M-28 360.5C57 318,129 340.7,215 323S374 359.4,495 350.8"/><path d="M-28 363.0C57 312,129 343.0,215 319S374 356.0,495 354.0"/><path d="M-28 365.5C57 306,129 345.3,215 315S374 352.6,495 357.2"/></g>
+
+
+<g fill="none" stroke="#8B7545" stroke-width="2" stroke-opacity=".8">
+<circle cx="488" cy="434" r="96"/><circle cx="488" cy="434" r="116"/><circle cx="488" cy="434" r="136"/>
+</g>
 <path d="m103 400 273-400 88 0-267 400Z" fill="url(#sweep)"/>
 <rect x="7" y="7" width="626" height="386" rx="14" fill="none" stroke="url(#edge)" stroke-width="2"/>
 <rect x="16" y="16" width="608" height="368" rx="9" fill="none" stroke="#ffeaad" stroke-opacity=".45" stroke-width=".8"/>

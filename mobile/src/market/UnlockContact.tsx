@@ -4,15 +4,8 @@ import { tearCopy } from '../rewards/tear-copy';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { colors, space, type } from '../ui/tokens';
 
-export type UnlockWay = 'membership' | 'ticket' | 'coins' | 'verify' | 'plans';
-
-/** Membership costs nothing extra, so it goes first; the one-time ticket goes before paid coins. */
-export function unlockWay(input: { member: boolean; ticket: boolean; coins: boolean; verified: boolean }): UnlockWay {
-  if (input.member) return 'membership';
-  if (input.ticket) return 'ticket';
-  if (input.coins) return 'coins';
-  return input.verified ? 'plans' : 'verify';
-}
+import type { ContactWay } from '../billing/entitlements';
+export type UnlockWay = ContactWay;
 
 export function UnlockContactBar({ locale, way, onPress }: { locale: Locale; way: UnlockWay; onPress: () => void }) {
   const c = tearCopy[locale], font = languageFonts(locale);

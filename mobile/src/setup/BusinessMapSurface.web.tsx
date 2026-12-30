@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Map } from 'maplibre-gl';
 import { OfflineMapSurface } from './BusinessMapOfflineSurface.web';
+import { GoogleMapSurface } from './BusinessMapGoogleSurface.web';
 import { offlineMap } from './BusinessMap-offline';
 import { satelliteMapStyle, streetMapStyle, type MapCommand, type MapSurfaceProps } from './BusinessMap-provider';
 
@@ -21,6 +22,7 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
         case 'center': map.easeTo({ center: [command.camera.x, command.camera.y], zoom: command.camera.zoom, duration: 320 }); break;
         case 'zoom': map.easeTo({ zoom: map.getZoom() + command.amount, duration: 200 }); break;
         case 'pan': map.panBy([command.dx, command.dy], { duration: 0 }); break;
+        case 'north': map.resetNorth({ duration: 300 }); break;
         case 'style': map.setStyle(command.mode === 'street' ? streetMapStyle : satelliteMapStyle); break;
       }
     },
@@ -36,10 +38,10 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
       const map = new Map({
         container: node.current, style: satelliteMapStyle, center: [x, y], zoom,
         minZoom: 5, maxZoom: 19, maxBounds: [[67, 6], [98, 38]], attributionControl: false,
-        dragRotate: false, pitchWithRotate: false, dragPan: true, scrollZoom: true, touchPitch: false, renderWorldCopies: false,
+        dragRotate: true, pitchWithRotate: false, dragPan: true, scrollZoom: true, touchPitch: false, trackResize: false, renderWorldCopies: false,
       });
       mapRef.current = map;
-      map.touchZoomRotate.disableRotation();
+      map.on('rotate', () => latest.current.onRotate?.(map.getBearing()));
       let fellBackToStreet = false;
       function markReady() {
         if (ready || !mounted) return;
@@ -67,7 +69,10 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
         if (url === streetMapStyle || url === 'https://tiles.openfreemap.org/planet') latest.current.onFailure();
       });
       map.on('webglcontextlost', () => latest.current.onFailure());
+      // The sheet below changes height while the map moves. Resizing mid-animation
+      // shifts the centre, and so the pin, by metres: wait for the move to finish.
       let isUserMoving = false;
+      let resizePending = false;
       map.on('movestart', () => {
         if (!ready) return;
         isUserMoving = true;
@@ -78,10 +83,12 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
         isUserMoving = false;
         const point = map.getCenter();
         latest.current.onMove({ x: point.lng, y: point.lat, zoom: map.getZoom() });
+        if (resizePending) { resizePending = false; map.resize(); }
       });
       map.getCanvas().setAttribute('aria-label', latest.current.mapLabel);
       resize = new ResizeObserver(() => {
-        if (!isUserMoving) map.resize();
+        if (isUserMoving) resizePending = true;
+        else map.resize();
       });
       resize.observe(node.current);
     }).catch(() => { if (mounted && !ready) latest.current.onFailure(); });
@@ -94,5 +101,6 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
 }
 
 export function MapSurface(props: MapSurfaceProps & { ref: Ref<MapHandle> }) {
+  if (props.provider === 'google') return <GoogleMapSurface {...props} />;
   return offlineMap ? <OfflineMapSurface {...props} /> : <LiveMapSurface {...props} />;
 }

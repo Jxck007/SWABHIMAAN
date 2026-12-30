@@ -66,8 +66,8 @@ try{
   assert.equal(await by('profile-replay-gift').count(),0,'Replay must wait for setup');
   assert.equal(await by('profile-voucher').count(),0,'No voucher before verification');
   // First gift waits for both verified setup steps.
+  // An unverified account goes straight to verification, with no sheet between.
   await by('profile-verification-status').tap();
-  await by('profile-business-verification-action').tap();
   await by('business-review-notice').waitFor();
   await by('business-full-name').fill('Review Person');
   await by('business-market-name').fill('Fictional Orchard');
