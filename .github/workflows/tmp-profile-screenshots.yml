@@ -1,0 +1,40 @@
+name: Temporary Profile screenshots
+on:
+  push:
+    branches: [tmp/profile-screenshots]
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: Export web preview
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW: '1'
+          EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '1'
+          EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
+          EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
+        run: npx expo export --platform web --output-dir ../web-dist
+      - name: Capture
+        working-directory: mobile
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          cp ../.github/capture/capture-profile.mjs ./capture-profile.mjs
+          node capture-profile.mjs ../web-dist ../capture-out || true
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f capture-out
+          git commit -m "Profile screenshots" || exit 0
+          git push origin HEAD:tmp/profile-screenshots
