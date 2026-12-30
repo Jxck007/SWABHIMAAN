@@ -1,3 +1,4 @@
+import { WalletCelebration } from './WalletCelebration';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
@@ -369,7 +370,9 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}
       {membershipGift?<MembershipReveal locale={locale} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
-        <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
+        {status==='successful'&&outcomeKind==='wallet'&&outcome?.walletCreditedPaise!=null&&!reducedMotion
+          ?<WalletCelebration amount={coinsForPaise(outcome.walletCreditedPaise)} locale={billingLocale[locale]}/>
+          :<PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>}
         <Text accessibilityRole="header" aria-level={3} style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
         </View>}
