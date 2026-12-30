@@ -5,7 +5,6 @@ export const envelopeArt = {
   front: require('../../assets/rewards/envelope-front.webp') as number,
   flap: require('../../assets/rewards/envelope-flap.webp') as number,
   flapOpen: require('../../assets/rewards/envelope-flap-open.webp') as number,
-  seal: require('../../assets/rewards/envelope-seal.webp') as number,
 };
 export const voucherArt = {
   en: require('../../assets/rewards/voucher-en.webp') as number,

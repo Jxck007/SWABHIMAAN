@@ -19,7 +19,8 @@ activation and reduced motion reach the same result without a drag.
 contact is a labelled sample, held in memory only. A live system must redeem
 the ticket and release the real contact on the server.
 
-The membership envelope is four layers and a seal in `assets/rewards/envelope-*.webp`:
+The membership envelope opens on the same blurred screen as the gift box, then
+fades so the card is left alone. It is four layers in `assets/rewards/envelope-*.webp`:
 `CHROMIUM_PATH=/path/to/chromium node tools/reward/export-envelope.mjs`.
 
 ## Phone review animation

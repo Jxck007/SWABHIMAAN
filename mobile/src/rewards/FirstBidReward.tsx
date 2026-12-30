@@ -8,6 +8,7 @@ import { giftArt, voucherArt } from './reward-art';
 import { rewardCopy } from './reward-copy';
 import { REWARD_OPEN_BUDGET_MS, REWARD_READY_BUDGET_MS, rewardCardFrame, rewardDuration } from './reward-motion';
 import type { RewardProps } from './reward-props';
+import { SkipAnimation } from './SkipAnimation';
 
 type Stage='loading'|'sealed'|'opening'|'revealed'|'stowing';
 type Frame={left:number;top:number;width:number;height:number};
@@ -84,6 +85,11 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
     move('opening');
     renderer.current?.injectJavaScript('window.swabhimaanReveal?.();true;');
     arm(REWARD_OPEN_BUDGET_MS,'revealed');
+  }
+  function skip() {
+    if(phaseRef.current==='revealed'||phaseRef.current==='stowing')return;
+    interacted.current=true;
+    fallback('revealed');
   }
   const finishDismiss=useCallback(()=>{
     if(!alive.current||dismissed.current)return;
@@ -162,11 +168,8 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
     </Pressable>}
     {(phase==='loading'||phase==='opening')&&<Text testID="reward-motion-status" accessibilityRole="text" accessibilityLiveRegion="polite"
       style={[styles.motionStatus,{fontFamily:copy.bodyFont}]}>{phase==='loading'?copy.surprise:copy.opening}</Text>}
-    {phase!=='stowing'&&<Pressable ref={closeAction} testID="reward-close"
-      accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={copy.close}
-      onPress={dismiss} style={styles.close}>
-      <Text accessible={false} style={styles.closeText}>×</Text>
-    </Pressable>}
+    {(phase==='loading'||phase==='sealed'||phase==='opening')&&<SkipAnimation ref={closeAction} testID="reward-skip" locale={locale} onPress={skip}/>}
+    {phase==='revealed'&&presentationOnly&&<SkipAnimation testID="reward-close" locale={locale} label={copy.close} onPress={dismiss}/>}
     {phase==='stowing'&&<Animated.View pointerEvents="none" style={[styles.action,cardFrame,{
       opacity:flight.interpolate({inputRange:[0,.75,1],outputRange:[1,1,0]}),
       transform:[
@@ -186,8 +189,6 @@ const styles=StyleSheet.create({
   prompt:{alignSelf:'center',minWidth:144,maxWidth:'100%',minHeight:48,marginTop:12,paddingHorizontal:16,paddingVertical:10,justifyContent:'center',
     backgroundColor:'#164A31',borderWidth:1,borderColor:'#849A74',borderRadius:12},
   promptText:{textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
-  close:{position:'absolute',right:16,top:12,width:48,height:48,justifyContent:'center',alignItems:'center'},
-  closeText:{color:'#FFFFFF',fontSize:24,lineHeight:28},
   previewNote:{position:'absolute',top:12,left:16,right:16,alignItems:'center',zIndex:2},
   previewTitle:{fontSize:16,lineHeight:22,textAlign:'center',color:'#FFFFFF'},
   motionStatus:{position:'absolute',bottom:18,left:24,right:24,textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},

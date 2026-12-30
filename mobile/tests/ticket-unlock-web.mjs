@@ -37,7 +37,7 @@ async function visit([locale, width, mode]) {
     await by('aadhaar-number').fill(sample); await by('verify-sample-identity').tap();
     await page.getByText('246810').waitFor(); await page.locator('input').last().fill('246810'); await by('verify-sample-identity').tap();
     await by('first-bid-reward').waitFor();
-    if (mode !== 'reduce') { await by('reward-box-touch').waitFor(); await page.waitForTimeout(1200); await shot('1-gift'); await by('reward-box-touch').tap(); }
+    if (mode !== 'reduce') { await by('reward-box-touch').waitFor(); await page.waitForTimeout(1200); await shot('1-gift'); await fits('reward-skip'); await by(mode === 'button' ? 'reward-skip' : 'reward-box-touch').tap(); }
     await by('reward-save-prompt').waitFor(); await page.waitForTimeout(300); await shot('2-ticket');
     await by('reward-voucher-save').tap(); await by('first-bid-reward').waitFor({ state: 'hidden' }); await page.waitForTimeout(500);
     if (locale !== 'en') {
@@ -69,11 +69,19 @@ async function visit([locale, width, mode]) {
     await by('pricing-monthly').tap(); await by('billing-review').waitFor(); await page.waitForTimeout(500);
     const pay = await by('billing-pay').boundingBox(), py = pay.y + pay.height / 2;
     await touch('touchStart', pay.x + 30, py); for (let i = 1; i <= 12; i += 1) { await touch('touchMove', pay.x + 30 + (pay.width - 50) * i / 12, py); await page.waitForTimeout(16); } await touch('touchEnd');
-    await by('membership-gift').waitFor(); await page.waitForTimeout(700);
+    await by('membership-gift').waitFor();
+    assert.equal(await by('app-bottom-sheet').count(), 0, 'the envelope opens without the drawer');
     if (mode === 'reduce') assert.equal(await by('membership-gift-open').count(), 0, 'reduced motion shows the card at once');
-    else { await shot('8-envelope'); await by('membership-gift-open').tap(); await page.waitForTimeout(650); await shot('9-envelope-opening'); }
-    await by('membership-gift-save').waitFor(); await page.waitForTimeout(400); await fits('membership-gift-card'); await shot('10-membership');
-    await by('membership-gift-save').tap(); await by('profile-membership').waitFor();
+    else {
+      await page.waitForTimeout(700); await fits('membership-gift-skip'); await shot('8-envelope');
+      if (mode === 'button') await by('membership-gift-skip').tap();
+      else { await by('membership-gift-open').tap(); for (const step of [1, 2, 3]) { await page.waitForTimeout(260); await shot('9-envelope-opening-' + step); } }
+    }
+    await by('membership-gift-continue').waitFor(); await page.waitForTimeout(400); await fits('membership-gift-card'); await fits('membership-gift-continue-text'); await shot('10-membership');
+    assert.equal(await by('membership-gift-skip').count(), 0);
+    const card = await by('membership-gift-card').boundingBox(), screen = page.viewportSize();
+    assert.ok(Math.abs(card.x + card.width / 2 - screen.width / 2) < 2 && Math.abs(card.y + card.height / 2 - screen.height / 2) < 2, 'the card rests in the centre');
+    await by('membership-gift-continue').tap(); await by('profile-membership').waitFor(); await page.waitForTimeout(500); await shot('11-after');
     assert.deepEqual(errors, []);
     console.log('PASS', locale, width, mode);
   } catch (error) { await shot('failure'); throw error; } finally { await context.close(); }

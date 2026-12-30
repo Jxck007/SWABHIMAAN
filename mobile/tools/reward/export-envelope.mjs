@@ -1,13 +1,12 @@
 // Draws the membership envelope as four stacked layers (back, card pocket,
 // closed flap, opened flap) so the app can animate it with plain native views.
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
 const W = 640, H = 410, FLAP = 262;
-const seal = (await readFile('assets/billing/wallet-coin-crown-octagon.png')).toString('base64');
 const defs = `<defs>
 <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1F6040"/><stop offset="1" stop-color="#164A31"/></linearGradient>
 <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#1B5639"/><stop offset="1" stop-color="#113C28"/></linearGradient>
@@ -43,12 +42,6 @@ try {
       'import sys;from PIL import Image;Image.open(sys.argv[1]).convert("RGBA").save(sys.argv[2],"WEBP",quality=90,method=6)', png, `assets/rewards/envelope-${name}.webp`]);
   };
   for (const [name, [height, markup]] of Object.entries(layers)) await save(name, height, markup);
-  // The approved Crown Octagon art, only made smaller: it closes the flap.
-  await page.setContent(`<style>html,body{margin:0;background:transparent}</style><svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,${seal}"/></svg>`);
-  const png = join(temp, 'seal.png');
-  await page.locator('svg').screenshot({ path: png, omitBackground: true });
-  execFileSync(process.env.PYTHON ?? 'python3', ['-c',
-    'import sys;from PIL import Image;Image.open(sys.argv[1]).convert("RGBA").save(sys.argv[2],"WEBP",quality=92,method=6)', png, 'assets/rewards/envelope-seal.webp']);
 } finally {
   await browser.close();
   await rm(temp, { recursive: true, force: true });
