@@ -31,10 +31,13 @@ stars and no burst. Its art comes from `tools/reward/export-sparkles.mjs`.
 
 Buying coins plays `billing/WalletCelebration.tsx`: coins drop into a glass jar,
 the lid closes and the count ends on the exact confirmed credit. It waits for a
-tap. `jar-fill.ts` holds the choreography and is covered by `tests/jar-fill.mjs`.
-Spending 25 coins on a contact plays `CoinUnlock.tsx`: the coins are already
-spent and the contact already open, so skipping changes nothing. Art:
-`CHROMIUM_PATH=/path/to/chromium node tools/reward/export-jar.mjs`.
+tap. Spending 25 coins on a contact plays `CoinUnlock.tsx`: the coins are already
+spent and the contact already open, so skipping changes nothing.
+
+Both are Lottie files in `assets/rewards/lottie`, written by
+`node tools/reward/export-coins.mjs` (there is one jar for each top-up size, and
+the coins' falls come from a small physics run). Their markers say when the jar
+is full, the lid closed or the lock open; `coin-lottie.ts` reads them.
 
 ## Phone review animation
 

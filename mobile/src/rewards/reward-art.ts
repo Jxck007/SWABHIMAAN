@@ -11,14 +11,6 @@ export const celebrationArt = {
   glow: require('../../assets/rewards/celebrate-glow.webp') as number,
   rays: require('../../assets/rewards/celebrate-rays.webp') as number,
 };
-export const coinArt = {
-  jarBack: require('../../assets/rewards/jar-back.webp') as number,
-  jarFront: require('../../assets/rewards/jar-front.webp') as number,
-  lid: require('../../assets/rewards/jar-lid.webp') as number,
-  coin: require('../../assets/rewards/coin-small.webp') as number,
-  lockBody: require('../../assets/rewards/lock-body.webp') as number,
-  lockShackle: require('../../assets/rewards/lock-shackle.webp') as number,
-};
 export const voucherArt = {
   en: require('../../assets/rewards/voucher-en.webp') as number,
   ta: require('../../assets/rewards/voucher-ta.webp') as number,

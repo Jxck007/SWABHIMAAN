@@ -75,6 +75,7 @@ async function visit([locale, width, mode]) {
     await by('pricing-monthly').waitFor(); await page.waitForTimeout(500); await fits('pricing-card-monthly'); await fits('pricing-card-wallet'); await shot('8-plans');
     await by('pricing-wallet').tap(); await by('billing-preset-' + (mode === 'button' ? 2500 : 10000)).tap(); await by('billing-continue').tap(); await slideToPay();
     await by('wallet-celebration').waitFor(); assert.equal(await by('app-bottom-sheet').count(), 0, 'the jar opens without the drawer');
+    if (mode !== 'reduce') { const skip = await by('wallet-celebration-skip').boundingBox(), head = await by('celebration-headline').boundingBox(); assert.ok(head.y >= skip.y + skip.height - 14, 'the headline clears Skip'); }
     if (mode === 'drag') for (const step of [1, 2, 3, 4]) { await page.waitForTimeout(430); await shot('9-jar-' + step); }
     if (mode === 'button') { await page.waitForTimeout(500); await fits('wallet-celebration-skip'); await by('wallet-celebration-skip').tap(); }
     await by('wallet-celebration-continue').waitFor(); await page.waitForTimeout(500); await shot('9-jar-full');
