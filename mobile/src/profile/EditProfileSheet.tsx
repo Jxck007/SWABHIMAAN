@@ -9,13 +9,13 @@ import { avatarAccept, loadAvatar, encodeAvatar, normalizeRotation, rotatedDimen
 import { profileCopy } from './copy';
 
 const orchardSample=require('../../assets/market/shimla_apples.jpg');
-export function AccountAvatar({name,photo,locale,large=false}:{name:string;photo?:string;locale:Locale;large?:boolean}){
+export function AccountAvatar({name,photo,locale,large=false,size}:{name:string;photo?:string;locale:Locale;large?:boolean;size?:number}){
   const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase();
-  return <View aria-hidden style={[styles.avatar,large&&styles.avatarLarge]}>
+  return <View aria-hidden style={[styles.avatar,large&&styles.avatarLarge,size!==undefined&&{width:size,height:size,borderRadius:size/2}]}>
     {photo?<Image testID={large?'profile-photo-preview':'profile-avatar-photo'}
       source={photo===sampleAvatar?orchardSample:{uri:photo}} accessible={false}
       style={styles.avatarImage} resizeMode="cover"/>:initials?
-      <Text style={[styles.initials,{fontFamily:languageFonts(locale).strong},large&&styles.largeInitials]}>{initials}</Text>:
+      <Text style={[styles.initials,{fontFamily:languageFonts(locale).strong},large&&styles.largeInitials,size!==undefined&&{fontSize:Math.round(size*.36),lineHeight:Math.round(size*.45)}]}>{initials}</Text>:
       <View style={[styles.person,large&&styles.personLarge]}>
         <View style={styles.personHead}/><View style={styles.personBody}/>
       </View>}
