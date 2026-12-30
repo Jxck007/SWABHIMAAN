@@ -2,7 +2,6 @@ import { BlurView } from 'expo-blur';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { envelopeArt } from '../rewards/reward-art';
 import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from '../rewards/Celebration';
@@ -39,7 +38,7 @@ export function MembershipReveal(props: Props) {
 function Reveal({ locale, expires, onContinue, back }: Props & { back: React.RefObject<() => void> }) {
   const c = reviewBillingCopy[locale], font = languageFonts(locale);
   const preference = useMotionPreference(), reduced = preference !== false;
-  const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const [phase, setPhase] = useState<'sealed' | 'opening' | 'revealed'>('sealed');
   const time = useSharedValue(0), float = useSharedValue(0), shine = useSharedValue(0), enter = useSharedValue(0);
   const fallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -168,7 +167,7 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
     <Pressable key={revealed ? 'continue' : 'open'} testID={revealed ? 'membership-gift-continue' : 'membership-gift-open'} accessibilityRole="button" accessibilityLanguage={locale}
       accessibilityLabel={revealed ? [c.member, c.card, c.included, expires, c.continueGift].filter(Boolean).join('. ') : c.openGift}
       accessibilityState={{ busy: phase === 'opening' }} disabled={phase === 'opening'} onPress={revealed ? leave : open} style={styles.hit}/>
-    {!revealed && <SkipAnimation testID="membership-gift-skip" locale={locale} top={insets.top + space.sm} onPress={settle}/>}
+    {!revealed && <SkipAnimation testID="membership-gift-skip" locale={locale} onPress={settle}/>}
   </View>;
 }
 const styles = StyleSheet.create({

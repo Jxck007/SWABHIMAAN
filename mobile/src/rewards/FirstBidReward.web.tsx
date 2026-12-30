@@ -191,7 +191,7 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
         {card}
       </GiftBox>}
       {(phase==='entering'||phase==='opening')&&<div data-testid="reward-motion-status" role="status" aria-live="polite"
-        style={{position:'absolute',bottom:'max(18px, env(safe-area-inset-bottom))',left:24,right:24,zIndex:3,
+        style={{position:'absolute',bottom:'calc(84px + env(safe-area-inset-bottom))',left:24,right:24,zIndex:3,
           color:'#FFFFFF',fontSize:16,lineHeight:'24px',fontFamily:copy.bodyFont,textAlign:'center',pointerEvents:'none'}}>
         {phase==='entering'?copy.surprise:copy.opening}
       </div>}
@@ -200,7 +200,7 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
     </div>
     {phase!=='entering'&&phase!=='stowing'&&<CelebrationStars {...celebration}/>}
     {(phase==='sealed'||(phase==='revealed'&&!presentationOnly))&&<CelebrationHeadline key={phase} locale={locale} still={celebration.still}
-      text={phase==='sealed'?copy.special:copy.yours} above={phase==='sealed'?gift/2+8:height/2-frame.top+24}/>}
+      text={phase==='sealed'?copy.special:copy.yours} above={phase==='sealed'?gift/2+44:height/2-frame.top+36}/>}
   </View>;
 }
 const styles=StyleSheet.create({

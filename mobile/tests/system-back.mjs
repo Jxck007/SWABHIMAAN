@@ -22,7 +22,7 @@ try{
   const back=()=>p.goBack({waitUntil:'domcontentloaded'});
   const assertSignedIn=async()=>{assert.equal(await by('phone-number').count(),0);assert.equal(await by('otp-code').count(),0);assert(!p.url().includes('/auth/'));};
   await p.goto(host,{waitUntil:'domcontentloaded'});await btn('Get Started').click();await p.getByRole('radio',{name:'English'}).click();await btn('Continue').click();await p.getByRole('radio',{name:role,exact:true}).click();await btn('Continue').click();
-  await by('phone-number').fill('9000000005');await btn('Continue').click();await by('otp-code').fill('024681');await btn('Verify OTP').click();
+  await by('phone-number').fill('9000000005');await btn('Continue').click();await by('otp-code').fill('024681');
   if(role==='Buyer'){
    await by('dashboard-browse').waitFor();await btn('Browse market').click();await by('lot-card-lot-onions').click();await by('lot-preview-sheet').waitFor();
    await by('lot-preview-details').click();await by('buyer-lot-detail-gallery').waitFor();await back();await by('lot-preview-sheet').waitFor();

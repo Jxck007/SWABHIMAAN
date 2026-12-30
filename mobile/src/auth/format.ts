@@ -134,3 +134,10 @@ export function editOtp(previous: string, raw: string, selection?: {start: numbe
 }
 
 export const completeOtp = (value: string) => /^[0-9]{6}$/.test(value);
+
+/** True when the last digit was just typed, or a whole new code was pasted or autofilled.
+ * Correcting one digit of a full code does not count, so a half-made fix is never submitted. */
+export function enteredWholeCode(before: string, after: string) {
+  if (!completeOtp(after)) return false;
+  return before.length < after.length || [...after].filter((digit, i) => digit !== before[i]).length > 1;
+}

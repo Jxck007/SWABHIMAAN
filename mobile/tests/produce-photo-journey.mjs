@@ -32,7 +32,7 @@ try{
  await page.goto(mobileOrigin,{waitUntil:'domcontentloaded',timeout:120000});
  await btn('Get Started').click();await page.getByRole('radio',{name:'English',exact:true}).click();await btn('Continue').click();
  await page.getByRole('radio',{name:'Grower',exact:true}).click();await btn('Continue').click();
- await by('phone-number').fill('9000000005');await page.getByRole('button',{name:/^(Send OTP|Continue)$/}).filter({visible:true}).click();await by('otp-code').fill('024681');await page.getByRole('button',{name:/^(Verify|Verify OTP)$/}).filter({visible:true}).click();
+ await by('phone-number').fill('9000000005');await page.getByRole('button',{name:/^(Send OTP|Continue)$/}).filter({visible:true}).click();await by('otp-code').fill('024681');
  await by('grower-profile').waitFor();
  }
  const frame=growerOnly?page:page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');

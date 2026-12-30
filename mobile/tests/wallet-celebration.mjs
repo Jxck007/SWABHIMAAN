@@ -32,7 +32,7 @@ try {
       await button('Get Started').tap();await button('Continue').tap();
       await page.getByRole('radio',{name:'Buyer',exact:true}).tap();await button('Continue').tap();
       await by('phone-number').fill('9000000005');await button('Send OTP').tap();
-      await by('otp-code').fill('024681');await button('Verify').tap();
+      await by('otp-code').fill('024681');
       await by('market-profile').tap();await by('profile-membership').tap();
       let initialBalance='';
       if(scenario==='membership'){

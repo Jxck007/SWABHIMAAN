@@ -60,8 +60,8 @@ try{
   assert.equal(await by('auth-mascot').count(),0);assert.equal(await by('phone-number').inputValue(),'90000 00005');assert.ok(await by('phone-number').evaluate(e=>document.activeElement===e));
   await page.setViewportSize({width,height});await by('keyboard-action-region').waitFor({state:'hidden'});await btn(l.send).tap();
   await by('otp-code').waitFor();await by('fresh-pose-shield').waitFor();await capture('otp',btn(l.verify));assert.equal(await by('fresh-pose-confirmed').count(),0);assert.equal(await by('otp-slot').count(),6);
-  await by('otp-code').fill('111111');await btn(l.verify).tap();await page.getByText(l.wrong,{exact:true}).waitFor();assert.equal(await by('fresh-pose-confirmed').count(),0);await shot('incorrect');
-  await by('otp-code').fill('024681');await shot('otp');await btn(l.verify).tap();
+  await by('otp-code').fill('111111');await page.getByText(l.wrong,{exact:true}).waitFor();assert.equal(await by('fresh-pose-confirmed').count(),0);await shot('incorrect');
+  await by('otp-code').fill('024681');
   // Actual provider's asynchronous verification controls success. Never fabricate a code or delay.
   await by('action-loading-indicator').waitFor();await by('otp-success').waitFor();await by('fresh-pose-confirmed').waitFor();await capture('confirmed');await shot('confirmed');
   await page.waitForURL(url=>url.pathname===(locale==='ta'?'/grower':'/market'));await (locale==='ta'?by('grower-profile'):by('market-profile')).waitFor();

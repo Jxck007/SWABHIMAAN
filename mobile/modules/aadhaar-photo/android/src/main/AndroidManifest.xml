@@ -1,1 +1,13 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <provider
+      android:name="app.aadhaar.PhotoProvider"
+      android:authorities="${applicationId}.aadhaar.photo"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/aadhaar_photo_paths" />
+    </provider>
+  </application>
+</manifest>

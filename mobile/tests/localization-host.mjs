@@ -53,7 +53,6 @@ try {
       await page.getByTestId('phone-number').fill('9000000005');
       await btn(copy.send).click();
       await page.getByTestId('otp-code').fill('024681');
-      await btn(copy.verify).click();
       const view = role === 'buyer' ? page : page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
       const dashboard = view.getByTestId(role === 'buyer' ? 'dashboard-deal-summary' : 'seller-dashboard');
       await dashboard.waitFor({ timeout: 45000 });
@@ -123,7 +122,6 @@ try {
       await page.getByTestId('phone-number').fill('9000000005');
       await btn(locales[next].send).click();
       await page.getByTestId('otp-code').fill('024681');
-      await btn(locales[next].verify).click();
       if(role==='grower'){
         await view.getByTestId('seller-add-produce').getByText(locales[next].add,{exact:true}).waitFor();
       }else await page.getByTestId('dashboard-browse').getByText(locales[next].browse,{exact:true}).waitFor();

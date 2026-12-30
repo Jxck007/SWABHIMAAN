@@ -43,12 +43,12 @@ for (const [width,height] of dims.filter(x=>!process.env.PHASE9_WIDTH||x[0]===Nu
     await btn('Get Started').click();await p.getByRole('radio',{name:radio,exact:true}).click();await shot('language');
     await btn(next).click();await p.getByRole('radio',{name:buyer,exact:true}).click();await shot('trading');
     await btn(next).click();await by('phone-number').fill('9000000005');await shot('phone');
-    await btn(send).click();const otp=by('otp-code');await otp.fill('111111');await btn(verify).click();const feedback=p.getByText(wrong,{exact:true});await feedback.waitFor();await p.waitForTimeout(180);
+    await btn(send).click();const otp=by('otp-code');await otp.fill('111111');const feedback=p.getByText(wrong,{exact:true});await feedback.waitFor();await p.waitForTimeout(180);
     row.otpError=await bounds(feedback);row.otpAction=await bounds(btn(verify));await shot('otp-error');
     await otp.focus();await p.setViewportSize({width,height:345});await by('keyboard-action-region').waitFor();await p.waitForTimeout(220);
     row.keyboardError=await bounds(feedback);row.keyboardAction=await bounds(btn(verify));await shot('otp-keyboard');
     await p.evaluate(()=>document.activeElement?.blur());await p.setViewportSize({width,height});await by('keyboard-action-region').waitFor({state:'hidden'});
-    await otp.fill('024681');await btn(verify).click();await dismissReviewPresentation(p);await by('market-profile').click();await by('profile-security').click();await by('profile-business-verification-action').click();
+    await otp.fill('024681');await dismissReviewPresentation(p);await by('market-profile').click();await by('profile-verification-status').click();
     await by('business-review-notice').waitFor();await by('business-full-name').waitFor();row.businessAction=await bounds(btn(business));await shot('business-initial');
     await by('business-full-name').fill('Sample Grower'); await by('business-market-name').fill('Sample Market');
     row.mixedFont=await by('business-full-name').evaluate(el=>getComputedStyle(el).fontFamily);row.nameAutocomplete=await by('business-full-name').getAttribute('autocomplete');

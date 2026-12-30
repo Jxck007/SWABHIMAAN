@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { billingLocale } from '../billing/copy';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { space } from '../ui/tokens';
@@ -24,7 +23,7 @@ export function CoinUnlock(props: Props) {
 function Lock({ locale, subject, coinsLeft, onClose, back }: Props & { back: React.RefObject<() => void> }) {
   const copy = tearCopy[locale], font = languageFonts(locale);
   const preference = useMotionPreference(), still = preference !== false;
-  const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const unit = Math.min(300, width * 0.8, height * 0.42) / CARD.card, tall = CARD.cardHeight * unit;
   const source = useMemo(contactFile, []), opensAt = useMemo(() => momentsOf(source).open, [source]);
   const [open, setOpen] = useState(false);
@@ -65,7 +64,7 @@ function Lock({ locale, subject, coinsLeft, onClose, back }: Props & { back: Rea
     </View>}
     {open ? <Pressable testID="coin-unlock-close" accessibilityRole="button" accessibilityLanguage={locale} onPress={leave} style={styles.hit}
       accessibilityLabel={`${copy.torn}. ${copy.coinsUsed}. ${number.format(coinsLeft)} ${copy.coinsLeft}. ${copy.close}`}/>
-      : <SkipAnimation testID="coin-unlock-skip" locale={locale} top={insets.top + space.sm} onPress={settle}/>}
+      : <SkipAnimation testID="coin-unlock-skip" locale={locale} onPress={settle}/>}
   </>;
 }
 const styles = StyleSheet.create({
