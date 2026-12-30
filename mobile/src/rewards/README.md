@@ -23,6 +23,10 @@ The membership envelope opens on the same blurred screen as the gift box, then
 fades so the card is left alone. It is four layers in `assets/rewards/envelope-*.webp`:
 `CHROMIUM_PATH=/path/to/chromium node tools/reward/export-envelope.mjs`.
 
+`Celebration.tsx` adds the glow, glitter stars and headline to both scenes. It is
+decorative: it takes no touches and adds no waiting. Reduced motion shows still
+stars and no burst. Its art comes from `tools/reward/export-sparkles.mjs`.
+
 ## Phone review animation
 
 The static review build may set both `EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1` and

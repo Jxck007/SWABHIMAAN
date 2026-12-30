@@ -6,6 +6,11 @@ export const envelopeArt = {
   flap: require('../../assets/rewards/envelope-flap.webp') as number,
   flapOpen: require('../../assets/rewards/envelope-flap-open.webp') as number,
 };
+export const celebrationArt = {
+  star: require('../../assets/rewards/celebrate-star.webp') as number,
+  glow: require('../../assets/rewards/celebrate-glow.webp') as number,
+  rays: require('../../assets/rewards/celebrate-rays.webp') as number,
+};
 export const voucherArt = {
   en: require('../../assets/rewards/voucher-en.webp') as number,
   ta: require('../../assets/rewards/voucher-ta.webp') as number,

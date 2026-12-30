@@ -38,7 +38,7 @@ async function visit([locale, width, mode]) {
     await page.getByText('246810').waitFor(); await page.locator('input').last().fill('246810'); await by('verify-sample-identity').tap();
     await by('first-bid-reward').waitFor();
     if (mode !== 'reduce') { await by('reward-box-touch').waitFor(); await page.waitForTimeout(1200); await shot('1-gift'); await fits('reward-skip'); await by(mode === 'button' ? 'reward-skip' : 'reward-box-touch').tap(); }
-    await by('reward-save-prompt').waitFor(); await page.waitForTimeout(300); await shot('2-ticket');
+    await by('reward-save-prompt').waitFor(); await page.waitForTimeout(300); await fits('celebration-headline'); await shot('2-ticket');
     await by('reward-voucher-save').tap(); await by('first-bid-reward').waitFor({ state: 'hidden' }); await page.waitForTimeout(500);
     if (locale !== 'en') {
       if (!await by('profile-language').count()) await by('market-profile').tap();
@@ -73,11 +73,11 @@ async function visit([locale, width, mode]) {
     assert.equal(await by('app-bottom-sheet').count(), 0, 'the envelope opens without the drawer');
     if (mode === 'reduce') assert.equal(await by('membership-gift-open').count(), 0, 'reduced motion shows the card at once');
     else {
-      await page.waitForTimeout(700); await fits('membership-gift-skip'); await shot('8-envelope');
+      await page.waitForTimeout(700); await fits('membership-gift-skip'); await fits('celebration-headline'); await shot('8-envelope');
       if (mode === 'button') await by('membership-gift-skip').tap();
       else { await by('membership-gift-open').tap(); for (const step of [1, 2, 3]) { await page.waitForTimeout(260); await shot('9-envelope-opening-' + step); } }
     }
-    await by('membership-gift-continue').waitFor(); await page.waitForTimeout(400); await fits('membership-gift-card'); await fits('membership-gift-continue-text'); await shot('10-membership');
+    await by('membership-gift-continue').waitFor(); await shot('9-envelope-opening-4'); await page.waitForTimeout(400); await fits('membership-gift-card'); await fits('celebration-headline'); await fits('membership-gift-continue-text'); await shot('10-membership');
     assert.equal(await by('membership-gift-skip').count(), 0);
     const card = await by('membership-gift-card').boundingBox(), screen = page.viewportSize();
     assert.ok(Math.abs(card.x + card.width / 2 - screen.width / 2) < 2 && Math.abs(card.y + card.height / 2 - screen.height / 2) < 2, 'the card rests in the centre');
