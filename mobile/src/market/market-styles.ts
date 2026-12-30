@@ -1156,6 +1156,7 @@ export const marketStyles = StyleSheet.create({
     color: harvestTheme.primary,
   },
   stickyBtn: { flex: 1 },
+  sampleContact: { gap: 4, marginTop: 8 },
   unlockedBanner: {
     backgroundColor: harvestTheme.softMint,
     borderRadius: 12,

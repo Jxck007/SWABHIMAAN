@@ -8,6 +8,8 @@ import { giftArt, voucherArt } from './reward-art';
 import { rewardCopy } from './reward-copy';
 import { REWARD_OPEN_BUDGET_MS, REWARD_READY_BUDGET_MS, rewardCardFrame, rewardDuration } from './reward-motion';
 import type { RewardProps } from './reward-props';
+import { SkipAnimation } from './SkipAnimation';
+import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from './Celebration';
 
 type Stage='loading'|'sealed'|'opening'|'revealed'|'stowing';
 type Frame={left:number;top:number;width:number;height:number};
@@ -85,6 +87,11 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
     renderer.current?.injectJavaScript('window.swabhimaanReveal?.();true;');
     arm(REWARD_OPEN_BUDGET_MS,'revealed');
   }
+  function skip() {
+    if(phaseRef.current==='revealed'||phaseRef.current==='stowing')return;
+    interacted.current=true;
+    fallback('revealed');
+  }
   const finishDismiss=useCallback(()=>{
     if(!alive.current||dismissed.current)return;
     dismissed.current=true;
@@ -122,9 +129,11 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
   });
   const onRendererError=()=>{if(phaseRef.current!=='stowing')fallback(phaseRef.current==='opening'||phaseRef.current==='revealed'?'revealed':'sealed');};
   const virtual= !failed&&reduced===false&&phase!=='stowing';
+  const celebration={mood:phase==='revealed'?'won':phase==='opening'?'opening':'waiting',subject:phase==='revealed'?cardFrame:giftFrame,still:reduced!==false} as const;
   return <View ref={root} collapsable={false} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setLayout({width,height});}} accessibilityViewIsModal testID={presentationOnly?"reward-preview":"first-bid-reward"} style={styles.overlay}>
     <BlurView intensity={38} tint="dark" experimentalBlurMethod={Platform.OS==='android'?'dimezisBlurView':undefined} style={StyleSheet.absoluteFill}/>
     <View style={styles.veil}/>
+    {phase!=='loading'&&phase!=='stowing'&&<CelebrationGlow {...celebration}/>}
     {presentationOnly&&phase==='revealed'&&<View pointerEvents="none" style={styles.previewNote} testID="reward-preview-note">
       <Text style={[styles.previewTitle,{fontFamily:copy.titleFont}]}>{copy.previewTitle}</Text>
     </View>}
@@ -162,11 +171,11 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
     </Pressable>}
     {(phase==='loading'||phase==='opening')&&<Text testID="reward-motion-status" accessibilityRole="text" accessibilityLiveRegion="polite"
       style={[styles.motionStatus,{fontFamily:copy.bodyFont}]}>{phase==='loading'?copy.surprise:copy.opening}</Text>}
-    {phase!=='stowing'&&<Pressable ref={closeAction} testID="reward-close"
-      accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={copy.close}
-      onPress={dismiss} style={styles.close}>
-      <Text accessible={false} style={styles.closeText}>×</Text>
-    </Pressable>}
+    {phase!=='loading'&&phase!=='stowing'&&<CelebrationStars {...celebration}/>}
+    {(phase==='sealed'||(phase==='revealed'&&!presentationOnly))&&<CelebrationHeadline key={phase} locale={locale} still={celebration.still}
+      text={phase==='sealed'?copy.special:copy.yours} above={height/2-visualFrame.top+(phase==='sealed'?8:24)}/>}
+    {(phase==='loading'||phase==='sealed'||phase==='opening')&&<SkipAnimation ref={closeAction} testID="reward-skip" locale={locale} onPress={skip}/>}
+    {phase==='revealed'&&presentationOnly&&<SkipAnimation testID="reward-close" locale={locale} label={copy.close} onPress={dismiss}/>}
     {phase==='stowing'&&<Animated.View pointerEvents="none" style={[styles.action,cardFrame,{
       opacity:flight.interpolate({inputRange:[0,.75,1],outputRange:[1,1,0]}),
       transform:[
@@ -180,14 +189,12 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
 }
 const styles=StyleSheet.create({
   overlay:{...StyleSheet.absoluteFillObject,zIndex:30},
-  veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,.57)'},
+  veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,.7)'},
   action:{position:'absolute'},
   art:{width:'100%',height:'100%'},
   prompt:{alignSelf:'center',minWidth:144,maxWidth:'100%',minHeight:48,marginTop:12,paddingHorizontal:16,paddingVertical:10,justifyContent:'center',
     backgroundColor:'#164A31',borderWidth:1,borderColor:'#849A74',borderRadius:12},
   promptText:{textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
-  close:{position:'absolute',right:16,top:12,width:48,height:48,justifyContent:'center',alignItems:'center'},
-  closeText:{color:'#FFFFFF',fontSize:24,lineHeight:28},
   previewNote:{position:'absolute',top:12,left:16,right:16,alignItems:'center',zIndex:2},
   previewTitle:{fontSize:16,lineHeight:22,textAlign:'center',color:'#FFFFFF'},
   motionStatus:{position:'absolute',bottom:18,left:24,right:24,textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},

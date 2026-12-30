@@ -45,6 +45,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
   const reducedMotion=useReducedMotion();
   const [confirmLeave,setConfirmLeave]=useState(false);
   const [closing,setClosing]=useState(false);
+  const [sheetGone,setSheetGone]=useState(false);
   const [dialogClosing,setDialogClosing]=useState(false);
   const dialogMotion=useRef(new Animated.Value(0)).current;
   const dialogTarget=useRef(false);
@@ -139,8 +140,10 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     if(openMembership.current)onEntitlementSaved?.('monthly');
     onClose();
   };
+  const collectMembership=()=>{openMembership.current=true;closeAfterMotion();};
   const back=()=>{
-    if(closing)return;
+    if(membershipGift&&sheetGone){collectMembership();return;}
+    if(closing||membershipGift)return;
     if(confirmLeave){keepOpen();return;}
     if(stage==='terms'||stage==='review'||(stage==='recharge'&&entry==='pricing'))Keyboard.dismiss();
     if(stage==='terms')setStage(termsFrom);
@@ -199,7 +202,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
   const amountConfirmed=outcome?.confirmedAmountPaise;
   const note=status==='refunded'?c.refundedBody:status==='cancelled'&&outcome?.noPayment?c.cancelledBody:
     unresolved&&!inProgress?c.pendingBody:status==='expired'?c.expiredBody:status==='failed'?c.failureBody:null;
-  const membershipGift=dev&&status==='successful'&&outcomeKind==='monthly'&&payment.attempt?.quote.source==='development';
+  const membershipGift=stage==='outcome'&&dev&&status==='successful'&&outcomeKind==='monthly'&&payment.attempt?.quote.source==='development';
   const outcomeActions=stage!=='outcome'||inProgress||membershipGift?null:unresolved?<PrimaryButton testID="billing-check-status" label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
     :status==='cancelled'?<SecondaryButton testID="billing-cancelled-retry" label={c.goToReview} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>:<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:c.goToReview}
       onPress={status==='successful'||status==='refunded'?finish:status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
@@ -242,9 +245,13 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     }
     await Promise.resolve();
   };
+  // The paid membership is revealed on its own blurred screen, not in the drawer:
+  // the sheet slides away first, then the envelope takes over.
+  if(membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectMembership}
+    expires={ledger.membership?.expires?`${c.expiry} ${fmt(ledger.membership.expires)}`:undefined}/>;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
     fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
-    billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
+    billingMotion={{closing:closing||membershipGift,onClosed:()=>{if(closing)closeAfterMotion();else setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<SlideCommit
       key={`${kind}:${payablePaise}:${reviewOutcome}`}
@@ -368,11 +375,11 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     </View>}
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}
-      {membershipGift?<MembershipReveal locale={locale} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
+      <View style={s.resultIntro}>
         <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
         <Text accessibilityRole="header" aria-level={3} style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
-        </View>}
+        </View>
       {!membershipGift&&(status==='successful'||status==='refunded')&&outcome&&<View>
         {outcome.walletCreditedPaise!=null
           ?line(rc.credit,coins(outcome.walletCreditedPaise),true,true)
