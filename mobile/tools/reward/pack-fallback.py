@@ -20,4 +20,11 @@ for index, file in enumerate(files):
         frame = img.convert('RGBA').resize((256, 256), Image.Resampling.LANCZOS)
         atlas.paste(frame, ((index % 8) * 256, (index // 8) * 256))
 atlas.save(target, quality=81, method=4)
+
+# The still sealed box: frame 0 of a second, sharper render (GIFT_SIZE=680 GIFT_FRAMES=1).
+rest = os.environ.get('GIFT_REST_FRAME')
+if rest:
+    with Image.open(rest) as img:
+        img.convert('RGBA').crop((113, 115, 567, 569)).resize((340, 340), Image.Resampling.LANCZOS).save(
+            'assets/rewards/gift-rest.webp', quality=90, method=6)
 print(f'{target} — {target.stat().st_size:,} bytes, {atlas.size}')

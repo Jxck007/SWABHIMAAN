@@ -368,7 +368,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     </View>}
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}
-      {membershipGift?<MembershipReveal locale={locale} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
+      {membershipGift?<MembershipReveal locale={locale} expires={ledger.membership?.expires?`${c.expiry} ${fmt(ledger.membership.expires)}`:undefined} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
         <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
         <Text accessibilityRole="header" aria-level={3} style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}

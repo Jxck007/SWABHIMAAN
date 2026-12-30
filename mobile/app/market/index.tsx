@@ -22,7 +22,8 @@ import { RoleBadge } from '../../src/ui/RoleBadge';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
-import { getReviewLedger, subscribeReviewLedger } from '../../src/billing/review-ledger';
+import { getReviewLedger, spendReviewContact, subscribeReviewLedger } from '../../src/billing/review-ledger';
+import { contactCoinPackPaise } from '../../src/billing/domain';
 import {
   canTransitionBuyerStatus,
   filterLotsByUnit,
@@ -109,6 +110,9 @@ import { useIsFocused } from '@react-navigation/native';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
 import { rewardCopy } from '../../src/rewards/reward-copy';
+import { tearCopy } from '../../src/rewards/tear-copy';
+import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
+import { UnlockContactBar, unlockWay } from '../../src/market/UnlockContact';
 import { colors } from '../../src/ui/tokens';
 
 import { LotPhoto } from '../../src/market/LotPhoto';
@@ -267,6 +271,7 @@ export default function Marketplace() {
   const getScopedLedger = useCallback(() => getReviewLedger(role), [role]);
   const billingReviewLedger = useSyncExternalStore(subscribeReviewLedger, getScopedLedger, getScopedLedger);
   const [voucherUsed, setVoucherUsed] = useState(false);
+  const [tearBid, setTearBid] = useState<BuyerBid | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const tabEnter = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -351,6 +356,7 @@ export default function Marketplace() {
       if(billingBack.current)billingBack.current();else setBillingOpen(false);
       return true;
     }
+    if (tearBid) {setTearBid(null);return true;}
     if (selectedBidDetail) {setSelectedBidDetail(null);return true;}
     if (notificationsOpen) {requestCloseNotifications();return true;}
     if (subscribePromptLot) {setSubscribePromptLot(null);restorePreview();return true;}
@@ -377,7 +383,7 @@ export default function Marketplace() {
   const localDepth=(activeTab==='dashboard'?0:activeTab==='saved'?2:1)
     +(selectedLot?2:selectedDeal?1:previewLot||previewReturnLot.current?1:0)
     +(showProfile?1+profileBackDepth:0)
-    +[billingOpen,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
+    +[billingOpen,tearBid,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
   useLocalBackHistory(rewardRouteFocused && marketReady && activeMode === 'buyer',localDepth,closeWorkspaceLayer);
   useEffect(() => {
     if(!rewardRouteFocused)return;
@@ -733,6 +739,23 @@ export default function Marketplace() {
     setBidTargetLot(lot);
   }
 
+  const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
+  const contactWay = unlockWay({
+    member: Boolean(journey.subscribed) || billingReviewLedger.membership?.status === 'active',
+    ticket: journey.reward === 'available',
+    coins: billingReviewLedger.walletPaise >= contactCoinPackPaise,
+    verified: journey.businessVerified && journey.aadhaarIdentityConfirmed === true,
+  });
+  function requestContact(bid: BuyerBid) {
+    if (contactOpened(bid)) return;
+    if (contactWay === 'ticket') setTearBid(bid);
+    else if (contactWay === 'membership') dispatch({ type: 'openContact', bidId: bid.id, with: 'membership' });
+    else if (contactWay === 'coins') {
+      if (spendReviewContact(role) === 'spent') dispatch({ type: 'openContact', bidId: bid.id, with: 'coins' });
+    } else if (contactWay === 'verify') setShowProfile(true);
+    else setBillingOpen(true);
+  }
+
   function dismissVerificationGate(){
     // A modal can close during Expo navigation. Only a deliberate cancellation
     // before verification begins clears the pending navigation intent. The
@@ -942,7 +965,7 @@ export default function Marketplace() {
                 <View style={styles.narrowContainer}>
                   <View style={styles.unlockedBanner}>
                     <Text style={[styles.unlockedBannerText, regularFont]}>
-                      {(selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server') ? copy.dealBanner : copy.contactPending}
+                      {(selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server') ? copy.dealBanner : contactOpened(selectedDeal) ? copy.unlocked : copy.contactPending}
                     </Text>
                   </View>
 
@@ -1033,6 +1056,12 @@ export default function Marketplace() {
                       >
                         <Text style={styles.phoneText}>{selectedDeal.sellerContact.phone}</Text>
                       </Pressable>
+                    ) : contactOpened(selectedDeal) ? (
+                      <View testID="deal-sample-contact" accessibilityLiveRegion="polite" style={styles.sampleContact}>
+                        <Text style={[styles.sellerName, strongFont]}>{tearCopy[locale].sampleName}</Text>
+                        <Text style={styles.phoneText}>+91 ••••• •••••</Text>
+                        <Text style={[styles.mutedLine, regularFont]}>{tearCopy[locale].sampleNote}</Text>
+                      </View>
                     ) : (
                       <Text style={[styles.mutedLine, regularFont]}>{copy.phoneUnavailable}</Text>
                     )}
@@ -1040,6 +1069,11 @@ export default function Marketplace() {
                 </View>
               </ScrollView>
 
+              {!(selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server') && !contactOpened(selectedDeal) && !selectedDeal.pendingOperation && (
+                <View style={styles.stickyBar}><View style={styles.stickyInner}>
+                  <UnlockContactBar locale={locale} way={contactWay} onPress={() => requestContact(selectedDeal)} />
+                </View></View>
+              )}
               {selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server' && selectedDeal.sellerContact?.phone && (
                 <View style={styles.stickyBar}>
                   <View style={styles.stickyInner}>
@@ -1946,6 +1980,14 @@ export default function Marketplace() {
           onMarkRead={markAllNotificationsRead}
         />
       )}
+
+      <TearTicketSheet
+        visible={rewardRouteFocused && Boolean(tearBid)}
+        locale={locale}
+        subject={tearBid ? `${bidName(tearBid)}\n${growerCode(tearBid.growerCode)}` : ''}
+        onTear={() => { if (tearBid) dispatch({ type: 'openContact', bidId: tearBid.id, with: 'ticket' }); }}
+        onClose={() => setTearBid(null)}
+      />
 
       {/* Gift only after authenticated identity and business confirmation */}
       <FirstBidReward

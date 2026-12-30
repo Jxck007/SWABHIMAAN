@@ -13,15 +13,14 @@ export const faceSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" heig
 <pattern id="micro" width="22" height="18" patternUnits="userSpaceOnUse">
   <path d="M-1 9Q5 0 10 9T21 9m-22 0q6 9 11 0t11 0" fill="none" stroke="#7b4e30" stroke-width=".65" stroke-opacity=".25"/>
 </pattern>
+<mask id="perforation" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="400"><path fill="#fff" d="M0 0h640v400H0z"/><g fill="#000"><circle cx="490" cy="35" r="5.5"/><circle cx="490" cy="57" r="5.5"/><circle cx="490" cy="79" r="5.5"/><circle cx="490" cy="101" r="5.5"/><circle cx="490" cy="123" r="5.5"/><circle cx="490" cy="145" r="5.5"/><circle cx="490" cy="167" r="5.5"/><circle cx="490" cy="189" r="5.5"/><circle cx="490" cy="211" r="5.5"/><circle cx="490" cy="233" r="5.5"/><circle cx="490" cy="255" r="5.5"/><circle cx="490" cy="277" r="5.5"/><circle cx="490" cy="299" r="5.5"/><circle cx="490" cy="321" r="5.5"/><circle cx="490" cy="343" r="5.5"/><circle cx="490" cy="365" r="5.5"/></g></mask>
 </defs>
-<g clip-path="url(#shape)">
+<g clip-path="url(#shape)"><g mask="url(#perforation)">
 <path fill="url(#body)" d="M0 0h640v400H0z"/>
 <path fill="url(#foil)" d="M490 0h150v400H490z"/>
 <path fill="url(#micro)" d="M490 0h150v400H490z"/>
 <path fill="url(#fiber)" d="M0 0h640v400H0z"/>
 <g fill="none" stroke="#e6df8f" stroke-opacity=".24" stroke-width="1"><path d="M-28 338.0C57 372,129 320.0,215 359S374 390.0,495 322.0"/><path d="M-28 340.5C57 366,129 322.3,215 355S374 386.6,495 325.2"/><path d="M-28 343.0C57 360,129 324.6,215 351S374 383.2,495 328.4"/><path d="M-28 345.5C57 354,129 326.9,215 347S374 379.8,495 331.6"/><path d="M-28 348.0C57 348,129 329.2,215 343S374 376.4,495 334.8"/><path d="M-28 350.5C57 342,129 331.5,215 339S374 373.0,495 338.0"/><path d="M-28 353.0C57 336,129 333.8,215 335S374 369.6,495 341.2"/><path d="M-28 355.5C57 330,129 336.1,215 331S374 366.2,495 344.4"/><path d="M-28 358.0C57 324,129 338.4,215 327S374 362.8,495 347.6"/><path d="M-28 360.5C57 318,129 340.7,215 323S374 359.4,495 350.8"/><path d="M-28 363.0C57 312,129 343.0,215 319S374 356.0,495 354.0"/><path d="M-28 365.5C57 306,129 345.3,215 315S374 352.6,495 357.2"/></g>
-<path d="M489 15v370" stroke="#20362a" stroke-opacity=".65" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
-<path d="M493 15v370" stroke="#fff7cc" stroke-opacity=".62" stroke-width="1" stroke-dasharray="2 9" stroke-linecap="round"/>
 <path d="m103 400 273-400 88 0-267 400Z" fill="url(#sweep)"/>
 <rect x="7" y="7" width="626" height="386" rx="14" fill="none" stroke="url(#edge)" stroke-width="2"/>
 <rect x="16" y="16" width="608" height="368" rx="9" fill="none" stroke="#ffeaad" stroke-opacity=".45" stroke-width=".8"/>
@@ -36,7 +35,7 @@ export const faceSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" heig
 <g transform="translate(528 165)" fill="none" stroke="#473020" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
 <path d="M7 9h59v15c-11 0-11 14 0 14v14H7V38c11 0 11-14 0-14Z"/><path d="M46 13v5m0 11v5m0 11v3"/>
 </g>
-</g>
+</g></g>
 </svg>
 
 `;

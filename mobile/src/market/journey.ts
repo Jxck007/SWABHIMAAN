@@ -28,6 +28,8 @@ export type Journey = {
   unlockedLot: LotId | null;
   subscriptionContacts?: Partial<Record<LotId, true>>;
   subscribed?: boolean;
+  /** Accepted bids whose contact was opened, and what paid for it. */
+  openedContacts?: Record<string, 'membership' | 'ticket' | 'coins'>;
 };
 export type JourneyAction =
   | { type: 'saveBusiness'; profile: SavedBusiness }
@@ -50,6 +52,7 @@ export type JourneyAction =
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
   | { type: 'redeem' }
+  | { type: 'openContact'; bidId: string; with: 'membership' | 'ticket' | 'coins' }
   | { type: 'subscriptionContact' }
   | { type: 'subscribe' };
 
@@ -112,6 +115,13 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'redeem': return state.reward === 'available' && state.businessVerified &&
       state.lot && state.bids[state.lot]
       ? { ...state, reward: 'used', rewardUnread: false, unlockedLot: state.lot } : state;
+    case 'openContact': {
+      // One contact is paid for once, and one ticket opens exactly one contact.
+      if (!action.bidId || state.openedContacts?.[action.bidId]) return state;
+      if (action.with === 'ticket' && (state.reward !== 'available' || !state.businessVerified)) return state;
+      const opened: Journey = { ...state, openedContacts: { ...state.openedContacts, [action.bidId]: action.with } };
+      return action.with === 'ticket' ? { ...opened, reward: 'used', rewardUnread: false } : opened;
+    }
     case 'subscribe': return { ...state, subscribed: true };
     default: return state;
   }

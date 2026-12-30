@@ -60,8 +60,8 @@ export function createRevealCard(parent: THREE.Group, surfaces: CardSurfaces = {
   if(owned){owned.colorSpace=THREE.SRGBColorSpace;owned.anisotropy=4;}
   // Flat printed colors match the accessible face at the exact handoff frame.
   // The thickness is a physically lit separate foil material.
-  const front=new THREE.MeshBasicMaterial({color:'#ffffff',map:surfaces.front??owned,toneMapped:false});
-  const back=surfaces.back ? new THREE.MeshBasicMaterial({map:surfaces.back,toneMapped:false}) : front;
+  const front=new THREE.MeshBasicMaterial({color:'#ffffff',map:surfaces.front??owned,toneMapped:false,alphaTest:.5});
+  const back=surfaces.back ? new THREE.MeshBasicMaterial({map:surfaces.back,toneMapped:false,alphaTest:.5}) : front;
   const edge=new THREE.MeshPhysicalMaterial({color:'#ad8251',roughness:.42,clearcoat:.18});
   // ExtrudeGeometry groups front and rear caps together; split them by normal.
   const cap=geometry.groups.find(g=>g.materialIndex===0)!;
