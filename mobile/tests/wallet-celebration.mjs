@@ -59,10 +59,13 @@ try {
         assert.equal(await by('membership-gift').count(),0,'wallet only');
         const credited=by('wallet-celebration').getByText('+100',{exact:true}).waitFor();
         if(motion==='no-preference'){
-          await by('wallet-celebration').locator('svg image').first().waitFor({state:'attached'});
+          await by('wallet-celebration-skip').waitFor();
           await page.waitForTimeout(900);await shot('pour');
-        }else assert.equal(await by('wallet-celebration').locator('svg image').count(),0);
-        await credited;await shot('credited');
+        }
+        await credited;await by('wallet-celebration-continue').waitFor();await shot('credited');
+        assert.match(await by('wallet-celebration-balance').textContent(),/100/);
+        await page.waitForTimeout(1500);assert.equal(await by('wallet-celebration').count(),1,'waits for the person');
+        await by('wallet-celebration-continue').tap();
         await by('wallet-celebration').waitFor({state:'hidden'});await by('wallet-sheet').waitFor();
         const newBalance=await by('wallet-balance').textContent();
         const number=s=>Number(s.replace(/[^0-9]/g,''));

@@ -1,6 +1,5 @@
-import { WalletCelebration } from './WalletCelebration';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -15,6 +14,7 @@ import { PricingCards } from './PricingCards';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger, type BillingScope } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
 import { MembershipReveal } from './MembershipReveal';
+import { WalletCelebration } from './WalletCelebration';
 import { SlideCommit } from './SlideCommit';
 import {
   createDevelopmentPaymentAdapter, createPaymentController, developmentMonthlyQuote, developmentWalletQuote, formatInr, getBillingConfig,
@@ -38,9 +38,9 @@ export function makeBillingController(scope:BillingScope='buyer'){
   return c;
 }
 export function clearBillingReviewController(){reviewControllers.clear();}
-type Props={locale:Locale;entry:'pricing'|'recharge';scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
+type Props={locale:Locale;entry:'pricing'|'recharge';/** Offer coins beside the membership, for example from a locked contact. */withCoins?:boolean;scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
 
-export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
+export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,activeMonthly,onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
   const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion();
@@ -141,10 +141,10 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     if(openMembership.current)onEntitlementSaved?.('monthly');
     onClose();
   };
-  const collectMembership=()=>{openMembership.current=true;closeAfterMotion();};
+  const collectReward=()=>{openMembership.current=membershipGift;closeAfterMotion();};
   const back=()=>{
-    if(membershipGift&&sheetGone){collectMembership();return;}
-    if(closing||membershipGift)return;
+    if(celebrates&&sheetGone){collectReward();return;}
+    if(closing||celebrates)return;
     if(confirmLeave){keepOpen();return;}
     if(stage==='terms'||stage==='review'||(stage==='recharge'&&entry==='pricing'))Keyboard.dismiss();
     if(stage==='terms')setStage(termsFrom);
@@ -193,7 +193,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     successful:outcomeKind==='wallet'?c.successfulWallet:c.successfulMonthly,
     failed:c.failed,cancelled:unresolved?c.pending:c.cancelled,pending:c.pending,expired:c.expired,unknown:c.unknown,refunded:c.refunded,
   })[status];
-  const onlyMonthly=entry==='pricing';
+  const onlyMonthly=entry==='pricing'&&!withCoins;
   const title=stage==='pricing'?(onlyMonthly?c.monthly:c.plans):stage==='recharge'?c.recharge:stage==='terms'
     ?(kind==='monthly'?c.monthly:c.wallet)+' · '+c.terms:stage==='outcome'?c.statusTitle:c.review;
   const canRetry=stage==='outcome'&&status==='failed'&&payment.retrySafe;
@@ -204,7 +204,9 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
   const note=status==='refunded'?c.refundedBody:status==='cancelled'&&outcome?.noPayment?c.cancelledBody:
     unresolved&&!inProgress?c.pendingBody:status==='expired'?c.expiredBody:status==='failed'?c.failureBody:null;
   const membershipGift=stage==='outcome'&&dev&&status==='successful'&&outcomeKind==='monthly'&&payment.attempt?.quote.source==='development';
-  const outcomeActions=stage!=='outcome'||inProgress||membershipGift?null:unresolved?<PrimaryButton testID="billing-check-status" label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
+  const walletCredit=stage==='outcome'&&status==='successful'&&outcomeKind==='wallet'?outcome?.walletCreditedPaise??null:null;
+  const celebrates=membershipGift||walletCredit!=null;
+  const outcomeActions=stage!=='outcome'||inProgress||celebrates?null:unresolved?<PrimaryButton testID="billing-check-status" label={c.check} onPress={()=>void checkStatus()} disabled={checking} {...actionProps}/>:canRetry?<ActionButton variant="danger" label={c.retry} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>
     :status==='cancelled'?<SecondaryButton testID="billing-cancelled-retry" label={c.goToReview} onPress={()=>{void controller.reset().then(backToReview);}} {...actionProps}/>:<PrimaryButton testID={status==='successful'||status==='refunded'?'billing-done':undefined} label={status==='successful'||status==='refunded'?c.done:c.goToReview}
       onPress={status==='successful'||status==='refunded'?finish:status==='expired'||status==='ready'?backToReview:back} {...actionProps}/>;
   const rechargeAction=hasTrackedPayment&&!payment.retrySafe?<SecondaryButton label={c.check} onPress={()=>{setReviewFrom('recharge');setStage('outcome');void checkStatus();}} {...actionProps}/>
@@ -246,27 +248,16 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     }
     await Promise.resolve();
   };
-  const completion=useRef(closeAfterMotion);
-  useEffect(()=>{completion.current=closeAfterMotion;});
-  const completed=useRef(false);
-  const endCelebration=useCallback(()=>{
-    if(completed.current)return;
-    completed.current=true;
-    completion.current();
-  },[]);
-  if(stage==='outcome'&&status==='successful'&&outcomeKind==='wallet'&&outcome?.walletCreditedPaise!=null){
-    return <Modal transparent visible animationType="none" onRequestClose={endCelebration}>
-      <WalletCelebration amount={coinsForPaise(outcome.walletCreditedPaise)} locale={billingLocale[locale]}
-        label={rc.coins} reduced={reducedMotion} onEnd={endCelebration}/>
-    </Modal>;
-  }
-  // The paid membership is revealed on its own blurred screen, not in the drawer:
-  // the sheet slides away first, then the envelope takes over.
-  if(membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectMembership}
+  // Paid memberships and coins are revealed on their own blurred screen, not in the drawer:
+  // the sheet slides away first, then the envelope or the jar takes over.
+  if(membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectReward}
     expires={ledger.membership?.expires?`${c.expiry} ${fmt(ledger.membership.expires)}`:undefined}/>;
+  if(walletCredit!=null&&sheetGone)return <WalletCelebration locale={locale} amount={coinsForPaise(walletCredit)} onContinue={collectReward}
+    balance={dev?coins(ledger.walletPaise):outcome?.walletBalancePaise!=null?coins(outcome.walletBalancePaise):undefined}
+    reference={payment.attempt?.quote.source==='server'&&outcome?.reference?`${c.reference}: ${outcome.reference}`:undefined}/>;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
     fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
-    billingMotion={{closing:closing||membershipGift,onClosed:()=>{if(closing)closeAfterMotion();else setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
+    billingMotion={{closing:closing||celebrates,onClosed:()=>{if(closing)closeAfterMotion();else setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<SlideCommit
       key={`${kind}:${payablePaise}:${reviewOutcome}`}

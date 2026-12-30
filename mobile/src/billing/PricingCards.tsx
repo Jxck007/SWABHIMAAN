@@ -28,7 +28,8 @@ export function PricingCards({locale,config,expanded,onlyMonthly=false,onExpand,
     const target=e.target as {matches?:(selector:string)=>boolean}|null;
     if(Platform.OS!=='web'||target?.matches?.(':focus-visible'))setFocused(id);
   }});
-  const stacked=width<315||fontScale>1.22;
+  // Tamil words are too long for two narrow cards side by side.
+  const stacked=width<(locale==='ta'?380:315)||fontScale>1.22;
   const f=languageFonts(locale), regular={fontFamily:f.regular}, strong={fontFamily:f.strong};
   const money=(n:number)=>formatInr(n,billingLocale[locale]);
   const terms=(kind:PaymentKind,monthly:boolean)=><Pressable testID={'pricing-terms-'+kind}
