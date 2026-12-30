@@ -95,7 +95,7 @@ export function CelebrationHeadline({ text, locale, above, still }: { text: stri
   const enter = useSharedValue(0), { width } = useWindowDimensions();
   useEffect(() => { enter.value = still ? 1 : withTiming(1, { duration: 420, easing: Easing.out(Easing.back(1.8)) }); }, [still, enter]);
   const style = useAnimatedStyle(() => ({ opacity: Math.min(1, enter.value), transform: [{ translateY: (1 - enter.value) * 14 }, { scale: 0.9 + enter.value * 0.1 }] }));
-  return <Animated.View testID="celebration-headline" pointerEvents="none" style={[styles.headline, { marginBottom: above }, style]}>
+  return <Animated.View testID="celebration-headline" pointerEvents="none" accessibilityLiveRegion="polite" style={[styles.headline, { marginBottom: above }, style]}>
     <Text maxFontSizeMultiplier={1.3} style={[styles.headlineText, (locale !== 'en' || width < 360) && styles.headlineLong, { fontFamily: languageFonts(locale).strong }]}>{text}</Text>
   </Animated.View>;
 }

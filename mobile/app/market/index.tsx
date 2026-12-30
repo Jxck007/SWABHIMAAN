@@ -23,7 +23,7 @@ import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
 import { getReviewLedger, spendReviewContact, subscribeReviewLedger } from '../../src/billing/review-ledger';
-import { contactCoinPackPaise } from '../../src/billing/domain';
+import { coinsForPaise, contactCoinPackPaise } from '../../src/billing/domain';
 import {
   canTransitionBuyerStatus,
   filterLotsByUnit,
@@ -113,6 +113,7 @@ import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { tearCopy } from '../../src/rewards/tear-copy';
 import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
+import { CoinUnlock } from '../../src/rewards/CoinUnlock';
 import { UnlockContactBar, unlockWay } from '../../src/market/UnlockContact';
 import { colors } from '../../src/ui/tokens';
 
@@ -272,6 +273,8 @@ export default function Marketplace() {
   const getScopedLedger = useCallback(() => getReviewLedger(role), [role]);
   const billingReviewLedger = useSyncExternalStore(subscribeReviewLedger, getScopedLedger, getScopedLedger);
   const [voucherUsed, setVoucherUsed] = useState(false);
+  const [billingWithCoins, setBillingWithCoins] = useState(false);
+  const [coinBid, setCoinBid] = useState<{ bid: BuyerBid; left: number } | null>(null);
   const [tearBid, setTearBid] = useState<BuyerBid | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const tabEnter = useRef(new Animated.Value(1)).current;
@@ -358,6 +361,7 @@ export default function Marketplace() {
       return true;
     }
     if (tearBid) {setTearBid(null);return true;}
+    if (coinBid) {setCoinBid(null);return true;}
     if (selectedBidDetail) {setSelectedBidDetail(null);return true;}
     if (notificationsOpen) {requestCloseNotifications();return true;}
     if (subscribePromptLot) {setSubscribePromptLot(null);restorePreview();return true;}
@@ -384,7 +388,7 @@ export default function Marketplace() {
   const localDepth=(activeTab==='dashboard'?0:activeTab==='saved'?2:1)
     +(selectedLot?2:selectedDeal?1:previewLot||previewReturnLot.current?1:0)
     +(showProfile?1+profileBackDepth:0)
-    +[billingOpen,tearBid,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
+    +[billingOpen,tearBid,coinBid,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
   useLocalBackHistory(rewardRouteFocused && marketReady && activeMode === 'buyer',localDepth,closeWorkspaceLayer);
   useEffect(() => {
     if(!rewardRouteFocused)return;
@@ -752,9 +756,12 @@ export default function Marketplace() {
     if (contactWay === 'ticket') setTearBid(bid);
     else if (contactWay === 'membership') dispatch({ type: 'openContact', bidId: bid.id, with: 'membership' });
     else if (contactWay === 'coins') {
-      if (spendReviewContact(role) === 'spent') dispatch({ type: 'openContact', bidId: bid.id, with: 'coins' });
+      if (spendReviewContact(role) === 'spent') {
+        dispatch({ type: 'openContact', bidId: bid.id, with: 'coins' });
+        setCoinBid({ bid, left: coinsForPaise(getReviewLedger(role).walletPaise) });
+      }
     } else if (contactWay === 'verify') setShowProfile(true);
-    else setBillingOpen(true);
+    else { setBillingWithCoins(true); setBillingOpen(true); }
   }
 
   function dismissVerificationGate(){
@@ -1950,11 +1957,13 @@ export default function Marketplace() {
           locale={locale}
           scope={role}
           entry="pricing"
+          withCoins={billingWithCoins}
           controller={billingController}
           activeMonthly={billingReviewLedger.membership?.status==='active'}
           onEntitlementSaved={()=>{setSelectedLot(null);setShowProfile(true);}}
           onClose={() => {
             setBillingOpen(false);
+            setBillingWithCoins(false);
             if (preservedLotForBilling) {
               setSelectedLot(preservedLotForBilling);
               setPreservedLotForBilling(null);
@@ -1975,6 +1984,13 @@ export default function Marketplace() {
           onMarkRead={markAllNotificationsRead}
         />
       )}
+
+      {rewardRouteFocused && coinBid && <CoinUnlock
+        locale={locale}
+        subject={`${bidName(coinBid.bid)}\n${growerCode(coinBid.bid.growerCode)}`}
+        coinsLeft={coinBid.left}
+        onClose={() => setCoinBid(null)}
+      />}
 
       <TearTicketSheet
         visible={rewardRouteFocused && Boolean(tearBid)}
