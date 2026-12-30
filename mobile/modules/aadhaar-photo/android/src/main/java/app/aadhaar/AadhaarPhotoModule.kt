@@ -20,18 +20,21 @@ class AadhaarPhotoModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("AadhaarPhoto")
-    AsyncFunction("choose") { camera: Boolean, promise: Promise ->
+    AsyncFunction("choose") { promise: Promise ->
       if (pending != null) {
         promise.resolve("photoError")
         return@AsyncFunction
       }
       // No EXTRA_OUTPUT. The camera returns its preview bitmap without a file destination.
-      val request = if (camera) Intent(MediaStore.ACTION_IMAGE_CAPTURE) else
-        Intent(Intent.ACTION_GET_CONTENT).apply {
-          addCategory(Intent.CATEGORY_OPENABLE)
-          type = "image/*"
-          putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))
-        }
+      val gallery = Intent(Intent.ACTION_GET_CONTENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "image/*"
+        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))
+        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+      }
+      val request = Intent.createChooser(gallery, null).apply {
+        putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(Intent(MediaStore.ACTION_IMAGE_CAPTURE)))
+      }
       pending = promise
       try {
         appContext.throwingActivity.startActivityForResult(request, PICK)

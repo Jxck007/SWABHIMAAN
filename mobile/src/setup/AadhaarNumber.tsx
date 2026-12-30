@@ -79,7 +79,7 @@ export function AadhaarNumber({ locale, value, onChange, focused, onFocusChange,
 const s = StyleSheet.create({
   field: { gap: space.sm },
   label: { ...type.button, color: colors.text },
-  input: { ...type.body, color: colors.text, minHeight: 54, paddingHorizontal: space.md,
+  input: { ...type.body, textAlign: 'center', fontSize: 19, letterSpacing: 1.5, color: colors.text, minHeight: 54, paddingHorizontal: space.md,
     paddingVertical: space.sm, borderWidth: 1, borderColor: fresh.fieldEdge, backgroundColor: fresh.surface,
     borderRadius: radius.control, fontVariant: ['tabular-nums'], outlineWidth: 0 },
   focus: { borderColor: fresh.forest, outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },

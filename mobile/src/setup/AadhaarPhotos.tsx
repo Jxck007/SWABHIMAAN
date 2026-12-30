@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { requireNativeModule } from 'expo';
 import { useState } from 'react';
-import { Image, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, Image, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, size, space, type } from '../ui/tokens';
@@ -11,13 +11,12 @@ const limit = 5 * 1024 * 1024;
 type Photo = { uri: string; bytes: number };
 type Failure = 'count' | 'large' | 'format' | 'photoError';
 
-function webPick(camera: boolean): Promise<string | null> {
+function webPick(): Promise<string | null> {
   return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/png';
     input.multiple = false;
-    if (camera) input.setAttribute('capture', 'environment');
     input.oncancel = () => resolve(null);
     input.onchange = () => {
       if (input.files && input.files.length > 1) return resolve('count');
@@ -34,9 +33,19 @@ function webPick(camera: boolean): Promise<string | null> {
   });
 }
 
-async function pick(camera: boolean): Promise<Photo | Failure | null> {
-  const value = Platform.OS === 'web' ? await webPick(camera)
-    : await requireNativeModule<{ choose(camera: boolean): Promise<string | null> }>('AadhaarPhoto').choose(camera);
+async function pick(t: typeof aadhaarCopy[Locale]): Promise<Photo | Failure | null> {
+  let value: string | null;
+  if (Platform.OS === 'web') {
+    value = await webPick();
+  } else if (Platform.OS === 'ios') {
+    const action = await new Promise<number>(resolve => ActionSheetIOS.showActionSheetWithOptions({
+      options: [t.camera, t.gallery, t.close], cancelButtonIndex: 2,
+    }, resolve));
+    if (action === 2) return null;
+    value = await requireNativeModule<{ choose(camera: boolean): Promise<string | null> }>('AadhaarPhoto').choose(action === 0);
+  } else {
+    value = await requireNativeModule<{ choose(): Promise<string | null> }>('AadhaarPhoto').choose();
+  }
   if (value === null || value === 'large' || value === 'format' || value === 'photoError' || value === 'count') return value;
   const bytes = Math.floor(value.replace(/=+$/, '').length * 3 / 4);
   if (bytes > limit) return 'large';
@@ -67,13 +76,13 @@ export function AadhaarPhotos({ locale, onSelected }: { locale: Locale; onSelect
     onSelected(!!next);
   }
 
-  async function choose(camera: boolean) {
+  async function choose() {
     if (busy) return;
     if (photo) return setError('count');
     Keyboard.dismiss();
     setBusy(true);
     try {
-      const result = await pick(camera);
+      const result = await pick(t);
       if (typeof result === 'string') setError(result);
       else if (result) update(result);
     } catch { setError('photoError'); }
@@ -82,22 +91,13 @@ export function AadhaarPhotos({ locale, onSelected }: { locale: Locale; onSelect
 
   return <View style={s.section}>
     <Text style={label}>{t.upload}</Text>
-    <View style={s.card}>
-      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => choose(false)}/>
-      <View pointerEvents="none" style={s.intro}>
-        <Feather name="upload-cloud" size={26} color={colors.primary} aria-hidden/>
-        <Text style={hint}>{t.limits}</Text>
-      </View>
-      <View style={s.row}>
-        {(['camera','gallery'] as const).map(action =>
-          <Pressable key={action} testID={'aadhaar-' + action} accessibilityRole="button"
-            accessibilityLabel={t[action]} disabled={busy} onPress={() => choose(action === 'camera')}
-            style={({ pressed }) => [s.button, pressed && s.pressed]}>
-            <Feather name={action === 'camera' ? 'camera' : 'image'} size={19} color={colors.primary} aria-hidden/>
-            <Text style={[label, s.center]}>{t[action]}</Text>
-          </Pressable>)}
-      </View>
-    </View>
+    <Pressable testID="aadhaar-browse" accessibilityRole="button" accessibilityLabel={t.browse}
+      accessibilityHint={t.limits} disabled={busy} onPress={choose}
+      style={({ pressed }) => [s.card, pressed && s.pressed]}>
+      <Feather name="upload-cloud" size={28} color={colors.primary} aria-hidden/>
+      <Text style={hint}>{t.limits}</Text>
+      <View style={s.button}><Text style={[label, s.center]}>{t.browse}</Text></View>
+    </Pressable>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[hint, s.error]}>{t[error]}</Text>}
     {photo && <>
       <View style={s.tile}>
@@ -135,12 +135,11 @@ const s = StyleSheet.create({
   section: { gap: space.md },
   label: { ...type.button, color: colors.text },
   hint: { ...type.caption, color: colors.secondary, textAlign: 'center' },
-  center: { width: '100%', textAlign: 'center' },
-  card: { padding: space.md, borderRadius: radius.panel, borderWidth: 1, borderStyle: 'dashed',
-    borderColor: colors.controlBorder, backgroundColor: colors.surface, gap: space.sm },
-  intro: { alignItems: 'center', gap: space.sm, paddingBottom: space.xs },
-  button: { flex: 1, minWidth: 0, minHeight: 84, alignItems: 'center', justifyContent: 'center',
-    gap: space.sm, borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder, paddingVertical: space.sm, paddingHorizontal: space.xs },
+  center: { textAlign: 'center' },
+  card: { alignItems: 'center', padding: space.base, borderRadius: radius.panel, borderWidth: 1, borderStyle: 'dashed',
+    borderColor: colors.controlBorder, backgroundColor: colors.surface, gap: space.md },
+  button: { minHeight: size.touch, justifyContent: 'center', paddingHorizontal: space.xl,
+    paddingVertical: space.sm, borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder },
   pressed: { backgroundColor: colors.primarySoft },
   row: { flexDirection: 'row', gap: space.sm },
   total: { flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' },

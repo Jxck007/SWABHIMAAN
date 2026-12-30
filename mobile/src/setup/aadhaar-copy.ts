@@ -2,7 +2,7 @@ import type { Locale } from '../onboarding/copy';
 
 const en = {
   upload: 'Or upload a photo instead',
-  camera: 'Take photo',
+  browse: 'Browse file', camera: 'Take photo',
   gallery: 'Choose from gallery',
   limits: '1 photo • JPG or PNG • Up to 5 MB',
   count: 'Remove the current photo to choose another.',
@@ -28,7 +28,7 @@ export const aadhaarCopy: Record<Locale, typeof en> = {
   en,
   ta: {
     upload: 'அல்லது படத்தைப் பதிவேற்றவும்',
-    camera: 'படம் எடு',
+    browse: 'கோப்பைத் தேர்வு செய்க', camera: 'படம் எடு',
     gallery: 'கேலரியில் தேர்வு செய்',
     limits: '1 படம் • JPG அல்லது PNG • 5 MB வரை',
     count: 'வேறு படத்தைத் தேர்வு செய்ய முதலில் இந்தப் படத்தை நீக்கவும்.',
@@ -51,7 +51,7 @@ export const aadhaarCopy: Record<Locale, typeof en> = {
   },
   hi: {
     upload: 'या इसकी जगह फोटो अपलोड करें',
-    camera: 'फोटो लें',
+    browse: 'फ़ाइल चुनें', camera: 'फोटो लें',
     gallery: 'गैलरी से चुनें',
     limits: '1 फोटो • JPG या PNG • 5 MB तक',
     count: 'दूसरी फोटो चुनने के लिए पहले यह फोटो हटाएँ।',
