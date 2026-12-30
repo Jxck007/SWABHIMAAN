@@ -1,0 +1,42 @@
+[
+  {
+    "name": "en-buyer-320",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "en-buyer-360",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "en-buyer-412",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "ta-buyer-320",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "ta-buyer-412",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "hi-buyer-320",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "hi-buyer-412",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  },
+  {
+    "name": "en-grower-412",
+    "failed": "TimeoutError: locator.tap: Timeout 25000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Send OTP', exact: true }).filter({ visible: true })\n    - locator resolved to <button disabled lang=\"en\" dir=\"ltr\" role=\"button\" tabindex=\"-1\" type=\"button\" aria-disabled=\"true\" aria-label=\"Se",
+    "errors": []
+  }
+]
