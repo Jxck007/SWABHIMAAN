@@ -1,0 +1,5 @@
+{
+  "platforms": ["android", "apple"],
+  "android": { "modules": ["app.aadhaar.AadhaarPhotoModule"] },
+  "apple": { "modules": ["AadhaarPhotoModule"] }
+}
