@@ -173,7 +173,7 @@ export default function OtpRoute() {
           <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
-          rejected={error === 'incorrect'} verified={false}
+          rejected={error === 'incorrect' && !crossShown} verified={false}
           verifiedLabel={copy.verified}
           error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending}
           inputMode="numeric" keyboardType="number-pad"

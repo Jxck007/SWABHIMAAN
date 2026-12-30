@@ -132,7 +132,7 @@ export default function AadhaarVerificationRoute() {
         <View style={styles.group}>
           <Text style={[styles.note, regular]} accessibilityLiveRegion="polite">{t.hint}</Text>
           <CodeSlots ref={input} fieldId="aadhaar-otp" label={t.otp} locale={locale}
-            focused={focused} rejected={error === 'wrong'} verifiedLabel={copy.completed}
+            focused={focused} rejected={error === 'wrong' && answer !== 'error'} verifiedLabel={copy.completed}
             error={error ? t[error] : result === 'not-confirmed' ? copy.failed : result ? copy.unavailable : undefined}
             value={value} editable={!pending} autoFocus inputMode="numeric" keyboardType="number-pad"
             autoComplete="off" importantForAutofill="no" accessibilityHint={t.hint}
