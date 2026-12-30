@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { fresh } from '../onboarding/fresh-theme';
 import { localDigits } from '../auth/format';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, size, space, type } from '../ui/tokens';
+import { colors, radius, space, type } from '../ui/tokens';
 import { aadhaarCopy } from './aadhaar-copy';
 
 // Verhoeff multiplication and permutation tables. Include the check digit at position zero.
@@ -29,36 +30,47 @@ type Props = {
 
 export function AadhaarNumber({ locale, value, onChange, focused, onFocusChange, onSubmit }: Props) {
   const t = aadhaarCopy[locale];
-  const fonts = languageFonts(locale);
+  const fonts = languageFonts(locale, Platform.OS === 'web');
   const [touched, setTouched] = useState(false);
-  const [cursor, setCursor] = useState(0);
-  const compact = useWindowDimensions().width < 360;
+  const input = useRef<TextInput>(null);
+  const [caret, setCaret] = useState<{ start: number; end: number }>();
+  const display = value.replace(/(\d{4})(?=\d)/g, '$1 ');
   const error = value && (touched || value.length >= 12 || /^[01]/.test(value)) ? numberError(value) : undefined;
   const text = { fontFamily: fonts.regular };
+
+  useLayoutEffect(() => {
+    if (!caret) return;
+    if (Platform.OS === 'web') {
+      (input.current as unknown as HTMLInputElement | null)?.setSelectionRange(caret.start, caret.end);
+    } else input.current?.setNativeProps({ selection: caret });
+  }, [caret]);
+
+  function edit(raw: string) {
+    const web = Platform.OS === 'web' ? input.current as unknown as HTMLInputElement : null;
+    let end = web?.selectionStart ?? raw.length;
+    // A backspace that would only erase a grouping space also removes the preceding digit.
+    for (const gap of [4, 9]) {
+      if (display[gap] === ' ' && raw === display.slice(0, gap) + display.slice(gap + 1)) {
+        raw = raw.slice(0, gap - 1) + raw.slice(gap);
+        end = gap - 1;
+      }
+    }
+    const digits = localDigits(raw).replace(/\D/g, '');
+    const offset = localDigits(raw.slice(0, end)).replace(/\D/g, '').length;
+    const position = offset + Math.max(0, Math.floor((offset - 1) / 4));
+    setCaret({ start: position, end: position });
+    onChange(digits);
+  }
+
   return <View style={s.field}>
     <Text style={[s.label, { fontFamily: fonts.strong }]}>{t.number}</Text>
-    <View style={[s.slots, compact && { marginHorizontal: -space.base, gap: 0 }]}>
-      {[0, 4, 8].map(start => <View key={start} pointerEvents="none" aria-hidden style={s.group}>
-        {[0, 1, 2, 3].map(i => {
-          const index = start + i;
-          const active = focused && index === Math.min(11, cursor);
-          return <View key={i} style={[s.slot, i === 0 ? s.first : s.join, i === 3 && s.last, active && s.focus, error && s.invalid]}>
-            <Text allowFontScaling={false} style={s.digit}>{value[index] || (active ? '│' : '')}</Text>
-          </View>;
-        })}
-      </View>)}
-      <TextInput testID="aadhaar-number" autoFocus keyboardType="number-pad" inputMode="numeric"
-        accessibilityLabel={t.number} accessibilityLanguage={locale} accessibilityHint={error ? t[error] : t.numberHint}
-        aria-invalid={!!error} autoComplete="off" importantForAutofill="no" autoCorrect={false}
-        value={value} caretHidden style={s.input} onFocus={() => onFocusChange(true)}
-        onBlur={() => { setTouched(true); onFocusChange(false); }}
-        onSelectionChange={e => setCursor(e.nativeEvent.selection.start)}
-        onChangeText={raw => {
-          const digits = localDigits(raw).replace(/\D/g, '');
-          if (digits.length <= 12) { onChange(digits); setCursor(digits.length); }
-        }}
-        onSubmitEditing={() => { setTouched(true); onSubmit(); }}/>
-    </View>
+    <TextInput ref={input} testID="aadhaar-number" autoFocus keyboardType="number-pad" inputMode="numeric"
+      accessibilityLabel={t.number} accessibilityLanguage={locale} accessibilityHint={error ? t[error] : t.numberHint}
+      aria-invalid={!!error} autoComplete="off" importantForAutofill="no" autoCorrect={false}
+      placeholder="XXXX XXXX XXXX" placeholderTextColor={colors.secondary}
+      value={display} style={[s.input, text, focused && s.focus, !!error && s.invalid]}
+      onFocus={() => onFocusChange(true)} onBlur={() => { setTouched(true); onFocusChange(false); }}
+      onChangeText={edit} onSubmitEditing={() => { setTouched(true); onSubmit(); }}/>
     <Text style={[s.hint, text]}>{t.numberHint}</Text>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[s.hint, text, s.error]}>{t[error]}</Text>}
   </View>;
@@ -67,17 +79,11 @@ export function AadhaarNumber({ locale, value, onChange, focused, onFocusChange,
 const s = StyleSheet.create({
   field: { gap: space.sm },
   label: { ...type.button, color: colors.text },
-  slots: { flexDirection: 'row', gap: space.sm, justifyContent: 'space-between' },
-  group: { flexDirection: 'row', flex: 1, maxWidth: '32%', borderRadius: space.sm, overflow: 'hidden' },
-  slot: { flex: 1, minWidth: 24, height: size.touch, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface, borderColor: colors.controlBorder, borderWidth: 1 },
-  first: { borderTopLeftRadius: space.sm, borderBottomLeftRadius: space.sm },
-  last: { borderTopRightRadius: space.sm, borderBottomRightRadius: space.sm },
-  join: { borderLeftWidth: 0 },
-  focus: { borderWidth: 2, borderLeftWidth: 2, borderColor: colors.primary },
-  invalid: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
-  digit: { ...type.button, fontSize: 18, color: colors.text },
-  input: { ...StyleSheet.absoluteFillObject, opacity: 0.01, letterSpacing: 14, color: 'transparent', fontSize: 18 },
+  input: { ...type.body, color: colors.text, minHeight: 54, paddingHorizontal: space.md,
+    paddingVertical: space.sm, borderWidth: 1, borderColor: fresh.fieldEdge, backgroundColor: fresh.surface,
+    borderRadius: radius.control, fontVariant: ['tabular-nums'], outlineWidth: 0 },
+  focus: { borderColor: fresh.forest, outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
+  invalid: { borderColor: colors.danger, outlineColor: colors.danger },
   hint: { ...type.caption, color: colors.secondary },
   error: { color: colors.danger },
 });

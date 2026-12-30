@@ -15,11 +15,11 @@ import { OnboardingLayout } from '../../src/ui/OnboardingLayout';
 import { setupCopy } from '../../src/setup/copy';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
-import { colors, radius, size, space, type } from '../../src/ui/tokens';
+import { colors, size, space, type } from '../../src/ui/tokens';
 import { aadhaarCopy } from '../../src/setup/aadhaar-copy';
 import { AadhaarNumber, numberError } from '../../src/setup/AadhaarNumber';
 import { AadhaarPhotos } from '../../src/setup/AadhaarPhotos';
-import { localDigits } from '../../src/auth/format';
+import { CodeSlots } from '../../src/auth/CodeSlots';
 
 export default function AadhaarVerificationRoute() {
   const { marketReady } = useAuthDraft();
@@ -34,14 +34,14 @@ export default function AadhaarVerificationRoute() {
   const t = aadhaarCopy[locale];
   const [summary, setSummary] = useState<string | null>(null);
   const [value, setValue] = useState('');
-  const [photos, setPhotos] = useState(0);
+  const [hasPhoto, setHasPhoto] = useState(false);
   const [error, setError] = useState<keyof typeof t>();
   const [seconds, setSeconds] = useState(0);
   const [focused, setFocused] = useState(false);
   const { keyboardOpen, webHeight } = useKeyboardViewport(focused);
   const input = useRef<TextInput>(null);
   const otp = summary !== null;
-  const ready = otp ? value.length === 6 : !!photos || !numberError(value);
+  const ready = otp ? /^\d{6}$/.test(value) : hasPhoto || !numberError(value);
   const resendLabel = seconds ? t.again + ' 0:' + String(seconds).padStart(2, '0') : t.resend;
   const regular = { fontFamily: fonts.regular };
   const strong = { fontFamily: fonts.strong };
@@ -58,7 +58,7 @@ export default function AadhaarVerificationRoute() {
 
   function reset(next: string | null) {
     setValue('');
-    setPhotos(0);
+    setHasPhoto(false);
     setSummary(next);
     setError(undefined);
     setResult(null);
@@ -68,7 +68,7 @@ export default function AadhaarVerificationRoute() {
   function submit() {
     if (pending || !ready) return;
     setError(undefined);
-    if (!otp) return reset(photos ? t.selected : 'XXXX XXXX ' + value.slice(-4));
+    if (!otp) return reset(hasPhoto ? t.selected : 'XXXX XXXX ' + value.slice(-4));
     const correct = value === '246810';
     setValue('');
     if (!correct) {
@@ -89,7 +89,7 @@ export default function AadhaarVerificationRoute() {
   }
 
   // Native compact mode scrolls to the end. Keep the number above the upload area in view.
-  return <OnboardingLayout dockFooter webHeight={webHeight} revealEnd={photos}
+  return <OnboardingLayout dockFooter webHeight={webHeight} revealEnd={hasPhoto ? 1 : 0}
     compactKeyboard={keyboardOpen && (otp || Platform.OS === 'web')}
     headerChrome={<OnboardingHeader locale={locale} backLabel={setup.backMarket} onBack={close}/> }
     footer={<OnboardingFooter>
@@ -101,7 +101,7 @@ export default function AadhaarVerificationRoute() {
       {!otp ? <>
         <AadhaarNumber locale={locale} value={value} onChange={setValue} focused={focused}
           onFocusChange={setFocused} onSubmit={submit}/>
-        <AadhaarPhotos locale={locale} onCount={setPhotos}/>
+        <AadhaarPhotos locale={locale} onSelected={setHasPhoto}/>
         <Text style={[styles.notice, regular]}>{t.notice}</Text>
       </> : <>
         <View style={styles.row}>
@@ -112,21 +112,18 @@ export default function AadhaarVerificationRoute() {
           </Pressable>
         </View>
         <View style={styles.group}>
-          <Text style={[styles.label, strong]}>{t.otp}</Text>
           <Text style={[styles.note, regular]} accessibilityLiveRegion="polite">{t.hint}</Text>
-          <TextInput ref={input} autoFocus inputMode="numeric" keyboardType="number-pad"
-            autoComplete="off" textContentType="none" importantForAutofill="no" autoCorrect={false} returnKeyType="done"
-            accessibilityLabel={t.otp} accessibilityLanguage={locale} accessibilityHint={t.hint}
-            testID="aadhaar-otp" value={value}
-            editable={!pending} onChangeText={raw => {
-              setValue(localDigits(raw).replace(/\D/g, '').slice(0, 6));
+          <CodeSlots ref={input} fieldId="aadhaar-otp" label={t.otp} locale={locale}
+            focused={focused} rejected={error === 'wrong'} verifiedLabel={copy.completed}
+            error={error ? t[error] : result === 'not-confirmed' ? copy.failed : result ? copy.unavailable : undefined}
+            value={value} editable={!pending} autoFocus inputMode="numeric" keyboardType="number-pad"
+            autoComplete="off" importantForAutofill="no" accessibilityHint={t.hint}
+            onChangeText={code => {
+              setValue(code);
               setError(undefined);
               setResult(null);
-            }} onSubmitEditing={submit} submitBehavior="submit"
-            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            style={[styles.input, focused && styles.focus, !!error && styles.invalid]}/>
-          {(error || result) && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive"
-            style={[styles.error, regular]}>{error ? t[error] : result === 'not-confirmed' ? copy.failed : copy.unavailable}</Text>}
+            }}
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={submit}/>
         </View>
         <Pressable style={styles.link} disabled={!!seconds || !!pending} accessibilityRole="button"
           accessibilityLabel={resendLabel}
@@ -148,14 +145,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   notice: { ...type.caption, color: colors.secondary, textAlign: 'center' },
   summary: { ...type.button, color: colors.text, flex: 1 },
-  label: { ...type.button, color: colors.text },
   note: { ...type.body, color: colors.secondary },
-  input: { ...type.body, fontSize: 20, letterSpacing: 1, color: colors.text, minHeight: size.action,
-    paddingHorizontal: space.base, borderRadius: radius.control, borderWidth: 2,
-    borderColor: colors.controlBorder, backgroundColor: colors.surface, outlineWidth: 0 },
-  focus: { borderColor: colors.primary },
-  invalid: { borderColor: colors.danger },
-  error: { ...type.body, color: colors.danger },
   link: { minHeight: size.touch, minWidth: size.touch, justifyContent: 'center', alignSelf: 'flex-start' },
   action: { ...type.button, color: colors.primary, textDecorationLine: 'underline' },
 });
