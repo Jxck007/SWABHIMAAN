@@ -92,6 +92,7 @@ import { reconcileBuyerBid } from '../../src/market/bid-reconciliation';
 import { availableProduceCategories, normalizeProduceCategory } from '../../src/market/category';
 import { categoryLabel, marketCopy } from '../../src/market/copy';
 import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from '../../src/market/presentation';
+import { NotificationBadge } from '../../src/ui/NotificationBadge';
 import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
 import { useMarketJourney } from '../../src/market/state';
 import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
@@ -1221,16 +1222,9 @@ export default function Marketplace() {
                       onPress={() => { setNotificationsClosing(false); setNotificationsOpen(true); }}
                       style={styles.bellIconBtn}
                     >
-                      <View testID="market-notification-surface" pointerEvents="none" aria-hidden style={[styles.topActionSurface,styles.notificationSurface]}>
-                        <BellIcon color={harvestTheme.primary} />
-                        {unreadNotificationCount > 0 && (
-                          <View testID="market-notification-badge" style={styles.bellBadge} aria-hidden importantForAccessibility="no-hide-descendants">
-                            <Text style={styles.bellBadgeText}>
-                              {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
+                      <NotificationBadge testID="market-notification-badge" count={notificationsHydrated ? unreadNotificationCount : 0}>
+                        <View testID="market-notification-surface" pointerEvents="none" aria-hidden style={[styles.topActionSurface,styles.notificationSurface]}><BellIcon color={harvestTheme.primary} /></View>
+                      </NotificationBadge>
                     </Pressable>
 
                     <Pressable
@@ -1974,6 +1968,7 @@ export default function Marketplace() {
         <BuyerNotificationsSheet
           locale={locale}
           notifications={notifications}
+          loading={!notificationsHydrated}
           closing={notificationsClosing}
           onClose={requestCloseNotifications}
           onClosed={finishCloseNotifications}

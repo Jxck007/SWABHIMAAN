@@ -1,18 +1,19 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion, ZoomIn } from 'react-native-reanimated';
 import { PrimaryButton } from './PrimaryButton';
+import { RollingLabel } from './RollingLabel';
 import { colors, motion, radius, size, space, type } from './tokens';
 
 /** The primary action turns into a short, announced "Saved" check in the same place. */
-export function SavingButton({ label, savedLabel, saved, onPress, labelFontFamily, accessibilityLanguage }: {
-  label: string; savedLabel: string; saved: boolean; onPress: () => void; labelFontFamily?: string; accessibilityLanguage?: string;
+export function SavingButton({ label, savedLabel, saved, onPress, disabled, testID, labelFontFamily, accessibilityLanguage }: {
+  disabled?: boolean; testID?: string; label: string; savedLabel: string; saved: boolean; onPress: () => void; labelFontFamily?: string; accessibilityLanguage?: string;
 }) {
-  if (!saved) return <PrimaryButton label={label} onPress={onPress} labelFontFamily={labelFontFamily} accessibilityLanguage={accessibilityLanguage} />;
+  if (!saved) return <PrimaryButton testID={testID} disabled={disabled} label={label} onPress={onPress} labelFontFamily={labelFontFamily} accessibilityLanguage={accessibilityLanguage} />;
   return (
     <Animated.View testID="settings-saved" accessible accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLabel={savedLabel}
       accessibilityLanguage={accessibilityLanguage} entering={FadeIn.duration(motion.press).reduceMotion(ReduceMotion.System)} style={styles.saved}>
       <Animated.View entering={ZoomIn.duration(180).reduceMotion(ReduceMotion.System)} style={styles.chip}><View style={styles.tick} /></Animated.View>
-      <Text style={[styles.label, !!labelFontFamily && { fontFamily: labelFontFamily }]}>{savedLabel}</Text>
+      <RollingLabel text={savedLabel} style={[styles.label, !!labelFontFamily && { fontFamily: labelFontFamily }]} />
     </Animated.View>
   );
 }
