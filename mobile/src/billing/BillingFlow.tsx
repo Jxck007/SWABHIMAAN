@@ -1,6 +1,6 @@
 import { WalletCelebration } from './WalletCelebration';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Easing, findNodeHandle, Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -243,15 +243,22 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     }
     await Promise.resolve();
   };
-  const [celebrated,setCelebrated]=useState(false);
-  const endCelebration=useCallback(()=>setCelebrated(true),[]);
-  const celebration=stage==='outcome'&&status==='successful'&&outcomeKind==='wallet'
-    &&outcome?.walletCreditedPaise!=null&&!reducedMotion&&!celebrated
-    ?<WalletCelebration amount={coinsForPaise(outcome.walletCreditedPaise)} locale={billingLocale[locale]}
-        label={outcomeTitle} onEnd={endCelebration}/>
-    :null;
+  const completion=useRef(closeAfterMotion);
+  useEffect(()=>{completion.current=closeAfterMotion;});
+  const completed=useRef(false);
+  const endCelebration=useCallback(()=>{
+    if(completed.current)return;
+    completed.current=true;
+    completion.current();
+  },[]);
+  if(stage==='outcome'&&status==='successful'&&outcomeKind==='wallet'&&outcome?.walletCreditedPaise!=null){
+    return <Modal transparent visible animationType="none" onRequestClose={endCelebration}>
+      <WalletCelebration amount={coinsForPaise(outcome.walletCreditedPaise)} locale={billingLocale[locale]}
+        label={rc.coins} reduced={reducedMotion} onEnd={endCelebration}/>
+    </Modal>;
+  }
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation||celebration}
+    fullScreen={stage==='terms'||(stage==='pricing'&&expanded&&!onlyMonthly)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing,onClosed:closeAfterMotion,contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'||stage==='outcome' ? ratio : undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<SlideCommit
@@ -377,7 +384,7 @@ export function BillingFlow({locale,entry,scope='buyer',wallet,activeMonthly,onC
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
       {dev&&<Text testID="billing-outcome-disclosure" style={[s.secondary,regular]}>{rc.review}</Text>}
       {membershipGift?<MembershipReveal locale={locale} onSave={()=>{openMembership.current=true;finish();}}/>:<View style={s.resultIntro}>
-        <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'||(status==='successful'&&outcomeKind==='wallet')}/>
+        <PaymentIllustration state={illustration} reducedMotion={reducedMotion||status==='ready'}/>
         <Text accessibilityRole="header" aria-level={3} style={[s.result,strong,status==='failed'&&s.resultError]}>{outcomeTitle}</Text>
         {!!note&&status!=='refunded'&&<Text style={[s.resultNote,regular]}>{note}</Text>}
         </View>}
