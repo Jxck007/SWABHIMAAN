@@ -28,6 +28,8 @@ export function useLocalBackHistory(focused:boolean,depth:number,onBack:()=>bool
     if(Platform.OS!=='web'||!focused)return;
     const pop=(event:PopStateEvent)=>{
       const tracked=state.current;
+      // Expo unwinding the outgoing route, not a Back press on this one.
+      if(returning.current>0)return;
       if(!tracked.path||!tracked.depth||currentPath()!==tracked.path||event.state?.id!==tracked.id)return;
       const mark=stateMarker(event.state);
       if(mark&&mark.scope!==scope.current)return;
