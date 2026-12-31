@@ -46,5 +46,5 @@ export function NotificationBadge({ count, testID, children }: { count: number; 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.surface,
     backgroundColor: colors.danger, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  count: { fontFamily: 'NotoSans600', fontSize: 11, lineHeight: 16, color: colors.onPrimary },
+  count: { fontFamily: 'NotoSans600', fontSize: 11, lineHeight: 16, color: colors.onDanger },
 });

@@ -9,7 +9,7 @@ function luminance(hex) {
 
 const pairs = [
   ...['text', 'secondary'].flatMap(text => ['canvas', 'surface', 'surfaceRaised', 'primarySoft'].map(surface => [text, surface, 4.5])),
-  ['onPrimary', 'primary', 4.5], ['onAction', 'action', 4.5],
+  ['onPrimary', 'primary', 4.5], ['onAction', 'action', 4.5], ['onDanger', 'danger', 4.5],
   ['danger', 'surface', 4.5], ['danger', 'dangerSoft', 4.5],
   ['controlBorder', 'surface', 3], ['focus', 'surface', 3],
 ];

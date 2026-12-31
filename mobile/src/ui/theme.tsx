@@ -55,6 +55,12 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!preferences || typeof document === 'undefined') return;
+    if (preferences.theme === 'system') delete document.documentElement.dataset.appearance;
+    else document.documentElement.dataset.appearance = preferences.theme;
+  }, [preferences]);
+
   function update(changes: Partial<Preferences>) {
     const next = { ...draft.current, ...changes };
     draft.current = next;
