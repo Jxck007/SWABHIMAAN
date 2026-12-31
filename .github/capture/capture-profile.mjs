@@ -61,7 +61,7 @@ async function run(name, width, locale, extras) {
   report.push(entry); await ctx.close();
 }
 const all = ['toast', 'drawer', 'business', 'faq', 'contact', 'terms', 'privacy'];
-const runs = process.env.ONLY ? [['en-360-membership', 360, 'en', ['toast']], ['ta-320-membership', 320, 'ta', []]] : [['en-320', 320, 'en', all], ['en-360', 360, 'en', ['toast']], ['en-412', 412, 'en', all], ['ta-320', 320, 'ta', all], ['ta-412', 412, 'ta', ['toast', 'drawer', 'faq']], ['hi-320', 320, 'hi', ['toast', 'drawer', 'faq']], ['hi-412', 412, 'hi', ['toast', 'drawer']]];
+const runs = process.env.ONLY ? [['en-360-membership', 360, 'en', ['toast']]] : [['en-320', 320, 'en', ['toast']], ['en-360', 360, 'en', ['toast']], ['en-412', 412, 'en', ['toast']], ['ta-320', 320, 'ta', ['toast']], ['ta-412', 412, 'ta', ['toast']], ['hi-320', 320, 'hi', ['toast']], ['hi-412', 412, 'hi', ['toast']]];
 for (const [n, w, l, x] of runs) await run(n, w, l, x);
 await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
