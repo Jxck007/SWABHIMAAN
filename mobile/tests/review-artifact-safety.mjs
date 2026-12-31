@@ -50,7 +50,7 @@ try{
  await by('sheet-back').click();await by('pricing-content').waitFor();
  await by('sheet-back').click();await by('billing-leave').click();await by('subscription-sheet').waitFor();
  await by('sheet-back').click();await p.setViewportSize({width:390,height:844});checks.push('Approved plan price is visible but checkout remains unavailable');
- await by('profile-security').click();await by('profile-business-verification-action').click();
+ await by('profile-verification-status').click();
  assert.equal(release.offlineRegionalMap,true);
  await by('business-map-expand').click();await by('business-map-fullscreen').waitFor();
  await by('business-map-offline-scope').waitFor();assert.equal(await by('business-map-recenter').count(),0);

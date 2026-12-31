@@ -285,10 +285,10 @@ export default function GrowerDashboardRoute() {
                 openAccountOnEntry={false}
                 titleInParent
                 fixture={benefits}
-                onVerify={flow => {
+                onVerify={() => {
                   if(profileVerificationNavigation.current||journey.businessVerified)return;
                   profileVerificationNavigation.current='starting';
-                  dispatch({ type: 'beginProfileVerification', flow });
+                  dispatch({ type: 'beginProfileVerification' });
                   router.push('/setup/business');
                 }}
                 onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}

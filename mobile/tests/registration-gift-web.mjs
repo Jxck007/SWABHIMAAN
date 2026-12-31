@@ -18,28 +18,17 @@ try {
    await button('Verify').tap();await by('otp-verified-status').waitFor();assert.equal(await by('first-bid-reward').count(),0);
    const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');
    await profile.waitFor({timeout:45000});assert.equal(await by('first-bid-reward').count(),0);
-   await profile.tap();await by('profile-security').tap();
-   // The separate identity route uses the same account-sheet navigation.
-   // Cancel without a local identity confirmation or any reward.
-   await by('profile-aadhaar-verification-action').tap();await by('aadhaar-verification').waitFor();
-   assert.equal(await by('account-security-sheet').count(),0);
-   assert.equal(await by('first-bid-reward').count(),0);
-   await page.goBack({waitUntil:'domcontentloaded'});await by('account-security-sheet').waitFor();
-   assert.equal(await by('aadhaar-verification').count(),0);
-   await by('profile-business-verification-action').tap();
-   await by('business-review-notice').waitFor();
-   assert.equal(await by('account-security-sheet').count(),0,'Profile sheet must close visually while the verification route owns focus');
+   // Verify lives only on the Profile card. The account sheet shows each status without a button.
+   await profile.tap();await by('profile-security').tap();await by('account-security-sheet').waitFor();
+   assert.equal(await page.getByTestId(/verification-action$/).count(),0);
+   await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});
+   await by('profile-verification-status').tap();await by('business-review-notice').waitFor();
    assert.match(new URL(page.url()).pathname,/^\/setup\/business\/?$/);
-   // User Back must restore the originating account sheet, not sign out or
-   // leave stale verification state. Then re-enter the same real route.
-   await page.goBack({waitUntil:'domcontentloaded'});
-   await by('account-security-sheet').waitFor();
+   // Back returns to Profile, not sign-out, and leaves no stale verification state.
+   await page.goBack({waitUntil:'domcontentloaded'});await by('profile-verification-status').waitFor();
    assert.equal(await by('business-review-notice').count(),0);
    assert.equal(await by('first-bid-reward').count(),0);
-   // The sheet's own button asks for business alone. Verify on the card covers both checks.
-   await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});
-   await by('profile-verification-status').tap();
-   await by('business-review-notice').waitFor();
+   await by('profile-verification-status').tap();await by('business-review-notice').waitFor();
    assert.equal(await by('account-security-sheet').count(),0);
    await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').tap();
@@ -54,7 +43,7 @@ try {
    await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
    if(process.env.GIFT_EVIDENCE) await page.screenshot({path:process.env.GIFT_EVIDENCE+'-'+role+'-'+width+'.png'});
    assert.deepEqual(errors,[]);
-   console.log('PASS',role,reduced,'OTP → single-check buttons → Verify both → explicit sample Aadhaar → gift once');
+   console.log('PASS',role,reduced,'OTP → one Verify for both → explicit sample Aadhaar → gift once');
    await context.close();
  }
 } finally {await browser.close();}

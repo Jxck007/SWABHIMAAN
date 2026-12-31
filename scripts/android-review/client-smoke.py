@@ -96,7 +96,6 @@ if sys.argv[2] == 'buyer':
     reset_buyer()
     tap('market-profile', 'Profile')
     tap('profile-verification-status', 'Business verification', scroll=True)
-    tap('profile-business-verification-action', 'Verify business', scroll=True)
     value('business-full-name', 'Review Person')
     value('business-market-name', 'Fictional Orchard')
     tap('business-map-expand', 'Choose on map', scroll=True)

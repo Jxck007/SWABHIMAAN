@@ -1,4 +1,4 @@
-// Business only, Aadhaar only and both: one celebration each, and in a combined run only after both checks.
+// Verify on the Profile card covers both checks: no celebration between them and one at the end.
 // REVIEW_MOBILE_DIST is an `expo export --dev` made with the approved fixtures (see android-review-release.yml).
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -37,61 +37,12 @@ async function start(options, name) {
 const status = by => by('profile-verification-status').getAttribute('aria-label');
 
 const cases = {
-  async 'business only, then Aadhaar only'(o) {
-    const { page, by, shot, openAccount, fillBusiness, submitBusiness, enterNumber, enterCode, celebrations, errors, ctx } = await start(o, 'single-' + o.locale);
+  async 'both from fresh, with failure, back and resume'(o) {
+    const { page, by, shot, openAccount, fillBusiness, submitBusiness, enterNumber, enterCode, celebrations, errors, ctx } = await start(o, 'both-' + o.locale);
     await openAccount();
-    await by('profile-business-verification-action').tap();
-    await fillBusiness();
-    // Two quick taps still make one check.
-    await submitBusiness().evaluate(node => { node.click(); node.click(); });
-    await by('verify-success').waitFor();
-    await page.waitForTimeout(450);
-    await shot('1-business-success');
-    // Back where it began: the same sheet in Profile, and no Aadhaar screen.
-    await by('account-security-sheet').waitFor();
-    assert.equal(await page.getByTestId('aadhaar-verification').count(), 0);
-    await by('profile-business-verified').waitFor();
-    await page.waitForTimeout(400);
-    await shot('2-back-in-profile');
-    assert.equal((await celebrations()).length, 1);
-    await by('profile-aadhaar-verification-action').tap();
-    await by('aadhaar-verification').waitFor();
-    assert.equal(await page.getByTestId('verification-progress').count(), 0, 'a single check shows no combined progress');
-    await enterNumber();
-    await enterCode('246810');
-    await by('verify-success').waitFor();
-    await page.waitForTimeout(450);
-    await shot('3-aadhaar-success');
-    await by('first-bid-reward').waitFor();
-    assert.equal((await celebrations()).length, 2, 'one celebration for each single check');
-    assert.equal(await page.getByTestId('profile-experience').count(), 1, 'Profile is still open under the gift');
-    assert.deepEqual(errors, []);
-    await ctx.close();
-  },
-  async 'Aadhaar first, then Verify finishes business'(o) {
-    const { page, by, openAccount, fillBusiness, submitBusiness, enterNumber, enterCode, celebrations, errors, ctx } = await start(o, 'reverse-' + o.locale);
-    await openAccount();
-    await by('profile-aadhaar-verification-action').tap();
-    await enterNumber();
-    await enterCode('246810');
-    await by('verify-success').waitFor();
-    await by('account-security-sheet').waitFor();
-    assert.equal((await celebrations()).length, 1);
-    assert.equal(await page.getByTestId('business-full-name').count(), 0, 'business does not start by itself');
+    assert.equal(await page.getByTestId(/verification-action$/).count(), 0, 'the account sheet starts no check');
     await by('sheet-close').tap();
     await by('app-bottom-sheet').waitFor({ state: 'hidden' });
-    await by('profile-verification-status').tap();
-    await fillBusiness();
-    await submitBusiness().tap();
-    await by('verify-success').waitFor();
-    await by('first-bid-reward').waitFor();
-    assert.equal(await page.getByTestId('aadhaar-verification').count(), 0, 'the confirmed Aadhaar step is skipped');
-    assert.equal((await celebrations()).length, 2);
-    assert.deepEqual(errors, []);
-    await ctx.close();
-  },
-  async 'both from fresh, with failure, back and resume'(o) {
-    const { page, by, shot, fillBusiness, submitBusiness, enterNumber, enterCode, celebrations, errors, ctx } = await start(o, 'both-' + o.locale);
     await by('profile-verification-status').tap();
     await fillBusiness();
     await submitBusiness().evaluate(node => { node.click(); node.click(); });
@@ -153,13 +104,10 @@ for (const identity of ['not-confirmed', 'not-connected']) cases['second check '
 const names = Object.keys(cases);
 const jobs = [
   [names[0], { locale: 'en', width: 412, height: 844, reducedMotion: 'no-preference' }],
-  [names[2], { locale: 'en', width: 412, height: 844, reducedMotion: 'no-preference' }],
-  [names[1], { locale: 'hi', width: 360, height: 740 }],
-  [names[2], { locale: 'ta', width: 320, height: 640 }],
   [names[0], { locale: 'ta', width: 320, height: 640 }],
+  [names[0], { locale: 'hi', width: 360, height: 740 }],
+  [names[1], { locale: 'en', width: 320, height: 568 }],
   [names[2], { locale: 'hi', width: 360, height: 740 }],
-  [names[3], { locale: 'en', width: 320, height: 568 }],
-  [names[4], { locale: 'hi', width: 360, height: 740 }],
 ];
 let failed = 0;
 try {

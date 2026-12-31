@@ -7,16 +7,16 @@ import { addressSummary } from '../setup/address';
 import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewCopy } from '../setup/identity-review-copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
-import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, radius, space } from '../ui/tokens';
 import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import { manageSheet as ui } from './manage-sheet-styles';
 
-/** 'all' is the full account overview; 'business' opens that subject directly. */
+/** 'all' is the full account overview; 'business' opens that subject directly.
+ * Neither starts a check: Verify lives in one place, on the Profile card. */
 export type AccountSection='all'|'business';
 
-export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,onVerify,identityConfirmed,onVerifyIdentity,restoreFocus,section='all'}:{
+export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,identityConfirmed,restoreFocus,section='all'}:{
   locale:Locale;
   phoneHint:string;
   phoneVerified:boolean;
@@ -24,9 +24,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
   businessVerified:boolean;
   onClose:()=>void;
   onEditBusiness:()=>void;
-  onVerify:()=>void;
   identityConfirmed:boolean;
-  onVerifyIdentity:()=>void;
   restoreFocus?:'profile-business-action';
   section?:AccountSection;
 }) {
@@ -52,8 +50,6 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
       {section==='all'&&<View style={[ui.panel,styles.group]} testID="security-aadhaar">
         <View style={ui.header}><Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>
           {status(identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending,identityConfirmed)}</View>
-        {!identityConfirmed&&<SecondaryButton testID="profile-aadhaar-verification-action" label={identityReviewCopy[locale].open}
-          labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerifyIdentity}/>}
       </View>}
       <View style={[ui.panel,styles.group]} testID="profile-business">
         <View style={[ui.header,styles.nowrap]}>
@@ -86,8 +82,6 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
             </View>
           </View>
         </View> : section==='all'&&<Text style={[ui.label,regular]}>{c.noBusiness}</Text>}
-        {!businessVerified&&<SecondaryButton testID="profile-business-verification-action" label={c.verifyBusiness}
-          labelFontFamily={fonts.strong} accessibilityLanguage={locale} onPress={onVerify}/>}
       </View>
     </View>
   </AppBottomSheet>;

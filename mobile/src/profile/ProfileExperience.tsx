@@ -41,7 +41,7 @@ const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), 
 
 type Panel = 'edit'|'business'|'membership'|'wallet'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
-  fixture?:string;onVerify:(flow:'business'|'combined')=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
+  fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
   const router=useRouter();
   const routeFocused=useIsFocused();
@@ -135,7 +135,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const header=(text:string)=> <Text accessibilityRole="header" aria-level={2} style={[styles.heading,strong]}>{text}</Text>;
   const updatesOn=Object.values(prefs).filter(Boolean).length;
   const identityConfirmed=journey.aadhaarIdentityConfirmed===true;
-  const verifyIdentity=(flow:'aadhaar'|'combined')=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'beginIdentityVerification',flow});router.push('/setup/aadhaar');};
+  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'beginIdentityVerification',flow:'combined'});router.push('/setup/aadhaar');};
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
@@ -154,7 +154,6 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const [heroWidth,setHeroWidth]=useState(0);
   const twoColumn=heroWidth>=(locale==='en'?336:locale==='hi'?368:460);
   // One Verify covers both checks and always opens the next unfinished one.
-  // The buttons inside Account security ask for a single check and come straight back.
   const allVerified=hasBusinessVerification&&identityConfirmed;
   const sampleChecks=businessReviewEnabled||identityReviewEnabled;
   const verificationValue=!allVerified?c.notVerified:sampleChecks?c.verifyBoth:c.verifiedShort;
@@ -162,8 +161,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     :hasBusinessVerification?c.aadhaarShort:identityConfirmed?c.businessShort:c.verifyBoth;
   const verifyNext=()=>{
     if(allVerified)open('security','profile-verification-status');
-    else if(hasBusinessVerification)verifyIdentity('combined');
-    else onVerify('combined');
+    else if(hasBusinessVerification)verifyIdentity();
+    else onVerify();
   };
   const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
@@ -303,8 +302,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         :{state:'notEnabled'}}/>}
     {routeFocused && panel==='security' && !journey.showReward && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
-      onVerify={()=>onVerify('business')} identityConfirmed={identityConfirmed}
-      onVerifyIdentity={()=>verifyIdentity('aadhaar')} restoreFocus={accountFocus.current} section={accountSection}/>}
+      identityConfirmed={identityConfirmed} restoreFocus={accountFocus.current} section={accountSection}/>}
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
       onSelectLanguage={setLocale} onSelectMode={setRole} preferenceError={prefError}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}
