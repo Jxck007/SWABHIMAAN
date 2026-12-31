@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing, ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useFrameCallback, useSharedValue,
   withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue,
@@ -9,7 +9,7 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { colors, radius, size, space } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
-import { voucherArt } from './reward-art';
+import { VoucherCard, VOUCHER_RATIO } from '../cards/VoucherCard';
 import { tearCopy } from './tear-copy';
 import { guidedPointer, initialTear, stepTear, stubPoint, tearGeometry, type TearGeometry, type TearPointer, type TearState } from './tear-physics';
 
@@ -46,7 +46,7 @@ function TicketView({ locale, subject, onTear, onClose }: Omit<Props, 'visible'>
   const copy = tearCopy[locale], font = languageFonts(locale);
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions();
   const preference = useMotionPreference(), reduced = preference !== false;
-  const ticketWidth = Math.min(340, width - 48, Math.max(200, (height - 330) * 1.6));
+  const ticketWidth = Math.min(340, width - 48, Math.max(200, (height - 330) * VOUCHER_RATIO));
   const geo = useMemo(() => tearGeometry(ticketWidth), [ticketWidth]);
   const stubWidth = geo.width - geo.perforation;
   const [torn, setTorn] = useState(false);
@@ -65,7 +65,7 @@ function TicketView({ locale, subject, onTear, onClose }: Omit<Props, 'visible'>
   useEffect(() => {
     if (preference === null) return;
     enter.value = preference ? withTiming(1, { duration: 1 }) : withSpring(1, { damping: 17, stiffness: 150, mass: 0.9 });
-    // A small lift of the gold end shows where to pull; the first touch ends it.
+    // A small lift of the stub shows where to pull; the first touch ends it.
     if (!preference) hint.value = withDelay(1100, withRepeat(withSequence(
       withTiming(0.05, { duration: 260, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 420, easing: Easing.inOut(Easing.quad) }), withDelay(1700, withTiming(0, { duration: 1 })),
     ), -1));
@@ -165,7 +165,7 @@ function TicketView({ locale, subject, onTear, onClose }: Omit<Props, 'visible'>
     const s = tear.value, cx = geo.perforation + stubWidth / 2, cy = geo.height / 2, at = stubPoint(s, geo, cx, cy, hint.value);
     return { opacity: s.fade, transform: [{ translateX: at.x - cx }, { translateY: at.y - cy }, { rotate: `${(s.theta + hint.value) * s.sign}rad` }] };
   });
-  const art = <Image source={voucherArt[locale]} accessible={false} fadeDuration={0} style={{ width: geo.width, height: geo.height }}/>;
+  const art = <VoucherCard still locale={locale} state="ready" width={geo.width}/>;
 
   return <View accessibilityViewIsModal style={styles.root} testID="tear-ticket">
     <Animated.View style={[StyleSheet.absoluteFill, styles.veil, veilStyle]}>
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   text: { fontSize: 15, lineHeight: 23, color: colors.canvas, textAlign: 'center' },
   ticket: { position: 'relative' },
   piece: { position: 'absolute', top: 0, left: 0, overflow: 'hidden' },
-  fibre: { position: 'absolute', left: 0, top: 0, width: 20, height: 2, borderRadius: 1, backgroundColor: '#F1D79C' },
+  fibre: { position: 'absolute', left: 0, top: 0, width: 20, height: 2, borderRadius: 1, backgroundColor: '#F7E3B4' },
   grab: { position: 'absolute', top: -GRAB, ...noSelect },
   subject: { fontSize: 14, lineHeight: 21, color: colors.border, textAlign: 'center', maxWidth: 340 },
   actions: { alignSelf: 'stretch', maxWidth: 400, width: '100%', marginHorizontal: 'auto', gap: space.xs },

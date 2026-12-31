@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { faceSVG } from './voucherFace';
-export const VOUCHER_FACE_URL = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(faceSVG);
 
 export const CARD_WIDTH = 0.68;
-export const CARD_HEIGHT = 0.425;
+/** Same proportions as the ticket plate in assets/cards/voucher.webp. */
+export const CARD_HEIGHT = CARD_WIDTH * 581 / 1070;
 export const CARD_REVEAL = {
   lift: 0.27, clear: 1.02, retireStart: 0.99, retireEnd: 2.32, settle: 2.60,
 } as const;
@@ -32,19 +31,15 @@ export function sampleRevealCard(afterLid: number) {
   };
 }
 
+// The printed ticket's outline in its own 1070 x 581 pixels, a hair inside the art so no edge shows a gap.
+const OUTLINE:readonly (readonly [number,number])[]=[
+  [58,4],[772,4],[783,20],[797,30],[806,18],[820,6],[1016,6],[1028,22],[1044,36],[1062,44],[1066,54],
+  [1066,238],[1050,254],[1036,276],[1034,296],[1042,318],[1056,332],[1066,340],
+  [1066,522],[1048,534],[1036,546],[1030,562],[1014,574],[820,574],[806,560],[796,560],[786,572],[772,577],[58,577],
+  [44,558],[24,542],[6,534],[4,524],[4,352],[26,338],[44,316],[48,292],[36,260],[18,244],[4,238],[4,54],[28,40],[44,24],
+];
 function ticketGeometry(height:number){
-  const shape=new THREE.Shape();
-  const x=(v:number)=>(v/640-.5)*CARD_WIDTH;
-  const y=(v:number)=>(.5-v/400)*height;
-  const m=(u:number,v:number)=>shape.moveTo(x(u),y(v));
-  const l=(u:number,v:number)=>shape.lineTo(x(u),y(v));
-  const q=(a:number,b:number,u:number,v:number)=>shape.quadraticCurveTo(x(a),y(b),x(u),y(v));
-  const c=(a:number,b:number,d:number,e:number,u:number,v:number)=>
-    shape.bezierCurveTo(x(a),y(b),x(d),y(e),x(u),y(v));
-  m(20,0);l(474,0);c(474,9,481,16,490,16);c(499,16,506,9,506,0);
-  l(620,0);q(640,0,640,20);l(640,380);q(640,400,620,400);l(506,400);
-  c(506,391,499,384,490,384);c(481,384,474,391,474,400);
-  l(20,400);q(0,400,0,380);l(0,20);q(0,0,20,0);shape.closePath();
+  const shape=new THREE.Shape(OUTLINE.map(([u,v])=>new THREE.Vector2((u/1070-.5)*CARD_WIDTH,(.5-v/581)*height)));
   const geometry=new THREE.ExtrudeGeometry(shape,{depth:.022,bevelEnabled:false,curveSegments:16});
   geometry.translate(0,0,-.011);
   const position=geometry.getAttribute('position'),uv=geometry.getAttribute('uv');
@@ -53,10 +48,10 @@ function ticketGeometry(height:number){
   return geometry;
 }
 
-export function createRevealCard(parent: THREE.Group, surfaces: CardSurfaces = {}, url = VOUCHER_FACE_URL) {
+export function createRevealCard(parent: THREE.Group, surfaces: CardSurfaces = {}, url = '') {
   const height=surfaces.aspect ? CARD_WIDTH/Math.max(1.15,Math.min(2.6,surfaces.aspect)) : CARD_HEIGHT;
   const geometry=ticketGeometry(height);
-  const owned=surfaces.front ? null : new THREE.TextureLoader().load(url);
+  const owned=surfaces.front || !url ? null : new THREE.TextureLoader().load(url);
   if(owned){owned.colorSpace=THREE.SRGBColorSpace;owned.anisotropy=4;}
   // Flat printed colors match the accessible face at the exact handoff frame.
   // The thickness is a physically lit separate foil material.

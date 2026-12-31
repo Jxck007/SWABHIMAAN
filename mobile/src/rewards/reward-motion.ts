@@ -21,9 +21,10 @@ export const REWARD_OPEN_BUDGET_MS = 4800;
 export const REWARD_SHADER_BUDGET_MS = 2200;
 
 /** Shared readable ticket envelope. Leave room for its action even if short. */
+const TICKET_RATIO=1070/581;
 export function rewardCardFrame(width:number,height:number,centerY=height/2) {
-  const cardWidth=Math.max(1,Math.min(276,width-52,Math.max(48,(height-132)*1.6)));
-  const cardHeight=cardWidth/1.6;
+  const cardWidth=Math.max(1,Math.min(276,width-52,Math.max(48,(height-132)*TICKET_RATIO)));
+  const cardHeight=cardWidth/TICKET_RATIO;
   return {left:(width-cardWidth)/2,top:Math.max(12,Math.min(centerY-cardHeight/2,height-cardHeight-76)),
     width:cardWidth,height:cardHeight};
 }

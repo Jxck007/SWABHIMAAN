@@ -152,10 +152,10 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
         aria-describedby="reward-voucher-description" aria-label={finishLabel}
         onClick={dismiss} disabled={phase==='stowing'}
         style={{position:'absolute',left:`var(--voucher-left,${frame.left}px)`,top:`var(--voucher-top,${frame.top}px)`,
-          width:`var(--voucher-width,${frame.width}px)`,height:`var(--voucher-height,${frame.height}px)`,aspectRatio:'1.6',
+          width:`var(--voucher-width,${frame.width}px)`,height:`var(--voucher-height,${frame.height}px)`,aspectRatio:'1070 / 581',
           translate:'var(--voucher-translate,0 0)',background:'transparent',border:0,padding:0,
           cursor:'pointer',borderRadius:14,pointerEvents:phase==='revealed'?'auto':'none'}}>
-        <img alt="" src={ticketSource} width={640} height={400} draggable={false}
+        <img alt="" src={ticketSource} width={1070} height={581} draggable={false}
           style={{display:'block',width:'100%',height:'100%',objectFit:'fill'}} />
         {phase==='revealed' && !presentationOnly && <span data-testid="reward-save-prompt" style={{...greenAction,position:'absolute',
           top:'100%',left:'50%',translate:'-50% 12px',width:'max-content',maxWidth:'min(276px, 84vw)',

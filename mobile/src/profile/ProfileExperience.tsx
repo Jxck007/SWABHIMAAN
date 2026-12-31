@@ -3,10 +3,9 @@ import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { WalletCoin } from '../billing/WalletCoin';
-import { coinsForPaise } from '../billing/domain';
-import { billingCopy } from '../billing/copy';
-import { reviewBillingCopy } from '../billing/review-copy';
+import { getBillingConfig, type WalletBalance } from '../billing/domain';
+import { entitlements } from '../billing/entitlements';
+import { useEntitlementNow } from '../billing/useEntitlementNow';
 import { BillingFlow, clearBillingReviewController, makeBillingController } from '../billing/BillingFlow';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
@@ -15,31 +14,27 @@ import { addressSummary } from '../setup/address';
 import { useMarketJourney } from '../market/state';
 import { languageFonts, languages, onboardingCopy } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
-import { ProfileRewards } from '../rewards/ProfileRewards';
 import { rewardCopy } from '../rewards/reward-copy';
 import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewEnabled } from '../setup/identity-verification';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
-import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
 import { AccountActionDialog } from './AccountActionDialog';
-import { SubscriptionManagementSheet, WalletManagementSheet } from './FinancialSheets';
+import { MembershipWalletSheet, type PassesTarget } from './FinancialSheets';
+import { PassWalletSection } from './PassWalletSection';
 import { SettingsSheets, type SettingsPanel } from './SettingsSheets';
 import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
-import { Bone } from '../ui/Skeleton';
 
-const localeTags = { en: 'en-IN', ta: 'ta-IN', hi: 'hi-IN' } as const;
-const foil = { membership: require('../../assets/profile/subscription-foil.jpg'), muted: require('../../assets/profile/subscription-muted-foil.jpg') };
 const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
 
-type Panel = 'edit'|'business'|'membership'|'wallet'|'security'|'signout'|SettingsPanel;
+type Panel = 'edit'|'business'|'membership'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
@@ -56,7 +51,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const [accountSection,setAccountSection]=useState<AccountSection>('all');
   const triggerRef=useRef<string|null>(null);
-  const walletFromMembership=useRef(false);
+  const [walletTarget,setWalletTarget]=useState<PassesTarget>('overview');
   const accountFocus=useRef<'profile-business-action'|undefined>(undefined);
   useEffect(()=>{onOverlayChange(!!panel);return ()=>onOverlayChange(false);},[panel,onOverlayChange]);
   const [editFocused,setEditFocused]=useState(false);
@@ -103,11 +98,10 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   useEffect(()=>{let active = true; void service.read().then(value=>{if(active){setAccount(value);setError(false);}},()=>{if(active)setError(true);});return()=>{active=false;};},[service,attempt]);
   const actualName=journey.accountName || journey.businessProfile?.name || '';
   const businesses=journey.businessProfile;
-  const open=(value:Panel,source?:string,section:AccountSection='all')=>{setAccountSection(section);setPrefError(false);walletFromMembership.current=false;triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
+  const open=(value:Panel,source?:string,section:AccountSection='all')=>{setAccountSection(section);setPrefError(false);triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
   const returnToAccount=(id:typeof accountFocus.current)=>{Keyboard.dismiss();accountFocus.current=id;setPanel('security');};
   const close=()=>{
     Keyboard.dismiss();
-    if(panel==='wallet'&&walletFromMembership.current){walletFromMembership.current=false;setPanel('membership');return;}
     const trigger=panel;
     const source=triggerRef.current??'profile-'+trigger;
     triggerRef.current=null;
@@ -136,21 +130,21 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const updatesOn=Object.values(prefs).filter(Boolean).length;
   const identityConfirmed=journey.aadhaarIdentityConfirmed===true;
   const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;router.push('/setup/aadhaar');};
-  const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];
   const {width}=useWindowDimensions();
   const wide=width>=768;
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
-  const plan=account?.membership;
-  const planStatus=plan&&plan.status!=='none'?plan.status:null;
-  const planEnd=plan?.expires&&Number.isFinite(Date.parse(plan.expires))?new Intl.DateTimeFormat(localeTags[locale],{dateStyle:'medium',timeZone:'UTC'}).format(new Date(plan.expires)):'';
-  const membershipLine=planStatus?(planEnd?`${c[planStatus]} · ${planStatus==='expired'?c.ended:c.end} ${planEnd}`:`${c.membership} · ${c[planStatus]}`):c.none;
-  const coins=account&&Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
-    ?`${new Intl.NumberFormat(localeTags[locale]).format(coinsForPaise(account.wallet.availablePaise))} ${reviewBillingCopy[locale].coins}`:billingCopy[locale].balanceMissing;
-  const walletLine=account?.wallet.enabled?`${c.wallet} · ${coins}`:c.walletInactive;
-  const mutedPlan=!!planStatus&&planStatus!=='active';
+  const walletBalance:WalletBalance=error?{state:'unavailable'}:!account?{state:'loading'}:
+    account.wallet.enabled||getBillingConfig().source==='development'
+      ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
+        ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}
+      :{state:'notEnabled'};
+  const now=useEntitlementNow(account?.membership.expires);
+  const decision=entitlements({now,membership:account?.membership,pass:journey.reward,wallet:walletBalance,
+    verified:hasBusinessVerification&&identityConfirmed});
+  const openWallet=(target:PassesTarget)=>{setWalletTarget(target);open('membership',target==='overview'?'profile-passes':'profile-'+target);};
   const [heroWidth,setHeroWidth]=useState(0);
   const twoColumn=heroWidth>=(locale==='en'?336:locale==='hi'?368:460);
   // One Verify covers both checks and always opens the next unfinished one.
@@ -238,26 +232,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         {tile('profile-security',c.accountSecurity,marketReady?c.phoneVerified:c.phoneNotVerified,'security',()=>open('security'))}
       </View>
     </Enter>
-    <Enter step={1} style={styles.primaryCard} testID="profile-primary-card">
-      {error ? <View style={styles.benefitError}>{info(c.failure)}<SecondaryButton label={c.retry} onPress={()=>{setError(false);setAttempt(x=>x+1);}}/></View>
-        : account ? <Pressable testID="profile-membership" accessibilityRole="button" accessibilityLanguage={locale}
-            accessibilityLabel={[c.membershipAndWallet,membershipLine,walletLine,sampleBenefits?c.sampleBenefit:''].filter(Boolean).join(', ')}
-            onPress={()=>open('membership')} style={({pressed})=>[styles.membershipCard,mutedPlan&&styles.membershipMuted,pressed&&styles.membershipPressed]}>
-            <Image source={mutedPlan?foil.muted:foil.membership} resizeMode="cover" accessible={false} aria-hidden style={styles.membershipArt}/>
-            <View testID="benefit-card" style={styles.membershipRow}>
-              <WalletCoin size={40} testID="benefit-card-wallet-coin"/>
-              <View aria-hidden style={styles.goldRule}/>
-              <View testID="membership-face" style={styles.membershipText}>
-                <Text style={[styles.membershipTitle,strong]}>{c.membershipAndWallet}</Text>
-                <Text testID="membership-card-status" style={[styles.membershipLine,regular]}>{membershipLine}</Text>
-                <Text testID="benefit-card-wallet-coins" style={[styles.membershipLine,regular]}>{walletLine}</Text>
-              </View>
-              <View aria-hidden style={[styles.chevron,styles.chevronLight]}/>
-            </View>
-          </Pressable>
-        : <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={styles.benefitSkeleton}><Bone width={40} height={40} round={20}/><View style={styles.skeletonLines}><Bone width="60%" height={18}/><Bone width="80%" height={12} order={1}/><Bone width="72%" height={12} order={2}/></View></View>}
-    </Enter>
-    {(journey.reward!=='none')&&<ProfileRewards locale={locale} reward={journey.reward==='used'?'used':'available'} />}
+    <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
+      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}/>
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
       onPress={onPreviewReward} style={({pressed})=>[styles.replay,pressed&&styles.pressed]}>
       <Text style={[styles.replayText,strong]}>{journey.reward==='none'?c.previewGift:c.replayGift}</Text>
@@ -291,16 +267,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onSave={(name,photo)=>dispatch({type:'editAccount',name,photo})} onClose={close}/>}
     {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={()=>returnToAccount('profile-business-action')}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
-    {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} scope={role} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onWallet={()=>{walletFromMembership.current=true;setPanel('wallet');}} onClose={close}/>}
-    {!billing && panel==='wallet' && <WalletManagementSheet locale={locale} scope={role} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('recharge')}
+    {!billing && panel==='membership' && <MembershipWalletSheet locale={locale} target={walletTarget} scope={role}
+      account={account} decision={decision} pass={journey.reward} passUsedAt={journey.rewardUsedAt} sample={sampleBenefits} error={error}
+      onPricing={()=>setBilling('pricing')} onRecharge={()=>setBilling('recharge')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
     {billing&&<BillingFlow locale={locale} scope={role} entry={billing} controller={billingController}
-      activeMonthly={account?.membership.status==='active'} onBackRequest={updateBillingBack} onEntitlementSaved={kind=>setPanel(kind==='monthly'?'membership':'wallet')} onClose={()=>setBilling(null)}
-      wallet={error?{state:'unavailable'}:!account?{state:'loading'}:account.wallet.enabled
-        ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
-          ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}
-        :{state:'notEnabled'}}/>}
+      activeMonthly={decision.active} pass={journey.reward} onBackRequest={updateBillingBack}
+      onEntitlementSaved={()=>{setPanel(null);}} onClose={()=>setBilling(null)} wallet={walletBalance}/>}
     {routeFocused && panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
       onVerify={onVerify} identityConfirmed={identityConfirmed}
@@ -354,18 +327,6 @@ const styles=StyleSheet.create({
   tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},
   tileLabel:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
   tileSubtitle:{...type.caption,fontSize:12,lineHeight:17,color:colors.secondary},
-  primaryCard:{gap:space.sm},
-  membershipCard:{minHeight:96,borderRadius:radius.panel,borderWidth:1.5,borderColor:colors.membershipRim,backgroundColor:colors.membershipBase,overflow:'hidden',justifyContent:'center'},
-  membershipMuted:{borderColor:colors.expiredRim,backgroundColor:colors.expiredBase},membershipPressed:{opacity:.92},
-  membershipArt:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
-  membershipRow:{flexDirection:'row',alignItems:'center',gap:space.md,paddingHorizontal:space.base,paddingVertical:space.base},
-  goldRule:{width:1,alignSelf:'stretch',backgroundColor:'#F4D88F66'},
-  membershipText:{flex:1,minWidth:0,gap:2},
-  membershipTitle:{...type.headline,fontSize:18,lineHeight:24,color:'#FFFCF0'},
-  membershipLine:{...type.caption,fontSize:13,lineHeight:19,color:'#EDF5CC'},
-  benefitError:{gap:space.sm,padding:space.base,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},
-  benefitSkeleton:{minHeight:96,borderRadius:radius.panel,backgroundColor:colors.primarySoft,padding:space.base,gap:space.md,flexDirection:'row',alignItems:'center'},
-  skeletonLines:{flex:1,gap:space.sm},
   replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
   replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:colors.secondary},
   cardsGrid:{gap:space.base},

@@ -1,3 +1,4 @@
+import { membershipStatus } from './entitlements.ts';
 import { contactCoinPackPaise, contactCoins, coinsForPaise, isDevelopmentBillingAvailable, type PaymentSnapshot } from './domain.ts';
 import type { Benefits, Transaction } from '../profile/benefits';
 
@@ -84,7 +85,7 @@ export function applyReviewPayment(
       !Number.isSafeInteger(coinsForPaise(q.basePaise)) ||
       !Number.isSafeInteger(current.walletPaise + q.basePaise))
   ) return false;
-  if (q.kind === 'monthly' && current.membership?.status === 'active') return false;
+  if (q.kind === 'monthly' && membershipStatus(current.membership, now.getTime()) === 'active') return false;
 
   orders.add(outcome.orderId);
   const at = now.toISOString();
@@ -114,12 +115,22 @@ export function applyReviewPayment(
 }
 
 /** Demonstrate contact charge without opening a real seller contact. */
-export function spendReviewContact(scope: BillingScope = 'buyer'): 'covered' | 'spent' | 'insufficient' | 'unavailable' {
+export function spendReviewContact(scope: BillingScope = 'buyer', now = Date.now()): 'covered' | 'spent' | 'insufficient' | 'unavailable' {
   if (!isDevelopmentBillingAvailable()) return 'unavailable';
   const current = scopes[scope];
-  if (current.membership?.status === 'active') return 'covered';
+  if (membershipStatus(current.membership,now) === 'active') return 'covered';
   if (current.walletPaise < contactCoinPackPaise) return 'insufficient';
-  const entry: Transaction = { id: 'review-contact-' + (++sequence), kind: 'contact', amountPaise: -contactCoins * 100, status: 'successful', at: new Date().toISOString() };
+  const entry: Transaction = { id: 'review-contact-' + (++sequence), kind: 'contact', amountPaise: -contactCoins * 100, status: 'successful', at: new Date(now).toISOString() };
   setScope(scope, { ...current, walletPaise: current.walletPaise - contactCoinPackPaise, transactions: [entry, ...current.transactions] });
   return 'spent';
+}
+
+/** A confirmed demo membership contact is visible in history without any debit. */
+export function recordReviewCoveredContact(scope: BillingScope, bidId: string, now = Date.now()): boolean {
+  if (!isDevelopmentBillingAvailable() || !bidId) return false;
+  const current=scopes[scope], id='review-covered-'+bidId;
+  if (membershipStatus(current.membership,now)!=='active' || current.transactions.some(t=>t.id===id)) return false;
+  const entry:Transaction={id,kind:'contact',amountPaise:0,status:'successful',at:new Date(now).toISOString()};
+  setScope(scope,{...current,transactions:[entry,...current.transactions]});
+  return true;
 }

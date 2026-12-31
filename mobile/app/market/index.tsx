@@ -22,8 +22,8 @@ import { RoleBadge } from '../../src/ui/RoleBadge';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
-import { getReviewLedger, spendReviewContact, subscribeReviewLedger } from '../../src/billing/review-ledger';
-import { coinsForPaise, contactCoinPackPaise } from '../../src/billing/domain';
+import { getReviewLedger, spendReviewContact, recordReviewCoveredContact, subscribeReviewLedger } from '../../src/billing/review-ledger';
+import { coinsForPaise } from '../../src/billing/domain';
 import {
   canTransitionBuyerStatus,
   filterLotsByUnit,
@@ -73,7 +73,6 @@ import {
   loadGrowerListings,
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
-  loadVoucherUsed,
   queueBuyerBid,
   queueBuyerBidAction,
   resolveGrowerImageUrl,
@@ -114,7 +113,9 @@ import { rewardCopy } from '../../src/rewards/reward-copy';
 import { samplePhone, tearCopy } from '../../src/rewards/tear-copy';
 import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
 import { CoinUnlock } from '../../src/rewards/CoinUnlock';
-import { UnlockContactBar, unlockWay } from '../../src/market/UnlockContact';
+import { UnlockContactBar } from '../../src/market/UnlockContact';
+import { entitlements } from '../../src/billing/entitlements';
+import { useEntitlementNow } from '../../src/billing/useEntitlementNow';
 import { colors } from '../../src/ui/tokens';
 
 import { LotPhoto } from '../../src/market/LotPhoto';
@@ -272,7 +273,6 @@ export default function Marketplace() {
   const billingController = useMemo(() => makeBillingController(role), [role]);
   const getScopedLedger = useCallback(() => getReviewLedger(role), [role]);
   const billingReviewLedger = useSyncExternalStore(subscribeReviewLedger, getScopedLedger, getScopedLedger);
-  const [voucherUsed, setVoucherUsed] = useState(false);
   const [billingWithCoins, setBillingWithCoins] = useState(false);
   const [coinBid, setCoinBid] = useState<{ bid: BuyerBid; left: number } | null>(null);
   const [tearBid, setTearBid] = useState<BuyerBid | null>(null);
@@ -349,9 +349,6 @@ export default function Marketplace() {
   const dismissReward = useCallback(() => dispatch({ type: 'dismissReward' }), [dispatch]);
 
   useEffect(() => {
-    void loadVoucherUsed().then((used) => {
-      if (used) setVoucherUsed(true);
-    });
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
   }, []);
 
@@ -724,6 +721,18 @@ export default function Marketplace() {
     return bidsAfterSheet.filter((b) => b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired');
   }, [bidsAfterSheet, bidFilter]);
 
+  const entitlementNow=useEntitlementNow(billingReviewLedger.membership?.expires);
+  const contactEntitlements = entitlements({
+    now:entitlementNow,
+    membership:billingReviewLedger.membership,
+    pass:journey.reward,
+    wallet:billingReviewLedger.transactions.some(t=>t.kind==='recharge')
+      ?{state:'confirmed',balancePaise:billingReviewLedger.walletPaise}:{state:'notEnabled'},
+    verified:journey.businessVerified && journey.aadhaarIdentityConfirmed === true,
+  });
+  const contactWay = contactEntitlements.way;
+  const contactSettlement=useRef(new Set<string>());
+
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (activeMode === 'grower') return <Redirect href="/grower" />;
 
@@ -737,7 +746,7 @@ export default function Marketplace() {
       setGateLot(lot);
       return;
     }
-    if ((voucherUsed || journey.reward === 'used') && !journey.subscribed) {
+    if (!contactEntitlements.canBid) {
       setSubscribePromptLot(lot);
       return;
     }
@@ -745,21 +754,16 @@ export default function Marketplace() {
   }
 
   const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
-  const contactWay = unlockWay({
-    member: Boolean(journey.subscribed) || billingReviewLedger.membership?.status === 'active',
-    ticket: journey.reward === 'available',
-    coins: billingReviewLedger.walletPaise >= contactCoinPackPaise,
-    verified: journey.businessVerified && journey.aadhaarIdentityConfirmed === true,
-  });
   function requestContact(bid: BuyerBid) {
-    if (contactOpened(bid)) return;
+    if (contactOpened(bid) || contactSettlement.current.has(bid.id)) return;
     if (contactWay === 'ticket') setTearBid(bid);
-    else if (contactWay === 'membership') dispatch({ type: 'openContact', bidId: bid.id, with: 'membership' });
+    else if (contactWay === 'membership') {contactSettlement.current.add(bid.id);recordReviewCoveredContact(role,bid.id);dispatch({ type: 'openContact', bidId: bid.id, with: 'membership' });}
     else if (contactWay === 'coins') {
+      contactSettlement.current.add(bid.id);
       if (spendReviewContact(role) === 'spent') {
         dispatch({ type: 'openContact', bidId: bid.id, with: 'coins' });
         setCoinBid({ bid, left: coinsForPaise(getReviewLedger(role).walletPaise) });
-      }
+      } else contactSettlement.current.delete(bid.id);
     } else if (contactWay === 'verify') setShowProfile(true);
     else { setBillingWithCoins(true); setBillingOpen(true); }
   }
@@ -944,7 +948,8 @@ export default function Marketplace() {
                 titleInParent
                 fixture={benefits}
                 onVerify={() => {
-                  if(profileVerificationNavigation.current||journey.businessVerified)return;
+                  if(profileVerificationNavigation.current)return;
+                  if(journey.businessVerified){if(!journey.aadhaarIdentityConfirmed)router.push('/setup/aadhaar');return;}
                   profileVerificationNavigation.current='starting';
                   dispatch({ type: 'beginProfileVerification' });
                   router.push('/setup/business');
@@ -1959,7 +1964,8 @@ export default function Marketplace() {
           entry="pricing"
           withCoins={billingWithCoins}
           controller={billingController}
-          activeMonthly={billingReviewLedger.membership?.status==='active'}
+          activeMonthly={contactEntitlements.active}
+          pass={contactEntitlements.pass==='ready'||contactEntitlements.pass==='saved'?'available':contactEntitlements.pass}
           onEntitlementSaved={()=>{setSelectedLot(null);setShowProfile(true);}}
           onClose={() => {
             setBillingOpen(false);
@@ -1997,7 +2003,7 @@ export default function Marketplace() {
         visible={rewardRouteFocused && Boolean(tearBid)}
         locale={locale}
         subject={tearBid ? `${bidName(tearBid)}\n${growerCode(tearBid.growerCode)}` : ''}
-        onTear={() => { if (tearBid) dispatch({ type: 'openContact', bidId: tearBid.id, with: 'ticket' }); }}
+        onTear={() => { if (tearBid && contactWay==='ticket') dispatch({ type: 'openContact', bidId: tearBid.id, with: 'ticket', at:new Date().toISOString() }); }}
         onClose={() => setTearBid(null)}
       />
 

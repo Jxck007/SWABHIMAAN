@@ -41,7 +41,7 @@ const en = {
   yourRate: 'Your Rate', topBidsRanking: 'Top Bids Ranking', topBid: 'Top Bid', you: 'You',
   acceptBtn: 'Accept', viewContact: 'View Contact',
   membershipRequired: 'Membership or Wallet Required',
-  membershipBody: 'Your 1 free contact voucher has been used. Review approved subscription and wallet options to continue.',
+  membershipBody: 'Choose membership or add at least 25 coins to continue.',
   viewPlans: 'View Plans & Pricing', openProfileWallet: 'Open Profile & Wallet', cancel: 'Cancel',
   days: { Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat', Today: 'Today' },
   lots: {
@@ -94,7 +94,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     yourRate: 'உங்கள் விலை', topBidsRanking: 'முன்னணி ஏலத் தரவரிசை', topBid: 'முதல் ஏலம்', you: 'நீங்கள்',
     acceptBtn: 'ஏற்கவும்', viewContact: 'தொடர்பைப் பார்',
     membershipRequired: 'உறுப்பினர் திட்டம் அல்லது வாலட் தேவை',
-    membershipBody: 'உங்கள் 1 இலவச தொடர்பு வவுச்சர் பயன்படுத்தப்பட்டது. தொடர அங்கீகரிக்கப்பட்ட திட்டம் அல்லது வாலட் விருப்பங்களைப் பார்க்கவும்.',
+    membershipBody: 'தொடர சந்தாவைத் தேர்ந்தெடுக்கவும் அல்லது குறைந்தது 25 நாணயங்கள் சேர்க்கவும்.',
     viewPlans: 'திட்டங்கள் மற்றும் விலைகள்', openProfileWallet: 'சுயவிவரம் மற்றும் வாலட்', cancel: 'ரத்து செய்',
     days: { Mon: 'திங்', Tue: 'செவ்', Wed: 'புத', Thu: 'வியா', Fri: 'வெள்', Sat: 'சனி', Today: 'இன்று' },
     lots: {
@@ -144,7 +144,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     yourRate: 'आपकी दर', topBidsRanking: 'शीर्ष बोलियों की रैंकिंग', topBid: 'शीर्ष बोली', you: 'आप',
     acceptBtn: 'स्वीकार करें', viewContact: 'संपर्क देखें',
     membershipRequired: 'सदस्यता या वॉलेट आवश्यक',
-    membershipBody: 'आपका 1 मुफ़्त संपर्क वाउचर इस्तेमाल हो चुका है। आगे बढ़ने के लिए स्वीकृत सदस्यता और वॉलेट विकल्प देखें।',
+    membershipBody: 'जारी रखने के लिए सदस्यता चुनें या कम से कम 25 कॉइन जोड़ें।',
     viewPlans: 'प्लान और कीमतें देखें', openProfileWallet: 'प्रोफ़ाइल और वॉलेट खोलें', cancel: 'रद्द करें',
     days: { Mon: 'सोम', Tue: 'मंगल', Wed: 'बुध', Thu: 'गुरु', Fri: 'शुक्र', Sat: 'शनि', Today: 'आज' },
     lots: {

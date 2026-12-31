@@ -284,7 +284,8 @@ export default function GrowerDashboardRoute() {
                 titleInParent
                 fixture={benefits}
                 onVerify={() => {
-                  if(profileVerificationNavigation.current||journey.businessVerified)return;
+                  if(profileVerificationNavigation.current)return;
+                  if(journey.businessVerified){if(!journey.aadhaarIdentityConfirmed)router.push('/setup/aadhaar');return;}
                   profileVerificationNavigation.current='starting';
                   dispatch({ type: 'beginProfileVerification' });
                   router.push('/setup/business');
