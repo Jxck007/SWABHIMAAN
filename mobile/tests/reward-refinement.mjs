@@ -60,7 +60,7 @@ try{
       await page.goto(base,{waitUntil:'domcontentloaded',timeout:120000});await btn('Get Started').waitFor({timeout:100000});await btn('Get Started').tap();
       await radio(t.lang).tap();await btn(t.next).tap();await radio(t[c.role]).tap();await btn(t.next).tap();
       assert.equal(await by('first-bid-reward').count(),0,'No pre-login gift');
-      await by('phone-number').fill('9000000005');await btn(t.send).tap();await by('otp-code').fill('024681');await btn(t.verify).tap();
+      await by('phone-number').fill('9000000005');await btn(t.send).tap();await by('otp-code').fill('024681');
       const profile=c.role==='buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');await profile.waitFor({timeout:45000});
       assert.equal(await by('first-bid-reward').count(),0,'OTP alone does not grant the gift');
       await profile.tap();await by('profile-verification-status').tap();await by('business-review-notice').waitFor();

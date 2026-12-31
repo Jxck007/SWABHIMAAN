@@ -24,7 +24,7 @@ try{
    await p.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});await b('Get Started').click();
    await p.getByRole('radio',{name:'English',exact:true}).click();await b('Continue').click();
    await p.getByRole('radio',{name:'Buyer',exact:true}).click();await b('Continue').click();
-   await by('phone-number').fill('9000000005');await p.getByRole('button',{name:/^(Continue|Send OTP)$/}).filter({visible:true}).last().click();await by('otp-code').fill('024681');await p.getByRole('button',{name:/^(Verify|Verify OTP)$/}).filter({visible:true}).last().click();await by('dashboard-browse').waitFor();
+   await by('phone-number').fill('9000000005');await p.getByRole('button',{name:/^(Continue|Send OTP)$/}).filter({visible:true}).last().click();await by('otp-code').fill('024681');await by('dashboard-browse').waitFor();
  }
  const fit=()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
  async function dims(id){const box=await by(id).boundingBox();assert(box&&box.width>=44&&box.height>=44,JSON.stringify({id,box}));}

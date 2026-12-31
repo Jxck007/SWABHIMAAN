@@ -35,7 +35,7 @@ try{
  await p.getByText('Mobile number not recognized.',{exact:true}).waitFor();
  assert.equal(await by('otp-code').count(),0);checks.push('Non-sample number blocked');
  await by('phone-number').fill(release.samplePhone);await btn('Continue').click();
- await by('otp-code').fill('024682');await btn('Verify OTP').click();await p.getByText('Incorrect code. Try again.',{exact:true}).waitFor();
+ await by('otp-code').fill('024682');await p.getByText('Incorrect code. Try again.',{exact:true}).waitFor();
  await by('otp-code').fill(release.sampleOtp);await btn('Verify OTP').click();await dismissReviewPresentation(p);
  await by('dashboard-deal-summary').waitFor();assert.equal(await by('trading-mode-buyer').getAttribute('aria-checked'),'true');checks.push('Sample-only OTP path and role selection');
  await shot('buyer');

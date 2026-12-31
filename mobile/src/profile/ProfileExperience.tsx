@@ -54,6 +54,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
   const billingController=useMemo(()=>makeBillingController(role),[role]);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
+  const [photoFirst,setPhotoFirst]=useState(false);
   const [accountSection,setAccountSection]=useState<AccountSection>('all');
   const triggerRef=useRef<string|null>(null);
   const walletFromMembership=useRef(false);
@@ -103,7 +104,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   useEffect(()=>{let active = true; void service.read().then(value=>{if(active){setAccount(value);setError(false);}},()=>{if(active)setError(true);});return()=>{active=false;};},[service,attempt]);
   const actualName=journey.accountName || journey.businessProfile?.name || '';
   const businesses=journey.businessProfile;
-  const open=(value:Panel,source?:string,section:AccountSection='all')=>{setAccountSection(section);setPrefError(false);walletFromMembership.current=false;triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
+  const open=(value:Panel,source?:string,section:AccountSection='all')=>{setPhotoFirst(false);setAccountSection(section);setPrefError(false);walletFromMembership.current=false;triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
   const returnToAccount=(id:typeof accountFocus.current)=>{Keyboard.dismiss();accountFocus.current=id;setPanel('security');};
   const close=()=>{
     Keyboard.dismiss();
@@ -117,6 +118,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     });
   };
   const billingBack=useRef<(()=>void)|null>(null);
+  const leaveBusiness=()=>{if(businesses)returnToAccount('profile-business-action');else close();};
   const businessBack=useRef<(()=>boolean)|null>(null);
   const [businessDepth,setBusinessDepth]=useState(0);
   const updateBusinessBack=useCallback((depth:number,back:()=>boolean)=>{businessBack.current=back;setBusinessDepth(depth);},[]);
@@ -126,7 +128,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     const depth=(panel?1:0)+(panel==='business'?1+businessDepth:0)+(billing?1:0);
     onBackStateChange(depth,()=>{
       if(billing){billingBack.current?.();return true;}
-      if(panel==='business'){if(businessDepth>0&&businessBack.current?.())return true;returnToAccount('profile-business-action');return true;}
+      if(panel==='business'){if(businessDepth>0&&businessBack.current?.())return true;leaveBusiness();return true;}
       if(panel){close();return true;}
       return false;
     });
@@ -185,7 +187,11 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onLayout={event=>setHeroWidth(Math.round(event.nativeEvent.layout.width))}>
       <View style={[styles.identityMain,twoColumn&&styles.identityMainColumn]}>
         <View style={styles.avatarSlot} testID="profile-avatar">
-          <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={twoColumn?104:88}/>
+          <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLanguage={locale}
+            accessibilityLabel={journey.accountPhoto?c.changePhoto:c.addPhoto} onPress={()=>{open('edit','profile-photo');setPhotoFirst(true);}}
+            style={({pressed})=>pressed&&styles.avatarPressed}>
+            <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={twoColumn?104:88}/>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={c.edit} accessibilityLanguage={locale}
             testID="profile-edit" onPress={()=>open('edit')} onFocus={event=>{
               const target=event.target as unknown as HTMLElement;
@@ -231,10 +237,10 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     </View>
     <Enter step={0} style={styles.tiles}>
       <View testID="profile-business-summary" style={styles.tileSlot}>
-        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+addressSummary(businesses.location.address):c.noBusiness,'business',()=>open('security','profile-business-summary-action','business'))}
+        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+addressSummary(businesses.location.address):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
       </View>
       <View style={styles.tileSlot}>
-        {tile('profile-security',c.accountSecurity,marketReady?c.phoneVerified:c.phoneNotVerified,'security',()=>open('security'))}
+        {tile('profile-security',c.accountSecurity,marketReady?c.mobileNumber+' · '+c.aadhaarShort:c.phoneNotVerified,'security',()=>open('security'))}
       </View>
     </Enter>
     <Enter step={1} style={styles.primaryCard} testID="profile-primary-card">
@@ -286,9 +292,9 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         <Text style={[styles.signoutText,strong]}>{c.signout}</Text>
       </Pressable>
     </View>
-    {panel==='edit'&&<EditProfileSheet locale={locale} accountName={actualName} accountPhoto={journey.accountPhoto}
+    {panel==='edit'&&<EditProfileSheet locale={locale} photoFirst={photoFirst} accountName={actualName} accountPhoto={journey.accountPhoto}
       onSave={(name,photo)=>dispatch({type:'editAccount',name,photo})} onClose={close}/>}
-    {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={()=>returnToAccount('profile-business-action')}
+    {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={leaveBusiness}
       onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
     {!billing && panel==='membership' && <SubscriptionManagementSheet locale={locale} scope={role} account={account} sample={sampleBenefits} error={error} onPricing={()=>setBilling('pricing')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onWallet={()=>{walletFromMembership.current=true;setPanel('wallet');}} onClose={close}/>}
@@ -323,6 +329,7 @@ const styles=StyleSheet.create({
   identityMain:{flexDirection:'row',alignItems:'center',gap:space.base},
   identityMainColumn:{flex:1.05,minWidth:0,flexDirection:'column',justifyContent:'center',gap:space.sm},
   avatarSlot:{position:'relative',flexShrink:0,padding:3,borderRadius:999,borderWidth:2,borderColor:colors.action},
+  avatarPressed:{opacity:.86},
   editBadgeHit:{position:'absolute',right:-10,bottom:-10,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'},
   editBadge:{width:34,height:34,borderRadius:17,backgroundColor:colors.action,borderWidth:3,borderColor:colors.surface,alignItems:'center',justifyContent:'center'},
   editBadgePressed:{backgroundColor:colors.actionPressed},

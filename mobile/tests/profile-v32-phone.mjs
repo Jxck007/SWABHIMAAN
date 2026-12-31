@@ -34,7 +34,7 @@ try{
    const close=async()=>{await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});};
    await p.goto(origin,{waitUntil:'domcontentloaded'});
    await btn('Sign In').tap();await by('phone-number').fill('9000000005');await btn(publicReview?'Continue':'Send OTP').tap();
-   await by('otp-code').fill('024681');await btn(publicReview?'Verify OTP':'Verify').tap();await by('market-profile').tap();await by('profile-identity').waitFor();
+   await by('otp-code').fill('024681');await by('market-profile').tap();await by('profile-identity').waitFor();
    if(lang){await by('profile-language').tap();await p.getByRole('radio',{name:lang,exact:true}).tap();await btn(apply).tap();}
    const flip=by('benefit-flip');await flip.waitFor();
    assert.match(await flip.getAttribute('aria-label'),new RegExp(noPlan));

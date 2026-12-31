@@ -12,7 +12,7 @@ import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import { manageSheet as ui } from './manage-sheet-styles';
 
-/** 'all' is the full account overview; 'business' opens that subject directly.
+/** 'all' is the number and Aadhaar status; 'business' is the business details.
  * Neither starts a check: Verify lives in one place, on the Profile card. */
 export type AccountSection='all'|'business';
 
@@ -51,9 +51,9 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
         <View style={ui.header}><Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>
           {status(identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending,identityConfirmed)}</View>
       </View>}
-      <View style={[ui.panel,styles.group]} testID="profile-business">
+      {section==='business'&&<View style={[ui.panel,styles.group]} testID="profile-business">
         <View style={[ui.header,styles.nowrap]}>
-          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{section==='all'?c.business:business?c.businessShort:c.noBusiness}</Text>
+          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{business?c.businessShort:c.noBusiness}</Text>
           <View style={styles.actions}>
             <Pressable testID="profile-business-action" accessibilityRole="button" accessibilityLanguage={locale}
               accessibilityLabel={business?c.editBusiness:c.addBusiness}
@@ -81,8 +81,8 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
               <Text testID="account-business-address" style={[ui.value,regular]}>{addressSummary(business.location.address)}</Text>
             </View>
           </View>
-        </View> : section==='all'&&<Text style={[ui.label,regular]}>{c.noBusiness}</Text>}
-      </View>
+        </View> : null}
+      </View>}
     </View>
   </AppBottomSheet>;
 }

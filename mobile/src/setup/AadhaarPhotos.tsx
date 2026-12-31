@@ -1,27 +1,48 @@
 import { Feather } from '@expo/vector-icons';
-import { requireNativeModule } from 'expo';
 import { useState } from 'react';
-import { ActionSheetIOS, Image, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, size, space, type } from '../ui/tokens';
 import { aadhaarCopy } from './aadhaar-copy';
+import { chooseNativePhoto } from './native-photo';
 
 const limit = 5 * 1024 * 1024;
 type Photo = { uri: string; bytes: number };
 type Failure = 'count' | 'large' | 'format' | 'photoError';
 
-function webPick(): Promise<string | null> {
+const cameraEdge = 2048;
+// A desktop browser ignores `capture` and would only show the same file window twice.
+const canCamera = Platform.OS !== 'web' || (typeof navigator !== 'undefined' &&
+  (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)));
+
+/** Phone cameras often save more than 5 MB, so a fresh photo is made smaller instead of refused. */
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, cameraEdge / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext('2d');
+  if (!context) return 'photoError';
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+}
+
+function webPick(camera: boolean): Promise<string | null> {
   return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/jpeg,image/png';
+    input.accept = camera ? 'image/*' : 'image/jpeg,image/png';
+    if (camera) input.setAttribute('capture', 'environment');
     input.multiple = false;
     input.oncancel = () => resolve(null);
     input.onchange = () => {
       if (input.files && input.files.length > 1) return resolve('count');
       const file = input.files?.[0];
       if (!file) return resolve(null);
+      if (camera) return void shrink(file).then(resolve, () => resolve('photoError'));
       if (file.size > limit) return resolve('large');
       if (!['image/jpeg', 'image/png'].includes(file.type)) return resolve('format');
       const reader = new FileReader();
@@ -33,19 +54,8 @@ function webPick(): Promise<string | null> {
   });
 }
 
-async function pick(t: typeof aadhaarCopy[Locale]): Promise<Photo | Failure | null> {
-  let value: string | null;
-  if (Platform.OS === 'web') {
-    value = await webPick();
-  } else if (Platform.OS === 'ios') {
-    const action = await new Promise<number>(resolve => ActionSheetIOS.showActionSheetWithOptions({
-      options: [t.camera, t.gallery, t.close], cancelButtonIndex: 2,
-    }, resolve));
-    if (action === 2) return null;
-    value = await requireNativeModule<{ choose(camera: boolean): Promise<string | null> }>('AadhaarPhoto').choose(action === 0);
-  } else {
-    value = await requireNativeModule<{ choose(): Promise<string | null> }>('AadhaarPhoto').choose();
-  }
+async function pick(camera: boolean): Promise<Photo | Failure | null> {
+  const value = await (Platform.OS === 'web' ? webPick(camera) : chooseNativePhoto(camera));
   if (value === null || value === 'large' || value === 'format' || value === 'photoError' || value === 'count') return value;
   const bytes = Math.floor(value.replace(/=+$/, '').length * 3 / 4);
   if (bytes > limit) return 'large';
@@ -76,28 +86,35 @@ export function AadhaarPhotos({ locale, onSelected }: { locale: Locale; onSelect
     onSelected(!!next);
   }
 
-  async function choose() {
+  async function choose(camera: boolean) {
     if (busy) return;
     if (photo) return setError('count');
     Keyboard.dismiss();
     setBusy(true);
     try {
-      const result = await pick(t);
+      const result = await pick(camera);
       if (typeof result === 'string') setError(result);
       else if (result) update(result);
     } catch { setError('photoError'); }
     finally { setBusy(false); }
   }
 
+  const choice = (id: string, name: string, camera: boolean) => <Pressable testID={id} accessibilityRole="button" accessibilityLabel={name}
+    accessibilityLanguage={locale} accessibilityHint={t.limits} disabled={busy} onPress={() => choose(camera)}
+    style={({ pressed }) => [s.button, camera && s.camera, pressed && s.pressed]}>
+    <Text style={[label, s.center]}>{name}</Text>
+  </Pressable>;
+
   return <View style={s.section}>
     <Text style={label}>{t.upload}</Text>
-    <Pressable testID="aadhaar-browse" accessibilityRole="button" accessibilityLabel={t.browse}
-      accessibilityHint={t.limits} disabled={busy} onPress={choose}
-      style={({ pressed }) => [s.card, pressed && s.pressed]}>
-      <Feather name="upload-cloud" size={28} color={colors.primary} aria-hidden/>
+    <View style={s.card}>
+      <Feather name="camera" size={28} color={colors.primary} aria-hidden/>
       <Text style={hint}>{t.limits}</Text>
-      <View style={s.button}><Text style={[label, s.center]}>{t.browse}</Text></View>
-    </Pressable>
+      <View style={s.choices}>
+        {canCamera && choice('aadhaar-camera', t.camera, true)}
+        {choice('aadhaar-browse', canCamera ? t.gallery : t.browse, false)}
+      </View>
+    </View>
     {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[hint, s.error]}>{t[error]}</Text>}
     {photo && <>
       <View style={s.tile}>
@@ -107,7 +124,7 @@ export function AadhaarPhotos({ locale, onSelected }: { locale: Locale; onSelect
             style={s.icon} onPress={() => setPreview(photo)}>
             <Feather name="zoom-in" size={21} color={colors.primary}/>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t.remove}
+          <Pressable testID="aadhaar-remove-photo" accessibilityRole="button" accessibilityLabel={t.remove}
             style={s.icon} disabled={busy} onPress={() => update(null)}>
             <Feather name="trash-2" size={20} color={colors.danger}/>
           </Pressable>
@@ -138,7 +155,9 @@ const s = StyleSheet.create({
   center: { textAlign: 'center' },
   card: { alignItems: 'center', padding: space.base, borderRadius: radius.panel, borderWidth: 1, borderStyle: 'dashed',
     borderColor: colors.controlBorder, backgroundColor: colors.surface, gap: space.md },
-  button: { minHeight: size.touch, justifyContent: 'center', paddingHorizontal: space.xl,
+  choices: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  camera: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  button: { flexGrow: 1, flexBasis: 128, minHeight: size.touch, justifyContent: 'center', paddingHorizontal: space.md,
     paddingVertical: space.sm, borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder },
   pressed: { backgroundColor: colors.primarySoft },
   row: { flexDirection: 'row', gap: space.sm },

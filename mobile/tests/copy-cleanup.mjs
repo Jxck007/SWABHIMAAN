@@ -30,7 +30,7 @@ try{
  assert.equal(await by('sample-welcome-note').count(),0);
  await btn('Get Started').click();await p.getByRole('radio',{name:lang,exact:true}).click();await clean('Language');await btn(next).click();await p.getByRole('radio',{name:buyer,exact:true}).click();await clean('Trading preference');await btn(next).click();
  await by('phone-number').waitFor();await clean('Phone');assert.equal(await by('sample-access-note').count(),0);assert.equal(await by('phone-number').getAttribute('autocomplete'),'off');
- await by('phone-number').fill('9000000005');await btn(send).click();await by('otp-code').fill('024681');await clean('OTP');await btn(verify).click();
+ await by('phone-number').fill('9000000005');await btn(send).click();await by('otp-code').fill('024681');
  await dismissReviewPresentation(p);await by('market-profile').waitFor();await clean('Buyer dashboard');
  await by('market-profile').click();await by('profile-security').waitFor();await clean('Buyer profile');await by('profile-security').click();await by('account-security-sheet').waitFor();await clean('Security');
  await p.goto(origin+'/grower-dashboard/?locale='+locale);await p.getByTestId('seller-dashboard').waitFor();await clean('Standalone Grower');

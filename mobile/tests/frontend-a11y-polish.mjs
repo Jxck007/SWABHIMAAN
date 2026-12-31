@@ -31,8 +31,8 @@ try{
  };
  await p.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});await b('Get Started').waitFor();await scan('welcome');await b('Get Started').click();await p.getByRole('radio',{name:'English',exact:true}).waitFor();await scan('language');
  await b('Continue').click();await p.getByRole('radio',{name:'Both',exact:true}).waitFor();await scan('trading-preference');await p.getByRole('radio',{name:'Both',exact:true}).click();await b('Continue').click();await by('phone-number').waitFor();await scan('phone');
- await by('phone-number').fill('9000000005');await b('Send OTP').click();await by('otp-code').fill('111111');await b('Verify').click();await p.getByText('Incorrect code. Try again.',{exact:true}).waitFor();await scan('wrong-otp');
- await by('otp-code').fill('024681');await b('Verify').click();await by('dashboard-deal-summary').waitFor();await scan('buyer-home');
+ await by('phone-number').fill('9000000005');await b('Send OTP').click();await by('otp-code').fill('111111');await p.getByText('Incorrect code. Try again.',{exact:true}).waitFor();await scan('wrong-otp');
+ await by('otp-code').fill('024681');await by('dashboard-deal-summary').waitFor();await scan('buyer-home');
  await by('dashboard-browse').click();await p.getByTestId('market-profile').first().waitFor();await scan('buyer-market');
  await by('market-profile').click();await by('profile-experience').waitFor();await scan('profile');
  await by('onboarding-back').click();await by('trading-mode-grower').click();const g=p.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');await g.getByTestId('seller-dashboard').waitFor();const fr=p.frames().find(f=>f.url().includes('grower-dashboard'));assert(fr);await scan('grower-home',fr);

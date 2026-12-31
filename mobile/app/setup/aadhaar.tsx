@@ -22,6 +22,7 @@ import { aadhaarCopy } from '../../src/setup/aadhaar-copy';
 import { AadhaarNumber, numberError } from '../../src/setup/AadhaarNumber';
 import { AadhaarPhotos } from '../../src/setup/AadhaarPhotos';
 import { CodeSlots } from '../../src/auth/CodeSlots';
+import { enteredWholeCode } from '../../src/auth/format';
 import { verifyHold, VerifyOverlay, type VerifyState } from '../../src/ui/VerifyStatus';
 
 export default function AadhaarVerificationRoute() {
@@ -82,12 +83,12 @@ export default function AadhaarVerificationRoute() {
     setSeconds(next ? 30 : 0);
   }
 
-  function submit() {
-    if (pending || !ready || answer === 'success') return;
+  function submit(code = value) {
+    if (pending || answer === 'success' || (otp ? !/^\d{6}$/.test(code) : !ready)) return;
     setAnswer(null);
     setError(undefined);
     if (!otp) return reset(hasPhoto ? t.selected : 'XXXX XXXX ' + value.slice(-4));
-    const correct = value === '246810';
+    const correct = code === '246810';
     setValue('');
     if (!correct) {
       setError('wrong');
@@ -121,7 +122,7 @@ export default function AadhaarVerificationRoute() {
     headerChrome={<OnboardingHeader locale={locale} backLabel={setup.backMarket} onBack={close}/> }
     footer={<OnboardingFooter>
       <PrimaryButton {...buttonProps} testID="verify-sample-identity" disabled={!!pending || !ready || answer === 'success'} loading={!!pending}
-        label={pending ? copy.checking : otp ? t.verify : t.next} onPress={submit}/>
+        label={pending ? copy.checking : otp ? t.verify : t.next} onPress={() => submit()}/>
     </OnboardingFooter>}>
     <View testID="aadhaar-verification" style={[styles.form, keyboardOpen && styles.compact]}>
       {combined && journey.businessVerified && <View testID="verification-progress" accessible accessibilityLiveRegion="polite"
@@ -132,7 +133,7 @@ export default function AadhaarVerificationRoute() {
       <Text accessibilityRole="header" style={[styles.title, strong]}>{copy.title}</Text>
       {!otp ? <>
         <AadhaarNumber locale={locale} value={value} onChange={setValue} focused={focused}
-          onFocusChange={setFocused} onSubmit={submit}/>
+          onFocusChange={setFocused} onSubmit={() => submit()}/>
         <AadhaarPhotos locale={locale} onSelected={setHasPhoto}/>
         <Text style={[styles.notice, regular]}>{t.notice}</Text>
       </> : <>
@@ -155,8 +156,9 @@ export default function AadhaarVerificationRoute() {
               setError(undefined);
               setAnswer(null);
               setResult(null);
+              if (enteredWholeCode(value, code)) submit(code);
             }}
-            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={submit}/>
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={() => submit()}/>
         </View>
         <Pressable style={styles.link} disabled={!!seconds || !!pending} accessibilityRole="button"
           accessibilityLabel={resendLabel}

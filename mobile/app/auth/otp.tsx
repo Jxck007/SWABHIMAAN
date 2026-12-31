@@ -6,7 +6,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { CodeSlots } from '../../src/auth/CodeSlots';
 import { authCopy, publicAccessCopy } from '../../src/auth/copy';
-import { completeOtp, maskPhone } from '../../src/auth/format';
+import { completeOtp, enteredWholeCode, maskPhone } from '../../src/auth/format';
 import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
@@ -85,20 +85,21 @@ export default function OtpRoute() {
     setNext(null);
     router.dismissTo(phoneRoute);
   }
-  function verify() {
-    if (!verification || !completeOtp(otp) || pending || verified || error === 'expired' || verifyLocked || !previewAuth) return;
+  function verify(code = otp) {
+    if (!verification || !completeOtp(code) || pending || verified || error === 'expired' || verifyLocked || !previewAuth) return;
     const current = generation.current;
     void run('verify', async signal => {
       setError(null);
       try {
-        const result = await authService.verifyCode(verification.challenge.id, otp, signal, entry);
+        const result = await authService.verifyCode(verification.challenge.id, code, signal, entry);
         if (signal.aborted || current !== generation.current) return;
         if (result.ok) {
           Keyboard.dismiss();
           setOtp('');
           // Clear any abandoned registration state before binding this authenticated journey.
           if (result.data.newlyRegistered) dispatch({ type: 'reset' });
-          if (result.data.newlyRegistered && reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
+          // Finishing both checks earns the free contact once, on sign-in as well as sign-up.
+          if (reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
             dispatch({ type: 'registrationRewardEligible' });
           }
           setNext(result.data.next);
@@ -154,7 +155,7 @@ export default function OtpRoute() {
       inputFocused={focused} pending={pending==='verify'} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
         <PrimaryButton freshTone label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
-          onPress={verify}
+          onPress={() => verify()}
           disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
       </OnboardingFooter> : undefined}>
       {verification ? verified ? (
@@ -179,8 +180,9 @@ export default function OtpRoute() {
           inputMode="numeric" keyboardType="number-pad"
           {...(publicAccessOnly ? {autoComplete:'off' as const} : Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
-          onChangeText={value => { setOtp(value); setCrossShown(false); if (error !== 'expired') setError(null); }}
-          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={verify} />
+          onChangeText={value => { setOtp(value); setCrossShown(false); if (error !== 'expired') setError(null);
+            if (enteredWholeCode(otp, value)) verify(value); }}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={() => verify()} />
         <VerifyOverlay state={pending === 'verify' ? 'checking' : crossShown ? 'error' : null}
           label={pending === 'verify' ? copy.verifying : undefined} fontFamily={fonts.strong} language={locale} onErrorShown={hideCross} />
       </> : <TextAction label={copy.backPhone} font={fonts.strong} onPress={change} />}

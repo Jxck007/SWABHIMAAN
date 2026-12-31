@@ -14,17 +14,17 @@ try {
    await button('Get Started').waitFor({timeout:60000});await button('Get Started').tap();await button('Continue').tap();
    await page.getByRole('radio',{name:role,exact:true}).tap();await button('Continue').tap();
    assert.equal(await by('first-bid-reward').count(),0);
-   await by('phone-number').fill(phone);await button('Send OTP').tap();await by('otp-code').fill('024681');
-   await button('Verify').tap();await by('otp-verified-status').waitFor();assert.equal(await by('first-bid-reward').count(),0);
+   await by('phone-number').fill(phone);await button('Send OTP').tap();await by('otp-code').fill('024681');await by('otp-verified-status').waitFor();assert.equal(await by('first-bid-reward').count(),0);
    const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');
    await profile.waitFor({timeout:45000});assert.equal(await by('first-bid-reward').count(),0);
-   // Verify lives only on the Profile card. The account sheet shows each status without a button.
-   await profile.tap();await by('profile-security').tap();await by('account-security-sheet').waitFor();
-   assert.equal(await page.getByTestId(/verification-action$/).count(),0);
+   await profile.tap();
+   // Verify has one home, on the Profile card. The other sheets only show details.
+   await by('profile-security').tap();await by('account-security-sheet').waitFor();
+   assert.equal(await by('account-security-sheet').getByRole('button').count(),0,'Account security does not start a check');
    await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});
    await by('profile-verification-status').tap();await by('business-review-notice').waitFor();
    assert.match(new URL(page.url()).pathname,/^\/setup\/business\/?$/);
-   // Back returns to Profile, not sign-out, and leaves no stale verification state.
+   // Back returns to Profile without a reward or stale verification state.
    await page.goBack({waitUntil:'domcontentloaded'});await by('profile-verification-status').waitFor();
    assert.equal(await by('business-review-notice').count(),0);
    assert.equal(await by('first-bid-reward').count(),0);
@@ -37,7 +37,9 @@ try {
    await button('Verify business').tap();await by('aadhaar-verification').waitFor();
    assert.equal(await by('first-bid-reward').count(),0,'Business approval cannot unlock the gift alone');
    assert.equal(await page.locator('input[type=file]').count(),0,'Preview accepts no identity document');
-   await by('verify-sample-identity').tap();await by('first-bid-reward').waitFor({timeout:45000});
+   await by('aadhaar-number').fill('234123412346');await by('verify-sample-identity').tap();
+   // The sixth digit verifies, and the gift opens with no further tap.
+   await by('aadhaar-otp').fill('246810');await by('first-bid-reward').waitFor({timeout:45000});
    if(reduced==='reduce'){await by('reward-voucher-save').waitFor({timeout:45000});assert.equal(await by('reward-box-touch').count(),0);assert.equal(await by('reward-gift-3d').count(),0);}else{await by('reward-box-touch').waitFor({timeout:45000});assert.equal(await by('reward-open-prompt').count(),0);assert.equal(await by('reward-skip-animation').count(),0);await by('reward-box-touch').tap({timeout:45000});}
    await by('reward-save-prompt').waitFor({timeout:45000});await by('reward-voucher-save').tap({timeout:45000});
    await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
