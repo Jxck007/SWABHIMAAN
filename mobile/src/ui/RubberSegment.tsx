@@ -290,7 +290,7 @@ export function RubberSegment({
                 item.render(isActive)
               ) : (
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   style={[styles.label, { color: isActive ? activeTextColor : textColor }]}
                 >
                   {isObj ? item.label ?? item.value : item}

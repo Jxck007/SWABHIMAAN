@@ -3,12 +3,18 @@ import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { colors, radius, size, space, type } from './tokens';
 import { LoadingMotion } from './LoadingMotion';
 import { RollingLabel } from './RollingLabel';
+import { asLocale, maxScale, textStyle } from './typography';
 
 export type ActionButtonProps = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; arrow?: boolean; disabled?: boolean; loading?: boolean; labelFontFamily?: string; accessibilityLanguage?: string; freshTone?: boolean };
 
 export function ActionButton({ label, onPress, variant = 'primary', arrow, testID, disabled = false, loading = false, labelFontFamily, accessibilityLanguage, freshTone = false }: ActionButtonProps) {
   const [focused, setFocused] = useState(false);
   const filled = variant !== 'secondary';
+  // Size and line height follow the label's language; the caller's family (usually the language's bold) still wins.
+  const locale = asLocale(accessibilityLanguage);
+  const labelMetrics = locale ? textStyle('label', locale) : null;
+  // Tamil and Hindi labels use the script's bold with a web fallback for ₹ and digits.
+  const family = locale && locale !== 'en' ? textStyle('label', locale, 'strong').fontFamily : labelFontFamily ?? labelMetrics?.fontFamily;
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityLanguage={accessibilityLanguage} {...(Platform.OS === "web" && accessibilityLanguage ? { lang: accessibilityLanguage } : {})} accessibilityState={{ disabled, busy: loading }} disabled={disabled} onPress={onPress}
       onFocus={event => {
@@ -23,7 +29,7 @@ export function ActionButton({ label, onPress, variant = 'primary', arrow, testI
         disabled && styles.disabled,
       ]}>
       {loading && <LoadingMotion testID="action-loading-indicator" color={variant === 'danger' ? colors.onPrimary : filled ? colors.onAction : colors.primary} />}
-      <RollingLabel text={label} style={[styles.label, !!labelFontFamily && { fontFamily: labelFontFamily }, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary]} />
+      <RollingLabel text={label} maxFontSizeMultiplier={maxScale.label} style={[styles.label, labelMetrics, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary, !!family && { fontFamily: family }]} />
       {arrow && <Text accessible={false} importantForAccessibility="no" aria-hidden style={[styles.arrow, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary]}>→</Text>}
     </Pressable>
   );

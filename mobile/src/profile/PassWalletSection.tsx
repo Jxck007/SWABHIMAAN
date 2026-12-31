@@ -90,6 +90,8 @@ const s=StyleSheet.create({
   panel:{borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,padding:space.md,gap:space.md},
   action:{flexDirection:'row',alignItems:'center',gap:space.md,minHeight:72},fill:{flex:1,minWidth:0,gap:2},
   tiles:{flexDirection:'row',alignItems:'stretch',gap:space.md},stack:{flexDirection:'column'},
-  text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},caption:{...type.caption,color:colors.secondary},
+  text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},
+  // Size only: the family comes from the language (a Latin family here showed Tamil as empty boxes).
+  caption:{fontSize:type.caption.fontSize,lineHeight:type.caption.lineHeight,color:colors.secondary},
   pressed:{opacity:.85},
 });

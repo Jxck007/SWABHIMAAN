@@ -172,8 +172,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
       </View>
       <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
-        <Text numberOfLines={2} style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
-        <Text numberOfLines={locale==='en'?2:3} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
+        <Text style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
+        <Text style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
       </View>
     </Pressable>;
   return <View style={styles.root} testID="profile-experience">
@@ -210,7 +210,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           accessibilityLabel={c.tradingMode+', '+modeDetail} onPress={()=>open('mode')}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
-            <Text numberOfLines={1} style={[styles.statusValue,strong]}>{modeDetail}</Text>
+            <Text style={[styles.statusValue,strong]}>{modeDetail}</Text>
             <Text style={[styles.statusCaption,regular]}>{c.tradingMode}</Text>
           </View>
           <View aria-hidden style={styles.chevron}/>

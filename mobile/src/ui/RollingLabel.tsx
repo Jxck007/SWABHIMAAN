@@ -3,7 +3,7 @@ import type { StyleProp, TextStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 /** When the words change, the new ones rise into place. Whole labels move, so Tamil and Hindi letters stay joined. */
-export function RollingLabel({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+export function RollingLabel({ text, style, maxFontSizeMultiplier }: { text: string; style?: StyleProp<TextStyle>; maxFontSizeMultiplier?: number }) {
   const shown = useRef(text);
   const rise = useSharedValue(1);
   useLayoutEffect(() => {
@@ -14,5 +14,5 @@ export function RollingLabel({ text, style }: { text: string; style?: StyleProp<
   }, [rise, text]);
   // Never fully transparent: the words can be read from the first frame.
   const roll = useAnimatedStyle(() => ({ opacity: 0.4 + 0.6 * rise.value, transform: [{ translateY: (1 - rise.value) * 9 }] }));
-  return <Animated.Text style={[style, roll]}>{text}</Animated.Text>;
+  return <Animated.Text maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style, roll]}>{text}</Animated.Text>;
 }

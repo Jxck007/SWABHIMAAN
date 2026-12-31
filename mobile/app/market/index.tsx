@@ -1646,10 +1646,10 @@ export default function Marketplace() {
                   dashboardLabel={copy.dashboardTab}
                   marketLabel={copy.marketTab}
                   offersLabel={copy.offersTab}
-                  offersText={locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
+                  offersText={copy.offersTabShort}
                   activeCount={activeBids.length}
                   activeCountLabel={copy.activeCount}
-                  strongFont={strongFont}
+                  locale={locale}
                   reduceMotion={reduceMotion}
                 />
               )}

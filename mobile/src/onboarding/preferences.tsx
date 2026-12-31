@@ -87,6 +87,11 @@ export function OnboardingPreferences({ children }: PropsWithChildren) {
   );
 }
 
+/** The chosen language, or undefined outside the provider (tests, isolated previews). */
+export function useOptionalLocale(): Locale | undefined {
+  return useContext(Context)?.locale;
+}
+
 export function useOnboardingPreferences() {
   const value = useContext(Context);
   if (!value) throw new Error('Missing onboarding preferences provider');

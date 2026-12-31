@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -7,6 +7,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import type { Locale } from '../onboarding/copy';
+import { AppText } from '../ui/AppText';
 import { RubberSegment } from '../ui/RubberSegment';
 import { MarketLineIcon } from './MarketLineIcon';
 import { harvestTheme } from './buyer-data';
@@ -35,7 +37,7 @@ export function MarketBottomNav({
   offersText,
   activeCount,
   activeCountLabel,
-  strongFont,
+  locale,
   reduceMotion,
 }: {
   activeTab: MarketTabId;
@@ -47,7 +49,8 @@ export function MarketBottomNav({
   offersText: string;
   activeCount: number;
   activeCountLabel: string;
-  strongFont: TextStyle;
+  /** Tab labels use the language's own tab size; a long word wraps to a second line instead of shrinking. */
+  locale: Locale;
   reduceMotion: boolean;
 }) {
   const tabs: TabMeta[] = [
@@ -82,9 +85,9 @@ export function MarketBottomNav({
                 badge={tab.badge}
                 reduceMotion={reduceMotion}
               />
-              <Text style={[styles.navLabel, strongFont, active && styles.navLabelActive]}>
+              <AppText variant="tab" locale={locale} numberOfLines={2} tone="inherit" style={[styles.navLabel, active && styles.navLabelActive]}>
                 {tab.label}
-              </Text>
+              </AppText>
             </View>
           ),
         }))}
@@ -193,9 +196,6 @@ const styles = StyleSheet.create({
   navLabel: {
     textAlign: 'center',
     paddingHorizontal: 2,
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    lineHeight: 14,
     color: harvestTheme.muted,
   },
   navLabelActive: {

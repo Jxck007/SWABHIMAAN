@@ -262,7 +262,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     billingMotion={{closing:closing||celebrates,onClosed:()=>{if(closing)closeAfterMotion();else setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'?.9:stage==='outcome'?ratio:undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<>
-      <SlideCommit testID="billing-pay" label={slideLabel} disabled={unresolved} fontFamily={f.strong} onConfirm={pay}/>
+      <SlideCommit testID="billing-pay" label={slideLabel} disabled={unresolved} fontFamily={f.strong} locale={locale} onConfirm={pay}/>
       {dev&&<Text testID="billing-review-disclosure" style={[s.secondary,s.centered,regular]}>{rc.review}</Text>}
     </>:stage==='plan'?planAction:stage==='recharge'?rechargeAction:outcomeActions}
     pricing={stage==='pricing'?{
