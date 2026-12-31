@@ -64,14 +64,15 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
         {primary?<Pressable testID={controlId[primary]} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={spoken(primary)}
           onPress={()=>onOpen(primary)} style={({pressed})=>pressed&&s.pressed}><PrimaryCard kind={primary} {...held}/></Pressable>
         :decision.way==='verify'?<View style={s.root}>
-          {/* Chained shut. The lock's toast links to the same combined Verify as the account card. */}
+          {/* Blurred and chained. The lock's toast links to the same combined Verify as the account card. */}
           <LockedVoucher locale={locale} width={contentWidth} onVerify={onVerify}/>
           <Text testID="next-contact" style={[s.text,s.caption,{fontFamily:f.regular}]}>{k.lockedVoucher}</Text>
-        </View>
-        :<View testID="profile-plan-action" style={s.panel}>
+        </View>:null}
+        {/* With no membership bought yet, the monthly plan stays in view under the voucher. */}
+        {(decision.way==='plans'||decision.status==='none')&&<View testID="profile-plan-action" style={s.panel}>
           <View style={s.action}>
             <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{miniCard('membership',held,locale==='en'&&fontScale<=1.22?112:88)}</View>
-            <View style={s.fill}>{text(c.membership,true)}{text(benefitWords('membership',held).detail,false,s.caption)}</View>
+            <View style={s.fill}>{text(c.membership,true)}{text(benefitWords('membership',held).detail||c.notActive,false,s.caption)}</View>
           </View>
           <SecondaryButton testID="profile-see-plan" label={ec.seePlan} onPress={onPlans} labelFontFamily={f.strong} accessibilityLanguage={locale}/>
         </View>}

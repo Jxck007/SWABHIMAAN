@@ -3,7 +3,7 @@ import type { Locale } from '../onboarding/copy';
 
 type Faq = { q: string; a: string };
 type HelpCopy = {
-  detailsTitle: string; detailsSummary: string;
+  detailsTitle: string; detailsSummary: string; identityTile: string;
   helpGroup: string; legalGroup: string;
   faq: string; faqSummary: string; contact: string; contactSummary: string;
   terms: string; termsSummary: string; privacy: string; privacySummary: string;
@@ -15,7 +15,7 @@ type HelpCopy = {
 const coins = String(contactCoins);
 
 const en: HelpCopy = {
-  detailsTitle: 'Business & Aadhaar', detailsSummary: 'Business details, Aadhaar and mobile number',
+  identityTile: 'Aadhaar & number', detailsTitle: 'Business & Aadhaar', detailsSummary: 'Business details, Aadhaar and mobile number',
   helpGroup: 'Help & support', legalGroup: 'About & legal',
   faq: 'Help & FAQ', faqSummary: 'Answers to common questions',
   contact: 'Contact us', contactSummary: 'Reach the support team',
@@ -37,7 +37,7 @@ const en: HelpCopy = {
 };
 
 const ta: HelpCopy = {
-  detailsTitle: 'வணிகம் மற்றும் ஆதார்', detailsSummary: 'வணிக விவரங்கள், ஆதார், கைப்பேசி எண்',
+  identityTile: 'ஆதார் மற்றும் எண்', detailsTitle: 'வணிகம் மற்றும் ஆதார்', detailsSummary: 'வணிக விவரங்கள், ஆதார், கைப்பேசி எண்',
   helpGroup: 'உதவி மற்றும் தொடர்பு', legalGroup: 'பற்றி மற்றும் விதிமுறைகள்',
   faq: 'உதவி மற்றும் கேள்விகள்', faqSummary: 'பொதுவான கேள்விகளுக்குப் பதில்கள்',
   contact: 'எங்களைத் தொடர்புகொள்ள', contactSummary: 'உதவிக் குழுவை அணுகுங்கள்',
@@ -59,7 +59,7 @@ const ta: HelpCopy = {
 };
 
 const hi: HelpCopy = {
-  detailsTitle: 'व्यवसाय और आधार', detailsSummary: 'व्यवसाय विवरण, आधार और मोबाइल नंबर',
+  identityTile: 'आधार और नंबर', detailsTitle: 'व्यवसाय और आधार', detailsSummary: 'व्यवसाय विवरण, आधार और मोबाइल नंबर',
   helpGroup: 'सहायता और संपर्क', legalGroup: 'जानकारी और नियम',
   faq: 'मदद और सवाल', faqSummary: 'आम सवालों के जवाब',
   contact: 'हमसे संपर्क करें', contactSummary: 'सहायता टीम से बात करें',

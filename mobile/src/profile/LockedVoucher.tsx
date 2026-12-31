@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { BlurView } from 'expo-blur';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { VoucherCard } from '../cards/VoucherCard';
 import type { Locale } from '../onboarding/copy';
@@ -25,7 +26,7 @@ function Strand({ length, angle, top, left }: { length: number; angle: number; t
 }
 
 /**
- * The one-time voucher before both checks are done: greyed out and chained shut, with a
+ * The one-time voucher before both checks are done: blurred and chained shut, with a
  * padlock hanging where the chains cross. Tapping the lock shows a toast at the bottom of
  * the screen whose Verify action starts the combined check.
  */
@@ -51,6 +52,7 @@ export function LockedVoucher({ locale, width, onVerify }: { locale: Locale; wid
     </View>
     {cardHeight > 0 && <>
       <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.chains}>
+        <BlurView intensity={28} tint="light" experimentalBlurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined} style={StyleSheet.absoluteFill}/>
         <Strand length={diag + 40} angle={angle} top={mid - 9} left={(w - diag - 40) / 2}/>
         <Strand length={diag + 40} angle={-angle} top={mid - 9} left={(w - diag - 40) / 2}/>
       </View>
