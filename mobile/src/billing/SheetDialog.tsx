@@ -1,13 +1,15 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, findNodeHandle, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
 
 /** A short question over the billing sheet. Give it to AppBottomSheet's `overlay`, which keeps focus inside. */
 export function SheetDialog({ locale, title, lines, content, children, testID, closing = false, onClosed }: {
   locale: Locale; title: string; lines: string[]; /** Scrolls with the text, so a long list or large text never pushes the buttons away. */ content?: ReactNode; children: ReactNode; testID: string; closing?: boolean; onClosed?: () => void;
 }) {
+  const s = useThemedStyles(createS);
   const f = languageFonts(locale, Platform.OS === 'web'), reduced = useMotionPreference();
   const heading = useRef<Text>(null), motion = useRef(new Animated.Value(0)).current, closed = useRef(onClosed);
   closed.current = onClosed;
@@ -34,8 +36,8 @@ export function SheetDialog({ locale, title, lines, content, children, testID, c
     </Animated.View>
   </Animated.View>;
 }
-const s = StyleSheet.create({
-  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: '#14362466', alignItems: 'center', justifyContent: 'center', padding: space.xl, zIndex: 2 },
+const createS = (colors: ThemeColors) => StyleSheet.create({
+  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: appearanceColor(colors, '#14362466', 'scrim'), alignItems: 'center', justifyContent: 'center', padding: space.xl, zIndex: 2 },
   card: { width: '100%', maxWidth: 360, maxHeight: '100%', backgroundColor: colors.canvas, borderRadius: radius.panel, padding: space.lg, gap: space.md },
   scroll: { flexGrow: 0, flexShrink: 1 }, words: { gap: space.sm },
   title: { fontSize: 18, lineHeight: 26, color: colors.text },

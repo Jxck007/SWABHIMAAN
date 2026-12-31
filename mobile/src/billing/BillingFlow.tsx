@@ -1,5 +1,7 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Keyboard, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AppState, Keyboard, Linking, Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
@@ -7,7 +9,6 @@ import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { narrowWidth } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
-import { colors, radius, space, type } from '../ui/tokens';
 import { billingCopy, billingLocale } from './copy';
 import { PaymentIllustration } from './PaymentIllustration';
 import { WalletCoin } from './WalletCoin';
@@ -54,6 +55,8 @@ export function clearBillingReviewController(){reviewControllers.clear();}
 type Props={locale:Locale;entry:'pricing'|'recharge';/** Offer coins beside the membership, for example from a locked contact. */withCoins?:boolean;scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;/** Both checks are done, so a purchase can be used at once. */verified:boolean;pass?:PassState;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
 
 export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,activeMonthly,verified,pass='none',onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(createS);
   const c=billingCopy[locale], k=checkoutCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion(),narrow=width<narrowWidth;
@@ -387,7 +390,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
   </AppBottomSheet>;
 }
 
-const s=StyleSheet.create({
+const createS=(colors: ThemeColors) => StyleSheet.create({
   policy:{gap:space.sm,borderTopWidth:1,borderColor:colors.border,paddingTop:space.md},
   stack:{gap:space.md},rechargeStack:{gap:space.md},balance:{flexDirection:'row',gap:space.md,alignItems:'center',padding:space.md,backgroundColor:colors.primarySoft,borderRadius:radius.panel},grow:{flex:1,minWidth:0,gap:2},
   balanceValue:{fontSize:28,lineHeight:36,color:colors.primary,fontVariant:['tabular-nums']},centered:{textAlign:'center'},

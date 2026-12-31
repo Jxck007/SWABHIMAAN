@@ -1,10 +1,11 @@
+import { type ThemeColors, size } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, PanResponder, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
 import type { Locale } from '../onboarding/copy';
-import { colors, size } from '../ui/tokens';
 import { textStyle } from '../ui/typography';
 
 const PAD = 4, HANDLE = size.action - PAD * 2, COMMIT_AT = 0.84;
@@ -18,6 +19,8 @@ const system = { reduceMotion: ReduceMotion.System };
 export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, testID, locale }: {
   label: string; onConfirm: () => Promise<void> | void; disabled?: boolean; fontFamily: string; testID?: string; locale?: Locale;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [busy, setBusy] = useState(false);
   const [width, setWidth] = useState(280);
   const mounted = useRef(true), committing = useRef(false);
@@ -115,7 +118,7 @@ export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, te
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   outer: { width: '100%', borderRadius: size.action / 2 },
   disabled: { opacity: 0.5 },
   track: { height: size.action, borderRadius: size.action / 2, overflow: 'hidden', justifyContent: 'center', backgroundColor: colors.primary },

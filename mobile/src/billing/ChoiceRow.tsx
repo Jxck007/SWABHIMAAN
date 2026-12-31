@@ -1,13 +1,15 @@
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, size, space, type } from '../ui/tokens';
 
 /** One option of a radio group: plans, coin packs and payment methods share it. */
 export function ChoiceRow({ locale, testID, label, note, selected, onPress, leading, tag, trailing, spoken, style }: {
   locale: Locale; testID: string; label: string; note?: string; selected: boolean; onPress: () => void;
   leading?: ReactNode; tag?: string; trailing?: ReactNode; spoken: string; style?: object;
 }) {
+  const s = useThemedStyles(createS);
   const f = languageFonts(locale, Platform.OS === 'web'), [focused, setFocused] = useState(false);
   return <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ checked: selected }} aria-checked={selected}
     accessibilityLabel={spoken} accessibilityLanguage={locale} onPress={onPress} onBlur={() => setFocused(false)}
@@ -25,7 +27,7 @@ export function ChoiceRow({ locale, testID, label, note, selected, onPress, lead
     {trailing}
   </Pressable>;
 }
-const s = StyleSheet.create({
+const createS = (colors: ThemeColors) => StyleSheet.create({
   // The border keeps its width, so choosing never moves the text.
   row: { minHeight: size.action, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.md,
     borderRadius: radius.panel, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
