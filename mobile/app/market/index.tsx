@@ -129,7 +129,8 @@ import {
   filterAndSortBuyerBids,
   type BuyerBidsFilterState,
 } from '../../src/market/BuyerBidsFilterSheet';
-import { marketStyles as styles } from '../../src/market/market-styles';
+import { marketStyles } from '../../src/market/market-styles';
+import { fitTextStyles } from '../../src/ui/typography';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
 
@@ -217,6 +218,8 @@ export default function Marketplace() {
     reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
   const { marketReady } = useAuthDraft();
   const { locale, role, activeMode, setActiveMode } = useOnboardingPreferences();
+  // One sheet of English sizes, refitted for Tamil and Hindi letters.
+  const styles = useMemo(() => fitTextStyles(marketStyles, locale), [locale]);
   const { journey, dispatch } = useMarketJourney();
   const rewardRouteFocused = useIsFocused();
   useRegistrationRewardGate(previewAuth && marketReady && activeMode === 'buyer');

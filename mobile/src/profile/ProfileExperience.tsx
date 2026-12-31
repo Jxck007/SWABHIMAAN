@@ -23,6 +23,7 @@ import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
 import { narrowWidth } from '../ui/useNarrow';
+import { fitTextStyles } from '../ui/typography';
 import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
@@ -46,6 +47,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const identityNavigation=useRef(false);
   useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
+  const styles=useMemo(()=>fitTextStyles(baseStyles,locale),[locale]);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
   const c=profileCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
@@ -294,7 +296,7 @@ const shadow = Platform.select({
   default: { shadowColor: colors.text, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
 }) as object;
 
-const styles=StyleSheet.create({
+const baseStyles=StyleSheet.create({
   root:{gap:space.base},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   screenTitle:{...type.headline,fontSize:28,lineHeight:36,color:colors.text},
   identityCard:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:space.base,gap:space.md,...shadow},

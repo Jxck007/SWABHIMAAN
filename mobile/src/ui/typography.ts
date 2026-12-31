@@ -94,3 +94,39 @@ export function textStyle(variant: TextVariant, locale: Locale, weight?: TextWei
 export function asLocale(value: string | undefined): Locale | undefined {
   return value === 'en' || value === 'ta' || value === 'hi' ? value : undefined;
 }
+
+type AnyStyle = Record<string, unknown>;
+/** How an existing English-sized style sheet is refitted for each script. */
+const scriptFit: Record<Exclude<Locale, 'en'>, { body: number; heading: number; minLine: number; remapLatin: boolean }> = {
+  // Tamil runs wide and tall: a little smaller, headings more so, with room under the line.
+  ta: { body: 0.9, heading: 0.85, minLine: 1.5, remapLatin: true },
+  // Devanagari reads at the English size; it needs room above and below. Noto Sans already covers it.
+  hi: { body: 1, heading: 0.95, minLine: 1.45, remapLatin: false },
+};
+const latinWeight: Record<string, TextWeight> = { NotoSans400: 'regular', NotoSans600: 'medium' };
+
+/**
+ * Refits a screen's existing text styles for Tamil or Hindi without rewriting them:
+ * sizes scale per script (never below 11 px), line height gets the room the script
+ * needs, letter spacing goes to 0, and Tamil swaps Noto Sans body text for Noto Sans
+ * Tamil so the letters never fall back to empty boxes. Styles with no fontSize are
+ * left alone. English comes back unchanged.
+ */
+export function fitTextStyles<T extends object>(sheet: T, locale: Locale): T {
+  if (locale === 'en') return sheet;
+  const fit = scriptFit[locale];
+  const out: Record<string, AnyStyle> = {};
+  for (const [key, style] of Object.entries(sheet as Record<string, AnyStyle>)) {
+    const size = style.fontSize;
+    if (typeof size !== 'number') { out[key] = style; continue; }
+    const scaled = Math.round(size * (size >= 22 ? fit.heading : fit.body) * 2) / 2;
+    const fontSize = Math.max(Math.min(size, 11), scaled);
+    const line = typeof style.lineHeight === 'number' ? style.lineHeight : undefined;
+    const next: AnyStyle = { ...style, fontSize, lineHeight: Math.max(line ?? 0, Math.ceil(fontSize * fit.minLine)) };
+    if (typeof style.letterSpacing === 'number') next.letterSpacing = 0;
+    const family = typeof style.fontFamily === 'string' ? latinWeight[style.fontFamily] : undefined;
+    if (fit.remapLatin && family) next.fontFamily = fontFamilyFor(locale, family);
+    out[key] = next;
+  }
+  return out as unknown as T;
+}
