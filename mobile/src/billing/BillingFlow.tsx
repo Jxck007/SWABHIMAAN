@@ -16,6 +16,7 @@ import { MarketLineIcon } from '../market/MarketLineIcon';
 import { checkoutCopy } from './checkout-copy';
 import { ChoiceRow } from './ChoiceRow';
 import { MembershipPlans } from './MembershipPlans';
+import { PayStep } from './PayStep';
 import { PricingCards } from './PricingCards';
 import { SheetDialog } from './SheetDialog';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger, type BillingScope } from './review-ledger';
@@ -85,7 +86,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
   },[stage,preset]);
   const payment=useSyncExternalStore(controller.subscribe,controller.getSnapshot,controller.getSnapshot);
   const config=getBillingConfig();
-  const [method,setMethod]=useState<PaymentMethod|undefined>(config.methods[0]);
+  const [payStep,setPayStep]=useState<PaymentMethod|'open'|'leaving'|null>(null);
   const rc=reviewBillingCopy[locale];
   const getScopedLedger=useCallback(()=>getReviewLedger(scope),[scope]);
   const ledger=useSyncExternalStore(subscribeReviewLedger,getScopedLedger,getScopedLedger);
@@ -151,6 +152,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
   const collectReward=()=>{openMembership.current=membershipGift;closeAfterMotion();};
   const back=()=>{
     if(verifyNote){setVerifyNote('leaving');return;}
+    if(payStep){if(payStep==='open')setPayStep('leaving');return;}
     if(celebrates&&sheetGone){collectReward();return;}
     if(closing||celebrates)return;
     if(confirmLeave){keepOpen();return;}
@@ -176,15 +178,20 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     if(!verified&&!noteSeen.current&&!(hasTrackedPayment&&!payment.retrySafe))setVerifyNote('open');
     else openReview();
   };
-  const run=async()=>{
+  const run=async(method?:PaymentMethod)=>{
     if(attemptStarted.current||!quote||!controller.enabled||unresolved)return;
     attemptStarted.current=true;
     setStage('outcome');
     try{
       if(payment.retrySafe&&hasTrackedPayment)await controller.reset();
       controller.chooseReviewOutcome(reviewOutcome);
-      await controller.start(quote,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),toPay>0?method:undefined);
+      await controller.start(quote,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),method);
     }finally{attemptStarted.current=false;}
+  };
+  // The store asks for the UPI app or card itself; the demo shows that step as a labelled sample.
+  const pay=()=>{
+    if(attemptStarted.current||!quote||!controller.enabled||unresolved)return;
+    if(toPay>0&&config.methods.length)setPayStep('open');else return run();
   };
   const line=(label:string,value:string,total=false,coin=false)=><View style={[s.line,total&&s.total,coin&&s.lineCoin]}>
     <Text style={[s.lineLabel,total?strong:regular]}>{label}</Text>{coin?<View style={s.coinValue}><WalletCoin size={28} testID="wallet-coin-value"/><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text></View>:<Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>}
@@ -235,7 +242,9 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
       closing={verifyNote!=='open'} onClosed={()=>{const go=verifyNote==='proceeding';setVerifyNote(null);if(go)openReview();}}>
       <PrimaryButton label={k.payAnyway} testID="billing-verify-note-continue" disabled={verifyNote!=='open'} onPress={()=>{noteSeen.current=true;setVerifyNote('proceeding');}} {...actionProps}/>
       <SecondaryButton label={k.notNow} testID="billing-verify-note-cancel" disabled={verifyNote!=='open'} onPress={()=>setVerifyNote('leaving')} {...actionProps}/>
-    </SheetDialog>:undefined;
+    </SheetDialog>
+    :payStep?<PayStep locale={locale} total={money(toPay)} methods={config.methods} closing={payStep!=='open'} onPick={setPayStep} onCancel={()=>setPayStep('leaving')}
+      onClosed={()=>{const chosen=payStep;setPayStep(null);if(chosen==='upi'||chosen==='card')void run(chosen);}}/>:undefined;
   const large=fontScale>1.22,twoPacks=!large&&width>=(locale==='en'?300:350);
   const customLabel=config.minimumRechargePaise==null?c.custom:k.customAmount(money(config.minimumRechargePaise));
   const ratio=fontScale>1.22?0.74:locale==='en'&&width>=390?0.58:0.65;
@@ -252,7 +261,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     billingMotion={{closing:closing||celebrates,onClosed:()=>{if(closing)closeAfterMotion();else setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'?.9:stage==='outcome'?ratio:undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<>
-      <SlideCommit testID="billing-pay" label={slideLabel} disabled={unresolved} fontFamily={f.strong} onConfirm={run}/>
+      <SlideCommit testID="billing-pay" label={slideLabel} disabled={unresolved} fontFamily={f.strong} onConfirm={pay}/>
       {dev&&<Text testID="billing-review-disclosure" style={[s.secondary,s.centered,regular]}>{rc.review}</Text>}
     </>:stage==='plan'?planAction:stage==='recharge'?rechargeAction:outcomeActions}
     pricing={stage==='pricing'?{
@@ -329,12 +338,10 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
           <AnimatedSwitch testID="billing-use-wallet" locale={locale} checked={useWallet} label={k.useCoins+', '+k.coinsReady(coins(availableWalletPaise))} onToggle={setUseWallet}/>
         </View>}
         {toPay===0?<Text testID="billing-covered" accessibilityLiveRegion="polite" style={[s.body,regular]}>{k.coveredByCoins}</Text>
-        :config.methods.length>0&&<><Text accessibilityRole="header" aria-level={3} style={[s.heading,strong]}>{k.method}</Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel={k.method} style={s.methods}>
-          {config.methods.map(id=>{const label=id==='upi'?k.upi:k.card,note=id==='upi'?k.upiNote:k.cardNote;
-            return <ChoiceRow key={id} testID={'billing-method-'+id} locale={locale} selected={method===id} onPress={()=>setMethod(id)} label={label} note={note} spoken={label+', '+note}
-              trailing={<MarketLineIcon name={id==='upi'?'phone':'credit-card'} size={22} color={colors.primary}/>}/>;})}
-        </View></>}
+        :config.methods.length>0&&<View testID="billing-pay-with" accessible accessibilityLanguage={locale} accessibilityLabel={k.payWith+', '+k.payWithNote} style={[s.panel,s.product]}>
+          <MarketLineIcon name="phone" size={22} color={colors.primary}/>
+          <View style={s.grow}><Text style={[s.heading,strong]}>{k.payWith}</Text><Text style={[s.secondary,regular]}>{k.payWithNote}</Text></View>
+        </View>}
         <View style={s.panel}>
           {line(k.price,money(quote.basePaise))}
           {line(c.charges,money(quote.chargesPaise))}
@@ -387,7 +394,7 @@ const s=StyleSheet.create({
   product:{flexDirection:'row',alignItems:'center',gap:space.md,paddingVertical:space.md},switchRow:{paddingVertical:space.sm},
   price:{fontSize:22,lineHeight:30,color:colors.primary,fontVariant:['tabular-nums'],flexShrink:0},
   note:{flexDirection:'row',alignItems:'center',gap:space.md,padding:space.md,borderRadius:radius.control,backgroundColor:colors.primarySoft},
-  methods:{gap:space.sm},packs:{flexDirection:'row',flexWrap:'wrap',gap:space.md},pack:{flexBasis:'100%',minWidth:0},packHalf:{flexBasis:'44%',flexGrow:1},
+  packs:{flexDirection:'row',flexWrap:'wrap',gap:space.md},pack:{flexBasis:'100%',minWidth:0},packHalf:{flexBasis:'44%',flexGrow:1},
   demo:{gap:space.xs,borderWidth:1,borderStyle:'dashed',borderColor:colors.controlBorder,borderRadius:radius.panel,padding:space.md},fieldGroup:{gap:space.xs},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
   heading:{fontSize:16,lineHeight:22,color:colors.text},body:{...type.body,color:colors.text},
   secondary:{...type.caption,color:colors.secondary},

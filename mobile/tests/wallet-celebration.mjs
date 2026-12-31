@@ -49,7 +49,7 @@ try {
       const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
       await touch('touchStart',pay.x+28,py);
       for(let i=1;i<=12;i++){await touch('touchMove',pay.x+28+(pay.width-45)*i/12,py);await page.waitForTimeout(16);}
-      await touch('touchEnd');
+      await touch('touchEnd');await by('billing-pay-step').waitFor();await page.waitForTimeout(500);await by('pay-step-upi-0').tap();
       if(scenario==='membership'){
         await by('membership-gift').waitFor();
         assert.equal(await by('wallet-celebration').count(),0,'membership uses its own gift');

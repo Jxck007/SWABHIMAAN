@@ -23,6 +23,7 @@ try{
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(b.width-48)*i/12,y}]});await page.waitForTimeout(16);}
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await by('billing-pay-step').waitFor();await page.waitForTimeout(500);await tap('pay-step-upi-0');
   };
   const shot=async name=>{if(!out)return;await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:out+'/'+width+'-'+name+'.png'});};
   const sectionShot=async name=>{if(!out)return;await by('profile-primary-card').scrollIntoViewIfNeeded();await by('profile-primary-card').screenshot({path:out+'/'+width+'-'+name+'.png'});};

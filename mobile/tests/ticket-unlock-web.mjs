@@ -68,7 +68,7 @@ async function visit([locale, width, mode]) {
       await by('billing-review').waitFor(); await page.waitForTimeout(500);
       const pay = await by('billing-pay').boundingBox(), py = pay.y + pay.height / 2;
       await touch('touchStart', pay.x + 30, py); for (let i = 1; i <= 12; i += 1) { await touch('touchMove', pay.x + 30 + (pay.width - 50) * i / 12, py); await page.waitForTimeout(16); }
-      await touch('touchEnd');
+      await touch('touchEnd'); await by('billing-pay-step').waitFor(); await page.waitForTimeout(500); await by('pay-step-upi-0').tap();
     };
     // The ticket is gone: another deal offers the membership and coins instead.
     await by('buyer-recorded-deal-back').tap(); await by('bid-deal-detail-bid-5').tap(); await by('unlock-contact').tap();

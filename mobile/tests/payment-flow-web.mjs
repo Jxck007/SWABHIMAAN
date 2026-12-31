@@ -57,17 +57,20 @@ try {
   await tap('billing-plan-continue'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor();
   assert.equal(await by('billing-verify-line').count(), 1);
   assert.equal(await by('billing-use-wallet').count(), 0, 'no coins, no coin switch');
-  assert.equal(await by('billing-method-upi').getAttribute('aria-checked'), 'true');
-  await tap('billing-method-card'); assert.equal(await by('billing-method-card').getAttribute('aria-checked'), 'true');
+  await by('billing-pay-with').waitFor();
   assert.match(await by('billing-pay').getAttribute('aria-label'), /4,999/); await fits('yearly checkout');
   // A tap or a half slide pays nothing.
-  await tap('billing-pay'); await slide(0.4); await page.waitForTimeout(500); assert.equal(await by('billing-outcome').count(), 0);
+  await tap('billing-pay'); await slide(0.4); await page.waitForTimeout(500); assert.equal(await by('billing-pay-step').count() + await by('billing-outcome').count(), 0);
+  // Sliding asks for the app or card first; leaving that step starts no payment.
+  await slide(); await by('billing-pay-step').waitFor(); await fits('pay step'); assert.equal(await by('billing-outcome').count(), 0);
+  assert.equal(await by('billing-pay-step').locator('input').count(), 0, 'no card or UPI details are asked for');
+  await tap('pay-step-cancel'); await by('billing-pay-step').waitFor({ state: 'hidden' }); await by('billing-review').waitFor(); assert.equal(await by('billing-outcome').count(), 0);
   // Cancelled and failed pay nothing and return to the same choices.
   for (const outcome of ['cancelled', 'failed']) {
-    await tap('billing-demo-' + outcome); await slide(); await by('billing-outcome').waitFor(); await page.waitForTimeout(400);
+    await tap('billing-demo-' + outcome); await slide(); await tap(outcome === 'failed' ? 'pay-step-card' : 'pay-step-upi-1'); await by('billing-outcome').waitFor(); await page.waitForTimeout(400);
     assert.doesNotMatch(await text('billing-outcome'), /\bPaid\b/); await fits(outcome);
     await (outcome === 'cancelled' ? by('billing-cancelled-retry') : by('app-bottom-sheet').getByRole('button').last()).tap();
-    await by('billing-review').waitFor(); assert.equal(await by('billing-method-card').getAttribute('aria-checked'), 'true', 'the method is kept');
+    await by('billing-review').waitFor();
   }
   await tap('sheet-back'); await tap('sheet-back'); await tap('billing-leave'); await by('passes-overview').waitFor();
   assert.match(await text('passes-wallet-card'), /\b0\b/);
@@ -81,7 +84,7 @@ try {
   await tap('billing-continue'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor();
   assert.equal(await by('billing-use-wallet').count(), 0, 'coins never pay for coins'); await fits('recharge checkout');
   // Pending credits nothing until it is confirmed, and cannot be paid twice.
-  await tap('billing-demo-pending'); await slide(); await by('billing-check-status').waitFor(); assert.equal(await by('wallet-celebration').count(), 0);
+  await tap('billing-demo-pending'); await slide(); await tap('pay-step-upi-0'); await by('billing-check-status').waitFor(); assert.equal(await by('wallet-celebration').count(), 0);
   await tap('sheet-back'); await tap('billing-leave'); await by('passes-overview').waitFor(); assert.match(await text('passes-wallet-card'), /\b0\b/);
   await tap('wallet-add-coins'); await by('wallet-recharge').waitFor(); assert.equal(await by('billing-continue').count(), 0, 'an open payment blocks a new one');
   await by('app-bottom-sheet').getByRole('button').last().tap(); await celebrate('wallet-celebration-continue');
@@ -91,7 +94,7 @@ try {
   await tap('passes-manage-membership'); await tap('billing-plan-continue'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor();
   assert.equal(await by('billing-use-wallet').getAttribute('aria-checked'), 'false', 'off unless chosen');
   await tap('billing-use-wallet'); assert.match(await text('billing-wallet-deduction'), /499/); await by('billing-covered').waitFor();
-  assert.equal(await by('billing-method-upi').count(), 0); await fits('covered by coins');
+  assert.equal(await by('billing-pay-with').count(), 0); await fits('covered by coins');
   // A screen reader or keyboard can pay too.
   await by('billing-pay').focus(); await page.keyboard.press('Enter'); await celebrate('membership-gift-continue');
   await tap('profile-passes'); await by('passes-overview').waitFor(); assert.match(await text('passes-wallet'), /101/); await fits('member');

@@ -15,7 +15,7 @@ Prices live in `mobile/src/billing/domain.ts` (`getBillingConfig`): ₹499 a mon
 
 Play sells products with prices set in the Play Console and shows its own payment sheet. So these parts of the demo need a decision or a change:
 
-- Payment method: leave `methods` empty. Google's sheet asks for UPI or card.
+- Payment method: leave `methods` empty. Google's sheet asks for the UPI app or card, so the slider then goes straight to it. `PayStep.tsx` is a labelled demo sample of that step; it takes no details and is never shown when `methods` is empty.
 - Coins toward a membership: leave `coinsTowardMembership` false, unless coins cover the whole price and the server grants the plan. A Play price can't be lowered by an app's own balance.
 - Other amounts: each coin pack is its own Play product, so free entry is not possible.
 - Renewal: Play subscriptions renew by default; the screens now say that a plan does not renew. Use prepaid plans or change the wording and terms.

@@ -5,8 +5,8 @@ import { colors, radius, space, type } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
 
 /** A short question over the billing sheet. Give it to AppBottomSheet's `overlay`, which keeps focus inside. */
-export function SheetDialog({ locale, title, lines, children, testID, closing = false, onClosed }: {
-  locale: Locale; title: string; lines: string[]; children: ReactNode; testID: string; closing?: boolean; onClosed?: () => void;
+export function SheetDialog({ locale, title, lines, content, children, testID, closing = false, onClosed }: {
+  locale: Locale; title: string; lines: string[]; /** Scrolls with the text, so a long list or large text never pushes the buttons away. */ content?: ReactNode; children: ReactNode; testID: string; closing?: boolean; onClosed?: () => void;
 }) {
   const f = languageFonts(locale, Platform.OS === 'web'), reduced = useMotionPreference();
   const heading = useRef<Text>(null), motion = useRef(new Animated.Value(0)).current, closed = useRef(onClosed);
@@ -28,6 +28,7 @@ export function SheetDialog({ locale, title, lines, children, testID, closing = 
       <ScrollView style={s.scroll} contentContainerStyle={s.words}>
         <Text accessibilityRole="header" aria-level={3} ref={heading} style={[s.title, { fontFamily: f.strong }]}>{title}</Text>
         {lines.map(line => <Text key={line} style={[s.body, { fontFamily: f.regular }]}>{line}</Text>)}
+        {content}
       </ScrollView>
       {children}
     </Animated.View>

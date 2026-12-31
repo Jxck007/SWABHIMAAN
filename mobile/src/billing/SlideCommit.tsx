@@ -71,6 +71,16 @@ export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, te
   const handleStyle = useAnimatedStyle(() => ({ transform: [{ translateX: progress.value * travel }] }));
   const labelStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.value, [0, 0.55], [1, 0]) }));
 
+  // On web the drag must not become a browser scroll gesture: its momentum would swallow the next tap,
+  // which is the first choice on the step that opens after sliding.
+  const outer = useRef<View>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = outer.current as unknown as HTMLElement | null, stop = (event: TouchEvent) => event.preventDefault();
+    node?.addEventListener('touchstart', stop, { passive: false });
+    return () => node?.removeEventListener('touchstart', stop);
+  }, []);
+
   const web = Platform.OS === 'web' ? {
     tabIndex: disabled ? -1 : 0,
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => { e.currentTarget.setPointerCapture?.(e.pointerId); start(e.clientX); },
@@ -84,7 +94,7 @@ export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, te
     },
   } : pan.panHandlers;
 
-  return <View testID={testID} accessible accessibilityRole="button" accessibilityLabel={label}
+  return <View ref={outer} testID={testID} accessible accessibilityRole="button" accessibilityLabel={label}
     accessibilityState={{ disabled: disabled || busy, busy }} accessibilityActions={[{ name: 'activate' }]}
     onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') void commit(); }}
     onLayout={event => { if (event.nativeEvent.layout.width > 0) setWidth(event.nativeEvent.layout.width); }}
