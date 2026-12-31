@@ -4,9 +4,11 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getBillingConfig, type WalletBalance } from '../billing/domain';
+import { billingLocale } from '../billing/copy';
 import { entitlements } from '../billing/entitlements';
 import { useEntitlementNow } from '../billing/useEntitlementNow';
 import { BillingFlow, clearBillingReviewController, makeBillingController } from '../billing/BillingFlow';
+import { checkoutCopy } from '../billing/checkout-copy';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
@@ -147,14 +149,14 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const decision=entitlements({now,membership:account?.membership,pass:journey.reward,wallet:walletBalance,
     verified:hasBusinessVerification&&identityConfirmed});
   const openWallet=(target:PassesTarget)=>{setWalletTarget(target);open('membership',target==='overview'?'profile-passes':'profile-'+target);};
-  const [heroWidth,setHeroWidth]=useState(0);
-  const twoColumn=heroWidth>=(locale==='en'?336:locale==='hi'?368:460);
   // One Verify covers both checks and always opens the next unfinished one.
   const allVerified=hasBusinessVerification&&identityConfirmed;
   const sampleChecks=businessReviewEnabled||identityReviewEnabled;
   const verificationValue=!allVerified?c.notVerified:sampleChecks?c.verifyBoth:c.verifiedShort;
+  const checksDone=Number(hasBusinessVerification)+Number(identityConfirmed),k=checkoutCopy[locale];
+  const verifyLabel=checksDone===1?k.continueVerify:c.verifyShort;
   const verificationCaption=allVerified?(sampleChecks?c.sampleChecks:c.verifyBoth)
-    :hasBusinessVerification?c.aadhaarShort:identityConfirmed?c.businessShort:c.verifyBoth;
+    :checksDone===1?k.step(new Intl.NumberFormat(billingLocale[locale]).format(1))+' · '+k.left(hasBusinessVerification?c.aadhaarShort:c.businessShort):c.verifyBoth;
   const verifyNext=()=>{
     if(allVerified)open('security','profile-verification-status');
     else if(hasBusinessVerification)verifyIdentity();
@@ -177,14 +179,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>}
-    <View style={[styles.identityCard,twoColumn&&styles.identityCardRow]} testID="profile-identity"
-      onLayout={event=>setHeroWidth(Math.round(event.nativeEvent.layout.width))}>
-      <View style={[styles.identityMain,twoColumn&&styles.identityMainColumn]}>
+    <View style={styles.identityCard} testID="profile-identity">
+      <View style={styles.identityMain}>
         <View style={styles.avatarSlot} testID="profile-avatar">
           <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLanguage={locale}
             accessibilityLabel={journey.accountPhoto?c.changePhoto:c.addPhoto} onPress={()=>{open('edit','profile-photo');setPhotoFirst(true);}}
             style={({pressed})=>pressed&&styles.avatarPressed}>
-            <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={twoColumn?104:88}/>
+            <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={88}/>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={c.edit} accessibilityLanguage={locale}
             testID="profile-edit" onPress={()=>open('edit')} onFocus={event=>{
@@ -197,13 +198,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
             </View>}
           </Pressable>
         </View>
-        <View style={[styles.identityMeta,twoColumn?styles.identityMetaCentered:styles.identityMetaRow]}>
-          <Text testID="profile-account-name" numberOfLines={2} style={[styles.name,strong,twoColumn&&styles.centerText]}>{actualName || c.guest}</Text>
-          <Text testID="profile-phone" style={[styles.phone,regular,twoColumn&&styles.centerText]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
+        <View style={styles.identityMeta}>
+          <Text testID="profile-account-name" numberOfLines={2} style={[styles.name,strong]}>{actualName || c.guest}</Text>
+          <Text testID="profile-phone" style={[styles.phone,regular]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
         </View>
       </View>
-      <View aria-hidden style={twoColumn?styles.heroDividerVertical:styles.heroDivider}/>
-      <View style={[styles.statusColumn,twoColumn&&styles.statusColumnSide]}>
+      <View aria-hidden style={styles.heroDivider}/>
+      <View style={styles.statusColumn}>
         <Pressable testID="profile-mode" accessibilityRole="button" accessibilityLanguage={locale}
           accessibilityLabel={c.tradingMode+', '+modeDetail} onPress={()=>open('mode')}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
@@ -215,17 +216,15 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
         <View aria-hidden style={styles.statusDivider}/>
         <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={(allVerified?'':c.verifyShort+', ')+verificationValue+', '+verificationCaption} onPress={verifyNext}
+          accessibilityLabel={(allVerified?'':verifyLabel+', ')+verificationValue+', '+verificationCaption} onPress={verifyNext}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
-            <Text style={[styles.statusValue,strong]}>{verificationValue}</Text>
-            <View style={styles.statusFoot}>
-              <Text style={[styles.statusCaption,styles.statusCaptionFlex,regular]}>{verificationCaption}</Text>
-              {allVerified
-                ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,sampleChecks&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
-                :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{c.verifyShort}</Text></View>}
-            </View>
+            <Text style={[styles.statusValue,strong,locale==='ta'&&styles.statusValueLong]}>{verificationValue}</Text>
+            <Text style={[styles.statusCaption,regular]}>{verificationCaption}</Text>
           </View>
+          {allVerified
+            ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,sampleChecks&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
+            :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{verifyLabel}</Text></View>}
         </Pressable>
       </View>
     </View>
@@ -238,7 +237,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       </View>
     </Enter>
     <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}/>
+      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')}/>
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
       onPress={onPreviewReward} style={({pressed})=>[styles.replay,pressed&&styles.pressed]}>
       <Text style={[styles.replayText,strong]}>{journey.reward==='none'?c.previewGift:c.replayGift}</Text>
@@ -277,7 +276,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       onPricing={()=>setBilling('pricing')} onRecharge={()=>setBilling('recharge')}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
     {billing&&<BillingFlow locale={locale} scope={role} entry={billing} controller={billingController}
-      activeMonthly={decision.active} pass={journey.reward} onBackRequest={updateBillingBack}
+      activeMonthly={decision.active} verified={allVerified} pass={journey.reward} onBackRequest={updateBillingBack}
       onEntitlementSaved={()=>{setPanel(null);}} onClose={()=>setBilling(null)} wallet={walletBalance}/>}
     {routeFocused && panel==='security' && !journey.showReward && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
@@ -298,28 +297,25 @@ const styles=StyleSheet.create({
   root:{gap:space.base},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   screenTitle:{...type.headline,fontSize:28,lineHeight:36,color:colors.text},
   identityCard:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:space.base,gap:space.md,...shadow},
-  identityCardRow:{flexDirection:'row',alignItems:'stretch',gap:space.base,paddingVertical:space.lg},
   identityMain:{flexDirection:'row',alignItems:'center',gap:space.base},
-  identityMainColumn:{flex:1.05,minWidth:0,flexDirection:'column',justifyContent:'center',gap:space.sm},
   avatarSlot:{position:'relative',flexShrink:0,padding:3,borderRadius:999,borderWidth:2,borderColor:colors.action},
   avatarPressed:{opacity:.86},
   editBadgeHit:{position:'absolute',right:-10,bottom:-10,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'},
   editBadge:{width:34,height:34,borderRadius:17,backgroundColor:colors.action,borderWidth:3,borderColor:colors.surface,alignItems:'center',justifyContent:'center'},
   editBadgePressed:{backgroundColor:colors.actionPressed},
   editIcon:{width:15,height:15,tintColor:colors.onAction},editFocus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:1},
-  identityMeta:{minWidth:0,gap:2},identityMetaRow:{flex:1},identityMetaCentered:{alignItems:'center',alignSelf:'stretch'},
+  identityMeta:{flex:1,minWidth:0,gap:2},
   name:{...type.headline,fontSize:20,lineHeight:26,color:colors.text},
   phone:{...type.caption,fontSize:14,lineHeight:20,color:colors.secondary,fontVariant:['tabular-nums']},
-  centerText:{textAlign:'center'},
-  heroDivider:{height:1,backgroundColor:colors.border},heroDividerVertical:{width:1,backgroundColor:colors.border},
-  statusColumn:{gap:0},statusColumnSide:{flex:1,minWidth:0,justifyContent:'center'},
+  heroDivider:{height:1,backgroundColor:colors.border},
+  statusColumn:{gap:0,marginVertical:-space.sm},
   statusCell:{minHeight:60,flexDirection:'row',alignItems:'center',gap:space.sm,paddingVertical:space.sm,paddingHorizontal:space.xs,borderRadius:radius.control},
   statusText:{flex:1,minWidth:0,gap:1},
-  statusValue:{...type.headline,fontSize:18,lineHeight:24,color:colors.text},
-  statusCaption:{...type.caption,fontSize:13,lineHeight:18,color:colors.secondary},statusCaptionFlex:{flex:1,minWidth:0},
-  statusFoot:{flexDirection:'row',alignItems:'center',gap:space.sm,marginTop:2},
+  statusValue:{...type.headline,fontSize:17,lineHeight:24,color:colors.text},
+  statusValueLong:{fontSize:14.5,lineHeight:22},
+  statusCaption:{...type.caption,fontSize:13,lineHeight:18,color:colors.secondary},
   statusDivider:{height:1,backgroundColor:colors.border,marginHorizontal:space.xs},
-  verifyChip:{minHeight:32,minWidth:56,paddingHorizontal:space.md,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0},
+  verifyChip:{minHeight:40,minWidth:72,maxWidth:'50%',paddingHorizontal:space.md,paddingVertical:space.xs,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0},
   verifyChipText:{fontSize:14,lineHeight:20,color:colors.onAction},
   verifiedBadge:{width:28,height:28,borderRadius:14,backgroundColor:colors.primary,alignItems:'center',justifyContent:'center',flexShrink:0},
   avatarTick:{width:7,height:12,borderRightWidth:2,borderBottomWidth:2,borderColor:colors.onPrimary,transform:[{translateY:-1},{rotate:'45deg'}]},

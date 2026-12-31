@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { checkoutCopy } from '../billing/checkout-copy';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
 import { reviewBillingCopy } from '../billing/review-copy';
@@ -8,6 +9,7 @@ import { MembershipCard } from '../cards/MembershipCard';
 import { VoucherCard } from '../cards/VoucherCard';
 import { Emblem } from '../cards/CardPlate';
 import { languageFonts, type Locale } from '../onboarding/copy';
+import { StatusPill } from '../ui/SettingsItem';
 import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, radius, space, type } from '../ui/tokens';
@@ -26,16 +28,16 @@ export function nextContactLabel(locale:Locale,value:Entitlements){
 
 /** The card that pays for the next contact, full size, or nothing when none can. */
 export function PrimaryCard({kind,locale,decision,expires,onAdd}:{kind:WalletSectionTarget;locale:Locale;decision:Entitlements;expires?:string;onAdd?:()=>void}){
-  if(kind==='membership')return <MembershipCard locale={locale} status={decision.status} expires={expires}/>;
+  if(kind==='membership')return <MembershipCard locale={locale} status={decision.status} expires={expires} period={decision.period}/>;
   if(kind==='pass')return <VoucherCard locale={locale} state={decision.pass==='saved'?'saved':decision.pass==='used'?'used':'ready'}/>;
   return <CoinWalletCard locale={locale} coins={decision.coins} onAdd={onAdd}/>;
 }
 
-export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,onPlans,onVerify,sample}:{
+export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,onPlans,sample}:{
   locale:Locale;account:Benefits|null;decision:Entitlements;error:boolean;sample:boolean;
-  onRetry:()=>void;onOpen:(target:WalletSectionTarget|'overview')=>void;onPlans:()=>void;onVerify:()=>void;
+  onRetry:()=>void;onOpen:(target:WalletSectionTarget|'overview')=>void;onPlans:()=>void;
 }){
-  const c=profileCopy[locale],ec=entitlementCopy[locale],rc=reviewBillingCopy[locale],f=languageFonts(locale);
+  const c=profileCopy[locale],k=checkoutCopy[locale],ec=entitlementCopy[locale],rc=reviewBillingCopy[locale],f=languageFonts(locale);
   const {fontScale}=useWindowDimensions(),[contentWidth,setContentWidth]=useState(0);
   const reduced=useReducedMotion(),anim=useRef(new Animated.Value(1)).current,ready=!!account;
   useEffect(()=>{
@@ -61,9 +63,10 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
       <Animated.View style={[s.root,{opacity:anim}]}>
         {primary?<Pressable testID={controlId[primary]} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={spoken(primary)}
           onPress={()=>onOpen(primary)} style={({pressed})=>pressed&&s.pressed}><PrimaryCard kind={primary} {...held}/></Pressable>
-        :decision.way==='verify'?<Pressable testID="next-contact" accessibilityRole="button" accessibilityLanguage={locale} onPress={onVerify} style={({pressed})=>[s.panel,s.action,pressed&&s.soft]}>
-          <Emblem height={44}/>{text(ec.nextVerify,true,s.fill)}<View aria-hidden style={s.chevron}/>
-        </Pressable>
+        :decision.way==='verify'?<View testID="next-contact" accessible accessibilityLanguage={locale} style={[s.panel,s.action]}>
+          {/* A state, not a second Verify: the checks start only from the account card. */}
+          <Emblem height={44}/><View style={s.fill}>{text(ec.voucher,true)}{text(k.lockedVoucher,false,s.caption)}</View><StatusPill locale={locale} label={k.locked}/>
+        </View>
         :<View testID="profile-plan-action" style={s.panel}>
           <View style={s.action}>
             <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{miniCard('membership',held,locale==='en'&&fontScale<=1.22?112:88)}</View>
@@ -85,6 +88,5 @@ const s=StyleSheet.create({
   action:{flexDirection:'row',alignItems:'center',gap:space.md,minHeight:72},fill:{flex:1,minWidth:0,gap:2},
   tiles:{flexDirection:'row',alignItems:'stretch',gap:space.md},stack:{flexDirection:'column'},
   text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},caption:{...type.caption,color:colors.secondary},
-  chevron:{width:8,height:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:space.xs},
-  pressed:{opacity:.85},soft:{backgroundColor:colors.primarySoft},
+  pressed:{opacity:.85},
 });

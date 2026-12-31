@@ -1965,6 +1965,7 @@ export default function Marketplace() {
           withCoins={billingWithCoins}
           controller={billingController}
           activeMonthly={contactEntitlements.active}
+          verified={journey.businessVerified && journey.aadhaarIdentityConfirmed === true}
           pass={contactEntitlements.pass==='ready'||contactEntitlements.pass==='saved'?'available':contactEntitlements.pass}
           onEntitlementSaved={()=>{setSelectedLot(null);setShowProfile(true);}}
           onClose={() => {

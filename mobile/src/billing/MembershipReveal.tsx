@@ -10,11 +10,12 @@ import { SkipAnimation } from '../rewards/SkipAnimation';
 import { useMotionPreference } from '../ui/useReducedMotion';
 import { radius, space } from '../ui/tokens';
 import { reviewBillingCopy } from './review-copy';
-import { MembershipCard, membershipDetail } from '../cards/MembershipCard';
+import type { MembershipPeriod } from './domain';
+import { MembershipCard, membershipDetail, membershipName } from '../cards/MembershipCard';
 
 const CARD_RATIO = 1108 / 700, ENVELOPE_RATIO = 640 / 410, FLAP_RATIO = 640 / 262;
 const OPEN_MS = 2100, BURST_AT = 1200;
-type Props = { locale: Locale; expires?: string; onContinue: () => void };
+type Props = { locale: Locale; expires?: string; period?: MembershipPeriod; onContinue: () => void };
 /** Progress of one beat of the opening, in milliseconds, eased at both ends. */
 function beat(ms: number, from: number, to: number) {
   'worklet';
@@ -35,7 +36,7 @@ export function MembershipReveal(props: Props) {
   </Modal>;
 }
 
-function Reveal({ locale, expires, onContinue, back }: Props & { back: React.RefObject<() => void> }) {
+function Reveal({ locale, expires, period = 'monthly', onContinue, back }: Props & { back: React.RefObject<() => void> }) {
   const c = reviewBillingCopy[locale], font = languageFonts(locale);
   const preference = useMotionPreference(), reduced = preference !== false;
   const until = membershipDetail(locale, 'active', expires) ?? undefined;
@@ -63,10 +64,10 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
     clearTimeout(fallback.current); clearTimeout(burstTimer.current);
     setWon(true);
     setPhase(current => {
-      if (current !== 'revealed') AccessibilityInfo.announceForAccessibility([c.member, c.card, until].filter(Boolean).join('. '));
+      if (current !== 'revealed') AccessibilityInfo.announceForAccessibility([c.member, membershipName(locale, period), until].filter(Boolean).join('. '));
       return 'revealed';
     });
-  }, [c, until]);
+  }, [c, locale, period, until]);
   /** Straight to the finished card: Skip, reduced motion or a stalled animation. */
   const settle = useCallback(() => { enter.value = 1; float.value = 0; nudge.value = 0; shine.value = 0; time.value = OPEN_MS; reveal(); }, [enter, float, nudge, reveal, shine, time]);
   useEffect(() => {
@@ -141,7 +142,7 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
       <Animated.View testID="membership-gift-card" aria-hidden importantForAccessibility="no-hide-descendants"
         style={[styles.card, { width: cardWidth, height: cardHeight }, cardStyle]}>
         <View style={styles.face} onLayout={event => setFaceHeight(Math.round(event.nativeEvent.layout.height))}>
-          <MembershipCard testID="membership-gift-face" locale={locale} status="active" expires={expires} width={cardWidth} still/>
+          <MembershipCard testID="membership-gift-face" locale={locale} status="active" expires={expires} period={period} width={cardWidth} still/>
         </View>
         <Animated.View pointerEvents="none" style={[styles.shine, { height: cardHeight * 1.6, top: -cardHeight * 0.3 }, shineStyle]}/>
       </Animated.View>
@@ -162,7 +163,7 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
     {phase !== 'opening' && <CelebrationHeadline key={phase} locale={locale} text={revealed ? c.member : rewardCopy[locale].special} above={cardHeight / 2 + space.xl} still={reduced}/>}
     {/* The whole screen is the target: first to open, then to continue. */}
     <Pressable key={revealed ? 'continue' : 'open'} testID={revealed ? 'membership-gift-continue' : 'membership-gift-open'} accessibilityRole="button" accessibilityLanguage={locale}
-      accessibilityLabel={revealed ? [c.member, c.card, c.included, until, c.continueGift].filter(Boolean).join('. ') : c.openGift}
+      accessibilityLabel={revealed ? [c.member, membershipName(locale, period), c.included, until, c.continueGift].filter(Boolean).join('. ') : c.openGift}
       accessibilityState={{ busy: phase === 'opening' }} disabled={phase === 'opening'} onPress={revealed ? leave : open} style={styles.hit}/>
     {!revealed && <SkipAnimation testID="membership-gift-skip" locale={locale} onPress={settle}/>}
   </View>;

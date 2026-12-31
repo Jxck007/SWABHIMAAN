@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CoinAmount, CoinWalletCard, coinBalance } from '../cards/CoinWalletCard';
-import { MembershipCard, membershipDetail } from '../cards/MembershipCard';
+import { MembershipCard, membershipDetail, membershipName } from '../cards/MembershipCard';
 import { VoucherCard } from '../cards/VoucherCard';
 import { billingLocale } from '../billing/copy';
+import { contactCoins } from '../billing/domain';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
 import { languageFonts, type Locale } from '../onboarding/copy';
@@ -21,14 +22,14 @@ export function benefitWords(kind:WalletSectionTarget,{locale,decision,expires,w
     // “Expired on 12 Dec” already says that it ended.
     return decision.status==='expired'&&detail?detail:[status,detail].filter(Boolean).join(' · ');
   };
-  if(kind==='membership')return {title:c.membership,detail:membershipWords()};
+  if(kind==='membership')return {title:membershipName(locale,decision.period),detail:membershipWords()};
   if(kind==='pass')return {title:ec.voucher,detail:decision.pass==='saved'?ec.savedForLater:decision.pass==='used'?ec.used:ec.readyToUse};
   const more=new Intl.NumberFormat(billingLocale[locale]).format(decision.missingCoins??0);
   return {title:walletOn&&decision.coins!=null?coinBalance(locale,decision.coins):c.wallet,
-    detail:{unknown:coinBalance(locale,null,walletOn),saved:ec.saved,afterPass:ec.afterVoucher,ready:ec.ready,shortfall:ec.shortfall(more),empty:ec.addCoins}[decision.coinState]};
+    detail:{unknown:coinBalance(locale,null,walletOn),saved:ec.saved,afterPass:ec.afterVoucher,ready:ec.ready,shortfall:ec.shortfall(more),empty:ec.perContact(new Intl.NumberFormat(billingLocale[locale]).format(contactCoins))}[decision.coinState]};
 }
 export function miniCard(kind:WalletSectionTarget,{locale,decision,expires}:Held,width?:number):ReactNode{
-  if(kind==='membership')return <MembershipCard compact testID="mini-membership" locale={locale} status={decision.status} expires={expires} width={width}/>;
+  if(kind==='membership')return <MembershipCard compact testID="mini-membership" locale={locale} status={decision.status} expires={expires} period={decision.period} width={width}/>;
   if(kind==='pass')return <VoucherCard compact testID="mini-voucher" locale={locale} state={decision.pass==='saved'?'saved':decision.pass==='used'?'used':'ready'} width={width}/>;
   return <CoinWalletCard compact testID="mini-wallet" locale={locale} coins={decision.coins} width={width}/>;
 }
