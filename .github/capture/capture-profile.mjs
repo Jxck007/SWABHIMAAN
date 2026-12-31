@@ -1,0 +1,65 @@
+// Temporary capture script (not part of the PR).
+import { createServer } from 'node:http';
+import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+const dist = resolve(process.argv[2]); const out = resolve(process.argv[3]);
+await mkdir(out, { recursive: true });
+const types = { '.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ttf':'font/ttf','.json':'application/json','.svg':'image/svg+xml' };
+const server = createServer(async (req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); let f = join(dist, p);
+  try { if ((await stat(f)).isDirectory()) f = join(f, 'index.html'); } catch { f = join(dist, p + '.html'); try { await stat(f); } catch { f = join(dist, 'index.html'); } }
+  try { const body = await readFile(f); res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+}).listen(19222);
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
+const report = [];
+const audit = page => page.evaluate(() => {
+  const vw = document.documentElement.clientWidth, bad = [], small = [];
+  for (const el of document.querySelectorAll('body *')) { const r = el.getBoundingClientRect(); const st = getComputedStyle(el); if (st.visibility === 'hidden' || st.display === 'none') continue; if (r.width && r.height && (r.right > vw + 0.5 || r.left < -0.5) && !el.closest('[aria-hidden="true"]')) bad.push((el.getAttribute('data-testid') || el.tagName) + ':' + Math.round(r.left) + '-' + Math.round(r.right)); }
+  for (const el of document.querySelectorAll('[role="button"],[role="link"],[role="radio"],a')) { const r = el.getBoundingClientRect(); if (r.width && r.height && (r.width < 44 || r.height < 44)) small.push((el.getAttribute('data-testid') || el.getAttribute('aria-label') || '?') + ':' + Math.round(r.width) + 'x' + Math.round(r.height)); }
+  return { bad: [...new Set(bad)].slice(0, 25), small: [...new Set(small)] };
+});
+async function run(name, width, locale, extras) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  await ctx.route('https://tiles.openfreemap.org/**', r => r.abort());
+  const page = await ctx.newPage(); page.setDefaultTimeout(25000);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const by = id => page.getByTestId(id).filter({ visible: true });
+  const btn = n => page.getByRole('button', { name: n, exact: true }).filter({ visible: true });
+  const entry = { name, shots: {}, errors };
+  try {
+    await page.goto('http://127.0.0.1:19222/', { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await btn('Sign In').tap(); await by('phone-number').fill('9000000005'); await btn('Send OTP').tap();
+    await by('otp-code').fill('024681'); await btn('Verify').tap(); await by('market-profile').tap();
+    await by('profile-security').waitFor();
+    if (locale !== 'en') { await by('profile-language').tap(); await page.getByRole('radio', { name: new RegExp(locale === 'ta' ? 'தமிழ்' : 'हिन्दी') }).first().tap(); await btn('Apply').tap(); await page.waitForTimeout(1200); }
+    await page.waitForTimeout(1200); await page.evaluate(() => document.fonts.ready);
+    const root = by('profile-experience'); const box = await root.boundingBox();
+    await page.setViewportSize({ width, height: Math.ceil(box.y + box.height + 40) }); await page.waitForTimeout(400);
+    entry.shots.profile = await audit(page);
+    await page.screenshot({ path: join(out, name + '-profile.png'), fullPage: true });
+    await page.setViewportSize({ width, height: 900 });
+    if (extras.includes('toast')) {
+      const lock = by('profile-voucher-lock'); if (await lock.count()) { await lock.scrollIntoViewIfNeeded(); await lock.tap(); await by('profile-voucher-toast').waitFor(); await page.waitForTimeout(300);
+        entry.shots.toast = await audit(page); const vb = await by('profile-primary-card').boundingBox();
+        await page.screenshot({ path: join(out, name + '-toast.png'), clip: { x: 0, y: Math.max(0, vb.y - 16), width, height: vb.height + 32 } });
+        await by('profile-voucher-toast-verify').tap(); await page.waitForTimeout(1500); entry.verifyLinkUrl = page.url();
+        await page.screenshot({ path: join(out, name + '-after-verify-link.png') });
+        await page.goBack().catch(() => {}); await page.waitForTimeout(1500);
+      } else entry.toast = 'no lock shown';
+    }
+    for (const [id, file] of [['drawer', 'profile-security'], ['faq', 'profile-faq'], ['contact', 'profile-contact'], ['terms', 'profile-terms'], ['privacy', 'profile-privacy']]) {
+      if (!extras.includes(id)) continue;
+      const row = by(file); await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForTimeout(900);
+      entry.shots[id] = await audit(page); await page.screenshot({ path: join(out, name + '-' + id + '.png') });
+      await page.keyboard.press('Escape'); await page.waitForTimeout(700);
+      if (await page.getByRole('button', { name: /Close|மூடு|बंद/ }).filter({ visible: true }).count()) { await page.getByRole('button', { name: /Close|மூடு|बंद/ }).filter({ visible: true }).first().tap().catch(() => {}); await page.waitForTimeout(600); }
+    }
+  } catch (e) { entry.failed = String(e).slice(0, 400); await page.screenshot({ path: join(out, name + '-failed.png') }).catch(() => {}); }
+  report.push(entry); await ctx.close();
+}
+const all = ['toast', 'drawer', 'faq', 'contact', 'terms', 'privacy'];
+for (const [n, w, l, x] of [['en-320', 320, 'en', all], ['en-360', 360, 'en', ['toast']], ['en-412', 412, 'en', all], ['ta-320', 320, 'ta', all], ['ta-412', 412, 'ta', ['toast', 'drawer', 'faq']], ['hi-320', 320, 'hi', ['toast', 'drawer', 'faq']], ['hi-412', 412, 'hi', ['toast', 'drawer']]]) await run(n, w, l, x);
+await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2));
+console.log(JSON.stringify(report, null, 2));
+await browser.close(); server.close();
