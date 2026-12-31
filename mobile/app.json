@@ -4,7 +4,7 @@
     "slug": "swabhimaan",
     "version": "0.1.0",
     "scheme": "swabhimaan",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "android": {
       "softwareKeyboardLayoutMode": "resize"
     },
@@ -17,7 +17,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFF9EA"
+          "backgroundColor": "#FFF9EA",
+          "dark": { "backgroundColor": "#0F1F17" }
         }
       ]
     ]

@@ -1,3 +1,4 @@
+import { useTheme } from './theme';
 import { useEffect } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import Animated, {
@@ -35,6 +36,7 @@ export function RoleBadge({
   testID?: string;
   tradingPreference?: boolean;
 }) {
+  const { scheme, colors } = useTheme();
   const sway = useSharedValue(0);
   const pop = useSharedValue(active ? 1.03 : 1);
 
@@ -75,7 +77,7 @@ export function RoleBadge({
       pointerEvents="none"
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={[styles.wrap, { width: size, height: size }, animStyle]}
+      style={[styles.wrap, { width: size, height: size }, scheme === 'dark' && { backgroundColor: colors.primarySoft, borderRadius: size / 2 }, animStyle]}
     >
       <Image source={(tradingPreference ? tradingPreferenceBadgeSources : sources)[role]} resizeMode="contain" style={{ width: size, height: size }} accessible={false} />
     </Animated.View>

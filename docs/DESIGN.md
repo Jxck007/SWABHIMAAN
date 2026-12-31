@@ -471,3 +471,7 @@ No backend, payment or verification status should be inferred from the frontend.
 - Keep one semantically editable OTP field with six decorative slots, invisible native paint and real editable selection; middle-digit replacement/deletion and paste must not show duplicate text.
 - Use red only for destructive actions; bid withdrawal and rejection require an explicit reason, with cancel preserving the original state. Inventory saves do not publish listings. Separate kg and box quantities in charts; their sub-bars communicate actual available and reserved stock.
 - The public review has synthetic session data, no real contact, payment, identity or trading operations; a hard reload starts the sign-in journey again. It is not evidence of native app session persistence.
+
+## Dark mode
+
+Appearance in Profile follows the device by default and offers Light and Dark overrides. The mobile palettes are defined in `design-system.json`. Dark mode uses warm off-white for text and lime for primary actions. Use the divider token for separation and the control border token for interactive outlines. Preserve the original colours of artwork, card plates, photos and map tiles. Test text at 4.5:1 and interactive outlines and icons at 3:1.

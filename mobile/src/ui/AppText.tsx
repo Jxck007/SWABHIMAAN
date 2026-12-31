@@ -2,16 +2,15 @@ import { forwardRef } from 'react';
 import { Platform, StyleSheet, Text, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 import type { Locale } from '../onboarding/copy';
 import { useOptionalLocale } from '../onboarding/preferences';
-import { colors } from './tokens';
-import { maxScale, textStyle, type TextVariant, type TextWeight } from './typography';
+import { useTheme } from './theme';
+import { maxScale, textSizeFactors, textMetricWasResized, textStyle, type TextVariant, type TextWeight } from './typography';
 
-/** Named text colours. A theme can remap these in one place later. */
+/** Named text colours from the active palette. */
 export type TextTone = 'default' | 'secondary' | 'link' | 'onAction' | 'onPrimary' | 'danger' | 'inherit';
-const toneColor: Record<Exclude<TextTone, 'inherit'>, string> = {
-  default: colors.text, secondary: colors.secondary, link: colors.primary,
-  onAction: colors.onAction, onPrimary: colors.onPrimary, danger: colors.danger,
-};
-export function textToneColor(tone: Exclude<TextTone, 'inherit'>) { return toneColor[tone]; }
+const toneToken = {
+  default: 'text', secondary: 'secondary', link: 'primary',
+  onAction: 'onAction', onPrimary: 'onPrimary', danger: 'danger',
+} as const;
 
 export type AppTextProps = Omit<TextProps, 'adjustsFontSizeToFit' | 'minimumFontScale'> & {
   /** The role of the text: picks the size, line height and default weight for the language. */
@@ -32,19 +31,30 @@ export type AppTextProps = Omit<TextProps, 'adjustsFontSizeToFit' | 'minimumFont
  *   for text that can safely be cut, such as a long lot name in a list.
  */
 export const AppText = forwardRef<Text, AppTextProps>(function AppText(
-  { variant = 'body', locale, weight, tone = 'default', style, maxFontSizeMultiplier, accessibilityLanguage, ...rest },
+  { variant = 'body', locale, weight, tone = 'default', style, maxFontSizeMultiplier, accessibilityLanguage, allowFontScaling, ...rest },
   ref,
 ) {
   const chosen = useOptionalLocale();
   const lang = locale ?? chosen ?? 'en';
+  const { colors, textSize } = useTheme();
   const metrics = textStyle(variant, lang, weight);
+  const override = StyleSheet.flatten(style);
+  const limit = maxFontSizeMultiplier && maxFontSizeMultiplier > 0
+    ? Math.min(maxFontSizeMultiplier, maxScale[variant])
+    : maxScale[variant];
+  const factor = Math.min(textSizeFactors[textSize], limit);
+  const scaled = factor === 1 ? undefined : {
+    fontSize: (override?.fontSize ?? metrics.fontSize!) * (textMetricWasResized(style, 'fontSize') ? 1 : factor),
+    lineHeight: (override?.lineHeight ?? metrics.lineHeight!) * (textMetricWasResized(style, 'lineHeight') ? 1 : factor),
+  };
   return <Text
     ref={ref}
     accessibilityLanguage={accessibilityLanguage ?? lang}
     {...(Platform.OS === 'web' ? { lang } : null)}
-    maxFontSizeMultiplier={maxFontSizeMultiplier ?? maxScale[variant]}
+    maxFontSizeMultiplier={limit}
+    allowFontScaling={textSize === 'system' && allowFontScaling !== false}
     {...rest}
-    style={[styles.base, metrics, tone !== 'inherit' && { color: toneColor[tone] }, style, { fontFamily: metrics.fontFamily }]}
+    style={[styles.base, metrics, tone !== 'inherit' && { color: colors[toneToken[tone]] }, style, scaled, { fontFamily: metrics.fontFamily }]}
   />;
 });
 

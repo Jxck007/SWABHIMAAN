@@ -1,10 +1,11 @@
+import { type ThemeColors, motion, radius, space } from './tokens';
+import { useTheme, useThemedStyles } from './theme';
 import { Children, Fragment, useState, type ComponentProps, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { type Locale } from '../onboarding/copy';
 import { AppText } from './AppText';
-import { colors, motion, radius, space } from './tokens';
 
 const press = { duration: motion.press, reduceMotion: ReduceMotion.System };
 
@@ -14,6 +15,8 @@ export function SettingsItem({ icon, title, description, status, onPress, locale
   /** A short state such as Ready. */
   status?: string; /** Left out, the row only informs and is not a button. */ onPress?: () => void; locale: Locale; testID: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [focused, setFocused] = useState(false);
   const active = useSharedValue(0);
   const wash = useAnimatedStyle(() => ({ opacity: active.value }));
@@ -45,11 +48,13 @@ export function SettingsItem({ icon, title, description, status, onPress, locale
 }
 
 export function StatusPill({ locale, label }: { locale: Locale; label: string }) {
+  const styles = useThemedStyles(createStyles);
   return <AppText variant="caption" weight="strong" tone="link" locale={locale} maxFontSizeMultiplier={1.5} style={styles.pill}>{label}</AppText>;
 }
 
 /** Items share one panel, with separators only between them. */
 export function SettingsItemGroup({ children }: { children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
   return <View style={styles.group}>
     {Children.toArray(children).map((child, index) => <Fragment key={index}>
       {index > 0 && <View aria-hidden style={styles.separator} />}{child}
@@ -57,7 +62,7 @@ export function SettingsItemGroup({ children }: { children: ReactNode }) {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   group: { backgroundColor: colors.surface, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   item: { minHeight: 64, paddingVertical: space.md, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md },
   wash: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.primarySoft },

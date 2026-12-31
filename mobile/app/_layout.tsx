@@ -1,14 +1,17 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
-import { ThemeProvider,useTheme } from '@react-navigation/native';
-import { useMemo } from 'react';
+import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import * as SystemUI from 'expo-system-ui';
+import * as NavigationBar from 'expo-navigation-bar';
+import { Platform, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { OnboardingPreferences, useOnboardingPreferences } from '../src/onboarding/preferences';
 import { MarketJourneyProvider } from '../src/market/state';
 import { AuthDraftProvider, useAuthDraft } from '../src/auth/state';
 import { StepProgressProvider } from '../src/onboarding/StepProgress';
-import { colors } from '../src/ui/tokens';
+import { AppearanceProvider, useTheme } from '../src/ui/theme';
 import { LaunchGate } from '../src/launch/LaunchGate';
 import { useReducedMotion } from '../src/ui/useReducedMotion';
 import { FreshSceneHost } from '../src/onboarding/FreshSceneHost';
@@ -28,10 +31,24 @@ const fonts = {
 function AppRoutes({reduced}:{reduced:boolean}){
   const {marketReady,authReady}=useAuthDraft();
   const {preferencesReady}=useOnboardingPreferences();
-  const theme=useTheme();
+  const { scheme, colors } = useTheme();
+  const theme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...base, colors: {
+      ...base.colors, background: colors.canvas, card: colors.surface,
+      text: colors.text, border: colors.border, primary: colors.primary,
+    } };
+  }, [scheme, colors]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') void SystemUI.setBackgroundColorAsync(colors.canvas).catch(() => {});
+    if (Platform.OS === 'android') {
+      NavigationBar.setStyle(scheme === 'dark' ? 'light' : 'dark');
+      void NavigationBar.setBackgroundColorAsync(colors.canvas).catch(() => {});
+    }
+  }, [colors.canvas, scheme]);
   const freshTheme=useMemo(()=>({...theme,colors:{...theme.colors,background:'transparent'}}),[theme]);
   if(!authReady || (marketReady && !preferencesReady)) return null;
-  return <ThemeProvider value={marketReady?theme:freshTheme}><FreshSceneHost enabled={!marketReady}><Stack screenOptions={{ headerShown:false, animation:reduced||!marketReady?'none':'default', contentStyle:{backgroundColor:marketReady?colors.canvas:'transparent'} }}>
+  return <ThemeProvider value={marketReady?theme:freshTheme}><View style={{ flex: 1, backgroundColor: marketReady ? colors.canvas : undefined }}><StatusBar style={scheme === 'dark' && marketReady ? 'light' : 'dark'} /><FreshSceneHost enabled={!marketReady}><Stack screenOptions={{ headerShown:false, animation:reduced||!marketReady?'none':'default', contentStyle:{backgroundColor:marketReady?colors.canvas:'transparent'} }}>
     <Stack.Protected guard={!marketReady}>
       <Stack.Screen name="index" />
       <Stack.Screen name="onboarding/language" options={{animation:'none'}} />
@@ -46,7 +63,7 @@ function AppRoutes({reduced}:{reduced:boolean}){
       <Stack.Screen name="setup/verify-business" />
       <Stack.Screen name="setup/aadhaar" />
     </Stack.Protected>
-  </Stack></FreshSceneHost></ThemeProvider>;
+  </Stack></FreshSceneHost></View></ThemeProvider>;
 }
 
 export default function RootLayout() {
@@ -55,10 +72,9 @@ export default function RootLayout() {
   const reduced = useReducedMotion();
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <StatusBar style="dark" />
-      <OnboardingPreferences><AuthDraftProvider><MarketJourneyProvider><StepProgressProvider><LaunchGate>
+      <AppearanceProvider><OnboardingPreferences><AuthDraftProvider><MarketJourneyProvider><StepProgressProvider><LaunchGate>
         <AppRoutes reduced={reduced}/>
-      </LaunchGate></StepProgressProvider></MarketJourneyProvider></AuthDraftProvider></OnboardingPreferences>
+      </LaunchGate></StepProgressProvider></MarketJourneyProvider></AuthDraftProvider></OnboardingPreferences></AppearanceProvider>
     </SafeAreaProvider>
   );
 }

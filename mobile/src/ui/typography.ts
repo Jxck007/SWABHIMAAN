@@ -1,4 +1,4 @@
-import { Platform, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import type { Locale } from '../onboarding/copy';
 
 /**
@@ -14,6 +14,10 @@ import type { Locale } from '../onboarding/copy';
 export type TextVariant =
   | 'display' | 'headline' | 'title' | 'body' | 'bodySmall'
   | 'label' | 'labelSmall' | 'caption' | 'tab';
+export type TextSize = 'system' | 'standard' | 'large' | 'extraLarge';
+
+export const textSizeFactors = { system: 1, standard: 1, large: 1.15, extraLarge: 1.3 } as const;
+
 export type TextWeight = 'regular' | 'medium' | 'strong';
 
 type Metric = { fontSize: number; lineHeight: number; weight: TextWeight; letterSpacing?: number };
@@ -105,6 +109,18 @@ const scriptFit: Record<Exclude<Locale, 'en'>, { body: number; heading: number; 
 };
 const latinWeight: Record<string, TextWeight> = { NotoSans400: 'regular', NotoSans600: 'medium' };
 
+const resizedStyles = new WeakSet<object>();
+
+export function textMetricWasResized(style: StyleProp<TextStyle>, metric: 'fontSize' | 'lineHeight'): boolean {
+  if (Array.isArray(style)) {
+    for (let index = style.length - 1; index >= 0; index -= 1) {
+      const entry = style[index] as StyleProp<TextStyle>;
+      if (StyleSheet.flatten<TextStyle>(entry)?.[metric] !== undefined) return textMetricWasResized(entry, metric);
+    }
+  }
+  return !!style && typeof style === 'object' && resizedStyles.has(style);
+}
+
 /**
  * Refits a screen's existing text styles for Tamil or Hindi without rewriting them:
  * sizes scale per script (never below 11 px), line height gets the room the script
@@ -113,20 +129,27 @@ const latinWeight: Record<string, TextWeight> = { NotoSans400: 'regular', NotoSa
  * left alone. English comes back unchanged. Styles whose name matches keepSize
  * (money, counts) keep their size, since digits look the same in every language.
  */
-export function fitTextStyles<T extends object>(sheet: T, locale: Locale, keepSize?: RegExp): T {
-  if (locale === 'en') return sheet;
-  const fit = scriptFit[locale];
+export function fitTextStyles<T extends object>(sheet: T, locale: Locale, keepSize?: RegExp, textSize: TextSize = 'system'): T {
+  const factor = textSizeFactors[textSize];
+  if (locale === 'en' && factor === 1) return sheet;
+  const fit = locale === 'en' ? undefined : scriptFit[locale];
   const out: Record<string, AnyStyle> = {};
   for (const [key, style] of Object.entries(sheet as Record<string, AnyStyle>)) {
     const size = style.fontSize;
-    if (typeof size !== 'number' || keepSize?.test(key)) { out[key] = style; continue; }
+    if (typeof size !== 'number') { out[key] = style; continue; }
+    const line = typeof style.lineHeight === 'number' ? style.lineHeight : undefined;
+    if (!fit || keepSize?.test(key)) {
+      out[key] = factor === 1 ? style : { ...style, fontSize: size * factor, ...(line === undefined ? {} : { lineHeight: line * factor }) };
+      if (factor !== 1) resizedStyles.add(out[key]);
+      continue;
+    }
     const scaled = Math.round(size * (size >= 22 ? fit.heading : fit.body) * 2) / 2;
     const fontSize = Math.max(Math.min(size, 11), scaled);
-    const line = typeof style.lineHeight === 'number' ? style.lineHeight : undefined;
-    const next: AnyStyle = { ...style, fontSize, lineHeight: Math.max(line ?? 0, Math.ceil(fontSize * fit.minLine)) };
+    const next: AnyStyle = { ...style, fontSize: fontSize * factor, lineHeight: Math.max(line ?? 0, Math.ceil(fontSize * fit.minLine)) * factor };
     if (typeof style.letterSpacing === 'number') next.letterSpacing = 0;
     const family = typeof style.fontFamily === 'string' ? latinWeight[style.fontFamily] : undefined;
     if (fit.remapLatin && family) next.fontFamily = fontFamilyFor(locale, family);
+    if (factor !== 1) resizedStyles.add(next);
     out[key] = next;
   }
   return out as unknown as T;

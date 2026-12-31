@@ -1,13 +1,27 @@
 // Unified Market Fresh × Harvest Pop palette (WCAG AA/AAA verified).
-export const colors = {
+export const lightColors = {
+  surfaceRaised: '#FFFFFF', scrim: 'rgba(20,54,36,0.45)',
   canvas: '#FFF9EA', surface: '#FFFEF7', text: '#143624', secondary: '#4D6250',
   primary: '#164A31', onPrimary: '#FFFFFF', primarySoft: '#EDF5CC',
   action: '#C6E94D', actionPressed: '#ABD03C', onAction: '#143624',
   mango: '#F4B84A', accent: '#F4B84A',
-  danger: '#9D2F26', dangerSoft: '#F8E9E6', border: '#DCDDC5', controlBorder: '#849A74', focus: '#24558A',
+  danger: '#9D2F26', onDanger: '#FFFFFF', dangerSoft: '#F8E9E6', border: '#DCDDC5', controlBorder: '#849A74', focus: '#24558A',
   pendingText: '#684B0B', pendingSurface: '#F8EDD3', membershipBase: '#0D3124', membershipRim: '#8B7545',
   expiredBase: '#333333', expiredRim: '#777777', walletBase: '#0E2930', walletRim: '#5B8C86',
 } as const;
+
+export type ThemeColors = { readonly [Key in keyof typeof lightColors]: string };
+export const colors = lightColors;
+
+export const darkColors = {
+  ...lightColors,
+  canvas: '#0F1F17', surface: '#16291F', surfaceRaised: '#1D3428',
+  text: '#F4EEDC', secondary: '#C3CBB6',
+  primary: '#C6E94D', onPrimary: '#143624', primarySoft: '#26432F',
+  border: '#2E4A38', controlBorder: '#7D9A77',
+  danger: '#FF9B8C', onDanger: '#143624', dangerSoft: '#40221E', focus: '#9CC3F5',
+  pendingText: '#F3D488', pendingSurface: '#3A3118', scrim: 'rgba(0,0,0,0.6)',
+} as const satisfies ThemeColors;
 
 export const space = { xs: 4, sm: 8, md: 12, base: 16, lg: 20, xl: 24, xxl: 32, section: 40 } as const;
 export const size = { action: 56, touch: 48, settingsRow: 52, contentMax: 480 } as const;

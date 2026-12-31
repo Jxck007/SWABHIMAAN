@@ -1,9 +1,10 @@
+import { type ThemeColors, motion, space, type } from './tokens';
+import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from './theme';
 import { Feather } from '@expo/vector-icons';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, motion, space, type } from './tokens';
 import { useMotionPreference } from './useReducedMotion';
 
 export type SheetAction = { label: string; icon: ComponentProps<typeof Feather>['name']; onPress: () => void; destructive?: boolean; testID?: string };
@@ -12,6 +13,8 @@ export type SheetAction = { label: string; icon: ComponentProps<typeof Feather>[
 export function ActionSheet({ locale, title, message, cancelLabel, actions, onClose }: {
   locale: Locale; title: string; message?: string; cancelLabel: string; actions: SheetAction[]; onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const reduced = useMotionPreference();
   const inset = useSafeAreaInsets();
   const fonts = languageFonts(locale, Platform.OS === 'web');
@@ -74,9 +77,9 @@ export function ActionSheet({ locale, title, message, cancelLabel, actions, onCl
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stage: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', zIndex: 3 },
-  scrim: { flex: 1, backgroundColor: '#14362466' },
+  scrim: { flex: 1, backgroundColor: appearanceColor(colors, '#14362466', 'scrim') },
   sheet: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.md, gap: space.sm },
   card: { backgroundColor: colors.surface, borderRadius: 24, overflow: 'hidden' },
   heading: { paddingHorizontal: space.xl, paddingVertical: space.base, gap: space.xs, alignItems: 'center' },

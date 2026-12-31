@@ -1,8 +1,9 @@
+import { type ThemeColors, motion, size } from './tokens';
+import { useTheme, useThemedStyles } from './theme';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { Locale } from '../onboarding/copy';
-import { colors, motion, size } from './tokens';
 
 const timing = { duration: motion.press, reduceMotion: ReduceMotion.System };
 
@@ -10,6 +11,8 @@ const timing = { duration: motion.press, reduceMotion: ReduceMotion.System };
 export function AnimatedSwitch({ checked, label, locale, testID, onToggle }: {
   checked: boolean; label: string; locale: Locale; testID: string; onToggle: (next: boolean) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const on = useSharedValue(checked ? 1 : 0);
   const held = useSharedValue(0);
   useEffect(() => { on.value = withTiming(checked ? 1 : 0, timing); }, [checked, on]);
@@ -25,7 +28,7 @@ export function AnimatedSwitch({ checked, label, locale, testID, onToggle }: {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hit: { minWidth: size.touch, minHeight: size.touch, alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0 },
   track: { width: 46, height: 26, borderRadius: 13, padding: 3, justifyContent: 'center' },
   thumb: { height: 20, borderRadius: 10, backgroundColor: colors.onPrimary },

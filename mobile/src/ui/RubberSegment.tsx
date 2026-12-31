@@ -1,3 +1,5 @@
+import type { ThemeColors } from './tokens';
+import { useThemedStyles } from './theme';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Platform,
@@ -82,6 +84,7 @@ export function RubberSegment({
   indicatorTestID,
   accessibilityLabel,
 }: RubberSegmentProps) {
+  const styles = useThemedStyles(createStyles);
   const [internal, setInternal] = useState(defaultValue ?? (items[0] ? itemValue(items[0]) : ''));
   const currentValue = value !== undefined ? value : internal;
   const activeIndex = Math.max(
@@ -306,11 +309,11 @@ export function RubberSegment({
 
 export default RubberSegment;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   track: {
     width: '100%',
     borderWidth: 1,
-    borderColor: '#DCDDC5',
+    borderColor: colors.border,
     shadowColor: '#143624',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.09,
