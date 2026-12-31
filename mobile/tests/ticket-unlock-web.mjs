@@ -1,4 +1,4 @@
-// New buyer: gift box → ticket → tear; then coins → jar → lock; then the membership envelope.
+// New buyer: gift box → ticket → tear; then coins → piggy bank → contact card; then the membership envelope.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
@@ -74,7 +74,7 @@ async function visit([locale, width, mode]) {
     await by('buyer-recorded-deal-back').tap(); await by('bid-deal-detail-bid-5').tap(); await by('unlock-contact').tap();
     await by('pricing-monthly').waitFor(); await page.waitForTimeout(500); await fits('pricing-card-monthly'); await fits('pricing-card-wallet'); await shot('8-plans');
     await by('pricing-wallet').tap(); await by('billing-preset-' + (mode === 'button' ? 2500 : 10000)).tap(); await by('billing-continue').tap(); await slideToPay();
-    await by('wallet-celebration').waitFor(); assert.equal(await by('app-bottom-sheet').count(), 0, 'the jar opens without the drawer');
+    await by('wallet-celebration').waitFor(); assert.equal(await by('app-bottom-sheet').count(), 0, 'the piggy bank opens without the drawer');
     if (mode !== 'reduce') { const skip = await by('wallet-celebration-skip').boundingBox(), head = await by('celebration-headline').boundingBox(); assert.ok(head.y >= skip.y + skip.height - 14, 'the headline clears Skip'); }
     if (mode === 'drag') for (const step of [1, 2, 3, 4]) { await page.waitForTimeout(430); await shot('9-jar-' + step); }
     if (mode === 'button') { await page.waitForTimeout(500); await fits('wallet-celebration-skip'); await by('wallet-celebration-skip').tap(); }
@@ -86,7 +86,9 @@ async function visit([locale, width, mode]) {
     await by('unlock-contact').waitFor(); await page.waitForTimeout(400); await shot('10-coins'); await by('unlock-contact').tap(); await by('coin-unlock').waitFor();
     if (mode === 'drag') for (const step of [1, 2, 3]) { await page.waitForTimeout(380); await shot('11-lock-' + step); }
     if (mode === 'button') { await fits('coin-unlock-skip'); await by('coin-unlock-skip').tap(); }
-    await by('coin-unlock-close').waitFor(); assert.match(await by('coin-unlock-left').textContent(), mode === 'button' ? /^0 / : /^75 /); await page.waitForTimeout(350); await fits('celebration-headline'); await shot('11-lock-open');
+    await by('coin-unlock-close').waitFor(); assert.match(await by('coin-unlock-left').textContent(), mode === 'button' ? /^0 / : /^75 /); await page.waitForTimeout(1100); await fits('celebration-headline'); await shot('11-lock-open');
+    await fits('coin-unlock-hint'); assert.match(await by('coin-unlock-phone').textContent(), /^\+91/, 'the card carries the phone line');
+    await page.waitForTimeout(1500); assert.equal(await by('coin-unlock').count(), 1, 'the card waits for the person'); await by('coin-unlock-close').tap();
     await by('coin-unlock').waitFor({ state: 'hidden' }); await by('deal-sample-contact').waitFor(); await shot('12-contact'); assert.equal(await by('unlock-contact').count(), 0);
     await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-membership').tap(); await by('billing-entry').tap();
     await by('pricing-monthly').tap(); await slideToPay();

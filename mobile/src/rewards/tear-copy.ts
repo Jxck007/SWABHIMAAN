@@ -1,5 +1,8 @@
 import type { Locale } from '../onboarding/copy';
 
+/** Stands in until the server releases real numbers. */
+export const samplePhone = '+91 ••••• •••••';
+
 export const tearCopy = {
   en: {
     title: 'Tear to unlock', hint: 'Pull the gold end until it comes off.', auto: 'Tear it for me', later: 'Keep my ticket', close: 'Close',

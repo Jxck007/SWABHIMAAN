@@ -3,7 +3,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from '../rewards/Celebration';
-import { countAt, JAR, jarFile, momentsOf } from '../rewards/coin-lottie';
+import { countAt, BANK, bankFile, momentsOf } from '../rewards/coin-lottie';
 import { LottieScene } from '../rewards/LottieScene';
 import { RewardScene } from '../rewards/RewardScene';
 import { SkipAnimation } from '../rewards/SkipAnimation';
@@ -14,20 +14,20 @@ import { reviewBillingCopy } from './review-copy';
 
 type Props = { amount: number; locale: Locale; balance?: string; reference?: string; onContinue: () => void };
 
-/** Bought coins drop into the jar one by one, the lid closes, and the jar bursts into glitter. The jar is a Lottie file. */
+/** Bought coins drop into a piggy bank one by one, then it jumps for joy in a burst of glitter. The pig is a Lottie file. */
 export function WalletCelebration(props: Props) {
   const back = useRef(props.onContinue);
-  return <RewardScene testID="wallet-celebration" onBack={() => back.current()}><Jar {...props} back={back}/></RewardScene>;
+  return <RewardScene testID="wallet-celebration" onBack={() => back.current()}><Bank {...props} back={back}/></RewardScene>;
 }
 
-function Jar({ amount, locale, balance, reference, onContinue, back }: Props & { back: React.RefObject<() => void> }) {
+function Bank({ amount, locale, balance, reference, onContinue, back }: Props & { back: React.RefObject<() => void> }) {
   const c = reviewBillingCopy[locale], font = languageFonts(locale), number = new Intl.NumberFormat(billingLocale[locale]);
   const preference = useMotionPreference(), still = preference !== false;
   const { width, height } = useWindowDimensions(), insets = useSafeAreaInsets();
-  // Falling coins need the space above the jar, and a two-line headline must still clear Skip on a short screen.
-  const middle = (JAR.top + JAR.floor) / 2, clear = height / 2 - insets.top - 132;
-  const unit = Math.min(250 / JAR.glass, (width * 0.64) / JAR.glass, (height * 0.31) / JAR.glass, clear / middle), tall = (JAR.floor - JAR.top) * unit;
-  const source = useMemo(() => jarFile(amount), [amount]);
+  // Falling coins need the space above the pig, and a two-line headline must still clear Skip on a short screen.
+  const middle = (BANK.top + BANK.floor) / 2, clear = height / 2 - insets.top - 132;
+  const unit = Math.min(300 / BANK.pig, (width * 0.74) / BANK.pig, clear / middle), tall = (BANK.floor - BANK.top) * unit;
+  const source = useMemo(() => bankFile(amount), [amount]);
   const moments = useMemo(() => momentsOf(source), [source]);
   const [count, setCount] = useState(0);
   const [done, setDone] = useState(false);
@@ -53,11 +53,11 @@ function Jar({ amount, locale, balance, reference, onContinue, back }: Props & {
   const leave = () => { if (left.current) return; left.current = true; onContinue(); };
   useEffect(() => { back.current = done ? leave : settle; });
 
-  const subject = { width: JAR.glass * unit * 1.1, height: tall }, mood = done ? 'won' : 'waiting';
+  const subject = { width: BANK.pig * unit, height: tall }, mood = done ? 'won' : 'waiting';
   return <>
     <CelebrationGlow mood={mood} subject={subject} still={still}/>
-    <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.jar, { width: JAR.width * unit, height: JAR.height * unit,
-      marginLeft: -JAR.width * unit / 2, marginTop: -middle * unit }]}>
+    <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.bank, { width: BANK.width * unit, height: BANK.height * unit,
+      marginLeft: -BANK.width * unit / 2, marginTop: -middle * unit }]}>
       {preference !== null && <LottieScene source={source} atEnd={still || skipped}/>}
     </View>
     <CelebrationStars mood={mood} subject={subject} still={still}/>
@@ -77,7 +77,7 @@ function Jar({ amount, locale, balance, reference, onContinue, back }: Props & {
   </>;
 }
 const styles = StyleSheet.create({
-  jar: { position: 'absolute', left: '50%', top: '50%', zIndex: 1 },
+  bank: { position: 'absolute', left: '50%', top: '50%', zIndex: 1 },
   words: { position: 'absolute', top: '50%', left: space.xl, right: space.xl, alignItems: 'center', zIndex: 4 },
   count: { color: '#FFDA66', fontSize: 36, lineHeight: 44 },
   label: { color: '#FFFFFF', fontSize: 16, lineHeight: 26 },
