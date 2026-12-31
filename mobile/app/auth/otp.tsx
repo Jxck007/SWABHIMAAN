@@ -18,7 +18,6 @@ import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
 import { VerifyOverlay, VerifyStatus } from '../../src/ui/VerifyStatus';
-import { fresh } from '../../src/onboarding/fresh-theme';
 
 type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailable';
 
@@ -215,9 +214,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     columnGap: space.xs,
-    backgroundColor: fresh.limeSoft,
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: fresh.edge,
+    borderColor: colors.border,
     borderRadius: radius.control,
     paddingHorizontal: space.md,
     paddingVertical: 0,
@@ -234,13 +233,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     ...type.headline,
     fontSize: 22,
     lineHeight: 28,
-    color: fresh.forest,
+    color: colors.primary,
     textAlign: 'center',
   },
   verifiedMeta: {
-    backgroundColor: fresh.limeSoft,
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: fresh.edge,
+    borderColor: colors.border,
     borderRadius: radius.pill,
     paddingHorizontal: space.base,
     paddingVertical: 6,
@@ -252,20 +251,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     ...type.caption,
     fontSize: 14,
     lineHeight: 20,
-    color: fresh.ink,
+    color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   verifiedHint: {
     ...type.caption,
     fontSize: 14,
     lineHeight: 20,
-    color: fresh.muted,
+    color: colors.secondary,
     textAlign: 'center',
     marginTop: 2,
   },
   number: { ...type.caption, fontSize: 14, lineHeight: 20, color: colors.text },
   action: { minHeight: 48, alignSelf: 'flex-start', flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
-  actionText: { ...type.caption, color: fresh.forest, textDecorationLine: 'underline' },
+  actionText: { ...type.caption, color: colors.primary, textDecorationLine: 'underline' },
   disabled: { color: colors.secondary, textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
 });

@@ -1,4 +1,4 @@
-import { type ThemeColors, colors, radius } from '../ui/tokens';
+import { type ThemeColors, radius } from '../ui/tokens';
 import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -27,15 +27,15 @@ export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=
   );
 }
 
-const stroke = { position: 'absolute', backgroundColor: colors.primary, height: 2, borderRadius: 1 } as const;
+const stroke = { position: 'absolute', height: 2, borderRadius: 1 } as const;
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   title:{fontSize:18,lineHeight:25,color:colors.text,textAlign:"center",paddingHorizontal:52},
   header: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   back: { position: 'absolute', left: 0, width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
   focused: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
   arrow: { width: 20, height: 20 },
-  shaft: { ...stroke, width: 15, left: 2.5, top: 9 },
-  diagonal: { ...stroke, width: 8, left: 1.4 },
+  shaft: { ...stroke, backgroundColor: colors.primary, width: 15, left: 2.5, top: 9 },
+  diagonal: { ...stroke, backgroundColor: colors.primary, width: 8, left: 1.4 },
   up: { top: 6.3, transform: [{ rotate: '-45deg' }] },
   down: { top: 11.7, transform: [{ rotate: '45deg' }] },
 });

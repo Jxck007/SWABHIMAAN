@@ -15,15 +15,6 @@ import { useFreshArrival } from '../onboarding/FreshArrival';
 import { useKeyboardViewport } from './useKeyboardViewport';
 import { entryFrom } from './state';
 
-const growerTheme = {
-  bg: fresh.cream,
-  topBar: fresh.cream,
-  card: fresh.surface,
-  cardBorder: fresh.edge,
-  divider: fresh.edge,
-  text: fresh.ink,
-} as const;
-
 type Props = PropsWithChildren<{
   locale: Locale; title: string; helper: string; backLabel: string; onBack: () => void;
   inputFocused: boolean; footer: ReactNode; verified?: boolean; resendAction?: ReactNode; feedbackId?: string; pending?:boolean;
@@ -106,7 +97,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
           <View style={[styles.column, compact && styles.columnCompact]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
             <View style={[styles.bodyFlow,compact&&styles.bodyFlowCompact]}>
             <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 36 * fontScale }]}>
-              <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, isOtp&&styles.otpHeading,{ fontFamily: fonts.strong }]}>
+              <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, !showArtwork && styles.headingOpaque, isOtp&&styles.otpHeading,{ fontFamily: fonts.strong }]}>
                 {title}
               </Text>
             </View>
@@ -146,7 +137,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  safe: { flex: 1, backgroundColor:'transparent' },opaque:{backgroundColor:growerTheme.bg},
+  safe: { flex: 1, backgroundColor:'transparent' },opaque:{backgroundColor:colors.canvas},
   flex: { flex: 1, minHeight: 0 },
   scrollViewport: { overflow: 'hidden' },
   scrollContent: { flexGrow: 1 },
@@ -174,14 +165,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     ...type.headline,
     fontSize:27,
     lineHeight:34,
-    color: growerTheme.text,
+    color: fresh.ink,
     textAlign:'center',
   },
+  headingOpaque: { color: colors.text },
   card: {
-    backgroundColor: growerTheme.card,
+    backgroundColor: colors.surface,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: growerTheme.cardBorder,
+    borderColor: colors.border,
     padding: space.base,
     gap: space.base,
     shadowColor: '#142b22',
@@ -200,12 +192,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cardBodyCompact: { gap: space.xs },
   cardFooter: {
     borderTopWidth: 0,
-    borderTopColor: growerTheme.divider,
+    borderTopColor: colors.border,
     paddingTop: space.xs,
   },
   compactFooter: {
     width: '100%',
-    backgroundColor: growerTheme.topBar,
+    backgroundColor: colors.canvas,
     borderTopWidth: 1,
     borderTopColor:'transparent',
     paddingTop:space.md,

@@ -1,4 +1,4 @@
-import { type ThemeColors, colors, radius, space, type } from '../ui/tokens';
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
 import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
@@ -6,11 +6,8 @@ import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useS
 import { useMotionPreference, useReducedMotion } from '../ui/useReducedMotion';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { editOtp, OTP_LENGTH } from './format';
-import { fresh } from '../onboarding/fresh-theme';
 
 
-const danger = colors.danger;
-const dangerSoft = colors.dangerSoft;
 const slotHeight = 56;
 const indices = Array.from({ length: OTP_LENGTH }, (_, index) => index);
 
@@ -261,24 +258,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   field: { position: 'relative', width: '100%' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, width: '100%' },
   cell: { flex: 1, minWidth: 0 },
-  slot: { width: '100%', minWidth: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 1.5, borderColor: fresh.fieldEdge, backgroundColor: fresh.cream,
+  slot: { width: '100%', minWidth: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 1.5, borderColor: colors.controlBorder, backgroundColor: colors.canvas,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
-  filled: { borderColor: fresh.muted, backgroundColor: fresh.surface },
-  active: { borderWidth: 2, backgroundColor: fresh.limeSoft },
-  frame: { position: 'absolute', top: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 2, borderColor: fresh.forest },
-  invalid: { borderColor: danger, backgroundColor: dangerSoft },
+  filled: { borderColor: colors.secondary, backgroundColor: colors.surface },
+  active: { borderWidth: 2, backgroundColor: colors.primarySoft },
+  frame: { position: 'absolute', top: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 2, borderColor: colors.primary },
+  invalid: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
   digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
-  digitFailure: { color: danger },
-  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: fresh.forest },
+  digitFailure: { color: colors.danger },
+  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: colors.primary },
   // color: transparent alone is insufficient: Android Chromium can paint
   // selected native input glyphs in its selection color above the slots.
   // Hide the entire painted input (not its semantics or interaction region).
   input: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%', opacity: 0, color: 'transparent', backgroundColor: 'transparent',
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', borderWidth: 0, padding: 0, margin: 0, fontSize: 19 },
-  caretFailure: { backgroundColor: danger },
+  caretFailure: { backgroundColor: colors.danger },
   verifiedOutcome: { minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.sm,
-    borderRadius: radius.control, borderWidth: 1, borderColor: fresh.edge, backgroundColor: fresh.limeSoft,
+    borderRadius: radius.control, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.primarySoft,
     alignItems: 'center', justifyContent: 'center' },
-  status: { ...type.button, color: fresh.forest, textAlign: 'center' },
-  error: { ...type.caption, color: danger },
+  status: { ...type.button, color: colors.primary, textAlign: 'center' },
+  error: { ...type.caption, color: colors.danger },
 });
