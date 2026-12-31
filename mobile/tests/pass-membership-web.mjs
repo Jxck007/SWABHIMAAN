@@ -52,13 +52,13 @@ try{
     await tap('profile-wallet');await by('wallet-summary').waitFor();await tap('wallet-add-coins');await by('wallet-recharge').waitFor();
     await tap('billing-preset-custom');await by('billing-amount').fill('75');await tap('billing-continue');await by('billing-pay').waitFor();await pay();await by('wallet-celebration-continue').waitFor();await page.waitForTimeout(400);await tap('wallet-celebration-continue');
     await by('subscription-sheet').waitFor();await tap('sheet-back');await by('subscription-sheet').waitFor({state:'hidden'});
-    assert.match(await by('profile-pass').textContent(),/Ready/);assert.match(await by('profile-wallet').textContent(),/75 coins/);await sectionShot('e-pass-and-coins');
+    assert.match(await by('profile-pass').textContent(),/Ready/);assert.match(await by('profile-wallet').textContent(),/75 ?coins/);await sectionShot('e-pass-and-coins');
     assert.match(await by('next-contact').textContent(),/uses your one-time voucher/);
     await tap('profile-passes');await by('passes-overview').waitFor();await shot('overview-no-plan');await tap('passes-manage-membership');await tap('billing-entry');await tap('pricing-monthly');
     await by('membership-saved-benefits').waitFor();assert.match(await by('membership-saved-benefits').textContent(),/one-time voucher and 75 coins stay saved/i);
     assert.equal(await by('billing-use-wallet').getAttribute('aria-checked'),'false');await shot('checkout-saved');
     await pay();await by('membership-gift-continue').waitFor();await tap('membership-gift-continue');await by('profile-membership').waitFor();
-    assert.match(await by('profile-pass').textContent(),/Saved/);assert.match(await by('profile-wallet').textContent(),/75 coins.*Saved/s);assert.match(await by('next-contact').textContent(),/included in membership/);
+    assert.match(await by('profile-pass').textContent(),/Saved/);assert.match(await by('profile-wallet').textContent(),/75 ?coins.*Saved/s);assert.match(await by('next-contact').textContent(),/included in membership/);
     assert.equal(await by('membership-card').count(),1,'one large card');await by('mini-wallet').waitFor();await by('mini-voucher').waitFor();await sectionShot('i-active-saved');
     await tap('profile-passes');await by('passes-overview').waitFor();assert.match(await by('passes-overview').textContent(),/Voucher and coins stay saved while membership is active/);await shot('overview-all-three');
     await tap('passes-wallet');await by('wallet-sheet').waitFor();assert.equal(await page.getByRole('button',{name:'Add coins',exact:true}).filter({visible:true}).count(),1,'one payment action');await shot('detail-wallet');

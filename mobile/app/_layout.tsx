@@ -15,6 +15,8 @@ import { FreshSceneHost } from '../src/onboarding/FreshSceneHost';
 
 const fonts = {
   Manrope700: require('../assets/Manrope700.ttf'),
+  // Only for coin balances: the approved wallet card prints its number in a serif.
+  SourceSerif700: require('../assets/SourceSerif700.ttf'),
   NotoSans400: require('../assets/NotoSans400.ttf'),
   NotoTamil400: require('../assets/NotoSansTamil-Regular.ttf'),
   NotoTamil700: require('../assets/NotoSansTamil-Bold.ttf'),

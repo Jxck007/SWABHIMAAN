@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { CoinWalletCard, coinBalance } from '../cards/CoinWalletCard';
+import { CoinAmount, CoinWalletCard, coinBalance } from '../cards/CoinWalletCard';
 import { MembershipCard, membershipDetail } from '../cards/MembershipCard';
 import { VoucherCard } from '../cards/VoucherCard';
 import { billingLocale } from '../billing/copy';
@@ -42,7 +42,7 @@ export function EntitlementTile({kind,row,onPress,testID,...held}:Held&{kind:Wal
     onPress={onPress} style={({pressed})=>[s.tile,row?s.row:s.column,pressed&&s.pressed]}>
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.card,row&&{width:card}]}>{miniCard(kind,held,row?card:undefined)}</View>
     <View style={row?s.rowText:s.text}>
-      <Text style={[s.title,{fontFamily:f.strong}]}>{words.title}</Text>
+      {kind==='wallet'&&held.walletOn&&held.decision.coins!=null?<CoinAmount locale={held.locale} coins={held.decision.coins} fontSize={26} wordSize={15}/>:<Text style={[s.title,{fontFamily:f.strong}]}>{words.title}</Text>}
       <Text style={[s.detail,{fontFamily:f.regular}]}>{words.detail}</Text>
     </View>
     {row&&fontScale<=1.22&&<View aria-hidden style={s.chevron}/>}
