@@ -54,7 +54,7 @@ try{
     await by('subscription-sheet').waitFor();await tap('sheet-back');await by('subscription-sheet').waitFor({state:'hidden'});
     assert.match(await by('profile-pass').textContent(),/Ready/);assert.match(await by('profile-wallet').textContent(),/75 ?coins/);await sectionShot('e-pass-and-coins');
     assert.match(await by('next-contact').textContent(),/uses your one-time voucher/);
-    await tap('profile-passes');await by('passes-overview').waitFor();await shot('overview-no-plan');await tap('passes-manage-membership');await tap('billing-entry');await tap('pricing-monthly');
+    await tap('profile-passes');await by('passes-overview').waitFor();await shot('overview-no-plan');await tap('passes-manage-membership');await tap('billing-plan-continue');assert.equal(await by('billing-verify-note').count(),0,'verified: no verify note');
     await by('membership-saved-benefits').waitFor();assert.match(await by('membership-saved-benefits').textContent(),/one-time voucher and 75 coins stay saved/i);
     assert.equal(await by('billing-use-wallet').getAttribute('aria-checked'),'false');await shot('checkout-saved');
     await pay();await by('membership-gift-continue').waitFor();await tap('membership-gift-continue');await by('profile-membership').waitFor();
