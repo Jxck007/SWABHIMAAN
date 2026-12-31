@@ -41,13 +41,10 @@ try{
  await shot('buyer');
  await by('market-profile').click();
  await by('profile-membership').click();await by('billing-unavailable').waitFor();
- await by('billing-entry').click();await by('pricing-content').waitFor();
+ await by('billing-entry').click();await by('pricing-content').waitFor();await by('billing-payments-off').waitFor();
  await p.setViewportSize({width:320,height:568});
- assert.match(await by('pricing-card-monthly').innerText(),/₹\s*499/);
- assert.equal(await by('pricing-content').locator('[data-testid^="pricing-card-"]').first().getAttribute('data-testid'),'pricing-card-monthly');
- assert(await by('pricing-card-wallet').isVisible());
- await by('pricing-monthly').click();assert.equal(await by('billing-pay').count(),0);
- await by('sheet-back').click();await by('pricing-content').waitFor();
+ assert.match(await by('plan-monthly').innerText(),/₹\s*499/);assert.match(await by('plan-yearly').innerText(),/4,999/);
+ assert.equal(await by('billing-plan-continue').getAttribute('aria-disabled'),'true');assert.equal(await by('billing-pay').count(),0);
  await by('sheet-back').click();await by('billing-leave').click();await by('subscription-sheet').waitFor();
  await by('sheet-back').click();await p.setViewportSize({width:390,height:844});checks.push('Approved plan price is visible but checkout remains unavailable');
  await by('profile-verification-status').click();

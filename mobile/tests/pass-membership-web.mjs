@@ -23,6 +23,7 @@ try{
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(b.width-48)*i/12,y}]});await page.waitForTimeout(16);}
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await by('billing-pay-step').waitFor();await page.waitForTimeout(500);await tap('pay-step-upi-0');
   };
   const shot=async name=>{if(!out)return;await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:out+'/'+width+'-'+name+'.png'});};
   const sectionShot=async name=>{if(!out)return;await by('profile-primary-card').scrollIntoViewIfNeeded();await by('profile-primary-card').screenshot({path:out+'/'+width+'-'+name+'.png'});};
@@ -54,7 +55,7 @@ try{
     await by('subscription-sheet').waitFor();await tap('sheet-back');await by('subscription-sheet').waitFor({state:'hidden'});
     assert.match(await by('profile-pass').textContent(),/Ready/);assert.match(await by('profile-wallet').textContent(),/75 ?coins/);await sectionShot('e-pass-and-coins');
     assert.match(await by('next-contact').textContent(),/uses your one-time voucher/);
-    await tap('profile-passes');await by('passes-overview').waitFor();await shot('overview-no-plan');await tap('passes-manage-membership');await tap('billing-entry');await tap('pricing-monthly');
+    await tap('profile-passes');await by('passes-overview').waitFor();await shot('overview-no-plan');await tap('passes-manage-membership');await tap('billing-plan-continue');assert.equal(await by('billing-verify-note').count(),0,'verified: no verify note');
     await by('membership-saved-benefits').waitFor();assert.match(await by('membership-saved-benefits').textContent(),/one-time voucher and 75 coins stay saved/i);
     assert.equal(await by('billing-use-wallet').getAttribute('aria-checked'),'false');await shot('checkout-saved');
     await pay();await by('membership-gift-continue').waitFor();await tap('membership-gift-continue');await by('profile-membership').waitFor();

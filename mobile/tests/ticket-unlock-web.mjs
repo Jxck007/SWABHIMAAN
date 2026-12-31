@@ -68,7 +68,7 @@ async function visit([locale, width, mode]) {
       await by('billing-review').waitFor(); await page.waitForTimeout(500);
       const pay = await by('billing-pay').boundingBox(), py = pay.y + pay.height / 2;
       await touch('touchStart', pay.x + 30, py); for (let i = 1; i <= 12; i += 1) { await touch('touchMove', pay.x + 30 + (pay.width - 50) * i / 12, py); await page.waitForTimeout(16); }
-      await touch('touchEnd');
+      await touch('touchEnd'); await by('billing-pay-step').waitFor(); await page.waitForTimeout(500); await by('pay-step-upi-0').tap();
     };
     // The ticket is gone: another deal offers the membership and coins instead.
     await by('buyer-recorded-deal-back').tap(); await by('bid-deal-detail-bid-5').tap(); await by('unlock-contact').tap();
@@ -90,8 +90,7 @@ async function visit([locale, width, mode]) {
     await fits('coin-unlock-hint'); assert.match(await by('coin-unlock-phone').textContent(), /^\+91/, 'the card carries the phone line');
     await page.waitForTimeout(1500); assert.equal(await by('coin-unlock').count(), 1, 'the card waits for the person'); await by('coin-unlock-close').tap();
     await by('coin-unlock').waitFor({ state: 'hidden' }); await by('deal-sample-contact').waitFor(); await shot('12-contact'); assert.equal(await by('unlock-contact').count(), 0);
-    await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-passes').tap(); await by('passes-manage-membership').tap(); await by('billing-entry').tap();
-    await by('pricing-monthly').tap(); await slideToPay();
+    await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-passes').tap(); await by('passes-manage-membership').tap(); await by('billing-plan-continue').tap(); await slideToPay();
     await by('membership-gift').waitFor();
     assert.equal(await by('app-bottom-sheet').count(), 0, 'the envelope opens without the drawer');
     if (mode === 'reduce') assert.equal(await by('membership-gift-open').count(), 0, 'reduced motion shows the card at once');

@@ -16,6 +16,7 @@ import { FilterIcon, SearchIcon } from './BuyerIcons';
 import { LotPhoto } from './LotPhoto';
 import { marketGrowerCode, marketProduceName } from './presentation';
 import { languageFonts, type Locale } from '../onboarding/copy';
+import { useNarrow } from '../ui/useNarrow';
 import { colors, radius, space, type } from '../ui/tokens';
 
 export type BuyerBidsSortOption = 'priority' | 'rate_asc' | 'total_desc' | 'qty_desc' | 'ending_soon';
@@ -167,6 +168,7 @@ export function BuyerBidsFilterSheet({
   const strong = { fontFamily: fonts.strong };
   const regular = { fontFamily: fonts.regular };
 
+  const narrow = useNarrow();
   const [draft, setDraft] = useState<BuyerBidsFilterState>(initial);
   useEffect(() => {
     if (visible) setDraft(initial);
@@ -247,7 +249,7 @@ export function BuyerBidsFilterSheet({
         <View testID="buyer-bids-filter-sheet" style={s.sheet} accessibilityViewIsModal>
           <View style={s.handle} />
           <View style={s.header}>
-            <Text accessibilityRole="header" aria-level={2} style={[s.title, strong]}>
+            <Text accessibilityRole="header" aria-level={2} style={[s.title, narrow && { fontSize: 18, lineHeight: 25 }, strong]}>
               {t('Filter & Sort Bids', 'ஏலங்களை வடிகட்டு மற்றும் வரிசைப்படுத்து', 'बोलियाँ छाँटें और क्रमबद्ध करें')}
             </Text>
             <Pressable
@@ -269,7 +271,7 @@ export function BuyerBidsFilterSheet({
                 accessibilityLabel={t('Search produce or grower code', 'பொருள் அல்லது விவசாயி குறியீடு தேடு', 'उपज या उत्पादक कोड खोजें')}
                 value={draft.query}
                 onChangeText={(query) => setDraft((prev) => ({ ...prev, query }))}
-                placeholder={t('Search produce or grower code…', 'பொருள் அல்லது விவசாயி குறியீடு தேடு…', 'उपज या उत्पादक कोड खोजें…')}
+                placeholder={t('Search produce or grower code…', 'பொருள் அல்லது குறியீடு…', 'उपज या उत्पादक कोड खोजें…')}
                 placeholderTextColor={harvestTheme.muted}
                 style={[s.searchInput, regular]}
               />
@@ -309,8 +311,8 @@ export function BuyerBidsFilterSheet({
                       >
                         <LotPhoto source={bid.image} style={s.itemThumb} resizeMode="cover" label={name} missingLabel="" />
                         <View style={s.itemCopy}>
-                          <Text style={[s.itemTitle, strong]} numberOfLines={1}>{name}</Text>
-                          <Text style={[s.itemSub, regular]} numberOfLines={1}>
+                          <Text style={[s.itemTitle, strong]} numberOfLines={2}>{name}</Text>
+                          <Text style={[s.itemSub, regular]} numberOfLines={2}>
                             {category ? `${categoryLabel(category, locale)} · ` : ''}{code}
                           </Text>
                         </View>
@@ -515,7 +517,7 @@ const s = StyleSheet.create({
   },
   title: { ...type.headline, fontSize: 20, lineHeight: 26, color: colors.text, flexShrink: 1 },
   closeBtn: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: space.base,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,

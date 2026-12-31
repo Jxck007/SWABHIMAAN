@@ -13,6 +13,8 @@ type GalleryProps = {
   nextLabel: string;
   height: number;
   compact?: boolean;
+  /** Off where the photo is too small for two arrows: it still swipes, and the opened lot has the arrows. */
+  arrows?: boolean;
   resizeMode?: 'cover' | 'contain';
   onOpen?: () => void;
   openLabel?: string;
@@ -27,7 +29,7 @@ type GalleryProps = {
  * Buttons are separate from the photo's press target, so a swipe won't accidentally open a lot.
  */
 export function LotGallery({
-  images, fallback, label, missingLabel, previousLabel, nextLabel, height, compact = false,
+  images, fallback, label, missingLabel, previousLabel, nextLabel, height, compact = false, arrows = true,
   resizeMode = 'contain', onOpen, openLabel, photoTestID, galleryTestID, previousTestID,
   nextTestID, style,
 }: GalleryProps) {
@@ -89,7 +91,7 @@ export function LotGallery({
       <View pointerEvents="none" style={styles.counter}>
         <Text accessibilityLiveRegion="polite" style={styles.counterText}>{active + 1} / {count}</Text>
       </View>
-      <View pointerEvents="box-none" style={[styles.controls,compact&&styles.compactControls]}>
+      {arrows && <View pointerEvents="box-none" style={[styles.controls,compact&&styles.compactControls]}>
         <Pressable testID={previousTestID} accessibilityRole="button" accessibilityLabel={previousLabel}
           onPress={() => change(-1)} style={[styles.hit,compact&&styles.compactHit,compact&&styles.compactHitLeft]}>
           <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronLeft]} /></View>
@@ -98,7 +100,7 @@ export function LotGallery({
           onPress={() => change(1)} style={[styles.hit,compact&&styles.compactHit,compact&&styles.compactHitRight]}>
           <View pointerEvents="none" style={[styles.arrow, compact && styles.smallArrow]}><View aria-hidden accessible={false} style={[styles.chevron,compact&&styles.compactChevron,styles.chevronRight]} /></View>
         </Pressable>
-      </View>
+      </View>}
     </>}
   </View>;
 }

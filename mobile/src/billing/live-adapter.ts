@@ -3,6 +3,7 @@ import type {
   OrderCreation,
   PaymentAdapter,
   PaymentAttempt,
+  PaymentMethod,
   PaymentOutcome,
   PaymentPersistence,
   PaymentQuote,
@@ -63,24 +64,23 @@ export function createLivePaymentAdapter(
 
   return {
     mode: 'live',
-    async createOrder(quote: PaymentQuote, idempotencyKey: string): Promise<OrderCreation> {
+    async createOrder(quote: PaymentQuote, idempotencyKey: string, method?: PaymentMethod): Promise<OrderCreation> {
       if (quote.source !== 'server') {
         return { state: 'rejected', reason: 'unavailable' };
       }
-      try {
-        const res = await fetch(`${baseUrl}/api/billing/orders`, {
-          method: 'POST',
-          headers: headers({ 'Idempotency-Key': idempotencyKey }),
-          body: JSON.stringify({ quote, idempotencyKey }),
-        });
-        if (res.status === 409) return { state: 'rejected', reason: 'quoteChanged' };
-        if (!res.ok) return { state: 'rejected', reason: 'unavailable' };
-        const data = (await res.json()) as { orderId?: string; state?: string };
-        if (!data.orderId) return { state: 'rejected', reason: 'unavailable' };
-        return { state: 'created', order: { orderId: data.orderId } };
-      } catch {
-        return { state: 'rejected', reason: 'offline' };
-      }
+      // A dropped connection is left to throw: the server may already hold this order,
+      // so the attempt must be looked up by its key instead of being started again.
+      const res = await fetch(`${baseUrl}/api/billing/orders`, {
+        method: 'POST',
+        headers: headers({ 'Idempotency-Key': idempotencyKey }),
+        body: JSON.stringify({ quote, idempotencyKey, method }),
+      });
+      if (res.status === 409) return { state: 'rejected', reason: 'quoteChanged' };
+      if (res.status >= 400 && res.status < 500 && res.status !== 408) return { state: 'rejected', reason: 'unavailable' };
+      if (!res.ok) throw new Error('Order state unknown');
+      const data = (await res.json()) as { orderId?: string };
+      if (!data.orderId) throw new Error('Missing order ID');
+      return { state: 'created', order: { orderId: data.orderId } };
     },
     async open(order) {
       if (options.openProviderCheckout) {

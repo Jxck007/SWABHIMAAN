@@ -94,7 +94,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     yourRate: 'உங்கள் விலை', topBidsRanking: 'முன்னணி ஏலத் தரவரிசை', topBid: 'முதல் ஏலம்', you: 'நீங்கள்',
     acceptBtn: 'ஏற்கவும்', viewContact: 'தொடர்பைப் பார்',
     membershipRequired: 'உறுப்பினர் திட்டம் அல்லது வாலட் தேவை',
-    membershipBody: 'தொடர சந்தாவைத் தேர்ந்தெடுக்கவும் அல்லது குறைந்தது 25 நாணயங்கள் சேர்க்கவும்.',
+    membershipBody: 'தொடர உறுப்பினர் திட்டத்தைத் தேர்ந்தெடுக்கவும் அல்லது குறைந்தது 25 நாணயங்கள் சேர்க்கவும்.',
     viewPlans: 'திட்டங்கள் மற்றும் விலைகள்', openProfileWallet: 'சுயவிவரம் மற்றும் வாலட்', cancel: 'ரத்து செய்',
     days: { Mon: 'திங்', Tue: 'செவ்', Wed: 'புத', Thu: 'வியா', Fri: 'வெள்', Sat: 'சனி', Today: 'இன்று' },
     lots: {

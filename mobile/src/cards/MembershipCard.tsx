@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { billingCopy, billingLocale } from '../billing/copy';
-import { formatInr, getBillingConfig } from '../billing/domain';
+import { billingLocale } from '../billing/copy';
+import { checkoutCopy } from '../billing/checkout-copy';
+import { formatInr, getBillingConfig, membershipPricePaise, type MembershipPeriod } from '../billing/domain';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import type { Membership } from '../profile/benefits';
 import { profileCopy } from '../profile/copy';
@@ -13,18 +14,21 @@ export function membershipDate(locale: Locale, expires?: string) {
   const at = Date.parse(expires ?? '');
   return Number.isFinite(at) ? new Intl.DateTimeFormat(billingLocale[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(at) : null;
 }
+export const membershipName = (locale: Locale, period: MembershipPeriod = 'monthly') =>
+  period === 'yearly' ? checkoutCopy[locale].yearlyPlan : profileCopy[locale].membership;
 /** One line for the card, its tile and its spoken label. The plan has no automatic renewal, so it only says when it ends. */
-export function membershipDetail(locale: Locale, status: Membership['status'], expires?: string) {
-  const c = profileCopy[locale], date = membershipDate(locale, expires), price = getBillingConfig().monthlyAmountPaise;
-  if (status === 'none') return price == null ? null : `${formatInr(price, billingLocale[locale])} ${billingCopy[locale].perMonth.toLocaleLowerCase()}`;
+export function membershipDetail(locale: Locale, status: Membership['status'], expires?: string, period: MembershipPeriod = 'monthly') {
+  const c = profileCopy[locale], date = membershipDate(locale, expires), price = membershipPricePaise(getBillingConfig(), period);
+  if (status === 'none') return price == null ? null : period === 'yearly'
+    ? checkoutCopy[locale].billedYearly(formatInr(price, billingLocale[locale])) : `${formatInr(price, billingLocale[locale])} ${checkoutCopy[locale].perMonth}`;
   return date ? `${status === 'expired' ? c.ended : c.end} ${date}` : null;
 }
 
-export function MembershipCard({ locale, status, expires, width, compact = false, still = false, testID = 'membership-card' }: {
-  locale: Locale; status: Membership['status']; expires?: string; width?: number; compact?: boolean; still?: boolean; testID?: string;
+export function MembershipCard({ locale, status, expires, period = 'monthly', width, compact = false, still = false, testID = 'membership-card' }: {
+  locale: Locale; status: Membership['status']; expires?: string; period?: MembershipPeriod; width?: number; compact?: boolean; still?: boolean; testID?: string;
 }) {
   const c = profileCopy[locale], f = languageFonts(locale), latin = locale === 'en';
-  const muted = status === 'paused' || status === 'expired', detail = membershipDetail(locale, status, expires);
+  const muted = status === 'paused' || status === 'expired', detail = membershipDetail(locale, status, expires, period);
   const text = muted ? ink.pale : ink.cream, scale = still ? 1.1 : 1.5;
   return <MeasuredCard width={width}>{w => {
     if (compact) return <CardPlate testID={testID} name={muted ? 'membership-muted' : 'membership'} width={w}>
@@ -38,7 +42,7 @@ export function MembershipCard({ locale, status, expires, width, compact = false
           <View style={[styles.rule, { height: w * 0.085 }, muted && styles.mutedRule]}/>
           <Text maxFontSizeMultiplier={1.1} style={[styles.brand, { fontSize: w * 0.04, lineHeight: w * 0.055, letterSpacing: w * 0.009, color: text }]}>SWABHIMAAN</Text>
         </View>
-        <Text maxFontSizeMultiplier={scale} style={{ fontFamily: f.strong, fontSize: title, lineHeight: title * (latin ? 1.25 : 1.45), color: text }}>{c.membership}</Text>
+        <Text maxFontSizeMultiplier={scale} style={{ fontFamily: f.strong, fontSize: title, lineHeight: title * (latin ? 1.25 : 1.45), color: text }}>{membershipName(locale, period)}</Text>
         <View style={[styles.statusRow, { columnGap: w * 0.035 }]}>
           {status !== 'none' && <Text testID="membership-card-status" maxFontSizeMultiplier={scale}
             style={[styles.pill, status === 'active' ? styles.active : status === 'paused' ? styles.paused : styles.expired, { fontFamily: f.strong, fontSize: small, lineHeight: small * 1.5 }]}>{c[status]}</Text>}
