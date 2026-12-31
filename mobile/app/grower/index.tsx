@@ -38,6 +38,7 @@ import { languageFonts } from '../../src/onboarding/copy';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
+import { ToastHost } from '../../src/ui/AppToast';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
@@ -297,6 +298,7 @@ export default function GrowerDashboardRoute() {
               />
             </View>
           </ScrollView>
+          <ToastHost locale={locale}/>
         </SafeAreaView>
       )}
       <View style={[styles.workspace,showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
