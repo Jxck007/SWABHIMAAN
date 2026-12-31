@@ -72,7 +72,7 @@ export const marketCopy: Record<Locale, typeof en> = {
     bidBreakdown: 'ஏலப் பகுப்பாய்வு', total: 'மொத்தம்',
     mixAccepted: 'ஏற்கப்பட்டது', mixCounter: 'எதிர் விலை', mixAwaiting: 'காத்திருப்பு',
     recentDeal: 'சமீப ஒப்பந்தம்', totalValue: 'மொத்த மதிப்பு',
-    searchPlaceholder: 'பயிர் அல்லது எண் தேடு...', searchA11y: 'விளைபொருள் அல்லது விவசாயி எண்ணைத் தேடு',
+    searchPlaceholder: 'பயிரைத் தேடு...', searchA11y: 'விளைபொருள் அல்லது விவசாயி எண்ணைத் தேடு',
     searchFilters: 'தேடல் மற்றும் வடிகட்டிகள்', noProduce: 'விளைபொருட்கள் கிடைக்கவில்லை', resetFilters: 'வடிகட்டிகளை மீட்டமை',
     myBids: 'என் ஏலங்கள்', activeCount: 'செயலில்',
     filterAll: 'அனைத்தும்', filterActive: 'செயலில்', filterAccepted: 'ஏற்றவை', filterWithdrawn: 'முடிந்தவை', statusWithdrawn: 'திரும்பப் பெற்றவை',

@@ -219,7 +219,7 @@ export default function Marketplace() {
   const { marketReady } = useAuthDraft();
   const { locale, role, activeMode, setActiveMode } = useOnboardingPreferences();
   // One sheet of English sizes, refitted for Tamil and Hindi letters.
-  const styles = useMemo(() => fitTextStyles(marketStyles, locale), [locale]);
+  const styles = useMemo(() => fitTextStyles(marketStyles, locale, /(money|count|price|amount|total|value|bigstat)(primary|dark)?$/i), [locale]);
   const { journey, dispatch } = useMarketJourney();
   const rewardRouteFocused = useIsFocused();
   useRegistrationRewardGate(previewAuth && marketReady && activeMode === 'buyer');

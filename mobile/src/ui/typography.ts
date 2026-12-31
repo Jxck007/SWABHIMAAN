@@ -110,15 +110,16 @@ const latinWeight: Record<string, TextWeight> = { NotoSans400: 'regular', NotoSa
  * sizes scale per script (never below 11 px), line height gets the room the script
  * needs, letter spacing goes to 0, and Tamil swaps Noto Sans body text for Noto Sans
  * Tamil so the letters never fall back to empty boxes. Styles with no fontSize are
- * left alone. English comes back unchanged.
+ * left alone. English comes back unchanged. Styles whose name matches keepSize
+ * (money, counts) keep their size, since digits look the same in every language.
  */
-export function fitTextStyles<T extends object>(sheet: T, locale: Locale): T {
+export function fitTextStyles<T extends object>(sheet: T, locale: Locale, keepSize?: RegExp): T {
   if (locale === 'en') return sheet;
   const fit = scriptFit[locale];
   const out: Record<string, AnyStyle> = {};
   for (const [key, style] of Object.entries(sheet as Record<string, AnyStyle>)) {
     const size = style.fontSize;
-    if (typeof size !== 'number') { out[key] = style; continue; }
+    if (typeof size !== 'number' || keepSize?.test(key)) { out[key] = style; continue; }
     const scaled = Math.round(size * (size >= 22 ? fit.heading : fit.body) * 2) / 2;
     const fontSize = Math.max(Math.min(size, 11), scaled);
     const line = typeof style.lineHeight === 'number' ? style.lineHeight : undefined;
