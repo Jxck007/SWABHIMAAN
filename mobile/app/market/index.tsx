@@ -111,7 +111,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
 import { rewardCopy } from '../../src/rewards/reward-copy';
-import { tearCopy } from '../../src/rewards/tear-copy';
+import { samplePhone, tearCopy } from '../../src/rewards/tear-copy';
 import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
 import { CoinUnlock } from '../../src/rewards/CoinUnlock';
 import { UnlockContactBar, unlockWay } from '../../src/market/UnlockContact';
@@ -1067,7 +1067,7 @@ export default function Marketplace() {
                     ) : contactOpened(selectedDeal) ? (
                       <View testID="deal-sample-contact" accessibilityLiveRegion="polite" style={styles.sampleContact}>
                         <Text style={[styles.sellerName, strongFont]}>{tearCopy[locale].sampleName}</Text>
-                        <Text style={styles.phoneText}>+91 ••••• •••••</Text>
+                        <Text style={styles.phoneText}>{samplePhone}</Text>
                         <Text style={[styles.mutedLine, regularFont]}>{tearCopy[locale].sampleNote}</Text>
                       </View>
                     ) : (
@@ -1987,7 +1987,8 @@ export default function Marketplace() {
 
       {rewardRouteFocused && coinBid && <CoinUnlock
         locale={locale}
-        subject={`${bidName(coinBid.bid)}\n${growerCode(coinBid.bid.growerCode)}`}
+        subject={bidName(coinBid.bid)}
+        contact={{name:tearCopy[locale].sampleName,place:growerCode(coinBid.bid.growerCode),phone:samplePhone}}
         coinsLeft={coinBid.left}
         onClose={() => setCoinBid(null)}
       />}

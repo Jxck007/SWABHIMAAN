@@ -249,7 +249,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     await Promise.resolve();
   };
   // Paid memberships and coins are revealed on their own blurred screen, not in the drawer:
-  // the sheet slides away first, then the envelope or the jar takes over.
+  // the sheet slides away first, then the envelope or the piggy bank takes over.
   if(membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectReward}
     expires={ledger.membership?.expires?`${c.expiry} ${fmt(ledger.membership.expires)}`:undefined}/>;
   if(walletCredit!=null&&sheetGone)return <WalletCelebration locale={locale} amount={coinsForPaise(walletCredit)} onContinue={collectReward}

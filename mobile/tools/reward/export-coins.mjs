@@ -1,4 +1,4 @@
-// Writes the coin animations as Lottie files: the jar for each top-up size, and the contact that 25 coins open.
+// Writes the coin animations as Lottie files: the piggy bank for each top-up size, and the contact that 25 coins open.
 // Usage: node tools/reward/export-coins.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -19,119 +19,58 @@ const save = (name, w, h, end, layers, assets, markers) => {
   console.log(name, Math.round(file.length / 1024) + ' KB', JSON.stringify(markers), end);
 };
 
-// ---- Jar: 520 x 780, mouth at 262, floor at 752.
-const W = 520, H = 780, CX = 260, MOUTH = 262, FLOOR = 750, WALL = 194, NECK = 112;
-const GLASS = 'M148 262V292C148 322 66 326 66 408V672C66 724 96 752 148 752H372C424 752 454 724 454 672V408C454 326 372 322 372 292V262Z';
-const R = 35, SHOWN = 43, EDGE = 41; // collision and drawn radius (coins overlap a little), and the room kept from the glass
+// ---- Piggy bank: 520 x 640, the slot at 292, the floor at 600.
+const W = 520, H = 640, SLOT = [222, 291], FLOOR = 600;
+const BODY = 'M72 420C72 336 144 288 244 288C348 288 416 344 420 420C424 506 350 556 246 556C142 556 72 504 72 420Z';
+const INK = '#143624', SKIN = [[0, '#FFE7A8'], [.45, '#F8C45C'], [1, '#DB9128']];
+const leg = x => [group('Leg', box(x, 516, 60, 80, 22), gradient([x, 516], [x, 596], [[0, '#E9A63C'], [1, '#C67F1F']])), group('Hoof', box(x, 574, 60, 22, 11), fill('#A8661A'))];
 
-/** Real little physics, run once here and saved as keyframes, so the pile lands and settles by itself. */
-function drop(count) {
-  let seed = 11; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const SUB = 12, dt = 1 / FPS / SUB, first = 11, step = 1.9;
-  const coins = Array.from({ length: count }, (_, i) => ({ x: CX + (i % 2 ? 1 : -1) * (8 + random() * 44), y: 50, vx: 0, vy: 260, a: random() * 60 - 30, start: first + i * step, hit: 0, track: [] }));
-  const room = y => y < 296 ? NECK : y < 408 ? NECK + (WALL - NECK) * Math.sin((y - 296) / 112 * Math.PI / 2) : WALL;
-  let frame = 0;
-  const last = first + count * step + 40;
-  for (; frame <= last; frame++) {
-    for (const c of coins) if (frame >= c.start - 1) c.track.push([frame, c.x, c.y, c.a]);
-    for (let s = 0; s < SUB; s++) {
-      const live = coins.filter(c => frame + s / SUB >= c.start);
-      for (const c of live) { c.px = c.x; c.py = c.y; c.vy += 2900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.touch = false; }
-      for (let pass = 0; pass < 8; pass++) {
-        for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-          const a = live[i], b = live[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-          if (d >= R * 2 || a.y < MOUTH + 50 || b.y < MOUTH + 50) continue;
-          const push = (R * 2 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push;
-          a.touch = b.touch = true;
-        }
-        for (const c of live) {
-          const max = room(c.y) - EDGE; if (Math.abs(c.x - CX) > max) c.x = CX + Math.sign(c.x - CX) * max;
-          if (c.y > MOUTH + 50) c.inside = true; if (c.inside && c.y < MOUTH + 46) c.y = MOUTH + 46;
-          const corner = 62, ox = Math.abs(c.x - CX) - (WALL - corner), oy = c.y - (FLOOR - corner), d = Math.hypot(ox, oy);
-          if (ox > 0 && oy > 0 && d > corner - EDGE) { const k = (corner - EDGE) / d; c.x = CX + Math.sign(c.x - CX) * (WALL - corner + ox * k); c.y = FLOOR - corner + oy * k; c.touch = true; }
-          if (c.y > FLOOR - EDGE) { c.y = FLOOR - EDGE; c.touch = true; }
-        }
-      }
-      for (const c of live) {
-        // Contacts lose energy, so coins thud and settle instead of jittering.
-        const drag = c.touch ? .955 : .999, limit = v => Math.max(-1500, Math.min(1500, v));
-        c.vx = Math.max(-420, Math.min(420, (c.x - c.px) / dt * drag)); c.vy = limit((c.y - c.py) / dt * drag);
-        if (c.touch && !c.hit) c.hit = frame;
-        c.a += (c.x - c.px) / R * 57.3 * .8;
-      }
-    }
-  }
-  return coins;
-}
-/** Keeps only the keyframes that matter. */
-function thin(list, error) {
-  const keep = new Set([0, list.length - 1]);
-  const split = (a, b) => {
-    let worst = 0, at = 0;
-    for (let i = a + 1; i < b; i++) {
-      const k = (list[i][0] - list[a][0]) / (list[b][0] - list[a][0]);
-      const off = Math.max(...list[i].slice(1).map((v, n) => Math.abs(v - (list[a][n + 1] + (list[b][n + 1] - list[a][n + 1]) * k))));
-      if (off > worst) { worst = off; at = i; }
-    }
-    if (worst > error) { keep.add(at); split(a, at); split(at, b); }
-  };
-  split(0, list.length - 1);
-  return [...keep].sort((a, b) => a - b).map(i => list[i]);
-}
-
-function jar(name, count) {
-  const coins = drop(count), full = Math.max(...coins.map(c => c.hit)) + 6, closed = full + 12, end = Math.ceil(closed + 14);
-  if (coins.some(c => !c.hit || c.track.at(-1)[2] < MOUTH + 46)) throw Error(name + ': a coin missed the jar');
-  const root = { parent: 1 };
-  const pop = shift => ({ ks: { p: fixed([CX, FLOOR + 2, 0]), a: fixed([CX, FLOOR + 2, 0]), s: keys([
-    [0, [0, 0, 100]], [8, [106, 106, 100], 'inOut'], [12, [100, 100, 100], 'linear'], [closed - 1, [100, 100, 100]], [closed + 2, [104, 95, 100], 'inOut'], [closed + 6, [98.5, 102, 100], 'inOut'], [closed + 10, [100, 100, 100]]]) }, ...shift });
+function bank(name, count) {
+  const first = 9, step = 2.8, flight = 11, hits = Array.from({ length: count }, (_, i) => first + i * step + flight);
+  const full = hits.at(-1) + 2, happy = full + 5, end = Math.ceil(happy + 26);
+  // It swells a little with every coin, dips as each one lands, then jumps for joy.
+  const size = i => 95 + 7 * (i + 1) / count, body = [[0, [0, 0, 100]], [6, [100, 100, 100], 'inOut'], [9, [95, 95, 100], 'linear']];
+  hits.forEach((t, i) => body.push([t, [size(i) + 2, size(i) - 3, 100], 'linear'], [t + step / 2, [size(i), size(i), 100], 'linear']));
+  body.push([happy, [108, 92, 100]], [happy + 4, [97, 108, 100], 'inOut'], [happy + 11, [108, 94, 100], 'inOut'], [happy + 15, [101, 103, 100], 'inOut'], [happy + 19, [102, 102, 100]]);
+  const pig = { parent: 1 };
   const layers = [
-    { ...empty('Jar', end, pop()), ind: 1 },
-    shapes('Glass back', end, [
-      group('Shadow', ellipse(CX, 754, 340, 26), gradient([CX, 754], [CX + 170, 754], [[0, '#06150D', .5], [1, '#06150D', 0]], true)),
-      group('Inside', path(GLASS), gradient([CX, 262], [CX, 752], [[0, '#F7FBEA', .34], [.4, '#FFF3CC', .62], [1, '#FFD67A', .92]])),
-      group('Mouth', ellipse(CX, MOUTH, 224, 36), fill('#FFFFFF', .16)),
-      group('Back rim', path('M148 262C148 236 372 236 372 262'), stroke('#FFFFFF', 5, .7)),
-    ], root),
-    ...coins.map((c, i) => {
-      const land = Math.max(c.hit, c.start + 6), track = thin(c.track, 1.8), size = SHOWN * 2 / COIN * 100, lean = 100 - (i * 7 % 4) * 5;
-      const spin = []; for (let f = c.start; f < land; f += 1.5) spin.push([f, [size * Math.max(.16, Math.abs(Math.cos((land - f) / 7 * Math.PI))), size, 100], 'linear']);
-      return image(`Coin ${i + 1}`, end, 'coin', { ...root, ip: Math.floor(c.start), ks: { a: fixed([COIN / 2, COIN / 2, 0]), o: keys([[c.start, 0], [c.start + 3, 100]]),
-        p: moves(track.map(([f, x, y]) => [f, [x, y], 'linear'])), r: keys(track.map(([f, , , a]) => [f, a, 'linear'])), s: keys([...spin, [land, [size * lean / 100, size, 100]]]) } });
-    }),
-    ...coins.filter((_, i) => i % 3 === 0).map((c, i) => { const [, x, y] = c.track.at(-1);
-      return shapes(`Glint ${i + 1}`, Math.ceil(c.hit + 13), [star(34, '#FFF6D2')], { ...root, ip: c.hit, ks: { p: fixed([x + 14, y - 24, 0]), r: keys([[c.hit, 0], [c.hit + 12, 60]]), s: keys([[c.hit, [0, 0, 100]], [c.hit + 5, [100, 100, 100], 'in'], [c.hit + 12, [0, 0, 100]]]) } }); }),
-    shapes('Glass front', end, [
-      group('Edges', path(GLASS), gradient([66, 0], [454, 0], [[0, '#FFFFFF', .62], [.1, '#FFFFFF', .1], [.5, '#FFFFFF', 0], [.9, '#FFFFFF', .08], [1, '#FFFFFF', .5]])),
-      group('Outline', path(GLASS.replace('Z', '')), stroke('#FFFFFF', 6, .88)),
-      group('Light', path('M92 430C92 392 104 372 122 360C132 354 136 362 130 372C118 390 116 404 116 432V600C116 616 92 616 92 600Z'), gradient([0, 360], [0, 616], [[0, '#FFFFFF', .95], [1, '#FFFFFF', .3]])),
-      group('Light dot', ellipse(104, 640, 24), fill('#FFFFFF', .6)),
-      group('Side light', path('M430 430V610'), stroke('#FFFFFF', 7, .5)),
-      group('Floor light', path('M160 734H352'), stroke('#FFFFFF', 6, .55)),
-      group('Thread', path('M148 280C148 304 372 304 372 280'), stroke('#FFFFFF', 4, .45)),
-      group('Rim', path('M148 262C148 288 372 288 372 262'), stroke('#FFFFFF', 7, .95)),
-    ], root),
-    comp('Shine', end, 'shine', W, H, { ...root, masksProperties: mask(GLASS), hasMask: true }),
-    shapes('Lid', end, lid(), { ...root, ip: Math.floor(full), ks: { a: fixed([CX, 250, 0]), o: keys([[full, 0], [full + 3, 100]]),
-      p: moves([[full, [CX, 90], 'in'], [closed, [CX, 250]]]), r: keys([[full, -10, 'in'], [closed, 0]]) } }),
+    shapes('Shadow', end, [group('Shadow', ellipse(0, 0, 330, 30), gradient([0, 0], [165, 0], [[0, '#06150D', .55], [1, '#06150D', 0]], true))],
+      { ks: { p: fixed([246, FLOOR, 0]), s: keys([[0, [0, 0, 100]], [6, [100, 100, 100]], [happy, [108, 100, 100]], [happy + 6, [70, 70, 100], 'in'], [happy + 11, [106, 100, 100]], [happy + 16, [100, 100, 100]]]) } }),
+    { ...empty('Pig', end, { ks: { a: fixed([246, FLOOR, 0]), p: moves([[0, [246, FLOOR], 'linear'], [happy + 1, [246, FLOOR]], [happy + 6, [246, FLOOR - 46], 'in'], [happy + 11, [246, FLOOR]]]), s: keys(body) } }), ind: 1 },
+    shapes('Tail', end, [group('Tail', path('M0 0C-26 8 -46 -8 -38 -26C-30 -42 -8 -30 -18 -14C-28 0 -56 -4 -60 -22'), stroke('#D58E2B', 12))],
+      { ...pig, ks: { p: fixed([84, 412, 0]), r: keys([[0, 0, 'linear'], [happy, 0, 'inOut'], [happy + 4, 22, 'inOut'], [happy + 8, -14, 'inOut'], [happy + 12, 18, 'inOut'], [happy + 17, 0]]) } }),
+    shapes('Far legs', end, [...leg(176), ...leg(330)], { ...pig, ks: { p: fixed([-22, -12, 0]) } }),
+    shapes('Far ear', end, [group('Ear', path('M330 316C330 276 352 250 384 246C390 280 384 310 362 336Z'), fill('#CB8524'))], pig),
+    shapes('Body', end, [
+      ...leg(124), ...leg(318),
+      group('Snout side', path('M388 372C420 366 452 372 462 384V452C452 466 420 472 388 466Z'), gradient([0, 366], [0, 472], SKIN)),
+      group('Body', path(BODY), gradient([190, 340], [420, 560], SKIN, true)),
+      group('Under', path('M92 476C130 560 372 560 404 468C392 536 320 556 246 556C166 556 108 530 92 476Z'), fill('#B8741D', .28)),
+      group('Gloss', path('M112 372C126 338 154 320 186 312C198 310 200 322 190 327C162 340 146 356 134 382C128 394 108 388 112 372Z'), fill('#FFFFFF', .72)), group('Gloss dot', ellipse(116, 410, 18), fill('#FFFFFF', .6)),
+      group('Snout', ellipse(462, 418, 44, 78), gradient([444, 380], [480, 456], [[0, '#FFD98A'], [1, '#EBA63E']])),
+      group('Nostrils', [...ellipse(462, 402, 11, 18), ...ellipse(462, 434, 11, 18)], fill('#8A5316')),
+      group('Cheek', ellipse(346, 446, 50, 32), fill('#EF7F4D', .5)),
+      group('Smile', path('M376 474C386 488 404 490 418 480'), stroke('#8A5316', 7)),
+      group('Slot edge', ellipse(SLOT[0], SLOT[1] + 12, 130, 25), fill('#C67F1F')), group('Slot', ellipse(SLOT[0], SLOT[1] + 13, 112, 15), fill('#4A2B07')),
+    ], pig),
+    comp('Coins', end, 'rain', W, H, { ...pig, masksProperties: mask(`M0 -200H520V${SLOT[1] + 13}H0Z`), hasMask: true }),
+    shapes('Eye', Math.ceil(happy), [group('Eye', ellipse(372, 398, 25, 29), fill(INK)), group('Light', ellipse(377, 391, 9), fill('#FFFFFF'))], pig),
+    shapes('Happy eye', end, [group('Eye', path('M356 404C362 386 384 386 390 404'), stroke(INK, 9))], { ...pig, ip: Math.ceil(happy) }),
+    shapes('Ear', end, [group('Ear', path('M0 0C-20 -34 -14 -72 14 -94C44 -78 60 -44 50 -4C34 10 14 10 0 0Z'), gradient([0, -94], [30, 10], [[0, '#F7C666'], [1, '#D98F2A']])), group('Inside', path('M10 -12C0 -34 4 -56 16 -70C32 -56 40 -34 34 -12C26 -6 18 -6 10 -12Z'), fill('#EF7F4D', .45))],
+      { ...pig, ks: { p: fixed([290, 348, 0]), r: keys([[0, 0, 'linear'], [happy, 0, 'inOut'], [happy + 5, -16, 'inOut'], [happy + 11, 12, 'inOut'], [happy + 16, 0]]) } }),
+    ...hits.filter((_, i) => i % 2 === 0).map((t, i) => shapes(`Glint ${i + 1}`, Math.ceil(t + 9), [star(26, '#FFF6D2')], { ...pig, ip: Math.floor(t - 3), ks: { p: moves([[t - 3, [SLOT[0] + (i % 2 ? 40 : -40), SLOT[1] - 4]], [t + 8, [SLOT[0] + (i % 2 ? 84 : -84), SLOT[1] - 58 - i * 13 % 30]]]),
+      r: keys([[t - 3, 0], [t + 8, 80]]), s: keys([[t - 3, [0, 0, 100]], [t + 2, [100, 100, 100], 'in'], [t + 8, [0, 0, 100]]]) } })),
   ];
-  const shine = { id: 'shine', layers: [{ ...shapes('Sweep', end, [group('Band', path('M0 200H70L10 800H-60Z'), fill('#FFFDF0', .5)), group('Band 2', path('M92 200H112L52 800H32Z'), fill('#FFFDF0', .35))],
-    { ip: Math.floor(closed), ks: { p: moves([[closed, [-60, 0], 'inOut'], [closed + 13, [560, 0]]]) } }), ind: 1 }] };
-  save(name, W, H, end, layers, [shine], { first: Math.min(...coins.map(c => c.hit)), full, closed });
+  const rain = hits.map((t, i) => {
+    const start = t - flight, side = (i % 2 ? 1 : -1) * (46 + i * 37 % 70), steps = Array.from({ length: 9 }, (_, n) => n / 8), scale = 74;
+    return { ...image(`Coin ${i + 1}`, Math.ceil(t + 4), 'coin', { ip: Math.floor(start), ks: { a: fixed([COIN / 2, COIN / 2, 0]), o: keys([[start, 0], [start + 2.5, 100]]),
+      p: moves([...steps.map(k => [start + k * flight, [SLOT[0] + side * (1 - Math.sin(k * Math.PI / 2)), 56 + (SLOT[1] - 56) * k * k], 'linear']), [t + 3, [SLOT[0], SLOT[1] + 80]]]),
+      r: keys([[start, side / 2, 'linear'], [t, 0]]),
+      s: keys([...steps, 1.01].map(k => [start + k * flight, [scale * Math.max(.18, Math.abs(Math.cos((1 - Math.min(1, k)) * Math.PI * (1.5 + i % 2)))), scale, 100], 'linear'])) } }), ind: i + 1 };
+  });
+  save(name, W, H, end, layers, [{ id: 'rain', layers: rain }], { first: hits[0], full, closed: happy });
 }
-/** A plain gold screw cap: flat top, ribbed side. */
-function lid() {
-  const ribs = Array.from({ length: 19 }, (_, i) => { const a = (i + 1) / 20 * Math.PI, x = CX - Math.cos(a) * 128, sag = Math.sin(a) * 21; return `M${x} ${220 + sag}V${268 + sag}`; }).join('');
-  return [
-    group('Side', path('M132 206V270C132 300 388 300 388 270V206Z'), gradient([132, 0], [388, 0], GOLD)),
-    group('Ribs', path(ribs), stroke('#7A4C10', 3, .38)),
-    group('Lower edge', path('M132 270C132 300 388 300 388 270'), stroke('#7A4C10', 4, .5)),
-    group('Top', ellipse(CX, 206, 256, 46), gradient([160, 190], [360, 224], [[0, '#FFF4CE'], [.5, '#F0C25E'], [1, '#C98B2A']])),
-    group('Top ring', ellipse(CX, 206, 212, 34), stroke('#8E5C17', 3, .4)),
-    group('Top edge', path('M132 206C132 236 388 236 388 206'), stroke('#FFF8DF', 3, .9)),
-  ];
-}
-for (const [name, count] of [['jar-25', 10], ['jar-50', 16], ['jar-100', 23], ['jar-200', 28]]) jar(name, count);
+for (const [name, count] of [['bank-25', 7], ['bank-50', 11], ['bank-100', 16], ['bank-200', 22]]) bank(name, count);
 
 // ---- Contact card opened by 25 coins: 640 x 900, the card in the middle.
 {
@@ -153,9 +92,10 @@ for (const [name, count] of [['jar-25', 10], ['jar-50', 16], ['jar-100', 23], ['
       group('Paper', box(112, 324, 416, 252, 38), gradient([112, 324], [528, 576], [[0, '#FFFFFF'], [1, '#FFF3D2']])),
       group('Border', box(115, 327, 410, 246, 35), gradientStroke([112, 324], [528, 576], [[0, '#F8D98A'], [.5, '#D79A35'], [1, '#FFE9A8']], 5)),
       ...person,
-      group('Name', box(276, 386, 190, 22, 11), fill('#164A31')), group('Place', box(276, 424, 124, 16, 8), fill('#A9BBA0')),
-    ], card),
-    shapes('Number', end, [group('Row', box(148, 500, 344, 50, 25), fill('#E9F5C3')), group('Digits', [...box(214, 518, 108, 14, 7), ...box(334, 518, 118, 14, 7)], fill('#164A31'))], card),
+          ], card),
+    shapes('Number', end, [group('Row', box(148, 500, 344, 50, 25), fill('#E9F5C3'))], card),
+    // Bars stand in for the details while locked. The app writes the real ones over the open card.
+    shapes('Hidden details', end, [group('Bars', [...box(276, 386, 190, 22, 11), ...box(214, 518, 108, 14, 7), ...box(334, 518, 118, 14, 7)], fill('#164A31')), group('Place', box(276, 424, 124, 16, 8), fill('#A9BBA0'))], { ...card, ks: { o: keys([[0, 100], [open, 100], [open + 5, 0]]) } }),
     shapes('Shade', end, [group('Shade', box(112, 324, 416, 252, 38), fill('#10301F'))], { ...card, ks: { o: keys([[0, 58], [open, 58, 'inOut'], [open + 12, 0]]) } }),
     comp('Shine', end, 'shine', w, h, { ...card, masksProperties: mask('M150 324H490C511 324 528 341 528 362V538C528 559 511 576 490 576H150C129 576 112 559 112 538V362C112 341 129 324 150 324Z'), hasMask: true }),
     shapes('Call', end, [group('Ring', ellipse(0, 0, 86), fill('#FFFFFF')), group('Button', ellipse(0, 0, 74), gradient([0, -37], [0, 37], [[0, '#D9F36B'], [1, '#B4D638']])),
