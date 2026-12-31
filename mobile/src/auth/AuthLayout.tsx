@@ -1,5 +1,7 @@
+import { type ThemeColors, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect, useLocalSearchParams, usePathname } from 'expo-router';
@@ -7,7 +9,6 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
 import { FreshChrome } from '../onboarding/FreshChrome';
 import { FreshHeroSlot,useFreshScene } from '../onboarding/FreshSceneHost';
-import { size, space, type } from '../ui/tokens';
 import { fresh } from '../onboarding/fresh-theme';
 import { FreshAuthPose } from '../onboarding/FreshScene';
 import { useFreshArrival } from '../onboarding/FreshArrival';
@@ -28,6 +29,7 @@ type Props = PropsWithChildren<{
   inputFocused: boolean; footer: ReactNode; verified?: boolean; resendAction?: ReactNode; feedbackId?: string; pending?:boolean;
 }>;
 export function AuthLayout({ children, locale, title, helper, backLabel, onBack, inputFocused, footer, verified = false, resendAction, feedbackId, pending=false }: Props) {
+  const styles = useThemedStyles(createStyles);
   const { keyboardOpen, webHeight } = useKeyboardViewport(inputFocused);
   const { fontScale, height } = useWindowDimensions();
   const { entry: rawEntry } = useLocalSearchParams<{ entry?: string }>();
@@ -143,7 +145,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor:'transparent' },opaque:{backgroundColor:growerTheme.bg},
   flex: { flex: 1, minHeight: 0 },
   scrollViewport: { overflow: 'hidden' },

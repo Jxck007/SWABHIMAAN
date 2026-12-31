@@ -1,8 +1,9 @@
+import { type ThemeColors, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { createContext, Fragment, type PropsWithChildren, useCallback, useContext, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { colors, type } from '../ui/tokens';
 import type { Locale } from './copy';
 import { fresh } from './fresh-theme';
 
@@ -20,6 +21,7 @@ const progressCopy = {
   hi: { onboarding: 'शुरुआत की प्रगति', returning: 'साइन इन की प्रगति', profile: 'प्रोफ़ाइल प्रगति', step: (n: number, total: number) => `${total} में से चरण ${n}`, done: 'सत्यापित' },
 };
 export function StepProgress({ flow, completed, locale,compact=false,freshTone=false }: { flow: ProgressFlow; completed: number; locale: Locale;compact?:boolean;freshTone?:boolean }) {
+  const styles = useThemedStyles(createStyles);
   const memory = useContext(ProgressMemory);
   const total = flow === 'onboarding' ? 4 : flow === 'profile' ? 3 : 2;
   const count = Math.min(total, Math.max(0, completed));
@@ -51,11 +53,12 @@ export function StepProgress({ flow, completed, locale,compact=false,freshTone=f
 }
 
 function Connector({ index, cursor, freshTone }: { index: number; cursor: SharedValue<number>;freshTone:boolean }) {
+  const styles = useThemedStyles(createStyles);
   const fill = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, cursor.value - index)) * 100}%` as const }));
   return <View style={[styles.track,freshTone&&styles.freshTrack]}><Animated.View style={[styles.line,freshTone&&styles.freshLine, fill]} /></View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   freshStep:{backgroundColor:fresh.limeSoft},freshReached:{backgroundColor:fresh.forest},freshTrack:{backgroundColor:fresh.edge},freshLine:{backgroundColor:fresh.limePressed},
   compactRow:{gap:4},
   compactStep:{width:18,height:18,borderRadius:9},

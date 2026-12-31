@@ -1,8 +1,10 @@
+import { type ThemeColors, radius, space, type } from '../../src/ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../../src/ui/theme';
 import { useMarketJourney } from '../../src/market/state';
 import { reviewVariant } from '../../src/profile/benefits';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { CodeSlots } from '../../src/auth/CodeSlots';
 import { authCopy, publicAccessCopy } from '../../src/auth/copy';
@@ -16,12 +18,12 @@ import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
 import { VerifyOverlay, VerifyStatus } from '../../src/ui/VerifyStatus';
-import { colors, radius, space, type } from '../../src/ui/tokens';
 import { fresh } from '../../src/onboarding/fresh-theme';
 
 type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailable';
 
 export default function OtpRoute() {
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
   const { locale, activeMode } = useOnboardingPreferences();
@@ -191,6 +193,7 @@ export default function OtpRoute() {
 }
 
 function TextAction({ label, font, onPress, disabled = false, countdown = false, loading = false }: { label: string; font: string; onPress: () => void; disabled?: boolean; countdown?: boolean; loading?: boolean }) {
+  const styles = useThemedStyles(createStyles);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   if (countdown) return <View style={styles.action}>
     <Text accessibilityRole="timer" style={[styles.actionText, { fontFamily: font }, styles.disabled]}>{label}</Text>
@@ -205,7 +208,7 @@ function TextAction({ label, font, onPress, disabled = false, countdown = false,
     <Text style={[styles.actionText, { fontFamily: font }, disabled && styles.disabled]}>{label}</Text>
   </Pressable>;
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   meta: {
     flexDirection: 'row',
     justifyContent: 'space-between',

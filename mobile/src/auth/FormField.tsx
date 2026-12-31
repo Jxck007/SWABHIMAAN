@@ -1,8 +1,9 @@
+import { type ThemeColors, colors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { forwardRef, useEffect } from 'react';
-import { Image, Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { Image, Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
 import { fresh } from '../onboarding/fresh-theme';
 
 const indiaFlag = require('../../assets/phone/india.png');
@@ -12,6 +13,8 @@ type Props = TextInputProps & { label: string; locale: Locale; focused: boolean;
 export const FormField = forwardRef<TextInput, Props>(function FormField(
   { label, locale, focused, error, help, prefix, fieldId, ...props }, ref,
 ) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const transition = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
@@ -39,7 +42,7 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
     </View>
   );
 });
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   group: { gap: space.sm },
   label: { ...type.button, color: colors.text },
   box: { minHeight: 54, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control,
