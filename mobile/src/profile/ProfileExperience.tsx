@@ -12,7 +12,6 @@ import { checkoutCopy } from '../billing/checkout-copy';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
-import { addressSummary } from '../setup/address';
 import { useMarketJourney } from '../market/state';
 import { languageFonts, languages, onboardingCopy } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
@@ -29,13 +28,12 @@ import { AccountSecuritySheet, type AccountSection } from './AccountSecurityShee
 import { AccountActionDialog } from './AccountActionDialog';
 import { MembershipWalletSheet, type PassesTarget } from './FinancialSheets';
 import { PassWalletSection } from './PassWalletSection';
-import { SettingsSheets, type SettingsPanel } from './SettingsSheets';
+import { SettingsSheets, settingsPanels, type SettingsPanel } from './SettingsSheets';
+import { helpCopy } from './help-copy';
 import { profileCopy } from './copy';
 import { settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
-
-const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
 
 type Panel = 'edit'|'business'|'membership'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
@@ -48,12 +46,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
-  const c=profileCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
+  const c=profileCopy[locale], h=helpCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
   const billingController=useMemo(()=>makeBillingController(role),[role]);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const [photoFirst,setPhotoFirst]=useState(false);
-  const [accountSection,setAccountSection]=useState<AccountSection>('all');
+  const [accountSection,setAccountSection]=useState<AccountSection>('details');
   const triggerRef=useRef<string|null>(null);
   const [walletTarget,setWalletTarget]=useState<PassesTarget>('overview');
   const accountFocus=useRef<'profile-business-action'|undefined>(undefined);
@@ -102,7 +100,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   useEffect(()=>{let active = true; void service.read().then(value=>{if(active){setAccount(value);setError(false);}},()=>{if(active)setError(true);});return()=>{active=false;};},[service,attempt]);
   const actualName=journey.accountName || journey.businessProfile?.name || '';
   const businesses=journey.businessProfile;
-  const open=(value:Panel,source?:string,section:AccountSection='all')=>{setPhotoFirst(false);setAccountSection(section);setPrefError(false);triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
+  const open=(value:Panel,source?:string,section:AccountSection='details')=>{setPhotoFirst(false);setAccountSection(section);setPrefError(false);triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
   const returnToAccount=(id:typeof accountFocus.current)=>{Keyboard.dismiss();accountFocus.current=id;setPanel('security');};
   const close=()=>{
     Keyboard.dismiss();
@@ -140,7 +138,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const modeDetail=onboardingCopy[locale].roleLabels[role];
   const {width}=useWindowDimensions();
   const wide=width>=768,narrow=width<narrowWidth;
-  const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
+  const settingsPanel=panel&&(settingsPanels as readonly string[]).includes(panel)?panel as SettingsPanel:null;
   const walletBalance:WalletBalance=error?{state:'unavailable'}:!account?{state:'loading'}:
     account.wallet.enabled||getBillingConfig().source==='development'
       ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
@@ -159,23 +157,10 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const verificationCaption=allVerified?(sampleChecks?c.sampleChecks:c.verifyBoth)
     :checksDone===1?k.step(new Intl.NumberFormat(billingLocale[locale]).format(1))+' · '+k.left(hasBusinessVerification?c.aadhaarShort:c.businessShort):c.verifyBoth;
   const verifyNext=()=>{
-    if(allVerified)open('security','profile-verification-status');
+    if(allVerified)open('security','profile-verification-status','details');
     else if(hasBusinessVerification)verifyIdentity();
     else onVerify();
   };
-  const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
-    <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
-      onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
-      <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
-        {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
-        <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
-          resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
-      </View>
-      <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
-        <Text numberOfLines={2} style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
-        <Text numberOfLines={locale==='en'?2:3} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
-      </View>
-    </Pressable>;
   return <View style={styles.root} testID="profile-experience">
     {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
@@ -229,16 +214,15 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
       </View>
     </View>
-    <Enter step={0} style={styles.tiles}>
-      <View testID="profile-business-summary" style={styles.tileSlot}>
-        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+addressSummary(businesses.location.address):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
-      </View>
-      <View style={styles.tileSlot}>
-        {tile('profile-security',c.accountSecurity,marketReady?c.mobileNumber+' · '+c.aadhaarShort:c.phoneNotVerified,'security',()=>open('security'))}
-      </View>
+    <Enter step={0} style={styles.sectionCard}>{header(c.account)}
+      <SettingsItemGroup>
+        {/* Business and Aadhaar live together in one drawer; it shows status, and Verify stays on the card above. */}
+        <SettingsItem testID="profile-security" locale={locale} icon="store" title={h.detailsTitle} description={h.detailsSummary}
+          onPress={()=>open('security','profile-security','details')}/>
+      </SettingsItemGroup>
     </Enter>
     <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')}/>
+      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}/>
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
       onPress={onPreviewReward} style={({pressed})=>[styles.replay,pressed&&styles.pressed]}>
       <Text style={[styles.replayText,strong]}>{journey.reward==='none'?c.previewGift:c.replayGift}</Text>
@@ -252,8 +236,16 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
             description={s.updatesOn.replace('{on}',String(updatesOn)).replace('{all}',String(Object.keys(prefs).length))} onPress={()=>open('notifications')}/>
         </SettingsItemGroup>
       </View>
-      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.support)}
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(h.helpGroup)}
         <SettingsItemGroup>
+          <SettingsItem testID="profile-faq" locale={locale} icon="info" title={h.faq} description={h.faqSummary} onPress={()=>open('faq')}/>
+          <SettingsItem testID="profile-contact" locale={locale} icon="phone" title={h.contact} description={h.contactSummary} onPress={()=>open('contact')}/>
+        </SettingsItemGroup>
+      </View>
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(h.legalGroup)}
+        <SettingsItemGroup>
+          <SettingsItem testID="profile-terms" locale={locale} icon="file-text" title={h.terms} description={h.termsSummary} onPress={()=>open('terms')}/>
+          <SettingsItem testID="profile-privacy" locale={locale} icon="shield" title={h.privacy} description={h.privacySummary} onPress={()=>open('privacy')}/>
           <SettingsItem testID="profile-permissions" locale={locale} icon="sliders" title={c.permissions} description={s.permissionsSummary} onPress={()=>open('permissions')}/>
           <SettingsItem testID="profile-about" locale={locale} icon="info" title={c.about} description={`${s.version} ${Constants.expoConfig?.version??s.unknown}`} onPress={()=>open('about')}/>
         </SettingsItemGroup>
@@ -320,16 +312,6 @@ const styles=StyleSheet.create({
   verifyChipText:{fontSize:14,lineHeight:20,color:colors.onAction},
   verifiedBadge:{width:28,height:28,borderRadius:14,backgroundColor:colors.primary,alignItems:'center',justifyContent:'center',flexShrink:0},
   avatarTick:{width:7,height:12,borderRightWidth:2,borderBottomWidth:2,borderColor:colors.onPrimary,transform:[{translateY:-1},{rotate:'45deg'}]},
-  tiles:{flexDirection:'row',gap:space.md},tileSlot:{flex:1,minWidth:0},
-  tile:{flex:1,backgroundColor:colors.surface,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,overflow:'hidden',...shadow},
-  tilePressed:{backgroundColor:colors.primarySoft},
-  tileArt:{height:96,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},
-  tileArtNarrow:{height:76},tileMascotNarrow:{width:72,height:72},tileTextNarrow:{paddingHorizontal:10,minHeight:0},tileLabelNarrow:{fontSize:13.5,lineHeight:20},
-  tileFields:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
-  tilePhoto:{width:'100%',height:'100%'},tileMascot:{width:92,height:92},
-  tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},
-  tileLabel:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
-  tileSubtitle:{...type.caption,fontSize:12,lineHeight:17,color:colors.secondary},
   replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
   replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:colors.secondary},
   cardsGrid:{gap:space.base},
