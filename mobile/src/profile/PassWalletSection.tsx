@@ -48,7 +48,8 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   const walletOn=!!account?.wallet.enabled||decision.walletPaise!=null,expires=account?.membership.expires;
   const {primary,tiles}=arrangeBenefits(decision,walletOn?'on':'off');
   const row=walletTilesStack(contentWidth,fontScale,locale,tiles.length),held={locale,decision,expires,walletOn};
-  const text=(value:string,strong=false,style?:object)=><Text style={[s.text,{fontFamily:strong?f.strong:f.regular},style]}>{value}</Text>;
+  // The language font goes last so a caption style can't swap it for a Latin-only face.
+  const text=(value:string,strong=false,style?:object)=><Text style={[s.text,style,{fontFamily:strong?f.strong:f.regular}]}>{value}</Text>;
   const spoken=(kind:WalletSectionTarget)=>{const words=benefitWords(kind,held);return [words.title,kind==='pass'?ec.oneContact:'',words.detail].filter(Boolean).join(', ');};
   return <View testID="profile-primary-card" onLayout={e=>setContentWidth(e.nativeEvent.layout.width)} style={s.root}>
     <View style={s.head}>
