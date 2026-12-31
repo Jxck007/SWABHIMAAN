@@ -1,6 +1,7 @@
 import type { BusinessAddress } from '../setup/address';
 import type { Camera } from '../setup/BusinessMap-provider';
 import { isSessionAvatar } from '../profile/profile-photo.ts';
+import type { VerificationFlow } from './verification-flow';
 export type SavedBusiness = { name: string; market: string; gst: string; location: { address: BusinessAddress; pin: Camera | null } };
 export type LotId = 'tomato' | 'banana' | 'onion';
 type Bid = { lot: LotId; amount: number };
@@ -16,6 +17,8 @@ export type Journey = {
   marketEntered?: boolean;
   aadhaarIdentityConfirmed?: boolean;
   verificationFromProfile?: boolean;
+  /** The run the person started. Navigation only; it never counts as an approval. */
+  verificationFlow?: VerificationFlow;
   /** Non-sensitive navigation intent; never grants eligibility or submits a bid. */
   pendingOfferLotId?: string;
   reward: 'none' | 'available' | 'used';
@@ -37,7 +40,8 @@ export type JourneyAction =
   | { type: 'reset' }
   | { type: 'pick'; lot: LotId | null }
   | { type: 'begin' }
-  | { type: 'beginProfileVerification' }
+  | { type: 'beginProfileVerification'; flow?: Exclude<VerificationFlow, 'aadhaar'> }
+  | { type: 'beginIdentityVerification'; flow: Exclude<VerificationFlow, 'business'> }
   | { type: 'rememberOfferIntent'; lotId: string }
   | { type: 'clearOfferIntent' }
   | { type: 'cancel' }
@@ -85,8 +89,9 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     }
     case 'reset': return initialJourney;
     case 'pick': return state.step === 'browse' && !state.showReward ? { ...state, lot: action.lot } : state;
-    case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false } : state;
-    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true,pendingOfferLotId:undefined } : state;
+    case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false, verificationFlow:'combined' } : state;
+    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true,verificationFlow:action.flow??'combined',pendingOfferLotId:undefined } : state;
+    case 'beginIdentityVerification': return !state.aadhaarIdentityConfirmed && state.step==='browse' ? { ...state, verificationFlow:action.flow } : state;
     case 'rememberOfferIntent': return action.lotId && state.step==='browse' ? {...state,pendingOfferLotId:action.lotId}:state;
     case 'clearOfferIntent': return state.pendingOfferLotId?{...state,pendingOfferLotId:undefined}:state;
     case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false,pendingOfferLotId:undefined };

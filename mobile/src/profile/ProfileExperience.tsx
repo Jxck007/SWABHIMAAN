@@ -135,7 +135,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const header=(text:string)=> <Text accessibilityRole="header" aria-level={2} style={[styles.heading,strong]}>{text}</Text>;
   const updatesOn=Object.values(prefs).filter(Boolean).length;
   const identityConfirmed=journey.aadhaarIdentityConfirmed===true;
-  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;router.push('/setup/aadhaar');};
+  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'beginIdentityVerification',flow:'combined'});router.push('/setup/aadhaar');};
   const info=(text:string)=> <Text style={[styles.body,regular]}>{text}</Text>;
   const hasBusinessVerification=journey.businessVerified;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
@@ -154,7 +154,6 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const [heroWidth,setHeroWidth]=useState(0);
   const twoColumn=heroWidth>=(locale==='en'?336:locale==='hi'?368:460);
   // One Verify covers both checks and always opens the next unfinished one.
-  // Business verification already continues to Aadhaar when that is still open.
   const allVerified=hasBusinessVerification&&identityConfirmed;
   const sampleChecks=businessReviewEnabled||identityReviewEnabled;
   const verificationValue=!allVerified?c.notVerified:sampleChecks?c.verifyBoth:c.verifiedShort;
@@ -301,10 +300,9 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
           ?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'unavailable'}
         :{state:'notEnabled'}}/>}
-    {routeFocused && panel==='security' && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
+    {routeFocused && panel==='security' && !journey.showReward && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
-      onVerify={onVerify} identityConfirmed={identityConfirmed}
-      onVerifyIdentity={verifyIdentity} restoreFocus={accountFocus.current} section={accountSection}/>}
+      identityConfirmed={identityConfirmed} restoreFocus={accountFocus.current} section={accountSection}/>}
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
       onSelectLanguage={setLocale} onSelectMode={setRole} preferenceError={prefError}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}

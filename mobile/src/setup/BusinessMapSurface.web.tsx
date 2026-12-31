@@ -36,13 +36,12 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
       if (!mounted || !node.current) return;
       const { x, y, zoom } = latest.current.camera;
       const map = new Map({
-        container: node.current, style: satelliteMapStyle, center: [x, y], zoom,
+        container: node.current, style: streetMapStyle, center: [x, y], zoom,
         minZoom: 5, maxZoom: 19, maxBounds: [[67, 6], [98, 38]], attributionControl: false,
         dragRotate: true, pitchWithRotate: false, dragPan: true, scrollZoom: true, touchPitch: false, trackResize: false, renderWorldCopies: false,
       });
       mapRef.current = map;
       map.on('rotate', () => latest.current.onRotate?.(map.getBearing()));
-      let fellBackToStreet = false;
       function markReady() {
         if (ready || !mounted) return;
         ready = true;
@@ -61,11 +60,6 @@ function LiveMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref<MapHandl
       map.on('error', event => {
         const url = (event.error as { url?: string }).url ?? '';
         if (!mounted || ready) return;
-        if (url.includes('arcgisonline.com') && !fellBackToStreet) {
-          fellBackToStreet = true;
-          map.setStyle(streetMapStyle);
-          return;
-        }
         if (url === streetMapStyle || url === 'https://tiles.openfreemap.org/planet') latest.current.onFailure();
       });
       map.on('webglcontextlost', () => latest.current.onFailure());

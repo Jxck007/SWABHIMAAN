@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LoadingMotion } from '../ui/LoadingMotion';
-import { colors, size, space } from '../ui/tokens';
+import { colors, radius, size, space, type } from '../ui/tokens';
 
 /** Native counterpart of mapcn's MapControls (https://www.mapcn.dev/docs/controls):
  * joined zoom buttons, then compass and locate. Each face is 36 dp inside a 48 dp touch target. */
@@ -9,8 +9,8 @@ export function BusinessMapControls({ zoomIn, zoomOut, compass, locate, split = 
   zoomIn: { label: string; disabled?: boolean; onPress: () => void };
   zoomOut: { label: string; disabled?: boolean; onPress: () => void };
   compass?: { label: string; bearing: number; onPress: () => void };
-  locate?: { label: string; busy: boolean; onPress: () => void };
-  /** Short maps put compass and locate on the left, clear of the pin and layer switch. */
+  locate?: { label: string; fontFamily: string; language: string; busy: boolean; onPress: () => void };
+  /** Short maps put compass and locate on the left as icons. Taller ones show locate as a labelled button above the sheet. */
   split?: boolean;
   children?: ReactNode;
 }) {
@@ -22,20 +22,32 @@ export function BusinessMapControls({ zoomIn, zoomOut, compass, locate, split = 
     </View>
     {children}
   </View>
-    {(compass || locate) && <View style={[styles.stack, split ? styles.pairSplit : [styles.right, styles.pairBelow]]} pointerEvents="box-none">
+    {(compass || (split && locate)) && <View style={[styles.stack, split ? styles.pairSplit : [styles.right, styles.pairBelow]]} pointerEvents="box-none">
       {compass && <ControlButton id="business-map-compass" label={compass.label} onPress={compass.onPress}>
         <View testID="business-map-needle" style={[styles.needle, { transform: [{ rotate: -compass.bearing + 'deg' }] }]}>
           <View style={styles.north} /><View style={styles.south} />
         </View>
       </ControlButton>}
-      {locate && <ControlButton id="business-map-recenter" label={locate.label} disabled={locate.busy} busy={locate.busy} onPress={locate.onPress}>
-        {locate.busy ? <LoadingMotion size={24} /> : <>
-          <View style={styles.ring} />
-          <View style={[styles.tick, styles.tickTop]} /><View style={[styles.tick, styles.tickBottom]} />
-          <View style={[styles.tick, styles.tickLeft]} /><View style={[styles.tick, styles.tickRight]} />
-        </>}
+      {split && locate && <ControlButton id="business-map-recenter" label={locate.label} disabled={locate.busy} busy={locate.busy} onPress={locate.onPress}>
+        <LocateIcon busy={locate.busy} />
       </ControlButton>}
     </View>}
+    {!split && locate && <View style={styles.locateRow} pointerEvents="box-none">
+      <Pressable testID="business-map-recenter" accessibilityRole="button" accessibilityLabel={locate.label} accessibilityLanguage={locate.language}
+        accessibilityState={{ disabled: locate.busy, busy: locate.busy }} disabled={locate.busy} onPress={locate.onPress}
+        style={({ pressed }) => [styles.locate, pressed && styles.pressed]}>
+        <View style={styles.symbol} aria-hidden><LocateIcon busy={locate.busy} /></View>
+        <Text style={[styles.locateText, { fontFamily: locate.fontFamily }]}>{locate.label}</Text>
+      </Pressable>
+    </View>}
+  </>;
+}
+
+function LocateIcon({ busy }: { busy: boolean }) {
+  return busy ? <LoadingMotion size={24} /> : <>
+    <View style={styles.ring} />
+    <View style={[styles.tick, styles.tickTop]} /><View style={[styles.tick, styles.tickBottom]} />
+    <View style={[styles.tick, styles.tickLeft]} /><View style={[styles.tick, styles.tickRight]} />
   </>;
 }
 
@@ -62,6 +74,12 @@ const styles = StyleSheet.create({
   // The zoom targets end where compass starts, so every gap between faces is 12 dp.
   pairBelow: { top: 2 * size.touch },
   pairSplit: { left: space.sm - targetInset, top: size.touch + targetInset, flexDirection: 'row' },
+  // Above the map credits and the sheet's rounded edge.
+  locateRow: { position: 'absolute', left: space.base, right: space.base, bottom: 44, alignItems: 'center', zIndex: 4 },
+  locate: { minHeight: size.touch, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.md, paddingRight: space.base,
+    borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+    shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 },
+  locateText: { ...type.caption, fontSize: 14, color: colors.primary, flexShrink: 1 },
   chip: { borderRadius: corner, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
     shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.12, shadowRadius: 6, elevation: 3 },
   zoomChip: { position: 'absolute', left: targetInset, top: size.touch - face, width: face, height: 2 * face, justifyContent: 'center' },

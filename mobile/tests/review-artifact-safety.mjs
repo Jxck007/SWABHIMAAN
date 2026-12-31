@@ -50,7 +50,7 @@ try{
  await by('sheet-back').click();await by('pricing-content').waitFor();
  await by('sheet-back').click();await by('billing-leave').click();await by('subscription-sheet').waitFor();
  await by('sheet-back').click();await p.setViewportSize({width:390,height:844});checks.push('Approved plan price is visible but checkout remains unavailable');
- await by('profile-security').click();await by('profile-business-verification-action').click();
+ await by('profile-verification-status').click();
  assert.equal(release.offlineRegionalMap,true);
  await by('business-map-expand').click();await by('business-map-fullscreen').waitFor();
  await by('business-map-offline-scope').waitFor();assert.equal(await by('business-map-recenter').count(),0);
@@ -75,7 +75,7 @@ try{
  }
  await p.setViewportSize({width:390,height:844});
  checks.push('Map shortcuts remain hit-testable and actual zoom changes geometry on compact viewports');
- await shot('map-offline');await btn('Confirm location').click();await by('business-location-address').waitFor();
+ await shot('map-offline');await btn('Continue with this location').click();await by('business-location-address').waitFor();
  assert.equal(await by('business-location-city').inputValue(),'Chennai');
  assert.equal(await by('business-location-state').inputValue(),'Tamil Nadu');
  assert.equal(await by('business-location-address').inputValue(),'');

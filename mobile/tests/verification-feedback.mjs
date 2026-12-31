@@ -123,7 +123,7 @@ async function buyer(locale) {
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('profile-avatar').getByTestId('profile-photo-preview').waitFor();
 
-  // Business, then Aadhaar: each shows its answer before moving on.
+  // Business, then Aadhaar, in one run.
   await by('profile-verification-status').tap();
   await by('business-full-name').fill('Review Person');
   await by('business-market-name').fill('Fictional Orchard');
@@ -132,10 +132,10 @@ async function buyer(locale) {
   await by('app-bottom-sheet').getByRole('button').last().tap();
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('setup-action-region').getByRole('button').last().tap();
-  await by('verify-success').waitFor();
-  await page.waitForTimeout(500);
-  await shot('business-success');
-  await by('aadhaar-verification').waitFor();
+  // Verify covers both checks, so the full success waits for the second one.
+  await by('verification-progress').waitFor();
+  assert.equal(await page.getByTestId('verify-success').count(), 0);
+  await shot('business-done-aadhaar-next');
   await page.locator('input:visible').first().fill('234123412346');
   await page.getByTestId('verify-sample-identity').filter({ visible: true }).tap();
   await by('aadhaar-otp').fill('111111');

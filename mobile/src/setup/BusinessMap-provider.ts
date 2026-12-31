@@ -54,7 +54,6 @@ export const satelliteMapStyle = {
     { id: 'esri-places-layer', type: 'raster' as const, source: 'esri-places' },
   ],
 };
-export const mapStyle = satelliteMapStyle;
 export const pinCoordinates = ({ x, y }: Camera) => ({ latitude: y, longitude: x });
 
 const defaultSearch = 'https://photon.komoot.io/api/';
