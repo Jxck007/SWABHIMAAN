@@ -1,10 +1,11 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type Text as NativeText } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { ActionButton } from '../ui/ActionButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, radius, space, type } from '../ui/tokens';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { profileCopy } from './copy';
 
@@ -15,12 +16,13 @@ type Props = {
 };
 
 export function AccountActionDialog(props: Props) {
+  const styles = useThemedStyles(createStyles);
   const { locale, onClose, onConfirm } = props;
   const c = profileCopy[locale];
   const font = languageFonts(locale);
   const inset = useSafeAreaInsets();
   const reduced = useReducedMotion();
-  const heading = useRef<Text>(null);
+  const heading = useRef<NativeText>(null);
   const footer = useRef<View>(null);
   const confirmed = useRef(false);
   const title = c.signout;
@@ -58,9 +60,9 @@ export function AccountActionDialog(props: Props) {
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: '#14362466' },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: appearanceColor(colors, '#14362466', 'primarySoft') },
   dialog: { width: '100%', maxWidth: 420, maxHeight: '100%', flexShrink: 1, backgroundColor: colors.canvas,
     borderColor: colors.border, borderWidth: 1, borderRadius: radius.panel },
   scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },

@@ -1,8 +1,10 @@
+import { type ThemeColors, colors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, appearanceColor, useThemedStyles } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { getBillingConfig, type WalletBalance } from '../billing/domain';
 import { billingLocale } from '../billing/copy';
 import { entitlements } from '../billing/entitlements';
@@ -23,8 +25,6 @@ import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
 import { narrowWidth } from '../ui/useNarrow';
-import { fitTextStyles } from '../ui/typography';
-import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
 import { AccountActionDialog } from './AccountActionDialog';
@@ -32,7 +32,7 @@ import { MembershipWalletSheet, type PassesTarget } from './FinancialSheets';
 import { PassWalletSection } from './PassWalletSection';
 import { SettingsSheets, type SettingsPanel } from './SettingsSheets';
 import { profileCopy } from './copy';
-import { settingsCopy } from './settings-copy';
+import { appearanceCopy, settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
@@ -42,12 +42,13 @@ type Panel = 'edit'|'business'|'membership'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
+  const { colors, preference, textSize } = useTheme();
   const router=useRouter();
   const routeFocused=useIsFocused();
   const identityNavigation=useRef(false);
   useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
-  const styles=useMemo(()=>fitTextStyles(baseStyles,locale),[locale]);
+  const styles=useThemedStyles(createBaseStyles, locale);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
   const c=profileCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
@@ -142,7 +143,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const modeDetail=onboardingCopy[locale].roleLabels[role];
   const {width}=useWindowDimensions();
   const wide=width>=768,narrow=width<narrowWidth;
-  const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
+  const settingsPanel=panel==='appearance'||panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
   const walletBalance:WalletBalance=error?{state:'unavailable'}:!account?{state:'loading'}:
     account.wallet.enabled||getBillingConfig().source==='development'
       ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
@@ -250,6 +251,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <SettingsItemGroup>
           <SettingsItem testID="profile-language" locale={locale} icon="globe" title={c.language} description={languageDetail} onPress={()=>open('language')}/>
+          <SettingsItem testID="profile-appearance" locale={locale} icon="sliders" title={appearanceCopy[locale].title}
+            description={`${appearanceCopy[locale].themes[preference]} · ${appearanceCopy[locale].sizes[textSize]}`} onPress={()=>open('appearance')}/>
           <SettingsItem testID="profile-notifications" locale={locale} icon="bell" title={c.notifications}
             description={s.updatesOn.replace('{on}',String(updatesOn)).replace('{all}',String(Object.keys(prefs).length))} onPress={()=>open('notifications')}/>
         </SettingsItemGroup>
@@ -296,7 +299,7 @@ const shadow = Platform.select({
   default: { shadowColor: colors.text, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
 }) as object;
 
-const baseStyles=StyleSheet.create({
+const createBaseStyles=(colors: ThemeColors) => StyleSheet.create({
   root:{gap:space.base},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   screenTitle:{...type.headline,fontSize:28,lineHeight:36,color:colors.text},
   identityCard:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:space.base,gap:space.md,...shadow},
@@ -341,7 +344,7 @@ const baseStyles=StyleSheet.create({
   signoutWrap:{paddingTop:space.xs},signout:{minHeight:56,borderWidth:1,borderColor:colors.danger,borderRadius:radius.pill,justifyContent:'center',alignItems:'center',paddingHorizontal:space.md,paddingVertical:space.sm},
   signoutPressed:{backgroundColor:colors.dangerSoft},signoutText:{...type.button,color:colors.danger,textAlign:'center'},
   heading:{...type.headline,color:colors.text,fontSize:19,lineHeight:26},
-  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:'#FFFCF0'},
+  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:appearanceColor(colors, '#FFFCF0', 'text')},
   arrow:{...type.button,color:colors.primary,minWidth:12,textAlign:'right'},
   pressed:{backgroundColor:colors.primarySoft},
 });

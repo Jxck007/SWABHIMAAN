@@ -1,7 +1,9 @@
+import { type ThemeColors, motion, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { ChoiceGroup } from '../onboarding/ChoiceGroup';
 import { languageOptions, tradingOptions } from '../onboarding/choice-options';
@@ -10,11 +12,11 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { AnimatedSwitch } from '../ui/AnimatedSwitch';
 import { SavingButton } from '../ui/SavingButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, motion, radius, space, type } from '../ui/tokens';
 import { profileCopy } from './copy';
-import { settingsCopy } from './settings-copy';
+import { appearanceCopy, settingsCopy } from './settings-copy';
+import { AppearanceSettings } from './AppearanceSettings';
 
-export type SettingsPanel='language'|'mode'|'notifications'|'permissions'|'about';
+export type SettingsPanel='appearance'|'language'|'mode'|'notifications'|'permissions'|'about';
 const notificationKeys=['trading','deals','renewals','optional'] as const;
 type NotificationKey=typeof notificationKeys[number];
 type LocationStatus='granted'|'denied'|'prompt'|'unknown';
@@ -54,15 +56,17 @@ const notifMeta: Record<Locale, {
   },
 };
 
-const prefIcons={
+const prefIcons=(colors: ThemeColors)=>({
   security:{bg:colors.primarySoft,fg:colors.primary,icon:'shield'},
   trading:{bg:colors.pendingSurface,fg:colors.pendingText,icon:'gavel'},
-  deals:{bg:'#DCF0D9',fg:colors.primary,icon:'circle-check'},
-  renewals:{bg:'#EEF1E6',fg:'#354F3B',icon:'clock'},
-  optional:{bg:'#F3EFE4',fg:'#5D6150',icon:'info'},
-} as const;
-function PrefIcon({ kind }: { kind: keyof typeof prefIcons }) {
-  const {bg,fg,icon}=prefIcons[kind];
+  deals:{bg:appearanceColor(colors, '#DCF0D9', 'primarySoft'),fg:colors.primary,icon:'circle-check'},
+  renewals:{bg:appearanceColor(colors, '#EEF1E6', 'primarySoft'),fg:appearanceColor(colors, '#354F3B', 'secondary'),icon:'clock'},
+  optional:{bg:appearanceColor(colors, '#F3EFE4', 'primarySoft'),fg:appearanceColor(colors, '#5D6150', 'secondary'),icon:'info'},
+} as const);
+function PrefIcon({ kind }: { kind: keyof ReturnType<typeof prefIcons> }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const {bg,fg,icon}=prefIcons(colors)[kind];
   return <View style={[styles.prefIcon,{backgroundColor:bg}]}><MarketLineIcon name={icon} size={18} color={fg}/></View>;
 }
 
@@ -70,6 +74,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
   panel:SettingsPanel; locale:Locale; role:TradingRole; onSelectLanguage:(value:Locale)=>void; onSelectMode:(value:TradingRole)=>void;
   preferences:Record<NotificationKey,boolean>; onPreference:(key:NotificationKey,value:boolean)=>void; preferenceError:boolean; onClose:()=>void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const c=profileCopy[locale],s=settingsCopy[locale],meta=notifMeta[locale],font=languageFonts(locale,Platform.OS==='web');
   const strong={fontFamily:font.strong},regular={fontFamily:font.regular},button={labelFontFamily:font.strong,accessibilityLanguage:locale};
   const [draftLocale,setDraftLocale]=useState(locale),[draftRole,setDraftRole]=useState(role);
@@ -85,7 +90,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
     commit();setSaved(true);
     savedTimer.current=setTimeout(()=>setLeaving(true),motion.savedHold);
   };
-  const title=c[panel];
+  const title=panel==='appearance'?appearanceCopy[locale].title:c[panel];
   useEffect(()=>{
     if(panel!=='permissions')return;
     let live=true;
@@ -125,6 +130,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
     panel==='mode'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftRole!==role,()=>onSelectMode(draftRole))}/>:undefined;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} slide closeRequested={leaving} footer={footer}>
     <View testID={'profile-panel-'+panel} accessibilityLanguage={locale} style={styles.content}>
+      {panel==='appearance'&&<AppearanceSettings locale={locale}/>}
       {panel==='language'&&<ChoiceGroup label={title} options={languageOptions} selected={draftLocale} onSelect={setDraftLocale}/>}
       {panel==='mode'&&<ChoiceGroup label={title} options={tradingOptions(locale)} selected={draftRole} onSelect={setDraftRole}/>}
       {panel==='notifications'&&<>
@@ -181,7 +187,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
   </AppBottomSheet>;
 }
 
-const styles=StyleSheet.create({
+const createStyles=(colors: ThemeColors) => StyleSheet.create({
   content:{gap:space.md,paddingBottom:space.sm},
   group:{paddingHorizontal:space.base,paddingVertical:space.sm,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,backgroundColor:colors.surface},
   heading:{...type.button,color:colors.text,marginVertical:space.xs},
@@ -197,14 +203,14 @@ const styles=StyleSheet.create({
     gap:12,
     padding:14,
     borderWidth:1,
-    borderColor:'rgba(22, 74, 49, 0.16)',
+    borderColor:appearanceColor(colors, 'rgba(22, 74, 49, 0.16)', 'controlBorder'),
     borderRadius:radius.panel,
-    backgroundColor:'#F5F9E8',
+    backgroundColor:appearanceColor(colors, '#F5F9E8', 'primarySoft'),
   },
   essentialBody:{flex:1,minWidth:0,gap:4},
   essentialTop:{flexDirection:'row',alignItems:'flex-start',justifyContent:'space-between',gap:8,flexWrap:'wrap'},
   essentialTitle:{fontSize:15,lineHeight:21,color:colors.text,flexShrink:1},
-  alwaysPill:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:'rgba(22, 74, 49, 0.14)',borderRadius:radius.pill,paddingHorizontal:8,paddingVertical:2},
+  alwaysPill:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:appearanceColor(colors, 'rgba(22, 74, 49, 0.14)', 'controlBorder'),borderRadius:radius.pill,paddingHorizontal:8,paddingVertical:2},
   alwaysText:{fontSize:11,lineHeight:15,color:colors.primary},
   prefGroup:{
     borderWidth:1,

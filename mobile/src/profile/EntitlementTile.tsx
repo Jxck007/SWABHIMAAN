@@ -1,5 +1,7 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { CoinAmount, CoinWalletCard, coinBalance } from '../cards/CoinWalletCard';
 import { MembershipCard, membershipDetail, membershipName } from '../cards/MembershipCard';
 import { VoucherCard } from '../cards/VoucherCard';
@@ -9,7 +11,6 @@ import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useNarrow } from '../ui/useNarrow';
-import { colors, radius, space, type } from '../ui/tokens';
 import { profileCopy } from './copy';
 import type { WalletSectionTarget } from './pass-layout';
 
@@ -37,6 +38,7 @@ export function miniCard(kind:WalletSectionTarget,{locale,decision,expires}:Held
 
 /** A small card and its state: one control that opens its own part of Passes & wallet. */
 export function EntitlementTile({kind,row,onPress,testID,...held}:Held&{kind:WalletSectionTarget;row:boolean;onPress:()=>void;testID:string}){
+  const s = useThemedStyles(createS);
   const f=languageFonts(held.locale),words=benefitWords(kind,held),{fontScale}=useWindowDimensions(),narrow=useNarrow();
   // Long words stay whole: the picture gives way first.
   const card=fontScale>1.22?64:narrow?80:held.locale==='en'?112:88;
@@ -50,7 +52,7 @@ export function EntitlementTile({kind,row,onPress,testID,...held}:Held&{kind:Wal
     {row&&fontScale<=1.22&&<View aria-hidden style={s.chevron}/>}
   </Pressable>;
 }
-const s=StyleSheet.create({
+const createS=(colors: ThemeColors) => StyleSheet.create({
   tile:{borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,padding:space.sm,minHeight:88},
   column:{flex:1,minWidth:0,gap:space.sm},row:{flexDirection:'row',alignItems:'center',gap:space.md,paddingRight:space.base},
   card:{justifyContent:'center'},

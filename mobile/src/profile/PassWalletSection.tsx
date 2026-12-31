@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { checkoutCopy } from '../billing/checkout-copy';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
@@ -12,8 +13,7 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { StatusPill } from '../ui/SettingsItem';
 import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, radius, space, type } from '../ui/tokens';
-import { fitTextStyles } from '../ui/typography';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useNarrow } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import type { Benefits } from './benefits';
@@ -42,7 +42,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   const c=profileCopy[locale],k=checkoutCopy[locale],ec=entitlementCopy[locale],rc=reviewBillingCopy[locale],f=languageFonts(locale);
   const {fontScale}=useWindowDimensions(),narrow=useNarrow(),[contentWidth,setContentWidth]=useState(0);
   const reduced=useReducedMotion(),anim=useRef(new Animated.Value(1)).current,ready=!!account;
-  const s=useMemo(()=>fitTextStyles(sheet,locale),[locale]);
+  const s=useThemedStyles(createSheet, locale);
   useEffect(()=>{
     // Once, when the account first arrives; balance changes do not replay it.
     if(reduced||!ready){anim.setValue(1);return;}
@@ -84,7 +84,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
       </Animated.View>}
   </View>;
 }
-const sheet=StyleSheet.create({
+const createSheet=(colors: ThemeColors) => StyleSheet.create({
   root:{gap:space.md},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',columnGap:space.md},
   heading:{...type.headline,fontSize:20,lineHeight:30,color:colors.text,flex:1,minWidth:0},
   pillBelow:{alignSelf:'flex-start',marginTop:space.xs},headingNarrow:{fontSize:18,lineHeight:26},

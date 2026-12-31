@@ -1,6 +1,8 @@
+import { type ThemeColors, motion, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, useTheme, appearanceColor } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { ActionSheet, type SheetAction } from '../ui/ActionSheet';
@@ -8,7 +10,6 @@ import { LoadingMotion } from '../ui/LoadingMotion';
 import { SavingButton } from '../ui/SavingButton';
 import { settingsCopy } from './settings-copy';
 import { SetupField } from '../setup/SetupField';
-import { colors, motion, radius, space, type } from '../ui/tokens';
 import { avatarAccept, loadAvatar, encodeAvatar, isSessionAvatar, normalizeRotation, rotatedDimensions, sampleAvatar, type AvatarCrop, type AvatarRotation } from './profile-photo';
 import { profileCopy } from './copy';
 import { chooseNativePhoto } from '../setup/native-photo';
@@ -17,6 +18,7 @@ import { chooseNativePhoto } from '../setup/native-photo';
 const canChoose=Platform.OS==='web'||Platform.OS==='android';
 const orchardSample=require('../../assets/market/shimla_apples.jpg');
 export function AccountAvatar({name,photo,locale,large=false,size}:{name:string;photo?:string;locale:Locale;large?:boolean;size?:number}){
+  const styles = useThemedStyles(createStyles);
   const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase();
   return <View aria-hidden style={[styles.avatar,large&&styles.avatarLarge,size!==undefined&&{width:size,height:size,borderRadius:size/2}]}>
     {photo?<Image testID={large?'profile-photo-preview':'profile-avatar-photo'}
@@ -69,6 +71,8 @@ export function EditProfileSheet({locale,photoFirst=false,accountName,accountPho
   photoFirst?:boolean;locale:Locale;accountName:string;accountPhoto?:string;
   onSave:(name:string,photo:string|null)=>void;onClose:()=>void;
 }){
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const c=profileCopy[locale], fonts=languageFonts(locale,Platform.OS==='web');
   const rotateLabel = locale === 'ta' ? '90° சுழற்று' : locale === 'hi' ? '90° घुमाएँ' : 'Rotate 90°';
   const [name,setName]=useState(accountName);
@@ -361,7 +365,7 @@ export function EditProfileSheet({locale,photoFirst=false,accountName,accountPho
     </View>
   </AppBottomSheet>;
 }
-const styles=StyleSheet.create({
+const createStyles=(colors: ThemeColors) => StyleSheet.create({
   avatar:{width:56,height:56,borderRadius:28,borderWidth:0,borderColor:colors.border,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0},
   avatarLarge:{width:80,height:80,borderRadius:40},
   avatarImage:{width:'100%',height:'100%',borderRadius:999},
@@ -407,7 +411,7 @@ const styles=StyleSheet.create({
     alignItems:'center',
     justifyContent:'center',
   },
-  avatarBusy:{position:'absolute',width:96,height:96,borderRadius:48,backgroundColor:'#14362499',alignItems:'center',justifyContent:'center'},
+  avatarBusy:{position:'absolute',width:96,height:96,borderRadius:48,backgroundColor:appearanceColor(colors, '#14362499', 'primarySoft'),alignItems:'center',justifyContent:'center'},
   photoAction:{fontSize:15,lineHeight:22,color:colors.primary},
   cropEditor:{alignItems:"center",gap:space.md},
   cropToolbar:{width:'100%',maxWidth:320,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:space.base,paddingTop:space.xs,paddingBottom:space.xs},
