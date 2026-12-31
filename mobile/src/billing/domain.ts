@@ -1,18 +1,28 @@
 /** Checkout domain only. No provider SDK or client-side entitlement mutation. */
 declare const __DEV__: boolean;
 
+/** 'monthly' is the membership, whatever its period; the name is kept for saved attempts. */
 export type PaymentKind = 'monthly' | 'wallet';
+export type MembershipPeriod = 'monthly' | 'yearly';
+export type PaymentMethod = 'upi' | 'card';
 export type Renewal = 'oneTime' | 'automatic';
 export type BillingConfig = Readonly<{
   source: 'unavailable' | 'development' | 'approved';
   monthlyAmountPaise: number | null;
+  /** Null hides the yearly plan everywhere. */
+  yearlyAmountPaise: number | null;
+  /** Empty when the store or provider asks for the method on its own screen. */
+  methods: readonly PaymentMethod[];
+  /** Only when the backend can hold and debit coins together with the payment. */
+  coinsTowardMembership: boolean;
   minimumRechargePaise: number | null;
   suggestedRechargePaise: readonly number[];
   maximumRechargePaise: number | null;
 }>;
 
-// Owner-approved display price only; live totals must still come from a server quote.
+// Owner-approved display prices only; live totals must still come from a server or store quote.
 const monthlyDisplayAmountPaise = 49_900;
+const yearlyDisplayAmountPaise = 499_900;
 export const syntheticBillingReview = false;
 export const contactCoins = 25;
 export const contactCoinPackPaise = 2_500;
@@ -21,6 +31,9 @@ export const coinsForPaise = (paise:number) => paise/100;
 const unavailableConfig: BillingConfig = Object.freeze({
   source: 'unavailable',
   monthlyAmountPaise: monthlyDisplayAmountPaise,
+  yearlyAmountPaise: yearlyDisplayAmountPaise,
+  methods: Object.freeze([]),
+  coinsTowardMembership: false,
   minimumRechargePaise: null,
   suggestedRechargePaise: Object.freeze([]),
   maximumRechargePaise: null,
@@ -28,6 +41,9 @@ const unavailableConfig: BillingConfig = Object.freeze({
 const developmentConfig: BillingConfig = Object.freeze({
   source: 'development',
   monthlyAmountPaise: monthlyDisplayAmountPaise,
+  yearlyAmountPaise: yearlyDisplayAmountPaise,
+  methods: Object.freeze(['upi', 'card'] as const),
+  coinsTowardMembership: true,
   minimumRechargePaise: 5_000,
   suggestedRechargePaise: Object.freeze([contactCoinPackPaise, 5_000, 10_000, 20_000]),
   maximumRechargePaise: null, // Never infer a policy/provider cap.
@@ -45,6 +61,28 @@ export function getBillingConfig(development = isDevelopmentBillingAvailable()):
 }
 
 const isPaise = (amount: number): boolean => Number.isSafeInteger(amount) && amount >= 0;
+
+export const membershipPricePaise = (config: BillingConfig, period: MembershipPeriod) =>
+  period === 'yearly' ? config.yearlyAmountPaise : config.monthlyAmountPaise;
+
+/** What the yearly plan costs per month and saves, always worked out from the two prices. */
+export function yearlySaving(config: BillingConfig) {
+  const { monthlyAmountPaise: monthly, yearlyAmountPaise: yearly } = config;
+  if (yearly == null || !isPaise(yearly) || yearly === 0) return null;
+  const full = monthly == null ? 0 : monthly * 12, savedPaise = Math.max(0, full - yearly);
+  // Whole rupees, rounded up, so the monthly figure never looks cheaper than it is.
+  return { perMonthPaise: Math.ceil(yearly / 1200) * 100, savedPaise, percent: full ? Math.floor(savedPaise * 100 / full) : 0 };
+}
+
+/** Same day next month or next year; a missing day falls back to the last day of that month. */
+export function membershipEnd(from: Date, period: MembershipPeriod): Date {
+  const end = new Date(from), day = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + (period === 'yearly' ? 12 : 1));
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(day, last));
+  return end;
+}
 
 export function formatInr(paise: number, locale = 'en-IN'): string {
   if (!isPaise(paise)) throw new RangeError('Invalid paise');
@@ -128,7 +166,11 @@ export type PaymentQuote = Readonly<{
   kind: PaymentKind;
   basePaise: number;
   chargesPaise: number;
+  /** Price with charges, before coins. */
   totalPaise: number;
+  /** Coins that pay part or all of a membership. Never set on a wallet recharge. */
+  walletAppliedPaise?: number;
+  period?: MembershipPeriod;
   source: 'development' | 'server';
   expiresAt?: string;
   validity?: string;
@@ -145,11 +187,25 @@ export function developmentWalletQuote(amountPaise: number): PaymentQuote | null
   };
 }
 
-export function developmentMonthlyQuote(): PaymentQuote | null {
-  if (!isDevelopmentBillingAvailable() || developmentConfig.monthlyAmountPaise == null) return null;
-  const amount=developmentConfig.monthlyAmountPaise;
-  return { id:'development-monthly-'+amount,kind:'monthly',source:'development',
-    basePaise:amount,chargesPaise:0,totalPaise:amount,renewal:'oneTime' };
+/** `coinsPaise` is what the person chose to use; it is part of the order, not a later adjustment. */
+export function developmentMembershipQuote(period: MembershipPeriod = 'monthly', coinsPaise = 0): PaymentQuote | null {
+  const amount = membershipPricePaise(developmentConfig, period);
+  if (!isDevelopmentBillingAvailable() || amount == null || !isPaise(coinsPaise) || coinsPaise > amount) return null;
+  return {
+    id: ['development', period, amount, coinsPaise].join('-'), kind: 'monthly', period, source: 'development',
+    basePaise: amount, chargesPaise: 0, totalPaise: amount, walletAppliedPaise: coinsPaise, renewal: 'oneTime',
+  };
+}
+
+/** The money the payment provider collects: the total less the coins used. */
+export const payablePaise = (quote: PaymentQuote) => quote.totalPaise - (quote.walletAppliedPaise ?? 0);
+
+function validQuote(quote: PaymentQuote) {
+  const coins = quote.walletAppliedPaise ?? 0;
+  return Boolean(quote.id) && isPaise(quote.basePaise) && isPaise(quote.chargesPaise) && isPaise(quote.totalPaise) &&
+    quote.totalPaise > 0 && quote.basePaise + quote.chargesPaise === quote.totalPaise &&
+    isPaise(coins) && coins <= quote.totalPaise && (coins === 0 || quote.kind === 'monthly') &&
+    !(quote.expiresAt && !(Date.parse(quote.expiresAt) > Date.now()));
 }
 
 export type PaymentOutcome = Readonly<{
@@ -162,11 +218,13 @@ export type PaymentOutcome = Readonly<{
   confirmedAmountPaise?: number;
   walletCreditedPaise?: number;
   walletBalancePaise?: number;
+  /** Coins taken for a membership; must match the quote before it counts as paid. */
+  walletDebitedPaise?: number;
   membershipExpiresAt?: string;
   failureCode?: 'provider' | 'declined' | 'priceChanged' | 'alreadyActive' | 'notAvailable';
 }>;
 export type PaymentOrder = Readonly<{ orderId: string }>;
-export type PaymentAttempt = Readonly<{ key: string; quote: PaymentQuote; orderId?: string }>;
+export type PaymentAttempt = Readonly<{ key: string; quote: PaymentQuote; method?: PaymentMethod; orderId?: string }>;
 export type PaymentSnapshot = Readonly<{
   status: PaymentStatus;
   attempt?: PaymentAttempt;
@@ -181,8 +239,11 @@ export type OrderCreation =
 
 export interface PaymentAdapter {
   readonly mode: 'development' | 'live';
-  /** Live adapter must use a backend, binding idempotency key to account and quote. */
-  createOrder(quote: PaymentQuote, idempotencyKey: string): Promise<OrderCreation>;
+  /**
+   * Live adapter must use a backend, binding idempotency key to account and quote.
+   * Return 'rejected' only when no order can exist. Throw when that is not known, so the attempt is kept and reconciled.
+   */
+  createOrder(quote: PaymentQuote, idempotencyKey: string, method?: PaymentMethod): Promise<OrderCreation>;
   /** UI-only hint. A provider return or local close never proves payment or no payment. */
   open(order: PaymentOrder): Promise<'returned' | 'closed'>;
   /** Must resolve the persisted attempt by key even if creation timed out before receiving orderId. */
@@ -224,7 +285,8 @@ export function createPaymentController(adapter: PaymentAdapter | null, persiste
     if (previous?.status === 'refunded' && outcome.status !== 'refunded') return false;
     if (previous?.status === 'successful' && outcome.status !== 'successful' && outcome.status !== 'refunded') return false;
     if (outcome.status === 'successful') {
-      if (outcome.confirmedAmountPaise !== attempt.quote.totalPaise) return false;
+      if (outcome.confirmedAmountPaise !== payablePaise(attempt.quote)) return false;
+      if ((outcome.walletDebitedPaise ?? 0) !== (attempt.quote.walletAppliedPaise ?? 0)) return false;
       if (attempt.quote.source === 'server') {
         const walletReady = outcome.walletCreditedPaise === attempt.quote.basePaise &&
           typeof outcome.walletBalancePaise === 'number' && isPaise(outcome.walletBalancePaise);
@@ -258,21 +320,19 @@ export function createPaymentController(adapter: PaymentAdapter | null, persiste
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    start(quote: PaymentQuote, idempotencyKey: string): Promise<void> {
+    start(quote: PaymentQuote, idempotencyKey: string, method?: PaymentMethod): Promise<void> {
       if (running) return running;
       if (!state.retrySafe) return Promise.resolve();
       if (!usable || !adapter || (adapter.mode === 'development') !== (quote.source === 'development')) {
         update({ status: 'ready', retrySafe: true, issue: 'unavailable' });
         return Promise.resolve();
       }
-      if (!idempotencyKey || !quote.id || !isPaise(quote.basePaise) || !isPaise(quote.chargesPaise) ||
-          !isPaise(quote.totalPaise) || quote.basePaise + quote.chargesPaise !== quote.totalPaise ||
-          !quote.totalPaise || (quote.expiresAt && !(Date.parse(quote.expiresAt) > Date.now()))) {
+      if (!idempotencyKey || !validQuote(quote)) {
         update({ status: 'ready', retrySafe: true, issue: 'quoteChanged' });
         return Promise.resolve();
       }
       if (state.attempt?.key === idempotencyKey) return Promise.resolve();
-      const attempt: PaymentAttempt = { key: idempotencyKey, quote };
+      const attempt: PaymentAttempt = { key: idempotencyKey, quote, ...(method ? { method } : {}) };
       return run(async () => {
         if (persistence) {
           try {
@@ -291,7 +351,7 @@ export function createPaymentController(adapter: PaymentAdapter | null, persiste
         catch { update({ status: 'ready', retrySafe: true, issue: 'persistence' }); return; }
         let known = attempt;
         try {
-          const result = await adapter.createOrder(quote, idempotencyKey);
+          const result = await adapter.createOrder(quote, idempotencyKey, method);
           if (result.state === 'rejected') {
             try { await persistence?.clear(attempt); }
             catch { update({ status: 'unknown', attempt, retrySafe: false, issue: 'persistence' }); return; }
@@ -301,6 +361,12 @@ export function createPaymentController(adapter: PaymentAdapter | null, persiste
           if (!result.order.orderId) throw new Error('Missing order ID');
           known = { ...attempt, orderId: result.order.orderId };
           await persistence?.save(known);
+          if (payablePaise(quote) === 0) {
+            // Coins cover everything: there is no money to collect, only a confirmation to wait for.
+            update({ status: 'processing', attempt: known, retrySafe: false });
+            await reconcile(known);
+            return;
+          }
           update({ status: 'paymentOpened', attempt: known, retrySafe: false });
           const callback = await adapter.open(result.order);
           if (callback !== 'closed') update({ status: 'processing', attempt: known, retrySafe: false });
@@ -385,9 +451,10 @@ export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario | 
         orderId: order.orderId, revision, status, noPayment, retrySafe: noPayment,
         reference: order.orderId,
         failureCode: status === 'failed' ? 'declined' : undefined,
-        confirmedAmountPaise: status === 'successful' || status === 'refunded' || updatingBenefits ? order.quote.totalPaise : undefined,
+        confirmedAmountPaise: status === 'successful' || status === 'refunded' || updatingBenefits ? payablePaise(order.quote) : undefined,
+        walletDebitedPaise: status === 'successful' ? order.quote.walletAppliedPaise : undefined,
         membershipExpiresAt: status === 'successful' && order.quote.kind === 'monthly'
-          ? new Date(Date.now()+30*24*60*60*1000).toISOString() : undefined,
+          ? membershipEnd(new Date(), order.quote.period ?? 'monthly').toISOString() : undefined,
         walletCreditedPaise: status === 'successful' && order.quote.kind === 'wallet' ? order.quote.basePaise : undefined,
       };
     },

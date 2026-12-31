@@ -1,5 +1,5 @@
 import { membershipStatus } from './entitlements.ts';
-import { contactCoinPackPaise, contactCoins, coinsForPaise, isDevelopmentBillingAvailable, type PaymentSnapshot } from './domain.ts';
+import { contactCoinPackPaise, contactCoins, coinsForPaise, isDevelopmentBillingAvailable, membershipEnd, payablePaise, type PaymentSnapshot } from './domain.ts';
 import type { Benefits, Transaction } from '../profile/benefits';
 
 export type BillingScope = 'buyer' | 'grower' | 'both';
@@ -60,7 +60,6 @@ export function mergeReviewLedger(base: Benefits, ledger: ReviewLedger = getRevi
 export function applyReviewPayment(
   snapshot: PaymentSnapshot,
   now = new Date(),
-  walletUsedPaise = 0,
   scope: BillingScope = 'buyer',
 ): boolean {
   const attempt = snapshot.attempt, outcome = snapshot.outcome;
@@ -73,7 +72,8 @@ export function applyReviewPayment(
     outcome.status !== 'successful' ||
     !outcome.orderId.startsWith('DEV-') ||
     outcome.orderId !== attempt.orderId ||
-    outcome.confirmedAmountPaise !== attempt.quote.totalPaise ||
+    outcome.confirmedAmountPaise !== payablePaise(attempt.quote) ||
+    (outcome.walletDebitedPaise ?? 0) !== (attempt.quote.walletAppliedPaise ?? 0) ||
     orders.has(outcome.orderId)
   ) return false;
 
@@ -93,21 +93,16 @@ export function applyReviewPayment(
     const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'recharge', amountPaise: q.basePaise, status: 'successful', at };
     setScope(scope, { ...current, walletPaise: current.walletPaise + q.basePaise, transactions: [entry, ...current.transactions] });
   } else {
-    const applied = Number.isSafeInteger(walletUsedPaise) && walletUsedPaise > 0
-      ? Math.min(walletUsedPaise, current.walletPaise, q.totalPaise)
-      : 0;
-    const reference = applied > 0 ? `Wallet balance used: ₹${(applied / 100).toFixed(applied % 100 ? 2 : 0)}` : undefined;
-    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: q.basePaise, status: 'successful', at, reference };
-    const end = new Date(now);
-    const day = end.getUTCDate();
-    end.setUTCDate(1);
-    end.setUTCMonth(end.getUTCMonth() + 1);
-    const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
-    end.setUTCDate(Math.min(day, last));
+    // The demo cannot hold coins while a payment is pending, so it never goes below zero.
+    const applied = Math.min(q.walletAppliedPaise ?? 0, current.walletPaise), period = q.period ?? 'monthly';
+    const entry: Transaction = {
+      id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: payablePaise(q), status: 'successful', at, period,
+      ...(applied > 0 ? { coinsUsedPaise: applied } : {}),
+    };
     setScope(scope, {
       ...current,
       walletPaise: current.walletPaise - applied,
-      membership: { status: 'active', starts: at, purchased: at, expires: end.toISOString() },
+      membership: { status: 'active', starts: at, purchased: at, expires: membershipEnd(now, period).toISOString(), period },
       transactions: [entry, ...current.transactions],
     });
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   createDevelopmentPaymentAdapter, createPaymentController, developmentWalletQuote, formatInr,
-  getBillingConfig, requiresReconciliation, suggestRecharge, validateRecharge,
+  developmentMembershipQuote, getBillingConfig, payablePaise, requiresReconciliation, suggestRecharge, validateRecharge, yearlySaving,
 } from '../src/billing/domain.ts';
 
 test('release mode does not expose fixtures even when caller requests them', async () => {
@@ -12,6 +12,9 @@ test('release mode does not expose fixtures even when caller requests them', asy
   assert.equal(getBillingConfig(true).source, 'unavailable');
   assert.equal(getBillingConfig().monthlyAmountPaise, 49_900);
   assert.equal(getBillingConfig().minimumRechargePaise, null);
+  assert.deepEqual(getBillingConfig().methods, []);
+  assert.equal(getBillingConfig().coinsTowardMembership, false);
+  assert.equal(developmentMembershipQuote('yearly'), null);
   assert.equal(createDevelopmentPaymentAdapter(), null);
   assert.equal(developmentWalletQuote(5000), null);
   const disabled = createPaymentController(null);
@@ -180,4 +183,39 @@ test('offline stays retry-safe and a confirmed payment awaiting benefits stays u
   assert.equal(requiresReconciliation(state), true);
   await delayed.start(quote, 'duplicate');
   assert.equal(delayed.getSnapshot().attempt.key, 'credit-pending');
+});
+
+test('yearly saving is worked out from the two prices, or hidden', () => {
+  enablePreview();
+  const config = getBillingConfig();
+  assert.deepEqual(yearlySaving(config), { perMonthPaise: 41_700, savedPaise: 98_900, percent: 16 });
+  assert.equal(yearlySaving({ ...config, yearlyAmountPaise: null }), null);
+  assert.deepEqual(yearlySaving({ ...config, yearlyAmountPaise: 700_000 }), { perMonthPaise: 58_400, savedPaise: 0, percent: 0 });
+});
+
+test('coins are part of the quote and never pay for a recharge', async () => {
+  enablePreview();
+  const quote = developmentMembershipQuote('yearly', 10_000);
+  assert.equal(payablePaise(quote), 489_900);
+  assert.equal(developmentMembershipQuote('monthly', 49_901), null);
+  const c = createPaymentController(createDevelopmentPaymentAdapter());
+  await c.start({ ...developmentWalletQuote(5000), walletAppliedPaise: 5000 }, 'self');
+  assert.equal(c.getSnapshot().issue, 'quoteChanged');
+  await c.start(quote, 'year', 'card');
+  assert.equal(c.getSnapshot().status, 'successful');
+  assert.equal(c.getSnapshot().attempt.method, 'card');
+});
+
+test('full price charged, or coins not debited, is not success', async () => {
+  const quote = { id: 'q', kind: 'monthly', basePaise: 40000, chargesPaise: 0, totalPaise: 40000, walletAppliedPaise: 10000, source: 'server' };
+  const ok = { status: 'successful', orderId: 'one', confirmedAmountPaise: 30000, walletDebitedPaise: 10000, membershipExpiresAt: '2027-02-01T00:00:00Z' };
+  const outcomes = [{ ...ok, revision: 1, confirmedAmountPaise: 40000 }, { ...ok, revision: 2, walletDebitedPaise: undefined }, { ...ok, revision: 3 }];
+  const c = createPaymentController({
+    mode: 'live', createOrder: async () => ({ state: 'created', order: { orderId: 'one' } }),
+    open: async () => 'returned', reconcile: async () => outcomes.shift() ?? null,
+  }, { load: async () => null, save: async () => {}, clear: async () => {} });
+  await c.start(quote, 'one');
+  assert.equal(c.getSnapshot().status, 'unknown');
+  await c.resume(); assert.equal(c.getSnapshot().status, 'unknown');
+  await c.resume(); assert.equal(c.getSnapshot().status, 'successful');
 });

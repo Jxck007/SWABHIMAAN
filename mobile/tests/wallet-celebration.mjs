@@ -36,12 +36,12 @@ try {
       await by('market-profile').tap();
       let initialBalance='';
       if(scenario==='membership'){
-        await by('profile-passes').tap();await by('passes-manage-membership').tap();await by('billing-entry').tap();await by('pricing-monthly').tap();await by('billing-review').waitFor();
+        await by('profile-passes').tap();await by('passes-manage-membership').tap();await by('billing-plan-continue').tap();await by('billing-verify-note-continue').tap();await by('billing-review').waitFor();
       }else{
         await by('profile-wallet').tap();await by('wallet-sheet').waitFor();
         initialBalance=await by('wallet-balance').textContent();
         await button('Add coins').tap();await by('wallet-recharge').waitFor();
-        await by('billing-preset-10000').tap();await by('billing-continue').tap();await by('billing-review').waitFor();
+        await by('billing-preset-10000').tap();await by('billing-continue').tap();await by('billing-verify-note-continue').tap();await by('billing-review').waitFor();
       }
       await by('billing-demo-'+(scenario==='membership'?'successful':scenario)).tap();await page.waitForTimeout(300);
       const pay=await by('billing-pay').boundingBox(),py=pay.y+pay.height/2;
@@ -49,7 +49,7 @@ try {
       const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
       await touch('touchStart',pay.x+28,py);
       for(let i=1;i<=12;i++){await touch('touchMove',pay.x+28+(pay.width-45)*i/12,py);await page.waitForTimeout(16);}
-      await touch('touchEnd');
+      await touch('touchEnd');await by('billing-pay-step').waitFor();await page.waitForTimeout(500);await by('pay-step-upi-0').tap();
       if(scenario==='membership'){
         await by('membership-gift').waitFor();
         assert.equal(await by('wallet-celebration').count(),0,'membership uses its own gift');

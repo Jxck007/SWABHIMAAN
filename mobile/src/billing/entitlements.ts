@@ -30,7 +30,7 @@ export function entitlements(input: EntitlementInput) {
   const coinState = walletPaise == null ? 'unknown' : walletPaise === 0 ? 'empty' : active ? 'saved' : hasPass ? 'afterPass'
     : enough ? 'ready' : walletPaise > 0 ? 'shortfall' : 'empty';
   return {
-    status, active, way, canBid: way !== 'plans' && way !== 'verify',
+    status, active, way, period: input.membership?.period ?? 'monthly', canBid: way !== 'plans' && way !== 'verify',
     pass: hasPass ? (active ? 'saved' : 'ready') : input.pass,
     coinState, walletPaise, coins: walletPaise == null ? null : coinsForPaise(walletPaise),
     missingCoins: walletPaise == null ? null : Math.max(0, coinsForPaise(contactCoinPackPaise - walletPaise)),

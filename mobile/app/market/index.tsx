@@ -91,6 +91,7 @@ import { reconcileBuyerBid } from '../../src/market/bid-reconciliation';
 import { availableProduceCategories, normalizeProduceCategory } from '../../src/market/category';
 import { categoryLabel, marketCopy } from '../../src/market/copy';
 import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from '../../src/market/presentation';
+import { narrowWidth } from '../../src/ui/useNarrow';
 import { NotificationBadge } from '../../src/ui/NotificationBadge';
 import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
 import { useMarketJourney } from '../../src/market/state';
@@ -235,7 +236,9 @@ export default function Marketplace() {
   const mainScroll=useRef<ScrollView>(null);
   const saved=useSavedLots();
   const {width}=useWindowDimensions();
-  const compactMarket=width<=340;
+  const compactMarket=width<narrowWidth;
+  // Tamil status words are longer than the badge column on every phone.
+  const pillBelow=compactMarket||locale==='ta';
   const [searchFocused,setSearchFocused]=useState(false);
   const {keyboardOpen}=useKeyboardViewport(searchFocused);
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
@@ -1000,20 +1003,20 @@ export default function Marketplace() {
                       </View>
                     </View>
                     <View style={styles.dealHighlightGrid}>
-                      <View style={styles.dealHighlightBox}>
+                      <View style={[styles.dealHighlightBox, compactMarket&&styles.dealHighlightNarrow]}>
                         <Text style={[styles.dealHighlightLabel, regularFont]}>{copy.totalQty}</Text>
-                        <Text style={[styles.dealHighlightValue, strongFont]}>
+                        <Text style={[styles.dealHighlightValue, compactMarket&&styles.statValueNarrow, strongFont]}>
                           {formatWeight(selectedDeal.quantityKg, selectedDeal.unit ?? 'kg')}
                         </Text>
                       </View>
-                      <View style={styles.dealHighlightBox}>
+                      <View style={[styles.dealHighlightBox, compactMarket&&styles.dealHighlightNarrow]}>
                         <Text style={[styles.dealHighlightLabel, regularFont]}>{copy.agreedRate}</Text>
-                        <Text style={[styles.dealHighlightValuePrimary, strongFont]}>
+                        <Text style={[styles.dealHighlightValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>
                           {formatPricePerKg(selectedDeal.offerPrice, selectedDeal.unit ?? 'kg')}
                         </Text>
                       </View>
                     </View>
-                    <View style={styles.dealHighlightBox}>
+                    <View style={[styles.dealHighlightBox, compactMarket&&styles.dealHighlightNarrow]}>
                       <Text style={[styles.dealHighlightLabel, regularFont]}>{copy.totalDealValue}</Text>
                       <Text style={styles.dealTotalBigValue}>
                         {formatCurrency(selectedDeal.offerPrice * selectedDeal.quantityKg)}
@@ -1147,13 +1150,13 @@ export default function Marketplace() {
                   <View style={styles.statGridRow}>
                     <View style={[styles.card, styles.flex1, styles.statCard]}>
                       <Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text>
-                      <Text style={[styles.statValuePrimary, strongFont]}>
+                      <Text style={[styles.statValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>
                         {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
                       </Text>
                     </View>
                     <View style={[styles.card, styles.flex1, styles.statCard]}>
                       <Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text>
-                      <Text style={[styles.statValue, strongFont]}>
+                      <Text style={[styles.statValue, compactMarket&&styles.statValueNarrow, strongFont]}>
                         {formatWeight(selectedLot.availableKg, selectedLot.unit ?? 'kg')}
                       </Text>
                     </View>
@@ -1429,11 +1432,16 @@ export default function Marketplace() {
                         </View>
                       ) : (
                         <View style={styles.feedGrid}>
-                          {filteredLots.map((lot) => (
-                            <View key={lot.id} style={styles.marketLotRow}>
+                          {filteredLots.map((lot) => {
+                            const footer=<View style={[styles.marketLotFooter,compactMarket&&styles.marketLotFooterNarrow]}>
+                                  <Text style={[styles.marketPrice,strongFont]}>{formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}</Text>
+                                  <Pressable style={[styles.marketOfferBtn,compactMarket&&styles.marketOfferNarrow]} accessibilityRole="button" testID={`lot-offer-${lot.id}`} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.marketOfferText,compactMarket&&styles.marketOfferTextNarrow,strongFont]}>{copy.makeOffer}</Text></Pressable>
+                                </View>;
+                            return <View key={lot.id} style={compactMarket?styles.marketLotNarrow:undefined}>
+                            <View style={[styles.marketLotRow,compactMarket&&styles.marketLotRowNarrow]}>
                               <View style={[styles.marketLotPhoto,compactMarket && styles.marketLotPhotoCompact]}>
                                 <LotGallery key={lot.id} images={lot.images} fallback={lot.image}
-                                  height={104} compact resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}
+                                  height={compactMarket?88:104} compact arrows={!compactMarket} resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}
                                   previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto}
                                   photoTestID="buyer-lot-cover-photo" galleryTestID={`lot-gallery-${lot.id}`}
                                   onOpen={() => setPreviewLot(lot)} openLabel={`${lotName(lot)} · ${copy.lotDetails}`} />
@@ -1443,17 +1451,16 @@ export default function Marketplace() {
                                   <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${lotName(lot)}, ${growerCode(lot.growerCode)}, ${formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}, ${formatWeight(lot.availableKg, lot.unit ?? 'kg')}`} accessibilityHint={copy.lotDetails} testID={`lot-card-${lot.id}`}
                                     style={styles.marketLotTitleArea} onPress={() => setPreviewLot(lot)}>
                                     <Text style={[styles.marketLotTitle,productNameFont(lotName(lot))]}>{lotName(lot)}</Text>
-                                    <Text style={[styles.compactMeta,regularFont]}>{lot.location || growerCode(lot.growerCode)} · {formatWeight(lot.availableKg, lot.unit ?? 'kg')}</Text>
+                                    <Text style={[styles.compactMeta,regularFont]}>{lot.location || growerCode(lot.growerCode)}{compactMarket?'\n':' · '}{formatWeight(lot.availableKg, lot.unit ?? 'kg')}</Text>
                                   </Pressable>
                                   <Pressable testID={`lot-save-${lot.id}`} accessibilityRole="button" accessibilityLabel={saveLabel(lot.id)} accessibilityState={{selected:saved.ids.includes(lot.id),disabled:!saved.ready}} disabled={!saved.ready} onPress={()=>saved.toggle(lot.id)} style={[styles.marketSaveButton,saved.ids.includes(lot.id)&&styles.saveButtonSelected]}><MarketLineIcon name={saved.ids.includes(lot.id)?'bookmark-check':'bookmark'} size={18} color={harvestTheme.primary}/></Pressable>
                                 </View>
-                                <View style={styles.marketLotFooter}>
-                                  <Text style={[styles.marketPrice,strongFont]}>{formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}</Text>
-                                  <Pressable style={styles.marketOfferBtn} accessibilityRole="button" testID={`lot-offer-${lot.id}`} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.marketOfferText,strongFont]}>{copy.makeOffer}</Text></Pressable>
-                                </View>
+                                {!compactMarket&&footer}
                               </View>
                             </View>
-                          ))}
+                            {compactMarket&&footer}
+                            </View>;
+                          })}
                         </View>
                       )}
                     </>
@@ -1590,6 +1597,7 @@ export default function Marketplace() {
                             const countdown = isActiveBid
                               ? formatCountdown(bid.expiresAtMs, nowMs)
                               : null;
+                            const statusPill=bid.status!=='accepted'&&!!badge.label&&<View style={[styles.bidListBadge,pillBelow&&styles.bidListBadgeNarrow,{backgroundColor:badge.bg}]}><Text style={[styles.badgeText,strongFont,{color:badge.text}]}>{badge.label}</Text></View>;
                             const bidBody = <>
                                   <View style={styles.bidListHeader}>
                                     <LotPhoto source={bid.image} style={styles.bidListPhoto} resizeMode="cover" label={bidName(bid)} missingLabel={copy.photoUnavailable}/>
@@ -1598,13 +1606,14 @@ export default function Marketplace() {
                                       <Text style={[styles.compactMeta,regularFont]}>{bid.status==='accepted' ? (bid.contactConfirmed && bid.confirmationSource==='server' && bid.sellerContact?.name) || growerCode(bid.growerCode) : growerCode(bid.growerCode)}</Text>
                                       {bid.status==='accepted'&&!!badge.label&&<Text style={[styles.compactMeta,strongFont,{color:badge.text}]}>{badge.label}</Text>}
                                       {!!countdown&&<Text style={[styles.countdownText,regularFont]}>{countdown} {copy.timeLeft}</Text>}
+                                      {pillBelow&&statusPill}
                                     </View>
-                                    {bid.status==='accepted'?<Pressable testID={`bid-deal-detail-${bid.id}`} accessibilityRole="button" accessibilityLabel={`${copy.viewDealBtn}: ${bidName(bid)}`} onPress={()=>setSelectedDeal(bid)} style={({pressed})=>[styles.dealCardArrow,pressed&&{backgroundColor:harvestTheme.softMint}]}><MarketLineIcon name="chevron-right" size={20} color={harvestTheme.primary}/></Pressable>:!!badge.label&&<View style={[styles.bidListBadge,{backgroundColor:badge.bg}]}><Text style={[styles.badgeText,strongFont,{color:badge.text}]}>{badge.label}</Text></View>}
+                                    {bid.status==='accepted'?<Pressable testID={`bid-deal-detail-${bid.id}`} accessibilityRole="button" accessibilityLabel={`${copy.viewDealBtn}: ${bidName(bid)}`} onPress={()=>setSelectedDeal(bid)} style={({pressed})=>[styles.dealCardArrow,pressed&&{backgroundColor:harvestTheme.softMint}]}><MarketLineIcon name="chevron-right" size={20} color={harvestTheme.primary}/></Pressable>:!pillBelow&&statusPill}
                                   </View>
                                   <View style={styles.bidListMetrics}>
-                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{bid.counterPrice!==undefined?t('Grower rate','விவசாயி விலை','उत्पादक दर'):copy.rateLabel}</Text><Text testID="bid-rate" style={[styles.bidListValue,strongFont]}>{formatPricePerKg(effectivePrice,bid.unit??'kg')}</Text></View>
-                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.qtyLabel}</Text><Text style={[styles.bidListValue,strongFont]}>{formatWeight(bid.quantityKg,bid.unit??'kg')}</Text></View>
-                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.total}</Text><Text testID="bid-total" style={[styles.bidListValue,strongFont]}>{formatCurrency(total)}</Text></View>
+                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{bid.counterPrice!==undefined?t('Grower rate','விவசாயி விலை','उत्पादक दर'):copy.rateLabel}</Text><Text testID="bid-rate" style={[styles.bidListValue,compactMarket&&styles.bidListValueNarrow,strongFont]}>{formatPricePerKg(effectivePrice,bid.unit??'kg')}</Text></View>
+                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.qtyLabel}</Text><Text style={[styles.bidListValue,compactMarket&&styles.bidListValueNarrow,strongFont]}>{formatWeight(bid.quantityKg,bid.unit??'kg')}</Text></View>
+                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.total}</Text><Text testID="bid-total" style={[styles.bidListValue,compactMarket&&styles.bidListValueNarrow,strongFont]}>{formatCurrency(total)}</Text></View>
                                   </View>
                             </>;
                             return (
@@ -1667,8 +1676,8 @@ export default function Marketplace() {
                   previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} galleryTestID="buyer-lot-preview-gallery" />
                 <Text style={[styles.mutedLine, regularFont]}>{growerCode(previewLot.growerCode)}{previewLot.location ? ` · ${previewLot.location}` : ''}</Text>
                 <View style={styles.statGridRow}>
-                  <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text><Text style={[styles.statValuePrimary, strongFont]}>{formatPricePerKg(previewLot.askingRate, previewLot.unit ?? 'kg')}</Text></View>
-                  <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text><Text style={[styles.statValue, strongFont]}>{formatWeight(previewLot.availableKg, previewLot.unit ?? 'kg')}</Text></View>
+                  <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text><Text style={[styles.statValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>{formatPricePerKg(previewLot.askingRate, previewLot.unit ?? 'kg')}</Text></View>
+                  <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text><Text style={[styles.statValue, compactMarket&&styles.statValueNarrow, strongFont]}>{formatWeight(previewLot.availableKg, previewLot.unit ?? 'kg')}</Text></View>
                 </View>
                 <View style={styles.previewAttributes} testID="buyer-lot-preview-attributes">
                   {([[copy.categoryLabel,categoryLabel(previewLot.category,locale)],[copy.gradeLabel,previewLot.grade||copy.gradeUnspecified],[copy.varietyLabel,previewLot.variety],[copy.harvestDateLabel,previewLot.harvestDate],[copy.originLabel,previewLot.location],[copy.qualityLabel,previewLot.quality]] as const).filter(([,value])=>Boolean(value?.trim())).map(([label,value])=><View key={label} style={styles.attributeRow}><Text style={[styles.attributeLabel,regularFont]}>{label}</Text><Text style={[styles.attributeValue,strongFont]}>{value}</Text></View>)}
@@ -1846,20 +1855,20 @@ export default function Marketplace() {
                   <View style={styles.bidDetailPair}>
                   <View style={styles.flex1}>
                     <Text style={[styles.metricLabel, regularFont]}>{selectedBidDetail.counterPrice !== undefined ? t('Grower rate','விவசாயி விலை','उत्पादक दर') : copy.yourRate}</Text>
-                    <Text style={[styles.metricValuePrimary, strongFont]}>
+                    <Text style={[styles.metricValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>
                       {formatPricePerKg(effectiveRate, selectedBidDetail.unit ?? 'kg')}
                     </Text>
                   </View>
                   <View style={styles.flex1}>
                     <Text style={[styles.metricLabel, regularFont]}>{copy.qtyLabel}</Text>
-                    <Text style={[styles.metricValueDark, strongFont]}>
+                    <Text style={[styles.metricValueDark, compactMarket&&styles.statValueNarrow, strongFont]}>
                       {formatWeight(selectedBidDetail.quantityKg, selectedBidDetail.unit ?? 'kg')}
                     </Text>
                   </View>
                   </View>
                   <View style={styles.bidDetailTotalRow} testID="buyer-detail-total">
                     <Text style={[styles.metricLabel, regularFont, styles.flex1]}>{copy.totalValue}</Text>
-                    <Text style={[styles.metricValuePrimary, strongFont, {flexShrink:1,textAlign:'right'}]}>
+                    <Text style={[styles.metricValuePrimary, compactMarket&&styles.statValueNarrow, strongFont, {flexShrink:1,textAlign:'right'}]}>
                       {formatCurrency(detailTotal)}
                     </Text>
                   </View>
@@ -1965,6 +1974,7 @@ export default function Marketplace() {
           withCoins={billingWithCoins}
           controller={billingController}
           activeMonthly={contactEntitlements.active}
+          verified={journey.businessVerified && journey.aadhaarIdentityConfirmed === true}
           pass={contactEntitlements.pass==='ready'||contactEntitlements.pass==='saved'?'available':contactEntitlements.pass}
           onEntitlementSaved={()=>{setSelectedLot(null);setShowProfile(true);}}
           onClose={() => {

@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { colors, radius, space } from '../ui/tokens';
+import { useNarrow } from '../ui/useNarrow';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { localizeBuyerSystemText } from './system-copy';
 import { BellIcon } from './BuyerIcons';
@@ -59,6 +60,7 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
   onClosed: () => void;
   onMarkRead: () => void;
 }) {
+  const narrow = useNarrow();
   const c = copy[locale];
   const fonts = languageFonts(locale);
   const regular = { fontFamily: fonts.regular };
@@ -100,8 +102,8 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
               const badge = badgePalette[kind];
               return (
                 <View testID={item.read ? 'notification-read' : 'notification-unread'} key={item.id}
-                  style={[styles.item, !item.read && styles.unread]}>
-                  <View style={[styles.iconBadge, { backgroundColor: badge.bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
+                  style={[styles.item, narrow && styles.itemNarrow, !item.read && styles.unread]}>
+                  <View style={[styles.iconBadge, narrow && styles.iconNarrow, { backgroundColor: badge.bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
                     <Text style={[styles.iconGlyph, { color: badge.fg }]}>{badge.glyph}</Text>
                   </View>
                   <View style={styles.itemBody}>
@@ -179,6 +181,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 14,
   },
+  itemNarrow: { padding: 12, gap: 10 },
+  iconNarrow: { width: 32, height: 32, borderRadius: 11 },
   unread: {
     backgroundColor: '#F3F8DE',
     borderColor: 'rgba(22, 74, 49, 0.22)',
