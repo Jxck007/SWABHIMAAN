@@ -54,7 +54,7 @@ export function GoogleMapSurface({ ref, ...props }: MapSurfaceProps & { ref: Ref
       const { x, y, zoom } = latest.current.camera;
       let last: Camera = { x, y, zoom };
       const map = new MapClass(element, {
-        center: { lat: y, lng: x }, zoom, minZoom: liveMinZoom, maxZoom: liveMaxZoom, mapTypeId: 'hybrid',
+        center: { lat: y, lng: x }, zoom, minZoom: liveMinZoom, maxZoom: liveMaxZoom, mapTypeId: 'roadmap',
         renderingType: 'VECTOR', headingInteractionEnabled: true, tiltInteractionEnabled: false,
         disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy',
         restriction: { latLngBounds: { west: 67, east: 98, south: 6, north: 38 }, strictBounds: false },

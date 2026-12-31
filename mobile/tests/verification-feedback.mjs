@@ -121,7 +121,7 @@ async function buyer(locale) {
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('profile-avatar').getByTestId('profile-photo-preview').waitFor();
 
-  // Business, then Aadhaar: each shows its answer before moving on.
+  // Business, then Aadhaar, in one run.
   await by('profile-verification-status').tap();
   await by('business-full-name').fill('Review Person');
   await by('business-market-name').fill('Fictional Orchard');
@@ -130,9 +130,10 @@ async function buyer(locale) {
   await by('app-bottom-sheet').getByRole('button').last().tap();
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('setup-action-region').getByRole('button').last().tap();
-  await by('verify-success').waitFor();
-  await page.waitForTimeout(500);
-  await shot('business-success');
+  // Verify covers both checks, so the full success waits for the second one.
+  await by('verification-progress').waitFor();
+  assert.equal(await page.getByTestId('verify-success').count(), 0);
+  await shot('business-done-aadhaar-next');
   await by('aadhaar-verification').waitFor();
   // Take photo opens the camera itself, and a photo over 5 MB is made smaller, not refused.
   const [camera] = await Promise.all([page.waitForEvent('filechooser'), by('aadhaar-camera').tap()]);

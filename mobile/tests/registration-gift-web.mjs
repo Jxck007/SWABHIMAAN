@@ -29,6 +29,7 @@ try {
    assert.equal(await by('business-review-notice').count(),0);
    assert.equal(await by('first-bid-reward').count(),0);
    await by('profile-verification-status').tap();await by('business-review-notice').waitFor();
+   assert.equal(await by('account-security-sheet').count(),0);
    await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').tap();
    for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']]) await by('business-location-'+id).fill(value);
@@ -44,7 +45,7 @@ try {
    await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
    if(process.env.GIFT_EVIDENCE) await page.screenshot({path:process.env.GIFT_EVIDENCE+'-'+role+'-'+width+'.png'});
    assert.deepEqual(errors,[]);
-   console.log('PASS',role,reduced,'OTP → business-only → explicit sample Aadhaar → gift once');
+   console.log('PASS',role,reduced,'OTP → one Verify for both → explicit sample Aadhaar → gift once');
    await context.close();
  }
 } finally {await browser.close();}

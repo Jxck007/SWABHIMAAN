@@ -8,6 +8,9 @@ export interface BusinessVerificationService {
 
 export const businessReviewEnabled = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
 
+/** Without a verification API every approval comes from a local sample check. */
+export const sampleBusinessCheck = !process.env.EXPO_PUBLIC_API_URL;
+
 export const businessVerification: BusinessVerificationService = {
   async verify(profile, signal) {
     const apiBaseUrl = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');

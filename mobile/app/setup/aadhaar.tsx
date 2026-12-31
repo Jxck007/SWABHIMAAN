@@ -8,14 +8,16 @@ import { useMarketJourney } from '../../src/market/state';
 import { languageFonts } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { identityReviewCopy } from '../../src/setup/identity-review-copy';
-import { identityReviewEnabled, identityVerification, type IdentityResult } from '../../src/setup/identity-verification';
+import { identityVerification, type IdentityResult } from '../../src/setup/identity-verification';
+import { verificationFlowCopy } from '../../src/setup/verification-flow-copy';
+import { afterConfirmed } from '../../src/market/verification-flow';
 import { useKeyboardViewport } from '../../src/auth/useKeyboardViewport';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { OnboardingLayout } from '../../src/ui/OnboardingLayout';
 import { setupCopy } from '../../src/setup/copy';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
-import { colors, size, space, type } from '../../src/ui/tokens';
+import { colors, radius, size, space, type } from '../../src/ui/tokens';
 import { aadhaarCopy } from '../../src/setup/aadhaar-copy';
 import { AadhaarNumber, numberError } from '../../src/setup/AadhaarNumber';
 import { AadhaarPhotos } from '../../src/setup/AadhaarPhotos';
@@ -44,8 +46,11 @@ export default function AadhaarVerificationRoute() {
   const input = useRef<TextInput>(null);
   const [answer, setAnswer] = useState<Exclude<VerifyState, 'checking'> | null>(null);
   const hideAnswer = useCallback(() => setAnswer(null), []);
+  const [continuing, setContinuing] = useState(false);
   const leave = useRef(() => {});
   leave.current = close;
+  const combined = journey.verificationFlow === 'combined';
+  const flowCopy = verificationFlowCopy(locale);
   const otp = summary !== null;
   const ready = otp ? /^\d{6}$/.test(value) : hasPhoto || !numberError(value);
   const resendLabel = seconds ? t.again + ' 0:' + String(seconds).padStart(2, '0') : t.resend;
@@ -67,7 +72,7 @@ export default function AadhaarVerificationRoute() {
   }, [answer]);
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
-  if (journey.aadhaarIdentityConfirmed && answer !== 'success') return <Redirect href={home} />;
+  if (journey.aadhaarIdentityConfirmed && answer !== 'success' && !continuing) return <Redirect href={home} />;
 
   function reset(next: string | null) {
     setValue('');
@@ -91,7 +96,6 @@ export default function AadhaarVerificationRoute() {
       input.current?.focus();
       return;
     }
-    if (!identityReviewEnabled) return close();
     void run('verify', async signal => {
       try {
         const status = await identityVerification.verify(signal);
@@ -101,8 +105,13 @@ export default function AadhaarVerificationRoute() {
           return setResult(status);
         }
         Keyboard.dismiss();
-        setAnswer('success');
+        const following = afterConfirmed(journey.verificationFlow, 'aadhaar', { business: journey.businessVerified, aadhaar: true });
+        if (following === 'celebrate') setAnswer('success');
+        else setContinuing(true);
         dispatch({ type: 'aadhaarIdentityVerification', confirmed: true });
+        if (following === 'celebrate') return;
+        dispatch({ type: 'beginProfileVerification', flow: 'combined' });
+        router.replace('/setup/business');
       } catch { if (!signal.aborted) { setAnswer('error'); setResult('unavailable'); } }
     });
   }
@@ -116,6 +125,11 @@ export default function AadhaarVerificationRoute() {
         label={pending ? copy.checking : otp ? t.verify : t.next} onPress={() => submit()}/>
     </OnboardingFooter>}>
     <View testID="aadhaar-verification" style={[styles.form, keyboardOpen && styles.compact]}>
+      {combined && journey.businessVerified && <View testID="verification-progress" accessible accessibilityLiveRegion="polite"
+        accessibilityLabel={flowCopy.businessNext} style={styles.progress}>
+        <View aria-hidden style={styles.progressTick}><View style={styles.tick}/></View>
+        <Text accessibilityLanguage={locale} style={[styles.progressText, strong]}>{flowCopy.businessNext}</Text>
+      </View>}
       <Text accessibilityRole="header" style={[styles.title, strong]}>{copy.title}</Text>
       {!otp ? <>
         <AadhaarNumber locale={locale} value={value} onChange={setValue} focused={focused}
@@ -156,8 +170,8 @@ export default function AadhaarVerificationRoute() {
       </>}
     </View>
   </OnboardingLayout>
-    <VerifyOverlay state={pending ? 'checking' : answer} size={144} fullScreen fontFamily={fonts.strong} language={locale} onErrorShown={hideAnswer}
-      label={pending ? copy.checking : answer === 'success' ? copy.completed : undefined}/>
+    <VerifyOverlay state={pending || continuing ? 'checking' : answer} size={144} fullScreen fontFamily={fonts.strong} language={locale} onErrorShown={hideAnswer}
+      label={pending ? copy.checking : answer === 'success' ? combined ? flowCopy.both : copy.completed : undefined}/>
   </View>;
 }
 
@@ -165,6 +179,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   form: { gap: space.lg, paddingTop: space.xl, paddingBottom: space.base },
   compact: { gap: space.base, paddingTop: space.sm },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm,
+    borderRadius: radius.control, backgroundColor: colors.primarySoft },
+  progressTick: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 10, height: 6, marginTop: -2, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: colors.action, transform: [{ rotate: '-45deg' }] },
+  progressText: { ...type.caption, color: colors.primary, flex: 1 },
   title: { ...type.headline, color: colors.text },
   group: { gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
