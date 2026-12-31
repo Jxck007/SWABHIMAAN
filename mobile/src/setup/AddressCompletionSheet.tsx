@@ -1,9 +1,10 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { PrimaryButton } from '../ui/PrimaryButton';
-import { colors, radius, space, type } from '../ui/tokens';
 import { addressCopy } from './address-copy';
 import { cleanAddress, editPinCode, missingAddressFields, optionalAddressFields, requiredAddressFields, type AddressField, type BusinessAddress } from './address';
 import { businessCopy } from './business-copy';
@@ -14,6 +15,7 @@ export function AddressCompletionSheet({locale,mode,address,original,hasPin,onCh
   onChange:(address:BusinessAddress)=>void;onClose:()=>void;onSave:(address:BusinessAddress)=>void;
   onMap?:()=>void;onClear:()=>void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const copy=addressCopy[locale], details=businessCopy[locale], font=languageFonts(locale, Platform.OS === 'web');
   const missing=missingAddressFields(address);
   const initialMissing=useRef(missing);
@@ -64,7 +66,7 @@ export function AddressCompletionSheet({locale,mode,address,original,hasPin,onCh
     </Pressable>}
   </AppBottomSheet>;
 }
-const styles=StyleSheet.create({
+const createStyles=(colors: ThemeColors) => StyleSheet.create({
   copy:{...type.caption,color:colors.secondary},
   action:{minHeight:48,justifyContent:'center',alignSelf:'flex-start'},
   link:{...type.caption,color:colors.primary,textDecorationLine:'underline'},

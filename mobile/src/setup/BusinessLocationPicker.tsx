@@ -1,7 +1,8 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
 import { addressSummary, type BusinessAddress } from './address';
 import { addressCopy } from './address-copy';
 import { businessCopy } from './business-copy';
@@ -10,6 +11,7 @@ import { BusinessMapPreview } from './BusinessMapPreview';
 export function BusinessLocationPicker({locale,address,openMap,openManual,disabled=false}:{
   locale:Locale;address?:BusinessAddress;openMap?:()=>void;openManual:()=>void;disabled?:boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [focus,setFocus]=useState<'map'|'manual'|'edit'|null>(null);
   const details=businessCopy[locale], labels=addressCopy[locale], font=languageFonts(locale, Platform.OS === 'web');
   const strong={fontFamily:font.strong}, regular={fontFamily:font.regular};
@@ -44,7 +46,7 @@ export function BusinessLocationPicker({locale,address,openMap,openManual,disabl
     </View>
   </View>;
 }
-const styles=StyleSheet.create({
+const createStyles=(colors: ThemeColors) => StyleSheet.create({
   group:{gap:space.xs},
   note:{...type.caption,color:colors.secondary},
   single:{borderTopWidth:0,minHeight:56},

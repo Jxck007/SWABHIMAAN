@@ -1,9 +1,10 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { fresh } from '../onboarding/fresh-theme';
 import { localDigits } from '../auth/format';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
 import { aadhaarCopy } from './aadhaar-copy';
 
 // Verhoeff multiplication and permutation tables. Include the check digit at position zero.
@@ -29,6 +30,8 @@ type Props = {
 };
 
 export function AadhaarNumber({ locale, value, onChange, focused, onFocusChange, onSubmit }: Props) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(createS);
   const t = aadhaarCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const [touched, setTouched] = useState(false);
@@ -76,7 +79,7 @@ export function AadhaarNumber({ locale, value, onChange, focused, onFocusChange,
   </View>;
 }
 
-const s = StyleSheet.create({
+const createS = (colors: ThemeColors) => StyleSheet.create({
   field: { gap: space.sm },
   label: { ...type.button, color: colors.text },
   input: { ...type.body, textAlign: 'center', fontSize: 19, letterSpacing: 1.5, color: colors.text, minHeight: 54, paddingHorizontal: space.md,
