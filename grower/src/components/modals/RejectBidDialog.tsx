@@ -97,7 +97,7 @@ export function RejectBidDialog({ bid, onClose, onConfirm }: RejectBidDialogProp
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 py-2 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container active:scale-95 transition-all"
+            className="min-h-12 py-2 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container active:scale-95 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
           >
             {t("Cancel", "ரத்து", "रद्द करें")}
           </button>

@@ -8,10 +8,12 @@ import { giftArt, giftOpeningSprite, voucherArt } from './reward-art';
 import { rewardCopy } from './reward-copy';
 import { REWARD_OPEN_BUDGET_MS, REWARD_READY_BUDGET_MS, rewardCardFrame, rewardDuration } from './reward-motion';
 import type { RewardProps } from './reward-props';
+import { SkipAnimation } from './SkipAnimation';
+import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from './Celebration';
 
 const srOnly = { position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)' } as const;
 const greenAction = {minHeight:48,boxSizing:'border-box',fontSize:16,lineHeight:'24px',padding:'10px 16px',
-  background:'#18543C',color:'#FFFFFF',borderRadius:12,border:'1px solid #77867B',cursor:'pointer'} as const;
+  background:'#164A31',color:'#FFFFFF',borderRadius:12,border:'1px solid #849A74',cursor:'pointer'} as const;
 type Phase='entering'|'sealed'|'opening'|'revealed'|'stowing';
 export function FirstBidReward({visible, ...props}: RewardProps) {
   return visible ? <RewardView {...props} /> : null;
@@ -19,7 +21,7 @@ export function FirstBidReward({visible, ...props}: RewardProps) {
 
 function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: Omit<RewardProps,'visible'>) {
   const copy = rewardCopy[locale];
-  const finishLabel = presentationOnly ? copy.done : copy.save;
+  const finishLabel = presentationOnly ? copy.close : copy.save;
   const { width, height } = useWindowDimensions();
   const reduced = useMotionPreference();
   const [phase,setPhase] = useState<Phase>('entering');
@@ -123,7 +125,7 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
   useEffect(() => {
     if(phase==='stowing')return;
     const frame = requestAnimationFrame(() => {
-      const id=phase==='revealed'?'reward-voucher-save':phase==='sealed'?'reward-box-touch':'reward-close';
+      const id=phase==='revealed'?'reward-voucher-save':phase==='sealed'?'reward-box-touch':'reward-skip';
       dialog.current?.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.focus({preventScroll:true});
     });
     return () => cancelAnimationFrame(frame);
@@ -150,33 +152,35 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
         aria-describedby="reward-voucher-description" aria-label={finishLabel}
         onClick={dismiss} disabled={phase==='stowing'}
         style={{position:'absolute',left:`var(--voucher-left,${frame.left}px)`,top:`var(--voucher-top,${frame.top}px)`,
-          width:`var(--voucher-width,${frame.width}px)`,height:`var(--voucher-height,${frame.height}px)`,aspectRatio:'1.6',
+          width:`var(--voucher-width,${frame.width}px)`,height:`var(--voucher-height,${frame.height}px)`,aspectRatio:'1070 / 581',
           translate:'var(--voucher-translate,0 0)',background:'transparent',border:0,padding:0,
           cursor:'pointer',borderRadius:14,pointerEvents:phase==='revealed'?'auto':'none'}}>
-        <img alt="" src={ticketSource} width={640} height={400} draggable={false}
+        <img alt="" src={ticketSource} width={1070} height={581} draggable={false}
           style={{display:'block',width:'100%',height:'100%',objectFit:'fill'}} />
-        {phase==='revealed' && <span data-testid="reward-save-prompt" style={{...greenAction,position:'absolute',
+        {phase==='revealed' && !presentationOnly && <span data-testid="reward-save-prompt" style={{...greenAction,position:'absolute',
           top:'100%',left:'50%',translate:'-50% 12px',width:'max-content',maxWidth:'min(276px, 84vw)',
           display:'flex',justifyContent:'center',alignItems:'center',fontFamily:copy.bodyFont}}>{finishLabel}</span>}
       </button>
       {phase==='revealed' && <div role="status" aria-live="polite" style={srOnly}>
         <span data-testid="reward-voucher-title">{presentationOnly?copy.previewTitle:locale==='en'?'1 free contact':copy.contact}</span>{' '}
-        <span id="reward-voucher-description">{presentationOnly?copy.previewReplayNote:copy.terms}</span>
+        <span id="reward-voucher-description">{copy.terms}</span>
       </div>}
     </>
   );
+  const gift=size*.65;
+  const celebration={mood:phase==='revealed'?'won':phase==='opening'?'opening':'waiting',subject:phase==='revealed'?frame:{width:gift,height:gift},still:reduced!==false} as const;
   return <View style={styles.overlay} testID={presentationOnly?"reward-preview":"first-bid-reward"}>
     <BlurView testID="reward-backdrop-blur" intensity={38} tint="dark" style={StyleSheet.absoluteFill} />
     <View style={styles.veil} />
+    {phase!=='entering'&&phase!=='stowing'&&<CelebrationGlow {...celebration}/>}
     <div ref={dialog} lang={locale} role="dialog" aria-modal="true" aria-label={presentationOnly?copy.previewTitle:copy.eyebrow}
-      style={{position:'absolute',inset:0}} onClick={e => { if (e.target===e.currentTarget && phase==='revealed') dismiss(); }}
+      style={{position:'absolute',inset:0,zIndex:1}} onClick={e => { if (e.target===e.currentTarget && phase==='revealed') dismiss(); }}
       data-testid="reward-backdrop-dismiss">
-      <style>{'.sw-reward-action:focus-visible,[data-testid="reward-box-touch"]:focus-visible,[data-testid="reward-close"]:focus-visible{outline:2px solid #f8df9c;outline-offset:5px}'}</style>
+      <style>{'.sw-reward-action:focus-visible,[data-testid="reward-box-touch"]:focus-visible,[data-testid="reward-skip"]:focus-visible,[data-testid="reward-close"]:focus-visible{outline:2px solid #f8df9c;outline-offset:5px}'}</style>
       {presentationOnly && phase==='revealed' && <div data-testid="reward-preview-note" style={{position:'absolute',
           top:'max(12px, env(safe-area-inset-top))',left:16,right:16,zIndex:3,textAlign:'center',pointerEvents:'none',
           color:'#FFFFFF',fontFamily:copy.bodyFont,fontSize:14,lineHeight:'20px'}}>
         <strong style={{display:'block',fontSize:16,lineHeight:'22px'}}>{copy.previewTitle}</strong>
-        <span>{copy.previewReplayNote}</span>
       </div>}
       {staticReveal ? card : reduced===false && <GiftBox size={size} grow={1.16} theme="dark" cardUI neutralCard cardFace={ticketSource}
         label={copy.open} posterOnly={posterOnly} fallbackSprite={spriteSource}
@@ -187,20 +191,19 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
         {card}
       </GiftBox>}
       {(phase==='entering'||phase==='opening')&&<div data-testid="reward-motion-status" role="status" aria-live="polite"
-        style={{position:'absolute',bottom:'max(18px, env(safe-area-inset-bottom))',left:24,right:24,zIndex:3,
+        style={{position:'absolute',bottom:'calc(84px + env(safe-area-inset-bottom))',left:24,right:24,zIndex:3,
           color:'#FFFFFF',fontSize:16,lineHeight:'24px',fontFamily:copy.bodyFont,textAlign:'center',pointerEvents:'none'}}>
         {phase==='entering'?copy.surprise:copy.opening}
       </div>}
-      {phase!=='stowing'&&<button type="button" data-testid="reward-close" aria-label={copy.close}
-        onClick={dismiss} style={{position:'absolute',top:'max(12px, env(safe-area-inset-top))',right:16,zIndex:4,
-          width:44,height:44,padding:0,display:'grid',placeItems:'center',background:'transparent',
-          border:0,color:'#FFFFFF',fontSize:24,lineHeight:1,cursor:'pointer',borderRadius:'50%'}}>
-        <span aria-hidden="true">×</span>
-      </button>}
+      {(phase==='entering'||phase==='sealed'||phase==='opening')&&<SkipAnimation testID="reward-skip" locale={locale} onPress={()=>{interacted.current=true;skip();}}/>}
+      {phase==='revealed'&&presentationOnly&&<SkipAnimation testID="reward-close" locale={locale} label={copy.close} onPress={dismiss}/>}
     </div>
+    {phase!=='entering'&&phase!=='stowing'&&<CelebrationStars {...celebration}/>}
+    {(phase==='sealed'||(phase==='revealed'&&!presentationOnly))&&<CelebrationHeadline key={phase} locale={locale} still={celebration.still}
+      text={phase==='sealed'?copy.special:copy.yours} above={phase==='sealed'?gift/2+44:height/2-frame.top+36}/>}
   </View>;
 }
 const styles=StyleSheet.create({
   overlay:{...StyleSheet.absoluteFillObject,zIndex:30,overflow:'hidden'},
-  veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,0.57)'},
+  veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,0.7)'},
 });

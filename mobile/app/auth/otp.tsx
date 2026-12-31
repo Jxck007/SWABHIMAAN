@@ -6,7 +6,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { CodeSlots } from '../../src/auth/CodeSlots';
 import { authCopy, publicAccessCopy } from '../../src/auth/copy';
-import { completeOtp, maskPhone } from '../../src/auth/format';
+import { completeOtp, enteredWholeCode, maskPhone } from '../../src/auth/format';
 import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
@@ -15,7 +15,9 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
+import { VerifyOverlay, VerifyStatus } from '../../src/ui/VerifyStatus';
 import { colors, radius, space, type } from '../../src/ui/tokens';
+import { fresh } from '../../src/onboarding/fresh-theme';
 
 type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailable';
 
@@ -30,8 +32,11 @@ export default function OtpRoute() {
   const { pending, run } = useOperation<'verify' | 'resend'>();
   const [focused, setFocused] = useState(false);
   const verified = Boolean(next && verification);
+  const confirmation={en:{title:'You’re all set',helper:'Opening your marketplace…'},ta:{title:'தயாராகிவிட்டது',helper:'உங்கள் சந்தை திறக்கப்படுகிறது…'},hi:{title:'सब तैयार है',helper:'आपका बाज़ार खुल रहा है…'}}[locale];
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<Failure | null>(null);
+  const [crossShown, setCrossShown] = useState(false);
+  const hideCross = useCallback(() => setCrossShown(false), []);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(Date.now);
   const input = useRef<TextInput>(null);
@@ -80,20 +85,21 @@ export default function OtpRoute() {
     setNext(null);
     router.dismissTo(phoneRoute);
   }
-  function verify() {
-    if (!verification || !completeOtp(otp) || pending || verified || error === 'expired' || verifyLocked || !previewAuth) return;
+  function verify(code = otp) {
+    if (!verification || !completeOtp(code) || pending || verified || error === 'expired' || verifyLocked || !previewAuth) return;
     const current = generation.current;
     void run('verify', async signal => {
       setError(null);
       try {
-        const result = await authService.verifyCode(verification.challenge.id, otp, signal, entry);
+        const result = await authService.verifyCode(verification.challenge.id, code, signal, entry);
         if (signal.aborted || current !== generation.current) return;
         if (result.ok) {
           Keyboard.dismiss();
           setOtp('');
           // Clear any abandoned registration state before binding this authenticated journey.
           if (result.data.newlyRegistered) dispatch({ type: 'reset' });
-          if (result.data.newlyRegistered && reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
+          // Finishing both checks earns the free contact once, on sign-in as well as sign-up.
+          if (reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE) !== 'no-reward') {
             dispatch({ type: 'registrationRewardEligible' });
           }
           setNext(result.data.next);
@@ -101,6 +107,7 @@ export default function OtpRoute() {
           switch (result.error.kind) {
             case 'invalidCode':
               setError('incorrect');
+              setCrossShown(true);
               focusAfter.current = true;
               break;
             case 'expiredCode': setError('expired'); break;
@@ -144,27 +151,40 @@ export default function OtpRoute() {
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }
   return (
-    <AuthLayout locale={locale} title={copy.otpTitle} helper={publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
-      inputFocused={focused} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
-        <PrimaryButton label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
+    <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?{en:'Your number is verified.',ta:'உங்கள் எண் சரிபார்க்கப்பட்டது.',hi:'आपका नंबर सत्यापित है।'}[locale]:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
+      inputFocused={focused} pending={pending==='verify'} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
+        <PrimaryButton freshTone label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
-          onPress={verify}
+          onPress={() => verify()}
           disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
       </OnboardingFooter> : undefined}>
-      {verification ? <>
+      {verification ? verified ? (
+        <View testID="otp-success" style={styles.verifiedCard}>
+          <VerifyStatus testID="otp-success-tick" state="success" size={120} />
+          <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
+            style={[styles.verifiedTitle, { fontFamily: fonts.strong }]}>{copy.verified}</Text>
+          <View style={styles.verifiedMeta}>
+            <Text nativeID="otp-destination" testID="otp-destination" style={[styles.verifiedNumber, { fontFamily: fonts.strong }]}>{maskPhone(verification.phone)}</Text>
+          </View>
+          <Text style={[styles.verifiedHint, { fontFamily: fonts.regular }]}>{confirmation.helper}</Text>
+        </View>
+      ) : <>
         <View style={styles.meta}>
           <Text nativeID="otp-destination" testID="otp-destination" style={styles.number}>{maskPhone(verification.phone)}</Text>
-          {!verified && <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />}
+          <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
-          rejected={error === 'incorrect'} verified={verified}
+          rejected={error === 'incorrect' && !crossShown} verified={false}
           verifiedLabel={copy.verified}
-          error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending && !verified}
+          error={error ? copy[error] : otp.length > 6 ? copy.invalidLength : undefined} value={otp} editable={!pending}
           inputMode="numeric" keyboardType="number-pad"
           {...(publicAccessOnly ? {autoComplete:'off' as const} : Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
-          onChangeText={value => { setOtp(value); if (error !== 'expired') setError(null); }}
-          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={verify} />
+          onChangeText={value => { setOtp(value); setCrossShown(false); if (error !== 'expired') setError(null);
+            if (enteredWholeCode(otp, value)) verify(value); }}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={() => verify()} />
+        <VerifyOverlay state={pending === 'verify' ? 'checking' : crossShown ? 'error' : null}
+          label={pending === 'verify' ? copy.verifying : undefined} fontFamily={fonts.strong} language={locale} onErrorShown={hideCross} />
       </> : <TextAction label={copy.backPhone} font={fonts.strong} onPress={change} />}
     </AuthLayout>
   );
@@ -192,16 +212,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexWrap: 'wrap',
     columnGap: space.xs,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: fresh.limeSoft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: fresh.edge,
     borderRadius: radius.control,
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.md,
     paddingVertical: 0,
+    minHeight: 48,
+  },
+  verifiedCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: space.md,
+    paddingHorizontal: space.sm,
+    gap: space.sm,
+  },
+  verifiedTitle: {
+    ...type.headline,
+    fontSize: 22,
+    lineHeight: 28,
+    color: fresh.forest,
+    textAlign: 'center',
+  },
+  verifiedMeta: {
+    backgroundColor: fresh.limeSoft,
+    borderWidth: 1,
+    borderColor: fresh.edge,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.base,
+    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  verifiedNumber: {
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: fresh.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  verifiedHint: {
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: fresh.muted,
+    textAlign: 'center',
+    marginTop: 2,
   },
   number: { ...type.caption, fontSize: 14, lineHeight: 20, color: colors.text },
   action: { minHeight: 48, alignSelf: 'flex-start', flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
-  actionText: { ...type.caption, color: colors.primary, textDecorationLine: 'underline' },
+  actionText: { ...type.caption, color: fresh.forest, textDecorationLine: 'underline' },
   disabled: { color: colors.secondary, textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
 });

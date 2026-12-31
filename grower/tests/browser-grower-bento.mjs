@@ -8,7 +8,7 @@ const evidence=resolve(process.env.GROWER_BENTO_EVIDENCE??'grower-bento-evidence
 await mkdir(evidence,{recursive:true});
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jpg':'image/jpeg','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.svg':'image/svg+xml'};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
-const locales={en:{review:'Review offers',add:'Add Produce',stock:'Stock',kg:'kg',box:'box'},ta:{review:'ஏலங்களைப் பார்',add:'விளைபொருள் சேர்',stock:'இருப்பு',kg:'கிலோ',box:'பெட்டி'},hi:{review:'बोलियाँ देखें',add:'उपज जोड़ें',stock:'स्टॉक',kg:'किलो',box:'बक्से'}};
+const locales={en:{review:'Review offers',add:'Add Produce',stock:'Inventory & Stock',kg:'kg',box:'box'},ta:{review:'ஏலங்களைப் பார்',add:'விளைபொருள் சேர்',stock:'விளைபொருள் இருப்பு',kg:'கிலோ',box:'பெட்டி'},hi:{review:'बोलियाँ देखें',add:'उपज जोड़ें',stock:'उपज का स्टॉक',kg:'किलो',box:'बक्से'}};
 try{
  for(const [locale,c] of Object.entries(locales))for(const [width,height] of [[320,568],[360,800],[390,844],[430,932]]){
   const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});

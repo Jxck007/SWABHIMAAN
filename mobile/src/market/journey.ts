@@ -1,6 +1,7 @@
 import type { BusinessAddress } from '../setup/address';
 import type { Camera } from '../setup/BusinessMap-provider';
 import { isSessionAvatar } from '../profile/profile-photo.ts';
+import type { VerificationFlow } from './verification-flow';
 export type SavedBusiness = { name: string; market: string; gst: string; location: { address: BusinessAddress; pin: Camera | null } };
 export type LotId = 'tomato' | 'banana' | 'onion';
 type Bid = { lot: LotId; amount: number };
@@ -16,7 +17,12 @@ export type Journey = {
   marketEntered?: boolean;
   aadhaarIdentityConfirmed?: boolean;
   verificationFromProfile?: boolean;
+  /** The run the person started. Navigation only; it never counts as an approval. */
+  verificationFlow?: VerificationFlow;
+  /** Non-sensitive navigation intent; never grants eligibility or submits a bid. */
+  pendingOfferLotId?: string;
   reward: 'none' | 'available' | 'used';
+  rewardUsedAt?: string;
   showReward: boolean;
   /** Presentation only: never causes an entitlement transition. */
   rewardPresentationSeen?: boolean;
@@ -26,6 +32,8 @@ export type Journey = {
   unlockedLot: LotId | null;
   subscriptionContacts?: Partial<Record<LotId, true>>;
   subscribed?: boolean;
+  /** Accepted bids whose contact was opened, and what paid for it. */
+  openedContacts?: Record<string, 'membership' | 'ticket' | 'coins'>;
 };
 export type JourneyAction =
   | { type: 'saveBusiness'; profile: SavedBusiness }
@@ -33,7 +41,10 @@ export type JourneyAction =
   | { type: 'reset' }
   | { type: 'pick'; lot: LotId | null }
   | { type: 'begin' }
-  | { type: 'beginProfileVerification' }
+  | { type: 'beginProfileVerification'; flow?: Exclude<VerificationFlow, 'aadhaar'> }
+  | { type: 'beginIdentityVerification'; flow: Exclude<VerificationFlow, 'business'> }
+  | { type: 'rememberOfferIntent'; lotId: string }
+  | { type: 'clearOfferIntent' }
   | { type: 'cancel' }
   | { type: 'businessVerified'; profile: SavedBusiness }
   | { type: 'registrationRewardEligible' }
@@ -46,6 +57,7 @@ export type JourneyAction =
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
   | { type: 'redeem' }
+  | { type: 'openContact'; bidId: string; with: 'membership' | 'ticket' | 'coins'; at?: string }
   | { type: 'subscriptionContact' }
   | { type: 'subscribe' };
 
@@ -78,9 +90,12 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     }
     case 'reset': return initialJourney;
     case 'pick': return state.step === 'browse' && !state.showReward ? { ...state, lot: action.lot } : state;
-    case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false } : state;
-    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true } : state;
-    case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false };
+    case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false, verificationFlow:'combined' } : state;
+    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true,verificationFlow:action.flow??'combined',pendingOfferLotId:undefined } : state;
+    case 'beginIdentityVerification': return !state.aadhaarIdentityConfirmed && state.step==='browse' ? { ...state, verificationFlow:action.flow } : state;
+    case 'rememberOfferIntent': return action.lotId && state.step==='browse' ? {...state,pendingOfferLotId:action.lotId}:state;
+    case 'clearOfferIntent': return state.pendingOfferLotId?{...state,pendingOfferLotId:undefined}:state;
+    case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false,pendingOfferLotId:undefined };
     case 'businessVerified': {
       if (state.step !== 'business' || !action.profile || state.businessVerified) return state;
       return grantRegistrationReward({...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true});
@@ -106,6 +121,13 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'redeem': return state.reward === 'available' && state.businessVerified &&
       state.lot && state.bids[state.lot]
       ? { ...state, reward: 'used', rewardUnread: false, unlockedLot: state.lot } : state;
+    case 'openContact': {
+      // One contact is paid for once, and one ticket opens exactly one contact.
+      if (!action.bidId || state.openedContacts?.[action.bidId]) return state;
+      if (action.with === 'ticket' && (state.reward !== 'available' || !state.businessVerified)) return state;
+      const opened: Journey = { ...state, openedContacts: { ...state.openedContacts, [action.bidId]: action.with } };
+      return action.with === 'ticket' ? { ...opened, reward: 'used', rewardUnread: false, rewardUsedAt: action.at } : opened;
+    }
     case 'subscribe': return { ...state, subscribed: true };
     default: return state;
   }

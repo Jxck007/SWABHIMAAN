@@ -36,7 +36,7 @@ try{
  await page.goto(process.env.PROFILE_URL??'http://127.0.0.1:19109',{waitUntil:'domcontentloaded',timeout:180000});
  await btn('Sign In').waitFor({timeout:170000});await btn('Sign In').tap();
  await by('phone-number').fill('9000000005');await btn('Send OTP').tap();
- await by('otp-code').fill('024681');await btn('Verify').tap();await by('market-profile').tap();
+ await by('otp-code').fill('024681');await by('market-profile').tap();
  await by('profile-security').waitFor();
  await by('profile-primary-card').waitFor({state:'visible'});
  const state=fixture==='expired'?'Expired':fixture==='financial-history'?'Active':'No membership yet';

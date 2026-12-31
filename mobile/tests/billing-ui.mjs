@@ -50,14 +50,14 @@ for(const width of widths){
     await page.waitForTimeout(200);
   }
   await send.tap();
-  await by('otp-code').fill('024681');await button('Verify').tap();await by('market-profile').click({timeout:45000});
+  await by('otp-code').fill('024681');await by('market-profile').click({timeout:45000});
   if(process.env.BILLING_DEBUG)console.log('Settings opened');
   if(locale!=='en'){
     await tap('profile-language');
     await page.getByRole('radio',{name:locale==='ta'?'தமிழ்':'हिन्दी',exact:true}).tap();
     await button('Apply').tap();
   }
-  await tap('profile-membership');
+  await tap('profile-passes');await tap('passes-manage-membership');
   await sample('[data-testid="app-bottom-sheet"]:has([data-testid="pricing-content"])','bottom');
   await tap('billing-entry');
   const sheet=by('app-bottom-sheet');

@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { colors, type } from '../ui/tokens';
 import type { Locale } from './copy';
+import { fresh } from './fresh-theme';
 
 export type ProgressFlow = 'onboarding' | 'returning' | 'profile';
 const ProgressMemory = createContext<React.MutableRefObject<Record<ProgressFlow, number>> | null>(null);
@@ -18,7 +19,7 @@ const progressCopy = {
   ta: { onboarding: 'தொடக்க முன்னேற்றம்', returning: 'உள்நுழைவு முன்னேற்றம்', profile: 'சுயவிவர முன்னேற்றம்', step: (n: number, total: number) => `${total} படிகளில் ${n}வது படி`, done: 'சரிபார்க்கப்பட்டது' },
   hi: { onboarding: 'शुरुआत की प्रगति', returning: 'साइन इन की प्रगति', profile: 'प्रोफ़ाइल प्रगति', step: (n: number, total: number) => `${total} में से चरण ${n}`, done: 'सत्यापित' },
 };
-export function StepProgress({ flow, completed, locale }: { flow: ProgressFlow; completed: number; locale: Locale }) {
+export function StepProgress({ flow, completed, locale,compact=false,freshTone=false }: { flow: ProgressFlow; completed: number; locale: Locale;compact?:boolean;freshTone?:boolean }) {
   const memory = useContext(ProgressMemory);
   const total = flow === 'onboarding' ? 4 : flow === 'profile' ? 3 : 2;
   const count = Math.min(total, Math.max(0, completed));
@@ -35,13 +36,13 @@ export function StepProgress({ flow, completed, locale }: { flow: ProgressFlow; 
     aria-valuemin={0} aria-valuemax={total} aria-valuenow={count} aria-valuetext={statement}
     {...(Platform.OS === 'web' ? { role: 'progressbar' as const } : {})}
     testID={flow === 'profile' ? 'profile-progress' : 'onboarding-progress'}>
-    <View style={styles.row} aria-hidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.row,compact&&styles.compactRow]} aria-hidden importantForAccessibility="no-hide-descendants">
       {Array.from({length: total}, (_, i) => (
         <Fragment key={i}>
-          {i > 0 && <Connector index={i - 1} cursor={cursor} />}
-          <View testID="progress-step" style={[styles.step, i <= count && styles.reached]}>
+          {i > 0 && <Connector index={i - 1} cursor={cursor} freshTone={freshTone} />}
+          <View testID="progress-step" style={[styles.step,compact&&styles.compactStep,freshTone&&styles.freshStep,i <= count && styles.reached,freshTone&&i<=count&&styles.freshReached,compact&&i===count&&styles.compactActive]}>
             {i < count ? <View style={styles.check} /> :
-              <Text allowFontScaling={false} style={[styles.index, i === count && styles.activeIndex]}>{i + 1}</Text>}
+              <Text allowFontScaling={false} style={[styles.index,compact&&styles.compactIndex,i === count && (compact?styles.compactActiveIndex:styles.activeIndex)]}>{i + 1}</Text>}
           </View>
         </Fragment>
       ))}
@@ -49,12 +50,18 @@ export function StepProgress({ flow, completed, locale }: { flow: ProgressFlow; 
   </View>;
 }
 
-function Connector({ index, cursor }: { index: number; cursor: SharedValue<number> }) {
+function Connector({ index, cursor, freshTone }: { index: number; cursor: SharedValue<number>;freshTone:boolean }) {
   const fill = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, cursor.value - index)) * 100}%` as const }));
-  return <View style={styles.track}><Animated.View style={[styles.line, fill]} /></View>;
+  return <View style={[styles.track,freshTone&&styles.freshTrack]}><Animated.View style={[styles.line,freshTone&&styles.freshLine, fill]} /></View>;
 }
 
 const styles = StyleSheet.create({
+  freshStep:{backgroundColor:fresh.limeSoft},freshReached:{backgroundColor:fresh.forest},freshTrack:{backgroundColor:fresh.edge},freshLine:{backgroundColor:fresh.limePressed},
+  compactRow:{gap:4},
+  compactStep:{width:18,height:18,borderRadius:9},
+  compactIndex:{fontSize:9,lineHeight:12},
+  compactActive:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.primary},
+  compactActiveIndex:{color:colors.primary},
   row: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'space-between' },
   step: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
   reached: { backgroundColor: colors.primary },

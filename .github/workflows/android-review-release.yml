@@ -102,6 +102,7 @@ jobs:
           export CHROMIUM_PATH
           test -x "$CHROMIUM_PATH"
           node tests/release-gates.mjs
+          node tests/native-offline-map.mjs
       - name: Browser onboarding, OTP and buyer/grower gift smoke
         if: needs.plan.outputs.full_checks == 'true'
         working-directory: mobile

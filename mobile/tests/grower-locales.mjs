@@ -8,9 +8,9 @@ await mkdir(out,{recursive:true});
 const origin='https://grower-locales.invalid';
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png'};
 const labels={
- en:{stock:'Stock', heading:'Inventory & Stock',update:'Update Stock',updateHeader:'Update Inventory & Rate',close:'Close',bids:'Bids',bidHeader:'Incoming Bids',counter:'Counter',counterHeader:'Send Counteroffer',reject:'Reject',rejectHeader:'Reject Bid?',accept:'Accept',acceptHeader:'Accept Bid?',cancel:'Cancel',add:'Add Produce',addHeader:'Add New Produce',profile:'Grower profile',language:'Language',notification:'Notifications'},
- ta:{stock:'இருப்பு',heading:'விளைபொருள் இருப்பு',update:'இருப்பைப் புதுப்பி',updateHeader:'இருப்பும் விலையும் புதுப்பி',close:'மூடு',bids:'ஏலம்',bidHeader:'வரும் ஏலங்கள்',counter:'எதிர் விலை',counterHeader:'எதிர் விலை அனுப்பு',reject:'நிராகரி',rejectHeader:'ஏலத்தை நிராகரிக்கவா?',accept:'ஏற்கவும்',acceptHeader:'ஏலத்தை ஏற்கவா?',cancel:'ரத்து',add:'விளைபொருள் சேர்',addHeader:'புதிய விளைபொருள் சேர்',profile:'விவசாயி விவரம்',language:'மொழி',notification:'அறிவிப்புகள்'},
- hi:{stock:'स्टॉक',heading:'उपज का स्टॉक',update:'स्टॉक अपडेट करें',updateHeader:'स्टॉक और दर अपडेट करें',close:'बंद करें',bids:'बोलियाँ',bidHeader:'आई हुई बोलियाँ',counter:'नई दर दें',counterHeader:'नई दर भेजें',reject:'अस्वीकारें',rejectHeader:'बोली अस्वीकारें?',accept:'स्वीकारें',acceptHeader:'बोली स्वीकारें?',cancel:'रद्द करें',add:'उपज जोड़ें',addHeader:'नई उपज जोड़ें',profile:'उत्पादक प्रोफ़ाइल',language:'भाषा',notification:'सूचनाएँ'}
+ en:{stock:'Stock', heading:'Inventory & Stock',update:'Update Stock',updateHeader:'Update Inventory & Rate',close:'Close',bids:'Bids',bidHeader:'Incoming Bids',counter:'Counter',counterHeader:'Send Counteroffer',reject:'Reject',rejectHeader:'Reject Bid?',accept:'Accept',acceptHeader:'Accept Bid?',cancel:'Cancel',add:'Add Produce',addHeader:'Add produce',review:'Review offer',profile:'Grower profile',language:'Language',notification:'Notifications'},
+ ta:{stock:'இருப்பு',heading:'விளைபொருள் இருப்பு',update:'இருப்பைப் புதுப்பி',updateHeader:'இருப்பும் விலையும் புதுப்பி',close:'மூடு',bids:'ஏலம்',bidHeader:'வரும் ஏலங்கள்',counter:'எதிர் விலை',counterHeader:'எதிர் விலை அனுப்பு',reject:'நிராகரி',rejectHeader:'ஏலத்தை நிராகரிக்கவா?',accept:'ஏற்கவும்',acceptHeader:'ஏலத்தை ஏற்கவா?',cancel:'ரத்து',add:'விளைபொருள் சேர்',addHeader:'விளைபொருள் சேர்',review:'ஏலத்தைப் பார்',profile:'விவசாயி விவரம்',language:'மொழி',notification:'அறிவிப்புகள்'},
+ hi:{stock:'स्टॉक',heading:'उपज का स्टॉक',update:'स्टॉक अपडेट करें',updateHeader:'स्टॉक और दर अपडेट करें',close:'बंद करें',bids:'बोलियाँ',bidHeader:'आई हुई बोलियाँ',counter:'नई दर दें',counterHeader:'नई दर भेजें',reject:'अस्वीकारें',rejectHeader:'बोली अस्वीकारें?',accept:'स्वीकारें',acceptHeader:'बोली स्वीकारें?',cancel:'रद्द करें',add:'उपज जोड़ें',addHeader:'उपज जोड़ें',review:'बोली देखें',profile:'उत्पादक प्रोफ़ाइल',language:'भाषा',notification:'सूचनाएँ'}
 };
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
 try{
@@ -31,21 +31,23 @@ try{
  const unitText={en:{kg:'kg',box:'box'},ta:{kg:'கிலோ',box:'பெட்டி'},hi:{kg:'किलो',box:'बक्सा'}}[locale];
  await unitSelect.selectOption('box');assert.equal(await unitSelect.inputValue(),'box');
  assert.equal(await unitSelect.locator('option:checked').textContent(),unitText.box);
+ await stock.fill('0');assert.equal(await stock.getAttribute('aria-invalid'),'true','Zero quantity must not be accepted');
+ await stock.fill('3');assert.equal(await stock.inputValue(),'3');assert.equal(await stock.getAttribute('aria-invalid'),'false');
+ await stock.fill('2');assert.equal(await stock.inputValue(),'2');
  await stock.fill('3');assert.equal(await stock.inputValue(),'3');
- const steps={en:{minus:'Decrease stock by 1',plus:'Increase stock by 1'},ta:{minus:'இருப்பை 1 குறை',plus:'இருப்பை 1 உயர்த்து'},hi:{minus:'स्टॉक 1 घटाएँ',plus:'स्टॉक 1 बढ़ाएँ'}}[locale];
- await btn(steps.minus).click();assert.equal(await stock.inputValue(),'2');
- await btn(steps.plus).click();assert.equal(await stock.inputValue(),'3');
  await unitSelect.selectOption('kg');assert.equal(await unitSelect.inputValue(),'kg');
  assert.equal(await unitSelect.locator('option:checked').textContent(),unitText.kg);
  assert.equal(await stock.inputValue(),'','Changing unit must clear previous quantity');
  await p.keyboard.press('Escape');
  await p.locator('nav button').nth(2).click();await title(c.bidHeader);await geometry();
- const pendingCard=p.getByRole('article').filter({has:p.getByRole('button',{name:c.counter,exact:true})}).first();
- assert.equal(await pendingCard.locator('[data-emphasis=primary]').count(),1);
- assert.equal(await pendingCard.locator('[data-emphasis=secondary]').count(),1);
- assert.equal(await pendingCard.getByRole('button',{name:c.reject,exact:true}).getAttribute('data-emphasis'),null);
+ const review=p.getByText(c.review,{exact:true}).filter({visible:true}).first();
  for(const action of ['counter','reject','accept']){
- await btn(c[action]).click();await title(c[action+'Header']);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.cancel,exact:true}).click();
+ await review.click();await p.locator('#incoming-bid-detail-title').waitFor();await geometry();
+ const pendingDialog=p.getByRole('dialog').filter({has:p.locator('#incoming-bid-detail-title')});
+ assert.equal(await pendingDialog.locator('[data-emphasis=primary]').count(),1);
+ assert.equal(await pendingDialog.locator('[data-emphasis=secondary]').count(),1);
+ assert.equal(await pendingDialog.getByRole('button',{name:c.reject,exact:true}).getAttribute('data-emphasis'),null);
+ await pendingDialog.getByRole('button',{name:c[action],exact:true}).click();await title(c[action+'Header']);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.cancel,exact:true}).click();
  }
  await p.getByTestId('grower-notifications').click();await title(c.notification);await geometry();await p.getByRole('dialog').getByRole('button',{name:c.close,exact:true}).click();
  await btn(c.profile).click();await geometry();

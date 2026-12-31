@@ -1,2 +1,4 @@
 # Local web fonts
 These WOFF2 files are lossless compressed derivatives of the already-approved TTF files in `mobile/assets/`, not new font families or cut-down subsets. Original font names, glyph order, cmap, and horizontal metrics were compared after decoding. `manifest.json` records counts, SHA-256 and byte lengths. OFL license texts are copied into `grower/public/font-licenses/` for the web distribution. Native still uses the existing TTFs. No new application dependency.
+
+The Tamil and Devanagari fonts are changed from the Noto originals: their own letters are drawn at 88–94% so they look the same size as English at the same font size. Digits, punctuation and line metrics are unchanged. `scripts/fonts/scale-indic-fonts.py` makes both the TTF and WOFF2 files from the originals (commit 7d9863e) and updates `manifest.json`.

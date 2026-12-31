@@ -14,6 +14,7 @@ import { AddProduceSheet } from './components/modals/AddProduceSheet';
 import { CounterofferSheet } from './components/modals/CounterofferSheet';
 import { RejectBidDialog } from './components/modals/RejectBidDialog';
 import { UpdateStockSheet } from './components/modals/UpdateStockSheet';
+import { VerificationGateDialog } from './components/modals/VerificationGateDialog';
 import { useAgriStore } from './hooks/useAgriStore';
 import { parseDashboardLocale, type DashboardLocale } from './dashboard-copy';
 import type { BidRecord, BuyerTab, ProduceListing, SellerTab } from './types';
@@ -26,8 +27,11 @@ export default function App() {
   const store = useAgriStore();
   // Host verification state is display-only and session scoped. Standalone
   // grower fixtures never synthesize completed profile checks.
+  const [bothWorkspaces,setBothWorkspaces]=useState(false);
   const [profileCompletion,setProfileCompletion] = useState<1|2|3|null>(null);
   const profileHostOrigin=useRef<string|null>(null);
+  const embedded=window.parent!==window||typeof (window as unknown as {ReactNativeWebView?:{postMessage?:unknown}}).ReactNativeWebView?.postMessage==='function';
+  const [hostIdentity,setHostIdentity]=useState<{name:string;location:string}|null>(null);
   useEffect(()=>{
     if(window.parent!==window){
       try { const origin=new URL(document.referrer); if(origin.protocol==='https:'||origin.protocol==='http:')profileHostOrigin.current=origin.origin; }catch{/* no trusted referrer */}
@@ -39,8 +43,15 @@ export default function App() {
         : typeof bridge?.postMessage==='function'&&event.source===window&&event.origin===window.location.origin;
       if(!trusted)return;
       const message=event.data;
+      if(message?.type==='agriconnect:profile-sync'){
+        const name=typeof message.farmName==='string'?message.farmName.trim():'';
+        const location=typeof message.location==='string'?message.location.trim():'';
+        if(name||location)setHostIdentity(prev=>({name:name||prev?.name||'',location:location||prev?.location||''}));
+        return;
+      }
       if(message?.type!=='agriconnect:profile-progress'||typeof message.phoneConfirmed!=='boolean'||typeof message.businessVerified!=='boolean'||typeof message.identityVerified!=='boolean')return;
       setProfileCompletion(!message.phoneConfirmed?null:!message.businessVerified?1:message.identityVerified?3:2);
+      setBothWorkspaces(message.bothWorkspaces===true);
     };
     window.addEventListener('message',receive);
     return ()=>window.removeEventListener('message',receive);
@@ -48,6 +59,13 @@ export default function App() {
   function continueProfileProgress(){
     if(profileCompletion!==1&&profileCompletion!==2)return;
     const message={type:'agriconnect:continue-profile'};
+    if(window.parent!==window&&profileHostOrigin.current){window.parent.postMessage(message,profileHostOrigin.current);return;}
+    const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
+    bridge?.postMessage?.(JSON.stringify(message));
+  }
+  function selectBuyerWorkspace(){
+    if(!bothWorkspaces)return;
+    const message={type:'agriconnect:workspace-buyer'};
     if(window.parent!==window&&profileHostOrigin.current){window.parent.postMessage(message,profileHostOrigin.current);return;}
     const bridge=(window as unknown as {ReactNativeWebView?:{postMessage?:(message:string)=>void}}).ReactNativeWebView;
     bridge?.postMessage?.(JSON.stringify(message));
@@ -105,6 +123,15 @@ export default function App() {
   const [counterofferBid, setCounterofferBid] = useState<BidRecord | null>(null);
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
+  const [verifyGateOpen, setVerifyGateOpen] = useState(false);
+  const needsVerification = embedded && profileCompletion !== 3;
+  const requireVerified = (action: () => void) => {
+    if (needsVerification) {
+      setVerifyGateOpen(true);
+      return;
+    }
+    action();
+  };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
   useEffect(() => {
@@ -162,8 +189,10 @@ export default function App() {
   // Only the content pane scrolls. Reset that pane when changing tabs;
   // the bottom navigation and top bar remain outside the scrolling region.
   const mainRef = useRef<HTMLElement>(null);
+  const [workspaceCompact,setWorkspaceCompact]=useState(false);
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
+    setWorkspaceCompact(false);
   }, [sellerTab, buyerTab, store.state.role]);
 
   const handleOpenBids = (listingId?: string) => {
@@ -234,15 +263,20 @@ export default function App() {
   },[notificationsOpen,subscribePromptOpen,sellerTab,buyerTab,store.state.role]);
 
   const recentSellerOrder = store.sellerOrders[0] ?? null;
+  const verifiedHostProfile = embedded && (profileCompletion===2||profileCompletion===3);
+  const headerName = embedded ? (verifiedHostProfile&&hostIdentity?.name||'SWABHIMAAN') : store.state.profile.farmName;
+  const headerLocation = embedded ? (verifiedHostProfile&&hostIdentity?.location||'') : store.state.profile.location;
 
   return (
     <GrowerLocaleContext.Provider value={{locale,changeLocale}}>
     <div className="grower-app-shell bg-background text-on-surface flex flex-col">
       <TopBar
         locale={locale}
-        farmName={store.state.profile.farmName}
-        location={store.state.profile.location}
+        farmName={headerName}
+        location={headerLocation}
         role={store.state.role}
+        bothWorkspaces={bothWorkspaces}
+        workspaceCompact={workspaceCompact}
         unreadNotifications={store.unreadNotificationCount}
         onOpenNotifications={() => {
           setNotificationsOpen(true);
@@ -254,8 +288,18 @@ export default function App() {
         onSelectBuyerTab={setBuyerTab}
       />
 
-      <main ref={mainRef} data-testid="grower-scroll-content" className="grower-scroll-content w-full">
-        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-6">
+      <main ref={mainRef} data-testid="grower-scroll-content" onScroll={event=>{const y=event.currentTarget.scrollTop;setWorkspaceCompact(old=>old?y>8:y>=48);}} className="grower-scroll-content w-full">
+      {bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-4 pt-2 bg-background" data-testid="grower-workspace-switch-inset">
+        <div role="radiogroup" aria-label={t('Trading workspace','வர்த்தகப் பகுதி','व्यापार का क्षेत्र')} data-testid="trading-mode-switch" className="mx-auto flex w-full max-w-[480px] gap-1 rounded-2xl border border-[#DCE3DB] bg-white p-0.5">
+          <button type="button" data-testid="trading-mode-buyer" role="radio" aria-checked="false" tabIndex={-1} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 text-primary text-[16px] leading-6 font-display font-bold" onClick={selectBuyerWorkspace}>{t('Buyer','வாங்குபவர்','खरीदार')}</button>
+          <button type="button" data-testid="trading-mode-grower" role="radio" aria-checked="true" tabIndex={0} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 bg-[#E5F0E8] text-primary text-[16px] leading-6 font-display font-bold" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)){event.preventDefault();selectBuyerWorkspace();}}}>{t('Grower','விவசாயி','उत्पादक')}</button>
+        </div>
+      </div>}
+
+        <div
+          key={`${store.state.role}-${store.state.role === 'seller' ? sellerTab : buyerTab}`}
+          className={`animate-tab-enter w-full max-w-6xl mx-auto px-4 pb-6 ${store.state.role==='seller'&&sellerTab==='dashboard'?'pt-3':'sm:px-6 lg:px-8 pt-4 sm:pt-6'}`}
+        >
         {store.state.role === 'seller' ? (
           <>
             {sellerTab === 'dashboard' && (
@@ -269,7 +313,7 @@ export default function App() {
                 recentOrder={recentSellerOrder}
                 recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}
-                onAddProduce={() => setIsAddProduceOpen(true)}
+                onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
                 onOpenBids={handleOpenBids}
                 onOpenStock={() => setSellerTab('stock')}
                 profileCompletion={profileCompletion}
@@ -281,9 +325,9 @@ export default function App() {
               <MyStockView
                 listings={store.ownListings}
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
-                onAddProduce={() => setIsAddProduceOpen(true)}
-                onUpdateStock={(listing) => setStockSheetListing(listing)}
-                onToggleListInBids={(listing, listed, reason) => {
+                onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
+                onUpdateStock={(listing) => requireVerified(() => setStockSheetListing(listing))}
+                onToggleListInBids={(listing, listed, reason) => requireVerified(() => {
                   const res = store.toggleListInBids(listing.id, listed, reason);
                   if (!res.ok) {
                     showToast(res.reason==='active-bids'?t('Cannot unlist while active bids are open','ஏலம் நடக்கும்போது பட்டியலிலிருந்து நீக்க முடியாது','बोली चलने के दौरान सूची से नहीं हटा सकते'):t('Could not update this listing.','பட்டியலைப் புதுப்பிக்க முடியவில்லை.','सूची अपडेट नहीं हुई।'));
@@ -294,7 +338,7 @@ export default function App() {
                   } else {
                     showToast(`${listing.name} · ${t('unlisted','ஏலத்திலிருந்து நீக்கப்பட்டது','बोली सूची से हटाई गई')}`);
                   }
-                }}
+                })}
                 onViewBids={(listingId) => handleOpenBids(listingId)}
               />
             )}
@@ -305,21 +349,21 @@ export default function App() {
                 listingFilterId={bidListingFilter}
                 listings={store.ownListings}
                 onClearListingFilter={() => setBidListingFilter(null)}
-                onRequestAccept={(bid) => {
+                onRequestAccept={(bid) => requireVerified(() => {
                   if (freeBidUsed && !subscribed) {
                     setSubscribePromptOpen(true);
                     return;
                   }
                   setAcceptDialogBid(bid);
-                }}
-                onRequestCounter={(bid) => {
+                })}
+                onRequestCounter={(bid) => requireVerified(() => {
                   if (freeBidUsed && !subscribed) {
                     setSubscribePromptOpen(true);
                     return;
                   }
                   setCounterofferBid(bid);
-                }}
-                onRequestReject={(bid) => setRejectDialogBid(bid)}
+                })}
+                onRequestReject={(bid) => requireVerified(() => setRejectDialogBid(bid))}
                 onShowToast={showToast}
               />
             )}
@@ -332,7 +376,7 @@ export default function App() {
                 totalVolumeKg={store.totalSaleVolumeKg}
                 totalDealValue={store.totalDealValue}
                 onToggleRole={store.setRole}
-                onUpdateProfile={store.updateProfile}
+                onUpdateProfile={(updates) => requireVerified(() => store.updateProfile(updates))}
                 onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
                 subscribed={subscribed}
@@ -345,7 +389,7 @@ export default function App() {
             {buyerTab === 'marketplace' && (
               <BuyerMarketplaceView
                 listings={store.marketplaceListings}
-                onPlaceBid={(listingId, qty, rate) => {
+                onPlaceBid={(listingId, qty, rate) => requireVerified(() => {
                   if (freeBidUsed && !subscribed) {
                     setSubscribePromptOpen(true);
                     return;
@@ -362,14 +406,14 @@ export default function App() {
                   } else {
                     showToast(t("Unable to place bid — check stock and rate", "ஏலம் முன்வைக்க முடியவில்லை. இருப்பும் விலையும் சரிபார்.", "बोली नहीं लग सकी। स्टॉक और दर जाँचें।"));
                   }
-                }}
+                })}
               />
             )}
 
             {buyerTab === 'my-bids' && (
               <BuyerBidsView
                 bids={store.buyerPlacedBids}
-                onAcceptCounter={(bid) => setAcceptDialogBid(bid)}
+                onAcceptCounter={(bid) => requireVerified(() => setAcceptDialogBid(bid))}
                 onBrowseMarket={() => setBuyerTab('marketplace')}
                 onShowToast={showToast}
               />
@@ -383,7 +427,7 @@ export default function App() {
                 totalVolumeKg={store.totalSaleVolumeKg}
                 totalDealValue={store.totalDealValue}
                 onToggleRole={store.setRole}
-                onUpdateProfile={store.updateProfile}
+                onUpdateProfile={(updates) => requireVerified(() => store.updateProfile(updates))}
                 onResetDemoData={store.resetDemoData}
                 onShowToast={showToast}
                 subscribed={subscribed}
@@ -410,6 +454,16 @@ export default function App() {
       />
 
       {/* Interactive Bottom Sheets & Confirmation Dialogs */}
+      <VerificationGateDialog
+        isOpen={verifyGateOpen}
+        profileCompletion={profileCompletion}
+        onClose={() => setVerifyGateOpen(false)}
+        onContinue={() => {
+          setVerifyGateOpen(false);
+          continueProfileProgress();
+        }}
+      />
+
       <AddProduceSheet
         isOpen={isAddProduceOpen}
         onClose={() => setIsAddProduceOpen(false)}
@@ -497,14 +551,14 @@ export default function App() {
                   if (store.state.role === 'seller') setSellerTab('account');
                   else setBuyerTab('account');
                 }}
-                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-all"
+                className="w-full h-11 rounded-xl bg-primary-container text-on-primary text-[14px] font-semibold hover:bg-primary transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {t("View Plans & Wallet in Profile", "திட்டங்கள் மற்றும் பணப்பையைப் பார்", "प्रोफ़ाइल में प्लान और वॉलेट देखें")}
               </button>
               <button
                 type="button"
                 onClick={() => setSubscribePromptOpen(false)}
-                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-all"
+                className="w-full h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface text-[14px] font-semibold hover:bg-surface-container-high transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
                 {t("Cancel", "ரத்து", "रद्द करें")}
               </button>

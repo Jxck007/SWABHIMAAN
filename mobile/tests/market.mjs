@@ -40,15 +40,6 @@ async function setup(viewport, obstructMap = false) {
   });
   if (obstructMap) await context.route('https://tiles.openfreemap.org/**', r => r.abort());
   const page = await context.newPage();
-  if (process.env.MARKET_CHECK_3D === '1') await page.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function(type, opts) {
-      if (type === 'webgl2' && this.closest('[data-testid="reward-paper-burst"]')) {
-        return original.call(this, type, { ...opts, preserveDrawingBuffer: true });
-      }
-      return original.call(this, type, opts);
-    };
-  });
   if (process.env.MARKET_NO_WEBGL === '1') await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, opts) {
@@ -104,7 +95,6 @@ async function toBusiness({page, by, btn, heading}) {
   await by('phone-number').fill('9000000005');
   await btn('Send OTP').tap();
   await by('otp-code').fill('024681');
-  await btn('Verify').tap();
   await by('otp-success-tick').waitFor();
   assert.equal(await btn('Continue').count(),0);
   await by('otp-verified-status').waitFor();

@@ -6,8 +6,10 @@ export interface BusinessVerificationService {
   verify(profile: SavedBusiness, signal: AbortSignal): Promise<VerificationResult>;
 }
 
-export const businessReviewEnabled = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1' &&
-  (process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE === 'approved' || process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE === 'not-confirmed');
+export const businessReviewEnabled = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+
+/** Without a verification API every approval comes from a local sample check. */
+export const sampleBusinessCheck = !process.env.EXPO_PUBLIC_API_URL;
 
 export const businessVerification: BusinessVerificationService = {
   async verify(profile, signal) {
@@ -33,16 +35,18 @@ export const businessVerification: BusinessVerificationService = {
       }
     }
 
-    const fixture = process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE;
-    if (
-      !__DEV__ ||
-      process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1' ||
-      signal.aborted ||
-      (fixture !== 'approved' && fixture !== 'not-confirmed')
-    ) {
+    if (process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW !== '1' || signal.aborted) {
       return 'unavailable';
     }
+    const fixture = process.env.EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE;
+    if (!__DEV__ && fixture !== 'approved' && fixture !== 'not-confirmed') {
+      return 'unavailable';
+    }
+    const valid = Boolean(profile.name?.trim() && profile.market?.trim() && profile.location?.address?.line?.trim());
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
-    return signal.aborted ? 'unavailable' : fixture;
+    if (signal.aborted) return 'unavailable';
+    if (fixture === 'not-confirmed') return 'not-confirmed';
+    if (fixture === 'approved') return 'approved';
+    return valid ? 'approved' : 'not-confirmed';
   },
 };

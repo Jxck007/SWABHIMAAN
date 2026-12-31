@@ -1,0 +1,136 @@
+import { membershipStatus } from './entitlements.ts';
+import { contactCoinPackPaise, contactCoins, coinsForPaise, isDevelopmentBillingAvailable, type PaymentSnapshot } from './domain.ts';
+import type { Benefits, Transaction } from '../profile/benefits';
+
+export type BillingScope = 'buyer' | 'grower' | 'both';
+type ReviewLedger = { walletPaise: number; membership?: Benefits['membership']; transactions: Transaction[] };
+const empty: ReviewLedger = { walletPaise: 0, transactions: [] };
+
+const scopes: Record<BillingScope, ReviewLedger> = {
+  buyer: empty,
+  grower: empty,
+  both: empty,
+};
+const listeners = new Set<() => void>();
+const orders = new Set<string>();
+let sequence = 0;
+
+function notify() { listeners.forEach((f) => f()); }
+function setScope(scope: BillingScope, next: ReviewLedger) {
+  scopes[scope] = next;
+  notify();
+}
+
+export function subscribeReviewLedger(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function getReviewLedger(scope: BillingScope = 'buyer'): ReviewLedger {
+  return isDevelopmentBillingAvailable() ? scopes[scope] : empty;
+}
+
+export function clearReviewLedger(scope?: BillingScope) {
+  if (scope) {
+    setScope(scope, empty);
+    return;
+  }
+  orders.clear();
+  sequence = 0;
+  scopes.buyer = empty;
+  scopes.grower = empty;
+  scopes.both = empty;
+  notify();
+}
+
+export function mergeReviewLedger(base: Benefits, ledger: ReviewLedger = getReviewLedger()): Benefits {
+  if (!isDevelopmentBillingAvailable() || ledger.transactions.length === 0) return base;
+  return {
+    ...base,
+    membership: ledger.membership ?? base.membership,
+    wallet: {
+      availablePaise: base.wallet.availablePaise + ledger.walletPaise,
+      enabled: base.wallet.enabled || ledger.transactions.some((t) => t.kind === 'recharge'),
+    },
+    transactions: [...ledger.transactions, ...base.transactions],
+  };
+}
+
+/** Idempotent isolated demonstration scoped per trading preference (buyer / grower / both). */
+export function applyReviewPayment(
+  snapshot: PaymentSnapshot,
+  now = new Date(),
+  walletUsedPaise = 0,
+  scope: BillingScope = 'buyer',
+): boolean {
+  const attempt = snapshot.attempt, outcome = snapshot.outcome;
+  if (
+    !isDevelopmentBillingAvailable() ||
+    snapshot.status !== 'successful' ||
+    !attempt ||
+    !outcome ||
+    attempt.quote.source !== 'development' ||
+    outcome.status !== 'successful' ||
+    !outcome.orderId.startsWith('DEV-') ||
+    outcome.orderId !== attempt.orderId ||
+    outcome.confirmedAmountPaise !== attempt.quote.totalPaise ||
+    orders.has(outcome.orderId)
+  ) return false;
+
+  const q = attempt.quote;
+  const current = scopes[scope];
+  if (
+    q.kind === 'wallet' &&
+    (outcome.walletCreditedPaise !== q.basePaise ||
+      !Number.isSafeInteger(coinsForPaise(q.basePaise)) ||
+      !Number.isSafeInteger(current.walletPaise + q.basePaise))
+  ) return false;
+  if (q.kind === 'monthly' && membershipStatus(current.membership, now.getTime()) === 'active') return false;
+
+  orders.add(outcome.orderId);
+  const at = now.toISOString();
+  if (q.kind === 'wallet') {
+    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'recharge', amountPaise: q.basePaise, status: 'successful', at };
+    setScope(scope, { ...current, walletPaise: current.walletPaise + q.basePaise, transactions: [entry, ...current.transactions] });
+  } else {
+    const applied = Number.isSafeInteger(walletUsedPaise) && walletUsedPaise > 0
+      ? Math.min(walletUsedPaise, current.walletPaise, q.totalPaise)
+      : 0;
+    const reference = applied > 0 ? `Wallet balance used: ₹${(applied / 100).toFixed(applied % 100 ? 2 : 0)}` : undefined;
+    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: q.basePaise, status: 'successful', at, reference };
+    const end = new Date(now);
+    const day = end.getUTCDate();
+    end.setUTCDate(1);
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+    end.setUTCDate(Math.min(day, last));
+    setScope(scope, {
+      ...current,
+      walletPaise: current.walletPaise - applied,
+      membership: { status: 'active', starts: at, purchased: at, expires: end.toISOString() },
+      transactions: [entry, ...current.transactions],
+    });
+  }
+  return true;
+}
+
+/** Demonstrate contact charge without opening a real seller contact. */
+export function spendReviewContact(scope: BillingScope = 'buyer', now = Date.now()): 'covered' | 'spent' | 'insufficient' | 'unavailable' {
+  if (!isDevelopmentBillingAvailable()) return 'unavailable';
+  const current = scopes[scope];
+  if (membershipStatus(current.membership,now) === 'active') return 'covered';
+  if (current.walletPaise < contactCoinPackPaise) return 'insufficient';
+  const entry: Transaction = { id: 'review-contact-' + (++sequence), kind: 'contact', amountPaise: -contactCoins * 100, status: 'successful', at: new Date(now).toISOString() };
+  setScope(scope, { ...current, walletPaise: current.walletPaise - contactCoinPackPaise, transactions: [entry, ...current.transactions] });
+  return 'spent';
+}
+
+/** A confirmed demo membership contact is visible in history without any debit. */
+export function recordReviewCoveredContact(scope: BillingScope, bidId: string, now = Date.now()): boolean {
+  if (!isDevelopmentBillingAvailable() || !bidId) return false;
+  const current=scopes[scope], id='review-covered-'+bidId;
+  if (membershipStatus(current.membership,now)!=='active' || current.transactions.some(t=>t.id===id)) return false;
+  const entry:Transaction={id,kind:'contact',amountPaise:0,status:'successful',at:new Date(now).toISOString()};
+  setScope(scope,{...current,transactions:[entry,...current.transactions]});
+  return true;
+}

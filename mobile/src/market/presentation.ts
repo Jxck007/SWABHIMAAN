@@ -30,5 +30,5 @@ export function marketPrice(price: number, unit: TradeUnit, locale: Locale) {
 }
 
 export function marketQuantity(qty: number, unit: TradeUnit, locale: Locale) {
-  return `${Math.round(qty).toLocaleString('en-IN')} ${locale === 'en' && unit === 'kg' ? 'Kg' : marketUnitLabel(unit, locale)}`;
+  return `${Math.round(qty).toLocaleString('en-IN')} ${marketUnitLabel(unit, locale)}`;
 }

@@ -32,8 +32,8 @@ try{
  await phone.tap();await phone.pressSequentially('9000000005',{delay:75});
  await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="phone-number"]')].some(e=>e.value.replace(/\D/g,'')==='9000000005'),{},{timeout:6000});
  await shot('03b-phone');await tap('Send OTP');
- await by('otp-code').fill('024681');await shot('03c-otp');
- assert.equal(await by('market-home').count(),0);await tap('Verify');await by('market-home').waitFor();
+ await by('otp-code').fill('024681');
+ await by('market-home').waitFor();
  await by('reward-box-touch').waitFor({timeout:35000});await shot('10-gift');await by('reward-box-touch').tap();
  await by('reward-voucher-save').waitFor({timeout:35000});await shot('11-voucher');await by('reward-voucher-save').tap();
  await shot('04-marketplace');
@@ -77,7 +77,7 @@ try{
  await by('profile-signout').tap();await tap('Sign out',by('profile-panel-signout'));await btn('Sign In').waitFor();await shot('19-signed-out');
  assert.equal(await by('market-profile').count(),0);
  await tap('Sign In');await by('phone-number').fill('9000000005');await tap('Send OTP');
- await by('otp-code').fill('024681');await tap('Verify');await by('market-home').waitFor();
+ await by('otp-code').fill('024681');await by('market-home').waitFor();
  assert.equal(await by('first-bid-reward').count(),0,'Returning sign-in must not issue a new voucher');
  await cdp.send('Page.stopScreencast');
  await writeFile(resolve(out,'walkthrough-tape.json'),JSON.stringify(tape.filter(x=>Number.isFinite(x[1]))));

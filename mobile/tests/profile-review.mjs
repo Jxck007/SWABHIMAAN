@@ -93,7 +93,6 @@ for(const [width,height] of (process.env.PROFILE_DEBUG_SINGLE ? [[390,844]] : [[
   if (layoutOnly) await otp.fill('024681');
   else {
   await otp.fill('023681');
-  await btn('Verify').tap();
   await by('otp-rejection-x').waitFor();
   await save('02-wrong-otp');
   await by('otp-retry-warning').waitFor();
@@ -110,8 +109,9 @@ for(const [width,height] of (process.env.PROFILE_DEBUG_SINGLE ? [[390,844]] : [[
   assert.equal(await otp.inputValue(),'02 681');
   await page.keyboard.insertText('4');
   assert.equal(await otp.inputValue(),'024681');
-  }
+  // One corrected digit waits for Verify.
   await btn('Verify').tap();
+  }
   await by('otp-success-tick').waitFor();
   await by('market-home').waitFor();
   if (!layoutOnly) {

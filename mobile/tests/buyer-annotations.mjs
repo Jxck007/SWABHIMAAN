@@ -53,7 +53,7 @@ try{
  await p.getByRole('radio',{name:'Buyer',exact:true}).click();await btn('Continue').click();
  await by('phone-number').fill('9000000005');
  await p.getByRole('button',{name:/^(Continue|Send OTP)$/}).filter({visible:true}).last().click();
- await by('otp-code').fill('024681');await p.getByRole('button',{name:/^(Continue|Verify|Verify OTP)$/}).filter({visible:true}).last().click();
+ await by('otp-code').fill('024681');
  await by('market-brand-wordmark').waitFor();await p.evaluate(()=>document.fonts.ready);
  const progress=by('dashboard-profile-progress');assert.equal(await by('profile-progress').getAttribute('aria-valuenow'),'1');
  for(const width of [539,320,390]){

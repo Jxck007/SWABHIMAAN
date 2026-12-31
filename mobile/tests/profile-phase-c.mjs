@@ -20,7 +20,7 @@ try{
  await page.goto(process.env.PROFILE_URL||'http://localhost:19030',{waitUntil:'domcontentloaded',timeout:120000});
  await button('Sign In').waitFor({timeout:45000});await page.evaluate(()=>document.fonts.ready);
  await button('Sign In').tap();await by('phone-number').fill('9000000005');
- await button('Send OTP').tap();await by('otp-code').fill('024681');await button('Verify').tap();
+ await button('Send OTP').tap();await by('otp-code').fill('024681');
  await by('market-profile').tap();await by('profile-identity').waitFor();
  const cdp=process.env.PROFILE_VIDEO==='1'?await context.newCDPSession(page):null;
  const frames=[];

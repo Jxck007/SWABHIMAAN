@@ -1,14 +1,35 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { colors, radius, space } from '../ui/tokens';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { localizeBuyerSystemText } from './system-copy';
+import { BellIcon } from './BuyerIcons';
+import { RowSkeleton } from '../ui/Skeleton';
+import { RollingLabel } from '../ui/RollingLabel';
 
 const copy = {
-  en: { title: 'Notifications', close: 'Close', markRead: 'Mark all as read', empty: 'No notifications yet', unread: 'Unread' },
-  ta: { title: 'அறிவிப்புகள்', close: 'மூடு', markRead: 'அனைத்தையும் படித்ததாகக் குறி', empty: 'இன்னும் அறிவிப்புகள் இல்லை', unread: 'படிக்காதது' },
-  hi: { title: 'सूचनाएँ', close: 'बंद करें', markRead: 'सभी को पढ़ा हुआ चिह्नित करें', empty: 'अभी कोई सूचना नहीं', unread: 'अपठित' },
+  en: { title: 'Notifications', close: 'Close', markRead: 'Mark all as read', caughtUp: 'All caught up', empty: 'No notifications yet', emptySub: 'Updates on your offers and deals will show here.', unread: 'Unread', unreadCount: (n: number) => `${n} unread` },
+  ta: { title: 'அறிவிப்புகள்', close: 'மூடு', markRead: 'அனைத்தையும் படித்ததாகக் குறி', caughtUp: 'அனைத்தும் படிக்கப்பட்டன', empty: 'இன்னும் அறிவிப்புகள் இல்லை', emptySub: 'உங்கள் ஏலம் மற்றும் ஒப்பந்த புதுப்பிப்புகள் இங்கே வரும்.', unread: 'படிக்காதது', unreadCount: (n: number) => `${n} படிக்காதது` },
+  hi: { title: 'सूचनाएँ', close: 'बंद करें', markRead: 'सभी को पढ़ा हुआ चिह्नित करें', caughtUp: 'सभी सूचनाएँ पढ़ लीं', empty: 'अभी कोई सूचना नहीं', emptySub: 'आपकी बोलियों और सौदों के अपडेट यहाँ दिखेंगे।', unread: 'अपठित', unreadCount: (n: number) => `${n} अपठित` },
 } as const;
+
+type NoticeKind = 'counter' | 'accepted' | 'rejected' | 'expired' | 'general';
+
+function classifyNotice(title: string): NoticeKind {
+  if (/counter/i.test(title)) return 'counter';
+  if (/accept|deal|approved/i.test(title)) return 'accepted';
+  if (/reject|withdraw|declin/i.test(title)) return 'rejected';
+  if (/expir/i.test(title)) return 'expired';
+  return 'general';
+}
+
+const badgePalette: Record<NoticeKind, { bg: string; fg: string; glyph: string }> = {
+  counter: { bg: '#F8EDD3', fg: '#684B0B', glyph: '⇄' },
+  accepted: { bg: '#DCF0D9', fg: '#164A31', glyph: '✓' },
+  rejected: { bg: '#F8E9E6', fg: '#9D2F26', glyph: '×' },
+  expired: { bg: '#ECEEE4', fg: '#4D6250', glyph: '⏱' },
+  general: { bg: '#EDF5CC', fg: '#164A31', glyph: '•' },
+};
 
 function localizedDetail(text: string, locale: Locale) {
   const localized = localizeBuyerSystemText(text,locale);
@@ -24,14 +45,13 @@ function localizedDetail(text: string, locale: Locale) {
 function ScriptDetail({text,locale}:{text:string;locale:Locale}) {
   const font=languageFonts(locale);
   if(locale==='en')return <Text style={[styles.detail,{fontFamily:font.regular}]}>{text}</Text>;
-  // Product names are often still Latin while quantities and status text are
-  // localized. Separate script runs so a script-specific font never falls
-  // back to a browser's unrelated serif default for an English name.
   const runs=text.split(/([\u0B80-\u0BFF]+|[\u0900-\u097F]+)/u).filter(Boolean);
   return <Text style={[styles.detail,{fontFamily:font.regular}]}>{runs.map((run,index)=><Text key={index} style={{fontFamily:/[\u0B80-\u0BFF\u0900-\u097F]/u.test(run)?font.regular:'NotoSans400'}}>{run}</Text>)}</Text>;
 }
 
-export function BuyerNotificationsSheet({ locale, notifications, closing, onClose, onClosed, onMarkRead }: {
+export function BuyerNotificationsSheet({ locale, notifications, loading, closing, onClose, onClosed, onMarkRead }: {
+  /** Saved notifications are still being read from the device. */
+  loading: boolean;
   locale: Locale;
   notifications: { id: string; title: string; detail: string; time: string; read: boolean }[];
   closing: boolean;
@@ -43,47 +63,154 @@ export function BuyerNotificationsSheet({ locale, notifications, closing, onClos
   const fonts = languageFonts(locale);
   const regular = { fontFamily: fonts.regular };
   const strong = { fontFamily: fonts.strong };
-  const hasUnread = notifications.some(item => !item.read);
+  const unreadCount = notifications.reduce((acc, item) => acc + (item.read ? 0 : 1), 0);
 
   return (
     <AppBottomSheet locale={locale} title={c.title} closeLabel={c.close} onClose={onClose} stableRatio={0.62}
       billingMotion={{ closing, onClosed, contentKey: 'notifications' }}>
       <View testID="buyer-notification-list" style={styles.list}>
-        {hasUnread && (
-          <Pressable testID="notification-mark-read" accessibilityRole="button" onPress={onMarkRead}
-            style={({ pressed }) => [styles.markRead, pressed && styles.pressed]}>
-            <Text style={[strong,styles.markReadText]}>{c.markRead}</Text>
-          </Pressable>
-        )}
-        {notifications.length === 0 ? (
-          <Text style={[regular,styles.empty]}>{c.empty}</Text>
-        ) : notifications.map(item => (
-          <View testID={item.read ? 'notification-read' : 'notification-unread'} key={item.id}
-            style={[styles.item, !item.read && styles.unread]}>
-            <Text style={[strong,styles.title]}>{localizeBuyerSystemText(item.title,locale)}</Text>
-            <ScriptDetail text={localizedDetail(item.detail,locale)} locale={locale} />
-            <View style={styles.metadata}>
-              <Text style={[regular,styles.time]}>{localizeBuyerSystemText(item.time,locale)}</Text>
-              {!item.read && <Text style={[strong,styles.unreadLabel]}>{c.unread}</Text>}
+        {!loading && notifications.length > 0 && (
+          <View style={styles.toolbar}>
+            <View testID="notification-count" accessibilityLiveRegion="polite" style={styles.countPill}>
+              {unreadCount > 0 ? <View style={styles.countDot} aria-hidden /> : <View style={styles.tick} aria-hidden />}
+              <RollingLabel text={unreadCount > 0 ? c.unreadCount(unreadCount) : c.caughtUp} style={[strong, styles.countText]} />
             </View>
+            {unreadCount > 0 && <Pressable testID="notification-mark-read" accessibilityRole="button" onPress={onMarkRead}
+              style={({ pressed }) => [styles.markRead, pressed && styles.pressed]}>
+              <Text style={[strong, styles.markReadText]}>{c.markRead}</Text>
+            </Pressable>}
           </View>
-        ))}
+        )}
+        {loading ? (
+          <View testID="notification-skeleton" accessible accessibilityLabel={c.title} accessibilityState={{ busy: true }} style={styles.cards}>
+            {[0, 1, 2].map(order => <RowSkeleton key={order} order={order} />)}
+          </View>
+        ) : notifications.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <View style={styles.emptyIcon} aria-hidden>
+              <BellIcon color={colors.primary} />
+            </View>
+            <Text style={[strong, styles.emptyTitle]}>{c.empty}</Text>
+            <Text style={[regular, styles.emptySub]}>{c.emptySub}</Text>
+          </View>
+        ) : (
+          <View style={styles.cards}>
+            {notifications.map(item => {
+              const kind = classifyNotice(item.title);
+              const badge = badgePalette[kind];
+              return (
+                <View testID={item.read ? 'notification-read' : 'notification-unread'} key={item.id}
+                  style={[styles.item, !item.read && styles.unread]}>
+                  <View style={[styles.iconBadge, { backgroundColor: badge.bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
+                    <Text style={[styles.iconGlyph, { color: badge.fg }]}>{badge.glyph}</Text>
+                  </View>
+                  <View style={styles.itemBody}>
+                    <View style={styles.topRow}>
+                      <View style={styles.titleWrap}>
+                        {!item.read && (
+                          <View style={styles.unreadDot} aria-hidden />
+                        )}
+                        <Text style={[strong, styles.title, item.read && styles.titleRead]} numberOfLines={2}>
+                          {localizeBuyerSystemText(item.title, locale)}
+                        </Text>
+                      </View>
+                      <Text style={[regular, styles.time]}>{localizeBuyerSystemText(item.time, locale)}</Text>
+                    </View>
+                    <ScriptDetail text={localizedDetail(item.detail, locale)} locale={locale} />
+                    {!item.read && Platform.OS === 'web' && (
+                      <Text style={styles.srOnly}>{c.unread}</Text>
+                    )}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </View>
     </AppBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space.sm },
-  markRead: { alignSelf: 'flex-end', justifyContent:'center', minHeight:48, minWidth:48, paddingHorizontal:space.sm, borderRadius:radius.control, maxWidth:'100%' },
-  pressed: { backgroundColor:colors.primarySoft },
-  markReadText: { color:colors.primary, fontSize:14, lineHeight:21, textAlign:'right' },
-  empty: { color:colors.secondary, fontSize:16, lineHeight:24, textAlign:'center', paddingVertical:space.xxl },
-  item: { backgroundColor:colors.surface, borderColor:colors.border, borderRadius:radius.control, borderWidth:1, padding:space.md, gap:space.xs },
-  unread: { backgroundColor:colors.primarySoft, borderColor:colors.primary },
-  title: { color:colors.text, fontSize:16, lineHeight:24 },
-  detail: { color:colors.secondary, fontSize:14, lineHeight:21 },
-  metadata: { flexDirection:'row', flexWrap:'wrap', alignItems:'center', justifyContent:'space-between', gap:space.xs },
-  time: { color:colors.secondary, fontSize:13, lineHeight:20 },
-  unreadLabel: { color:colors.primary, fontSize:13, lineHeight:20 },
+  list: { gap: space.sm, paddingBottom: space.sm },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    flexWrap: 'wrap',
+    minHeight: 57,
+    paddingBottom: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  countPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
+  tick: { width: 6, height: 10, marginRight: 2, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.primary, transform: [{ translateY: -1 }, { rotate: '45deg' }] },
+  countDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  countText: { fontSize: 12, lineHeight: 16, color: colors.primary },
+  markRead: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 1,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.control,
+  },
+  pressed: { backgroundColor: colors.primarySoft },
+  markReadText: { color: colors.primary, fontSize: 14, lineHeight: 20, textAlign: 'right' },
+  cards: { gap: 10, paddingTop: 2 },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.panel,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+  },
+  unread: {
+    backgroundColor: '#F3F8DE',
+    borderColor: 'rgba(22, 74, 49, 0.22)',
+  },
+  iconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: 1,
+  },
+  iconGlyph: { fontSize: 16, lineHeight: 20, fontWeight: '700' },
+  itemBody: { flex: 1, minWidth: 0, gap: 4 },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    // A long Tamil or Hindi title keeps the row; the time moves under it.
+    flexWrap: 'wrap',
+    columnGap: space.sm,
+  },
+  titleWrap: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary, flexShrink: 0 },
+  title: { color: colors.text, fontSize: 15, lineHeight: 21, flexShrink: 1 },
+  titleRead: { color: colors.text },
+  detail: { color: colors.secondary, fontSize: 13.5, lineHeight: 20 },
+  time: { color: colors.secondary, fontSize: 12, lineHeight: 18, flexShrink: 0, fontVariant: ['tabular-nums'], paddingTop: 1 },
+  emptyWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: space.xxl, gap: space.xs },
+  emptyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  emptyTitle: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  emptySub: { color: colors.secondary, fontSize: 13.5, lineHeight: 20, textAlign: 'center', maxWidth: 260 },
+  srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 });

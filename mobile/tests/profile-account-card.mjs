@@ -24,7 +24,7 @@ try {
  const shot=async id=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:resolve(out,width+'-'+fixture+'-'+id+'.png'),caret:'hide'});};
  await page.goto(process.env.PROFILE_URL||'http://127.0.0.1:19106',{waitUntil:'domcontentloaded',timeout:180000});
  await btn('Sign In').tap();await by('phone-number').fill('9000000005');await btn('Send OTP').tap();
- await by('otp-code').fill('024681');await btn('Verify').tap();await by('market-profile').tap();
+ await by('otp-code').fill('024681');await by('market-profile').tap();
  await by('profile-security').waitFor();
  const account=by('profile-security'),sheet=by('account-security-sheet');
  const subscription=by('profile-membership'), wallet=by('profile-wallet'), flip=by('benefit-flip');

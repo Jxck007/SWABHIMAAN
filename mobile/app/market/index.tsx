@@ -1,24 +1,29 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   BackHandler,
+  Easing,
   KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MarketBottomNav } from '../../src/market/MarketBottomNav';
+import { RoleBadge } from '../../src/ui/RoleBadge';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
+import { getReviewLedger, spendReviewContact, recordReviewCoveredContact, subscribeReviewLedger } from '../../src/billing/review-ledger';
+import { coinsForPaise } from '../../src/billing/domain';
 import {
   canTransitionBuyerStatus,
   filterLotsByUnit,
@@ -45,11 +50,8 @@ import {
   AccountIcon,
   BackArrowIcon,
   BellIcon,
-  BidsIcon,
-  DashboardIcon,
   FilterIcon,
   MapPinIcon,
-  MarketIcon,
   SearchIcon,
 } from '../../src/market/BuyerIcons';
 import {
@@ -62,7 +64,7 @@ import {
   clearPendingBuyerBidActions,
   clearPendingBuyerBids,
   fetchAuthoritativeSync,
-  GROWER_ORIGIN,
+  getGrowerOrigin,
   GROWER_URL,
   isAuthoritativeSyncConfigured,
   isTrustedGrowerMessage,
@@ -71,7 +73,6 @@ import {
   loadGrowerListings,
   loadPendingBuyerBidActions,
   loadPendingBuyerBids,
-  loadVoucherUsed,
   queueBuyerBid,
   queueBuyerBidAction,
   resolveGrowerImageUrl,
@@ -90,9 +91,11 @@ import { reconcileBuyerBid } from '../../src/market/bid-reconciliation';
 import { availableProduceCategories, normalizeProduceCategory } from '../../src/market/category';
 import { categoryLabel, marketCopy } from '../../src/market/copy';
 import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from '../../src/market/presentation';
+import { NotificationBadge } from '../../src/ui/NotificationBadge';
 import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
 import { useMarketJourney } from '../../src/market/state';
-import { languageFonts } from '../../src/onboarding/copy';
+import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
+import { useKeyboardViewport } from '../../src/auth/useKeyboardViewport';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
 import { StepProgress } from '../../src/onboarding/StepProgress';
 import { identityReviewCopy } from '../../src/setup/identity-review-copy';
@@ -107,10 +110,25 @@ import { useIsFocused } from '@react-navigation/native';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
 import { rewardCopy } from '../../src/rewards/reward-copy';
-import { space } from '../../src/ui/tokens';
+import { samplePhone, tearCopy } from '../../src/rewards/tear-copy';
+import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
+import { CoinUnlock } from '../../src/rewards/CoinUnlock';
+import { UnlockContactBar } from '../../src/market/UnlockContact';
+import { entitlements } from '../../src/billing/entitlements';
+import { useEntitlementNow } from '../../src/billing/useEntitlementNow';
+import { colors } from '../../src/ui/tokens';
 
 import { LotPhoto } from '../../src/market/LotPhoto';
 import { LotGallery } from '../../src/market/LotGallery';
+import {
+  BuyerBidsFilterButton,
+  BuyerBidsFilterSheet,
+  DEFAULT_BUYER_BIDS_FILTER,
+  countActiveBuyerBidsFilters,
+  filterAndSortBuyerBids,
+  type BuyerBidsFilterState,
+} from '../../src/market/BuyerBidsFilterSheet';
+import { marketStyles as styles } from '../../src/market/market-styles';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
 
@@ -172,8 +190,8 @@ function getBadgeProps(
     case 'counteroffer':
       return {
         label: `${copy.statusCounter}: ${marketPrice(bid.counterPrice ?? bid.offerPrice, bid.unit ?? 'kg', locale)}`,
-        bg: harvestTheme.coralBg,
-        text: harvestTheme.coralText,
+        bg: harvestTheme.amberBg,
+        text: harvestTheme.amberText,
       };
     case 'top_bidder':
       return { label: copy.statusAwaiting, bg: harvestTheme.softMint, text: harvestTheme.onSoftMint };
@@ -213,13 +231,19 @@ export default function Marketplace() {
   const regularFont = { fontFamily: fonts.regular };
 
   const [activeTab, setActiveTab] = useState<BuyerTab>('dashboard');
+  const [workspaceCompact,setWorkspaceCompact]=useState(false);
+  const mainScroll=useRef<ScrollView>(null);
   const saved=useSavedLots();
   const {width}=useWindowDimensions();
   const compactMarket=width<=340;
+  const [searchFocused,setSearchFocused]=useState(false);
+  const {keyboardOpen}=useKeyboardViewport(searchFocused);
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+
   const [showProfile, setShowProfile] = useState(false);
   // Keep the originating sheet/history intact until Expo actually navigates.
   // Clearing local layers before router.push races their asynchronous history.go
-  // against the new route. On a verified return, we can safely close Profile.
+  // against the new route. Profile stays open, so a check returns to where it began.
   const profileVerificationNavigation=useRef<'starting'|'away'|null>(null);
   useEffect(()=>{
     if(!rewardRouteFocused){
@@ -228,8 +252,7 @@ export default function Marketplace() {
     }
     if(profileVerificationNavigation.current!=='away')return;
     profileVerificationNavigation.current=null;
-    if(journey.businessVerified)setShowProfile(false);
-    else if(journey.verificationFromProfile)dispatch({type:'cancel'});
+    if(!journey.businessVerified&&journey.verificationFromProfile)dispatch({type:'cancel'});
   },[rewardRouteFocused,journey.businessVerified,journey.verificationFromProfile,dispatch]);
   const [profileBackDepth,setProfileBackDepth]=useState(0);
   const profileBack=useRef<(()=>boolean)|null>(null);
@@ -241,13 +264,34 @@ export default function Marketplace() {
   const [previewLot, setPreviewLot] = useState<ProduceLot | null>(null);
   const previewReturnLot = useRef<ProduceLot | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<BuyerBid | null>(null);
+  useEffect(()=>{if(!selectedLot&&!selectedDeal&&!showProfile){mainScroll.current?.scrollTo({y:0,animated:false});setWorkspaceCompact(false);}},[activeTab,selectedLot,selectedDeal,showProfile]);
   const [bidTargetLot, setBidTargetLot] = useState<ProduceLot | null>(null);
   const [gateLot, setGateLot] = useState<ProduceLot | null>(null);
   const [subscribePromptLot, setSubscribePromptLot] = useState<ProduceLot | null>(null);
   const [billingOpen, setBillingOpen] = useState(false);
-  const [billingController] = useState(makeBillingController);
-  const [voucherUsed, setVoucherUsed] = useState(false);
+  const billingController = useMemo(() => makeBillingController(role), [role]);
+  const getScopedLedger = useCallback(() => getReviewLedger(role), [role]);
+  const billingReviewLedger = useSyncExternalStore(subscribeReviewLedger, getScopedLedger, getScopedLedger);
+  const [billingWithCoins, setBillingWithCoins] = useState(false);
+  const [coinBid, setCoinBid] = useState<{ bid: BuyerBid; left: number } | null>(null);
+  const [tearBid, setTearBid] = useState<BuyerBid | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const tabEnter = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      tabEnter.setValue(1);
+      return;
+    }
+    tabEnter.setValue(0);
+    const anim = Animated.timing(tabEnter, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [activeTab, reduceMotion, tabEnter]);
   const [preservedLotForBilling, setPreservedLotForBilling] = useState<ProduceLot | null>(null);
   const [draftsByLot, setDraftsByLot] = useState<
     Record<string, { priceText: string; qtyText: string }>
@@ -263,7 +307,10 @@ export default function Marketplace() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
+  const sortLabel=({price_asc:t('Price: low to high','விலை: குறை முதல் அதிகம்','दर: कम से अधिक'),price_desc:t('Price: high to low','விலை: அதிகம் முதல் குறை','दर: अधिक से कम'),stock_desc:t('Highest stock','அதிக இருப்பு','अधिकतम स्टॉक')})[filters.sortBy];
   const [bidFilter, setBidFilter] = useState<BidFilterTab>('All');
+  const [bidsSheetFilter, setBidsSheetFilter] = useState<BuyerBidsFilterState>(DEFAULT_BUYER_BIDS_FILTER);
+  const [bidsFilterOpen, setBidsFilterOpen] = useState(false);
   const [bids, setBids] = useState<BuyerBid[]>(initialBuyerBids);
   const [bidsHydrated, setBidsHydrated] = useState(false);
   const [notificationsHydrated, setNotificationsHydrated] = useState(false);
@@ -301,9 +348,6 @@ export default function Marketplace() {
   const dismissReward = useCallback(() => dispatch({ type: 'dismissReward' }), [dispatch]);
 
   useEffect(() => {
-    void loadVoucherUsed().then((used) => {
-      if (used) setVoucherUsed(true);
-    });
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
   }, []);
 
@@ -312,10 +356,12 @@ export default function Marketplace() {
       if(billingBack.current)billingBack.current();else setBillingOpen(false);
       return true;
     }
+    if (tearBid) {setTearBid(null);return true;}
+    if (coinBid) {setCoinBid(null);return true;}
     if (selectedBidDetail) {setSelectedBidDetail(null);return true;}
     if (notificationsOpen) {requestCloseNotifications();return true;}
     if (subscribePromptLot) {setSubscribePromptLot(null);restorePreview();return true;}
-    if (gateLot) {pendingVerificationLotRef.current=null;setGateLot(null);restorePreview();return true;}
+    if (gateLot) {dismissVerificationGate();return true;}
     if (withdrawTargetBid) {setWithdrawTargetBid(null);return true;}
     if (counterTargetBid) {setCounterTargetBid(null);return true;}
     if (bidTargetLot) {setBidTargetLot(null);restorePreview();return true;}
@@ -338,7 +384,7 @@ export default function Marketplace() {
   const localDepth=(activeTab==='dashboard'?0:activeTab==='saved'?2:1)
     +(selectedLot?2:selectedDeal?1:previewLot||previewReturnLot.current?1:0)
     +(showProfile?1+profileBackDepth:0)
-    +[billingOpen,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
+    +[billingOpen,tearBid,coinBid,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
   useLocalBackHistory(rewardRouteFocused && marketReady && activeMode === 'buyer',localDepth,closeWorkspaceLayer);
   useEffect(() => {
     if(!rewardRouteFocused)return;
@@ -413,7 +459,7 @@ export default function Marketplace() {
 
   const flushToGrowerBridge = useCallback(async () => {
     if (isAuthoritativeSyncConfigured || Platform.OS !== 'web' || !bridgeIframeRef.current?.contentWindow) return;
-    const targetOrigin = GROWER_ORIGIN;
+    const targetOrigin = getGrowerOrigin();
     if (!targetOrigin) return;
     const [pendingBids, pendingActions] = await Promise.all([
       loadPendingBuyerBids(),
@@ -586,20 +632,28 @@ export default function Marketplace() {
     if (!rewardRouteFocused) verificationNavigationRef.current=false;
   },[rewardRouteFocused]);
 
-  useEffect(() => {
-    if (rewardRouteFocused && !journey.showReward && journey.step === 'browse' && journey.businessVerified && pendingVerificationLotRef.current) {
-      const lotToBid = pendingVerificationLotRef.current;
-      pendingVerificationLotRef.current = null;
-      setGateLot(null);
-      setBidTargetLot(lotToBid);
-    }
-  }, [rewardRouteFocused, journey.step, journey.businessVerified, journey.showReward]);
-
   const allLots = useMemo(() => [...syncedLots, ...initialProduceLots], [syncedLots]);
+  useEffect(() => {
+    // Verification may remount this route and Expo may still be reconciling
+    // its local history when the earned gift presentation exits. Re-resolve
+    // the existing navigation intent against current stock once the route
+    // and modal queue are settled; this action does not place a bid.
+    if(!rewardRouteFocused || journey.showReward || journey.showRewardPresentation || journey.step!=='browse' ||
+      !journey.businessVerified || journey.aadhaarIdentityConfirmed!==true || !journey.pendingOfferLotId)return;
+    const lot=allLots.find(item=>item.id===journey.pendingOfferLotId&&item.availableKg>0);
+    const timer=setTimeout(()=>{
+      pendingVerificationLotRef.current=null;
+      dispatch({type:'clearOfferIntent'});setGateLot(null);
+      if(lot){setActiveTab('market');requestPlaceBid(lot);}
+    },250);
+    return ()=>clearTimeout(timer);
+  // requestPlaceBid reads the current render's buyer/entitlement guards.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[rewardRouteFocused,journey.showReward,journey.showRewardPresentation,journey.step,journey.businessVerified,journey.aadhaarIdentityConfirmed,journey.pendingOfferLotId,allLots]);
 
   const savedLots = useMemo(() => saved.ids.map(id=>({id,lot:allLots.find(lot=>lot.id===id&&lot.availableKg>0)})),[allLots,saved.ids]);
   const categoryIds=useMemo(()=>availableProduceCategories(allLots),[allLots]);
-  const categories=categoryIds.map(id=>({id,label:categoryLabel(id,locale)}));
+  const filtersActive = filters.category!==defaultFilters.category || filters.unit!==defaultFilters.unit || !!filters.minPrice.trim() || !!filters.maxPrice.trim() || !!filters.minQuantity.trim() || filters.sortBy!==defaultFilters.sortBy;
   const filteredLots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matching = allLots.filter(lot => {
@@ -628,11 +682,17 @@ export default function Marketplace() {
 
   const dealValue=useMemo(()=>acceptedDeals.reduce((sum,b)=>sum+b.offerPrice*b.quantityKg,0),[acceptedDeals]);
 
+  const lotsById = useMemo(() => new Map(allLots.map((l) => [l.id, l])), [allLots]);
+  const bidsFilterCount = useMemo(() => countActiveBuyerBidsFilters(bidsSheetFilter), [bidsSheetFilter]);
+  const bidsAfterSheet = useMemo(
+    () => filterAndSortBuyerBids(bids, lotsById, bidsSheetFilter, locale),
+    [bids, lotsById, bidsSheetFilter, locale],
+  );
   const bidTabCounts = useMemo<Record<BidFilterTab, number>>(() => {
     let active = 0;
     let accepted = 0;
     let withdrawn = 0;
-    for (const b of bids) {
+    for (const b of bidsAfterSheet) {
       if (b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder') {
         active += 1;
       } else if (b.status === 'accepted') {
@@ -642,23 +702,35 @@ export default function Marketplace() {
       }
     }
     return {
-      All: bids.length,
+      All: bidsAfterSheet.length,
       Active: active,
       Accepted: accepted,
       Withdrawn: withdrawn,
     };
-  }, [bids]);
+  }, [bidsAfterSheet]);
 
   const visibleBids = useMemo(() => {
-    if (bidFilter === 'All') return bids;
+    if (bidFilter === 'All') return bidsAfterSheet;
     if (bidFilter === 'Active') {
-      return bids.filter(
+      return bidsAfterSheet.filter(
         (b) => b.status === 'counteroffer' || b.status === 'awaiting' || b.status === 'top_bidder'
       );
     }
-    if (bidFilter === 'Accepted') return bids.filter((b) => b.status === 'accepted');
-    return bids.filter((b) => b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired');
-  }, [bids, bidFilter]);
+    if (bidFilter === 'Accepted') return bidsAfterSheet.filter((b) => b.status === 'accepted');
+    return bidsAfterSheet.filter((b) => b.status === 'withdrawn' || b.status === 'declined' || b.status === 'expired');
+  }, [bidsAfterSheet, bidFilter]);
+
+  const entitlementNow=useEntitlementNow(billingReviewLedger.membership?.expires);
+  const contactEntitlements = entitlements({
+    now:entitlementNow,
+    membership:billingReviewLedger.membership,
+    pass:journey.reward,
+    wallet:billingReviewLedger.transactions.some(t=>t.kind==='recharge')
+      ?{state:'confirmed',balancePaise:billingReviewLedger.walletPaise}:{state:'notEnabled'},
+    verified:journey.businessVerified && journey.aadhaarIdentityConfirmed === true,
+  });
+  const contactWay = contactEntitlements.way;
+  const contactSettlement=useRef(new Set<string>());
 
   if (!previewAuth || !marketReady) return <Redirect href="/" />;
   if (activeMode === 'grower') return <Redirect href="/grower" />;
@@ -669,21 +741,51 @@ export default function Marketplace() {
   function requestPlaceBid(lot: ProduceLot) {
     if (previewLot?.id === lot.id) { previewReturnLot.current = lot; setPreviewLot(null); }
     if (pendingLots.current.has(lot.id) || bids.some(bid => bid.lotId === lot.id && bid.pendingOperation === 'submission')) return;
-    if (!journey.businessVerified) {
+    if (!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) {
       setGateLot(lot);
       return;
     }
-    if ((voucherUsed || journey.reward === 'used') && !journey.subscribed) {
+    if (!contactEntitlements.canBid) {
       setSubscribePromptLot(lot);
       return;
     }
     setBidTargetLot(lot);
   }
 
+  const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
+  function requestContact(bid: BuyerBid) {
+    if (contactOpened(bid) || contactSettlement.current.has(bid.id)) return;
+    if (contactWay === 'ticket') setTearBid(bid);
+    else if (contactWay === 'membership') {contactSettlement.current.add(bid.id);recordReviewCoveredContact(role,bid.id);dispatch({ type: 'openContact', bidId: bid.id, with: 'membership' });}
+    else if (contactWay === 'coins') {
+      contactSettlement.current.add(bid.id);
+      if (spendReviewContact(role) === 'spent') {
+        dispatch({ type: 'openContact', bidId: bid.id, with: 'coins' });
+        setCoinBid({ bid, left: coinsForPaise(getReviewLedger(role).walletPaise) });
+      } else contactSettlement.current.delete(bid.id);
+    } else if (contactWay === 'verify') setShowProfile(true);
+    else { setBillingWithCoins(true); setBillingOpen(true); }
+  }
+
+  function dismissVerificationGate(){
+    // A modal can close during Expo navigation. Only a deliberate cancellation
+    // before verification begins clears the pending navigation intent. The
+    // business screen's Cancel reducer handles cancelling that workflow.
+    const navigating=verificationNavigationRef.current||journey.step==='business'||(journey.businessVerified&&journey.aadhaarIdentityConfirmed===true&&!!journey.pendingOfferLotId);
+    if(!navigating){pendingVerificationLotRef.current=null;dispatch({type:'clearOfferIntent'});restorePreview();}
+    setGateLot(null);
+  }
+
   function startBusinessVerification() {
     if (!gateLot || verificationNavigationRef.current) return;
     verificationNavigationRef.current=true;
     pendingVerificationLotRef.current = gateLot;
+    dispatch({type:'rememberOfferIntent',lotId:gateLot.id});
+    if (journey.businessVerified) {
+      dispatch({ type: 'beginIdentityVerification', flow: 'combined' });
+      router.push('/setup/aadhaar');
+      return;
+    }
     dispatch({ type: 'pick', lot: 'tomato' });
     dispatch({ type: 'begin' });
     router.push('/setup/business');
@@ -830,6 +932,7 @@ export default function Marketplace() {
               <OnboardingHeader
                 locale={locale}
                 backLabel={reward.done}
+                title={reward.profile}
                 onBack={() => setShowProfile(false)}
               />
             </View>
@@ -842,9 +945,11 @@ export default function Marketplace() {
             <View style={styles.profileContent}>
               <ProfileExperience
                 openAccountOnEntry={false}
+                titleInParent
                 fixture={benefits}
                 onVerify={() => {
-                  if(profileVerificationNavigation.current||journey.businessVerified)return;
+                  if(profileVerificationNavigation.current)return;
+                  if(journey.businessVerified){if(!journey.aadhaarIdentityConfirmed)router.push('/setup/aadhaar');return;}
                   profileVerificationNavigation.current='starting';
                   dispatch({ type: 'beginProfileVerification' });
                   router.push('/setup/business');
@@ -860,9 +965,9 @@ export default function Marketplace() {
           {selectedDeal ? (
             /* Stack Screen: Deal Confirmed & Contact Unlocked */
             <>
-              <View style={styles.topBar}>
+              <View testID="buyer-recorded-deal-detail" style={styles.topBar}>
                 <View style={[styles.topInner, styles.stackInner]}>
-                  <Pressable onPress={() => setSelectedDeal(null)} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={copy.back}>
+                  <Pressable testID="buyer-recorded-deal-back" onPress={() => setSelectedDeal(null)} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={copy.back}>
                     <BackArrowIcon color={harvestTheme.text} />
                   </Pressable>
                   <Text style={[styles.stackTitle, strongFont]}>{selectedDeal.confirmationSource === 'server' ? copy.dealConfirmed : copy.dealDetails}</Text>
@@ -873,7 +978,7 @@ export default function Marketplace() {
                 <View style={styles.narrowContainer}>
                   <View style={styles.unlockedBanner}>
                     <Text style={[styles.unlockedBannerText, regularFont]}>
-                      {(selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server') ? copy.dealBanner : copy.contactPending}
+                      {(selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server') ? copy.dealBanner : contactOpened(selectedDeal) ? copy.unlocked : copy.contactPending}
                     </Text>
                   </View>
 
@@ -964,6 +1069,12 @@ export default function Marketplace() {
                       >
                         <Text style={styles.phoneText}>{selectedDeal.sellerContact.phone}</Text>
                       </Pressable>
+                    ) : contactOpened(selectedDeal) ? (
+                      <View testID="deal-sample-contact" accessibilityLiveRegion="polite" style={styles.sampleContact}>
+                        <Text style={[styles.sellerName, strongFont]}>{tearCopy[locale].sampleName}</Text>
+                        <Text style={styles.phoneText}>{samplePhone}</Text>
+                        <Text style={[styles.mutedLine, regularFont]}>{tearCopy[locale].sampleNote}</Text>
+                      </View>
                     ) : (
                       <Text style={[styles.mutedLine, regularFont]}>{copy.phoneUnavailable}</Text>
                     )}
@@ -971,6 +1082,11 @@ export default function Marketplace() {
                 </View>
               </ScrollView>
 
+              {!(selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server') && !contactOpened(selectedDeal) && !selectedDeal.pendingOperation && (
+                <View style={styles.stickyBar}><View style={styles.stickyInner}>
+                  <UnlockContactBar locale={locale} way={contactWay} onPress={() => requestContact(selectedDeal)} />
+                </View></View>
+              )}
               {selectedDeal.contactConfirmed && selectedDeal.confirmationSource === 'server' && selectedDeal.sellerContact?.phone && (
                 <View style={styles.stickyBar}>
                   <View style={styles.stickyInner}>
@@ -1011,7 +1127,7 @@ export default function Marketplace() {
               <ScrollView style={styles.flex1} contentContainerStyle={styles.stackScrollContent}>
                 <View style={styles.narrowContainer}>
                   <LotGallery key={selectedLot.id} images={selectedLot.images} fallback={selectedLot.image}
-                    height={184} style={styles.detailGallery} label={lotName(selectedLot)} missingLabel={copy.photoUnavailable}
+                    height={compactMarket?172:214} resizeMode="cover" style={styles.detailGallery} label={lotName(selectedLot)} missingLabel={copy.photoUnavailable}
                     previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} photoTestID="buyer-lot-detail-photo"
                     galleryTestID="buyer-lot-detail-gallery" previousTestID="buyer-photo-prev" nextTestID="buyer-photo-next" />
 
@@ -1096,14 +1212,17 @@ export default function Marketplace() {
           ) : (
             /* Main Tabbed Shell */
             <>
-              {role === 'both' && <TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} />}
               {/* Top App Bar: Brand + Buyer pill on Left, Profile icon on Right */}
-              <View style={styles.topBar}>
+              {activeTab==='saved'?<View style={styles.topBar}><View style={[styles.topInner,styles.stackInner]}>
+                <Pressable testID="saved-back" accessibilityRole="button" accessibilityLabel={copy.back} style={styles.backBtn} onPress={()=>setActiveTab('market')}><BackArrowIcon color={harvestTheme.text}/></Pressable>
+                <Text style={[styles.stackTitle,strongFont]}>{copy.savedLots}</Text><View style={styles.stackRightSpacer}/>
+              </View></View>:<View style={styles.topBar}>
                 <View style={styles.topInner}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`SWABHIMAAN ${copy.roleBuyer}`} accessibilityHint={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`SWABHIMAAN ${onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}`} accessibilityHint={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
+                    <RoleBadge testID="workspace-role-art" role={role==='both'&&!workspaceCompact?'both':'buyer'} size={36} active />
                     <View style={styles.brandTextColumn}>
-                      <BrandWordmark testID="market-brand-wordmark" />
-                      <Text style={[styles.rolePillText, regularFont]}>{copy.roleBuyer}</Text>
+                      <BrandWordmark testID="market-brand-wordmark" compact />
+                      <Text testID="buyer-active-role" style={[styles.rolePillText, regularFont]}>{onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}</Text>
                     </View>
                   </Pressable>
 
@@ -1115,14 +1234,9 @@ export default function Marketplace() {
                       onPress={() => { setNotificationsClosing(false); setNotificationsOpen(true); }}
                       style={styles.bellIconBtn}
                     >
-                      <BellIcon color={harvestTheme.primary} />
-                      {unreadNotificationCount > 0 && (
-                        <View style={styles.bellBadge} aria-hidden importantForAccessibility="no-hide-descendants">
-                          <Text style={styles.bellBadgeText}>
-                            {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                          </Text>
-                        </View>
-                      )}
+                      <NotificationBadge testID="market-notification-badge" count={notificationsHydrated ? unreadNotificationCount : 0}>
+                        <View testID="market-notification-surface" pointerEvents="none" aria-hidden style={[styles.topActionSurface,styles.notificationSurface]}><BellIcon color={harvestTheme.primary} /></View>
+                      </NotificationBadge>
                     </Pressable>
 
                     <Pressable
@@ -1133,11 +1247,11 @@ export default function Marketplace() {
                       onPress={() => setShowProfile(true)}
                       style={styles.profileIconBtn}
                     >
-                      <AccountIcon color={harvestTheme.primary} />
+                      <View testID="market-profile-surface" pointerEvents="none" aria-hidden style={styles.topActionSurface}><AccountIcon color={harvestTheme.primary} /></View>
                     </Pressable>
                   </View>
                 </View>
-              </View>
+              </View>}
 
               {/* Main Content */}
               <KeyboardAvoidingView
@@ -1145,19 +1259,39 @@ export default function Marketplace() {
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               >
               <ScrollView
+                ref={mainScroll}
+                testID="buyer-scroll-content"
+                onScroll={event=>{const y=Math.max(0,event.nativeEvent.contentOffset.y);setWorkspaceCompact(old=>old?y>8:y>=48);}}
+                scrollEventThrottle={16}
                 style={styles.flex1}
                 contentContainerStyle={styles.mainScrollContent}
                 keyboardShouldPersistTaps="handled"
               >
-                <View style={styles.mainContainer}>
+              {role === 'both' && activeTab!=='saved' && <View style={styles.modeSwitchInset}><TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} compact /></View>}
+                <Animated.View
+                  testID="market-home"
+                  style={[
+                    styles.mainContainer,
+                    activeTab==='market'&&styles.marketContainer,
+                    !reduceMotion && {
+                      opacity: tabEnter,
+                      transform: [{
+                        translateY: tabEnter.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [6, 0],
+                        }),
+                      }],
+                    },
+                  ]}
+                >
                   {activeTab === 'dashboard' && (
                     <>
-                      <Text style={[styles.pageTitle,strongFont]}>{copy.tradingDesk}</Text>
+                      <Text testID="dashboard-trading-title" accessibilityRole="header" aria-level={1} style={[styles.pageTitle,styles.dashboardPageTitle,strongFont]}>{copy.tradingDesk}</Text>
                       {(!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) && (
                         <View testID="dashboard-profile-progress" style={styles.dashboardProgressCard}>
                           <Pressable testID="dashboard-profile-next" accessibilityRole="button"
                             onPress={() => {
-                              if (journey.businessVerified) router.push('/setup/aadhaar');
+                              if (journey.businessVerified) { dispatch({type:'beginIdentityVerification',flow:'combined'}); router.push('/setup/aadhaar'); }
                               else { dispatch({type:'beginProfileVerification'}); router.push('/setup/business'); }
                             }}
                             style={({pressed}) => [styles.dashboardProgressAction, pressed && {opacity:0.75}]}>
@@ -1167,19 +1301,19 @@ export default function Marketplace() {
                                 {journey.businessVerified ? identityReviewCopy[locale].open : copy.start}
                               </Text>
                             </View>
-                            <MarketLineIcon name="chevron-right" size={20} color={harvestTheme.primary} />
                           </Pressable>
-                          <StepProgress flow="profile" locale={locale} completed={journey.businessVerified ? 2 : 1} />
+                          <View style={styles.compactProgressMeter}><StepProgress flow="profile" locale={locale} completed={journey.businessVerified ? 2 : 1} compact /></View>
                         </View>
                       )}
                       {priorityBid && <Pressable testID="dashboard-priority-counter" style={styles.priorityCard} accessibilityRole="button" onPress={()=>setCounterTargetBid(priorityBid)}>
-                        <View style={styles.flex1}><Text style={[styles.priorityLabel,strongFont]}>{copy.priorityReply}</Text>
-                        <Text style={[styles.sectionHeading,productNameFont(bidName(priorityBid))]}>{bidName(priorityBid)}</Text>
-                        <Text style={[styles.dashboardStatusText,regularFont]}>{formatPricePerKg(priorityBid.counterPrice ?? priorityBid.offerPrice, priorityBid.unit ?? 'kg')} · {formatWeight(priorityBid.quantityKg,priorityBid.unit ?? 'kg')}</Text></View>
+                        <View style={styles.priorityIcon}><MarketLineIcon name="reply" size={19} color={harvestTheme.amberText}/></View>
+                        <View style={styles.flex1}><Text testID="dashboard-priority-label" style={[styles.priorityLabel,strongFont]}>{copy.priorityReply}</Text>
+                        <Text testID="dashboard-priority-title" style={[styles.priorityTitle,productNameFont(bidName(priorityBid))]}>{bidName(priorityBid)}</Text>
+                        <Text style={[styles.dashboardStatusText,regularFont]}>{t('Grower asks','விவசாயி கேட்கும் விலை','उत्पादक की दर')} {formatPricePerKg(priorityBid.counterPrice ?? priorityBid.offerPrice, priorityBid.unit ?? 'kg')} · {formatWeight(priorityBid.quantityKg,priorityBid.unit ?? 'kg')}</Text></View>
                         <MarketLineIcon name="chevron-right" size={20} color={harvestTheme.amberText}/>
                       </Pressable>}
-                      <Pressable testID="dashboard-browse" accessibilityRole="button" accessibilityLabel={copy.browseMarket} style={({pressed})=>[styles.dashboardPrimary,pressed&&{opacity:.86}]} onPress={()=>setActiveTab('market')}>
-                        <MarketLineIcon name="shopping-bag" size={22} color="#fff"/><Text style={[styles.dashboardPrimaryText,strongFont]}>{copy.browseMarket}</Text><MarketLineIcon name="chevron-right" size={20} color="#fff"/>
+                      <Pressable testID="dashboard-browse" accessibilityRole="button" accessibilityLabel={copy.browseMarket} style={({pressed})=>[styles.dashboardPrimary,pressed&&styles.dashboardPrimaryPressed]} onPress={()=>setActiveTab('market')}>
+                        <MarketLineIcon name="shopping-bag" size={22} color={colors.onAction}/><Text style={[styles.dashboardPrimaryText,strongFont]}>{copy.browseMarket}</Text><MarketLineIcon name="chevron-right" size={20} color={colors.onAction}/>
                       </Pressable>
                       <View testID="dashboard-deal-summary" style={styles.dashboardRow}>
                         <Pressable
@@ -1190,10 +1324,7 @@ export default function Marketplace() {
                           style={({ pressed }) => [styles.dashboardTile, pressed && { opacity: 0.85 }]}
                           onPress={() => { setBidFilter('Active'); setActiveTab('bids'); }}
                         >
-                          <View style={styles.kpiIconBadge}>
-                            <MarketLineIcon name="file-text" size={20} color={harvestTheme.primary} />
-                          </View>
-                          <Text style={[styles.dashboardLabel, strongFont]}>{copy.activeBids}</Text>
+                          <View style={styles.dashboardTileHeader}><Text style={[styles.dashboardLabel, strongFont,styles.flex1]}>{copy.activeBids}</Text><MarketLineIcon name="file-text" size={18} color={harvestTheme.primary}/></View>
                           <Text style={styles.dashboardCount}>{activeBids.length}</Text>
                           {activeBids.length > 0 && (
                             <View style={styles.dashboardStatusTrack} accessible={false}>
@@ -1201,14 +1332,7 @@ export default function Marketplace() {
                               {!!awaitingCount && <View style={[styles.dashboardAwaitingSegment, { flex: awaitingCount }]} />}
                             </View>
                           )}
-                          <View style={styles.dashboardLegend}>
-                            <View style={[styles.dashboardLegendDot, styles.dashboardCounterSegment]} accessible={false} />
-                            <Text style={[styles.dashboardStatusText, regularFont, { flex: 1 }]}>{counterofferCount} {copy.mixCounter}</Text>
-                          </View>
-                          <View style={styles.dashboardLegend}>
-                            <View style={[styles.dashboardLegendDot, styles.dashboardAwaitingSegment]} accessible={false} />
-                            <Text style={[styles.dashboardStatusText, regularFont, { flex: 1 }]}>{awaitingCount} {copy.mixAwaiting}</Text>
-                          </View>
+                          <Text style={[styles.dashboardStatusText, regularFont]}>{counterofferCount} {copy.mixCounter} · {awaitingCount} {copy.mixAwaiting}</Text>
                         </Pressable>
                         <Pressable
                           testID="dashboard-accepted-deals"
@@ -1218,10 +1342,7 @@ export default function Marketplace() {
                           style={({ pressed }) => [styles.dashboardTile, pressed && { opacity: 0.85 }]}
                           onPress={() => { setBidFilter('Accepted'); setActiveTab('bids'); }}
                         >
-                          <View style={styles.kpiIconBadge}>
-                            <MarketLineIcon name="check-square" size={20} color={harvestTheme.primary} />
-                          </View>
-                          <Text style={[styles.dashboardLabel, strongFont]}>{copy.recordedDeals}</Text>
+                          <View style={styles.dashboardTileHeader}><Text style={[styles.dashboardLabel,strongFont,styles.flex1]}>{copy.recordedDeals}</Text><MarketLineIcon name="circle-check" size={18} color={harvestTheme.primary}/></View>
                           <Text style={styles.dashboardCount}>{acceptedDeals.length}</Text>
                           <Text style={[styles.dashboardStatusText,regularFont]}>{copy.dealValue}</Text>
                           <Text testID="dashboard-deal-value" style={styles.dashboardTileMoney}>{formatCurrency(dealValue)}</Text>
@@ -1230,7 +1351,7 @@ export default function Marketplace() {
                       {/* Recent Deals (2x2 Compact Grid) */}
                       {recentDeals.length > 0 && (
                         <View style={styles.recentSection}>
-                          <Text style={[styles.sectionHeading, strongFont]}>{copy.recentActivity}</Text>
+                          <View style={styles.rowBetween}><Text style={[styles.sectionHeading, strongFont]}>{copy.recentActivity}</Text><Text style={[styles.compactMeta,regularFont]}>{acceptedDeals.length} {copy.recordedDeals}</Text></View>
                           <View style={styles.dashboardDeals}>
                             {recentDeals.map((deal) => (
                               <Pressable
@@ -1247,9 +1368,8 @@ export default function Marketplace() {
                                   <Text style={[styles.dashboardStatusText, regularFont]}>
                                     {formatWeight(deal.quantityKg, deal.unit ?? 'kg')} · {formatPricePerKg(deal.offerPrice, deal.unit ?? 'kg')}
                                   </Text>
-                                  <Text style={styles.dashboardDealTotal}>{formatCurrency(deal.offerPrice * deal.quantityKg)}</Text>
                                 </View>
-                                <MarketLineIcon name="chevron-right" size={18} color={harvestTheme.primary} />
+                                <Text style={styles.dashboardDealTotal}>{formatCurrency(deal.offerPrice * deal.quantityKg)}</Text>
                               </Pressable>
                             ))}
                           </View>
@@ -1260,6 +1380,9 @@ export default function Marketplace() {
 
                   {activeTab === 'market' && (
                     <>
+                      <View style={styles.rowBetween}><Text accessibilityRole="header" aria-level={1} style={[styles.pageTitle,strongFont, styles.flex1]}>{copy.marketTab}</Text>
+                        <Pressable testID="market-open-saved" style={styles.savedLink} accessibilityRole="button" accessibilityLabel={copy.savedLots+' '+saved.ids.length} onPress={()=>setActiveTab('saved')}><MarketLineIcon name="bookmark" size={20} color={harvestTheme.primary}/><Text style={[styles.categoryText,strongFont]}>{copy.savedLots} ({saved.ids.length})</Text></Pressable>
+                      </View>
                       {/* Search & Filter Row */}
                       <View style={styles.searchRow}>
                         <View style={styles.searchInputWrap}>
@@ -1271,23 +1394,23 @@ export default function Marketplace() {
                             accessibilityLabel={copy.searchA11y}
                             value={searchQuery}
                             onChangeText={setSearchQuery}
+                            onFocus={()=>setSearchFocused(true)} onBlur={()=>setSearchFocused(false)}
                           />
                         </View>
                         <Pressable
-                          style={styles.filterBtn} accessibilityRole="button"
+                          testID="market-filter-button" style={[styles.filterBtn,filtersActive&&styles.filterBtnActive]} accessibilityRole="button"
                           onPress={() => setFiltersVisible(true)}
-                          accessibilityLabel={copy.searchFilters}
+                          accessibilityLabel={filtersActive?`${copy.searchFilters}, ${t('Filters applied','வடிகட்டிகள் பயன்படுத்தப்பட்டன','फ़िल्टर लागू हैं')}${filters.category!=='All'?', '+categoryLabel(filters.category,locale):''}`:copy.searchFilters}
+                          accessibilityState={{expanded:filtersVisible}}
                         >
-                          <FilterIcon color={harvestTheme.primary} /><Text style={[styles.filterText,strongFont]}>{copy.filtersLabel}</Text>
+                          <FilterIcon color={harvestTheme.primary} />
+                          {filtersActive&&<View testID="market-filter-active" pointerEvents="none" aria-hidden style={styles.filterActiveDot}/>}
                         </Pressable>
                       </View>
 
-                      <View accessibilityRole="radiogroup" style={styles.categoryRow} testID="market-category-row">
-                        {categories.map(cat=><Pressable key={cat.id} testID={'market-category-'+cat.id.toLowerCase()} accessibilityRole="radio" accessibilityState={{checked:filters.category===cat.id}} aria-checked={filters.category===cat.id} style={[styles.categoryChip,filters.category===cat.id&&styles.categorySelected]} onPress={()=>setFilters(prev=>({...prev,category:cat.id}))}><Text style={[styles.categoryText,strongFont,filters.category===cat.id&&styles.categoryTextSelected]}>{cat.label}</Text></Pressable>)}
-                      </View>
-                      <View style={styles.rowBetween}>
+                      <View style={[styles.rowBetween,styles.marketInventoryHeader]}>
                         <Text style={[styles.sectionHeading,strongFont]}>{copy.inventory}</Text>
-                        <Pressable testID="market-open-saved" style={styles.savedLink} accessibilityRole="button" accessibilityLabel={copy.savedLots+' '+saved.ids.length} onPress={()=>setActiveTab('saved')}><MarketLineIcon name="bookmark" size={20} color={harvestTheme.primary}/><Text style={[styles.categoryText,strongFont]}>{copy.savedLots} ({saved.ids.length})</Text></Pressable>
+                        <Text style={[styles.compactMeta,regularFont]}>{sortLabel}</Text>
                       </View>
                       {saved.storageError&&<Text accessibilityLiveRegion="polite" style={[styles.mutedLine,regularFont]}>{locale==='ta'?'சேமிக்க முடியவில்லை':locale==='hi'?'सहेज नहीं सके':'Could not save changes'}</Text>}
                       {/* Produce Feed (2x2 Grid) */}
@@ -1307,35 +1430,27 @@ export default function Marketplace() {
                       ) : (
                         <View style={styles.feedGrid}>
                           {filteredLots.map((lot) => (
-                            <View key={lot.id} style={[styles.compactCard, styles.produceCardHalf]}>
-                              <LotGallery key={lot.id} images={lot.images} fallback={lot.image}
-                                height={compactMarket?82:105} compact resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}
-                                previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto}
-                                photoTestID="buyer-lot-cover-photo" galleryTestID={`lot-gallery-${lot.id}`}
-                                onOpen={() => setPreviewLot(lot)} openLabel={`${lotName(lot)} · ${copy.lotDetails}`} />
-                              <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${lotName(lot)}, ${growerCode(lot.growerCode)}, ${formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}, ${formatWeight(lot.availableKg, lot.unit ?? 'kg')}`} accessibilityHint={copy.lotDetails} testID={`lot-card-${lot.id}`}
-                                style={styles.flex1} onPress={() => setPreviewLot(lot)}>
-                              <View style={styles.compactCardBody}>
-                                <Text style={[styles.compactTitle, productNameFont(lotName(lot))]}>
-                                  {lotName(lot)}
-                                </Text>
-                                <Text style={[styles.compactMeta, regularFont]} numberOfLines={1}>
-                                  {lot.location || growerCode(lot.growerCode)}
-                                </Text>
-                                <View style={styles.marketLotFacts}>
-                                  <Text style={[styles.marketPrice,strongFont]}>
-                                    {formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}
-                                  </Text>
-                                  <Text style={[styles.compactStock, regularFont]}>
-                                    {formatWeight(lot.availableKg, lot.unit ?? 'kg')}
-                                  </Text>
-                                </View>
-
+                            <View key={lot.id} style={styles.marketLotRow}>
+                              <View style={[styles.marketLotPhoto,compactMarket && styles.marketLotPhotoCompact]}>
+                                <LotGallery key={lot.id} images={lot.images} fallback={lot.image}
+                                  height={104} compact resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}
+                                  previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto}
+                                  photoTestID="buyer-lot-cover-photo" galleryTestID={`lot-gallery-${lot.id}`}
+                                  onOpen={() => setPreviewLot(lot)} openLabel={`${lotName(lot)} · ${copy.lotDetails}`} />
                               </View>
-                              </Pressable>
-                              <View style={[styles.cardActionInset,styles.lotActions]}>
-                                <Pressable style={styles.viewLotBtn} accessibilityRole="button" testID={`lot-offer-${lot.id}`} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.categoryText,strongFont]}>{copy.makeOffer}</Text></Pressable>
-                                <Pressable testID={`lot-save-${lot.id}`} accessibilityRole="button" accessibilityLabel={saveLabel(lot.id)} accessibilityState={{selected:saved.ids.includes(lot.id),disabled:!saved.ready}} disabled={!saved.ready} onPress={()=>saved.toggle(lot.id)} style={[styles.saveButton,saved.ids.includes(lot.id)&&styles.saveButtonSelected]}><MarketLineIcon name={saved.ids.includes(lot.id)?'bookmark-check':'bookmark'} size={20} color={harvestTheme.primary}/></Pressable>
+                              <View style={styles.marketLotBody}>
+                                <View style={styles.marketLotTop}>
+                                  <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${lotName(lot)}, ${growerCode(lot.growerCode)}, ${formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}, ${formatWeight(lot.availableKg, lot.unit ?? 'kg')}`} accessibilityHint={copy.lotDetails} testID={`lot-card-${lot.id}`}
+                                    style={styles.marketLotTitleArea} onPress={() => setPreviewLot(lot)}>
+                                    <Text style={[styles.marketLotTitle,productNameFont(lotName(lot))]}>{lotName(lot)}</Text>
+                                    <Text style={[styles.compactMeta,regularFont]}>{lot.location || growerCode(lot.growerCode)} · {formatWeight(lot.availableKg, lot.unit ?? 'kg')}</Text>
+                                  </Pressable>
+                                  <Pressable testID={`lot-save-${lot.id}`} accessibilityRole="button" accessibilityLabel={saveLabel(lot.id)} accessibilityState={{selected:saved.ids.includes(lot.id),disabled:!saved.ready}} disabled={!saved.ready} onPress={()=>saved.toggle(lot.id)} style={[styles.marketSaveButton,saved.ids.includes(lot.id)&&styles.saveButtonSelected]}><MarketLineIcon name={saved.ids.includes(lot.id)?'bookmark-check':'bookmark'} size={18} color={harvestTheme.primary}/></Pressable>
+                                </View>
+                                <View style={styles.marketLotFooter}>
+                                  <Text style={[styles.marketPrice,strongFont]}>{formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}</Text>
+                                  <Pressable style={styles.marketOfferBtn} accessibilityRole="button" testID={`lot-offer-${lot.id}`} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.marketOfferText,strongFont]}>{copy.makeOffer}</Text></Pressable>
+                                </View>
                               </View>
                             </View>
                           ))}
@@ -1345,12 +1460,8 @@ export default function Marketplace() {
                   )}
 
                   {activeTab === 'saved' && <>
-                    <View style={styles.rowBetween}>
-                      <Pressable testID="saved-back" accessibilityRole="button" accessibilityLabel={copy.back} style={styles.backBtn} onPress={()=>setActiveTab('market')}><BackArrowIcon color={harvestTheme.text}/></Pressable>
-                      <Text style={[styles.pageTitle,strongFont,styles.flex1]}>{copy.savedLots}</Text>
-                    </View>
                     {saved.storageError&&<Text accessibilityLiveRegion="polite" style={[styles.mutedLine,regularFont]}>{locale==='ta'?'சேமிக்க முடியவில்லை':locale==='hi'?'सहेज नहीं सके':'Could not save changes'}</Text>}
-                    {!savedLots.length?<View style={styles.emptyCard}><Text style={[styles.emptyTitle,strongFont]}>{copy.noSavedLots}</Text><Pressable accessibilityRole="button" style={styles.smallPrimaryBtn} onPress={()=>setActiveTab('market')}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.browseMarket}</Text></Pressable></View>:savedLots.map(({id,lot})=><View key={id} style={styles.savedCard} testID={'saved-item-'+id}>
+                    {!savedLots.length?<View style={styles.savedEmpty}><MarketLineIcon name="bookmark" color={harvestTheme.primary} size={42}/><Text style={[styles.emptyTitle,strongFont]}>{copy.noSavedLots}</Text><Text style={[styles.emptyDescription,regularFont]}>{t('Save produce to compare rates and quantities before making an offer.','விலை மற்றும் அளவை ஒப்பிட சரக்குகளைச் சேமியுங்கள்.','प्रस्ताव देने से पहले दर और मात्रा की तुलना के लिए खेप सहेजें।')}</Text><Pressable accessibilityRole="button" style={styles.smallPrimaryBtn} onPress={()=>setActiveTab('market')}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.browseMarket}</Text></Pressable></View>:savedLots.map(({id,lot})=><View key={id} style={styles.savedCard} testID={'saved-item-'+id}>
                       <View style={styles.savedCardTop}>
                         {lot&&<LotPhoto source={lot.image} style={styles.savedPhoto} resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}/>}
                         <View style={styles.flex1}>
@@ -1365,13 +1476,50 @@ export default function Marketplace() {
                   {activeTab === 'bids' && (
                     <>
                       <View style={styles.rowBetween}>
-                        <Text style={[styles.pageTitle, strongFont]}>{copy.myBids}</Text>
-                        <View style={[styles.badge, { backgroundColor: harvestTheme.surfaceHigh }]}>
-                          <Text style={[styles.badgeText, strongFont, { color: harvestTheme.muted }]}>
-                            {activeBids.length} {copy.activeCount}
-                          </Text>
-                        </View>
+                        <Text accessibilityRole="header" aria-level={1} style={[styles.pageTitle, strongFont]}>{copy.offersTab}</Text>
+                        <BuyerBidsFilterButton
+                          locale={locale}
+                          activeCount={bidsFilterCount}
+                          label={t('Filters', 'வடிகட்டி', 'फ़िल्टर')}
+                          onPress={() => setBidsFilterOpen(true)}
+                        />
                       </View>
+                      {bidsFilterCount > 0 && (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabRow} testID="buyer-bids-active-chips">
+                          {bidsSheetFilter.query.trim().length > 0 && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, query: '' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>“{bidsSheetFilter.query.trim()}” ×</Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.items.length > 0 && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, items: [] }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>{bidsSheetFilter.items.length} {t('items', 'பொருட்கள்', 'उपज')} ×</Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.category !== 'All' && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, category: 'All' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>{categoryLabel(bidsSheetFilter.category, locale)} ×</Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.stage !== 'all' && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, stage: 'all' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>
+                                {bidsSheetFilter.stage === 'counteroffer' ? t('Needs reply', 'பதில் தேவை', 'जवाब ज़रूरी') : bidsSheetFilter.stage === 'awaiting' ? t('Awaiting grower', 'காத்திருப்பு', 'इंतज़ार') : bidsSheetFilter.stage === 'accepted' ? t('Accepted', 'ஏற்றது', 'स्वीकृत') : t('Closed', 'முடிந்தது', 'बंद')} ×
+                              </Text>
+                            </Pressable>
+                          )}
+                          {bidsSheetFilter.sortBy !== 'priority' && (
+                            <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, sortBy: 'priority' }))} style={[styles.filterTab, styles.filterTabActive]}>
+                              <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>
+                                {bidsSheetFilter.sortBy === 'rate_asc' ? t('Lowest rate', 'குறைந்த விலை', 'सबसे कम दर') : bidsSheetFilter.sortBy === 'total_desc' ? t('Highest total', 'அதிக மதிப்பு', 'अधिक मूल्य') : bidsSheetFilter.sortBy === 'qty_desc' ? t('Largest qty', 'அதிக அளவு', 'अधिक मात्रा') : t('Ending soonest', 'விரைவில் முடியும்', 'जल्द समाप्त')} ×
+                              </Text>
+                            </Pressable>
+                          )}
+                          <Pressable testID="buyer-bids-clear-filters" accessibilityRole="button" onPress={() => setBidsSheetFilter(DEFAULT_BUYER_BIDS_FILTER)} style={styles.filterTab}>
+                            <Text style={[styles.filterTabText, strongFont]}>{t('Clear all', 'அனைத்தையும் அழி', 'सभी साफ़ करें')}</Text>
+                          </Pressable>
+                        </ScrollView>
+                      )}
 
                       {/* Compact Curved Pill Filter Tabs */}
                       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll" accessibilityRole="tablist">
@@ -1411,18 +1559,27 @@ export default function Marketplace() {
                       {visibleBids.length === 0 ? (
                         <View style={styles.emptyCard}>
                           <Text style={[styles.emptyTitle, strongFont]}>
-                            {bidFilter === 'All' ? copy.noBidsYet : copy.noFilteredBids}
+                            {bidFilter === 'All' && bidsFilterCount === 0 ? copy.noBidsYet : copy.noFilteredBids}
                           </Text>
                           <Pressable
                             style={styles.smallPrimaryBtn} accessibilityRole="button"
-                            onPress={() => setActiveTab('market')}
+                            onPress={() => {
+                              if (bidsFilterCount > 0) {
+                                setBidsSheetFilter(DEFAULT_BUYER_BIDS_FILTER);
+                                setBidFilter('All');
+                              } else {
+                                setActiveTab('market');
+                              }
+                            }}
                           >
-                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.browseMarket}</Text>
+                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>
+                              {bidsFilterCount > 0 ? t('Clear filters', 'வடிகட்டிகளை அழி', 'फ़िल्टर हटाएँ') : copy.browseMarket}
+                            </Text>
                           </Pressable>
                         </View>
                       ) : (
                         <View style={styles.feedGrid}>
-                          {visibleBids.map((bid) => {
+                          {visibleBids.map((bid,index) => {
                             const badge = getBadgeProps(bid, copy, locale);
                             const effectivePrice = bid.counterPrice ?? bid.offerPrice;
                             const total = effectivePrice * bid.quantityKg;
@@ -1433,179 +1590,60 @@ export default function Marketplace() {
                             const countdown = isActiveBid
                               ? formatCountdown(bid.expiresAtMs, nowMs)
                               : null;
+                            const bidBody = <>
+                                  <View style={styles.bidListHeader}>
+                                    <LotPhoto source={bid.image} style={styles.bidListPhoto} resizeMode="cover" label={bidName(bid)} missingLabel={copy.photoUnavailable}/>
+                                    <View style={styles.flex1}>
+                                      <Text style={[styles.marketLotTitle,productNameFont(bidName(bid))]}>{bidName(bid)}</Text>
+                                      <Text style={[styles.compactMeta,regularFont]}>{bid.status==='accepted' ? (bid.contactConfirmed && bid.confirmationSource==='server' && bid.sellerContact?.name) || growerCode(bid.growerCode) : growerCode(bid.growerCode)}</Text>
+                                      {bid.status==='accepted'&&!!badge.label&&<Text style={[styles.compactMeta,strongFont,{color:badge.text}]}>{badge.label}</Text>}
+                                      {!!countdown&&<Text style={[styles.countdownText,regularFont]}>{countdown} {copy.timeLeft}</Text>}
+                                    </View>
+                                    {bid.status==='accepted'?<Pressable testID={`bid-deal-detail-${bid.id}`} accessibilityRole="button" accessibilityLabel={`${copy.viewDealBtn}: ${bidName(bid)}`} onPress={()=>setSelectedDeal(bid)} style={({pressed})=>[styles.dealCardArrow,pressed&&{backgroundColor:harvestTheme.softMint}]}><MarketLineIcon name="chevron-right" size={20} color={harvestTheme.primary}/></Pressable>:!!badge.label&&<View style={[styles.bidListBadge,{backgroundColor:badge.bg}]}><Text style={[styles.badgeText,strongFont,{color:badge.text}]}>{badge.label}</Text></View>}
+                                  </View>
+                                  <View style={styles.bidListMetrics}>
+                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{bid.counterPrice!==undefined?t('Grower rate','விவசாயி விலை','उत्पादक दर'):copy.rateLabel}</Text><Text testID="bid-rate" style={[styles.bidListValue,strongFont]}>{formatPricePerKg(effectivePrice,bid.unit??'kg')}</Text></View>
+                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.qtyLabel}</Text><Text style={[styles.bidListValue,strongFont]}>{formatWeight(bid.quantityKg,bid.unit??'kg')}</Text></View>
+                                    <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.total}</Text><Text testID="bid-total" style={[styles.bidListValue,strongFont]}>{formatCurrency(total)}</Text></View>
+                                  </View>
+                            </>;
                             return (
-                              <View key={bid.id} testID={`bid-card-${bid.id}`} style={[styles.compactCard, styles.produceCardHalf]}>
-                                <Pressable style={styles.flex1} accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${bidName(bid)}, ${badge.label}, ${formatPricePerKg(effectivePrice, bid.unit ?? 'kg')}, ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')}, ${formatCurrency(total)}`} onPress={() => setSelectedBidDetail(bid)}>
-
-                                <View style={styles.compactImgWrap}>
-                                  <LotPhoto
-                                    source={bid.image}
-                                    style={styles.compactCardImg}
-                                    resizeMode="cover" label={bidName(bid)} missingLabel={copy.photoUnavailable}
-                                  />
-                                </View>
-
-                                <View style={styles.compactCardBody}>
-                                  <Text style={[styles.compactTitle, productNameFont(bidName(bid))]}>
-                                    {bidName(bid)}
-                                  </Text>
-                                  <Text style={[styles.compactMeta, regularFont]} numberOfLines={1}>
-                                    {bid.status === 'accepted'
-                                      ? (bid.contactConfirmed && bid.confirmationSource === 'server' && bid.sellerContact?.name) || growerCode(bid.growerCode)
-                                      : growerCode(bid.growerCode)}
-                                  </Text>
-
-                                  {!!badge.label && <View
-                                    style={[
-                                      styles.badge,
-                                      styles.selfStart,
-                                      { backgroundColor: badge.bg },
-                                    ]}
-                                  >
-                                    <Text
-                                      style={[styles.badgeText, strongFont, { color: badge.text }]}
-                                      >
-                                      {badge.label}
-                                    </Text>
-                                  </View>}
-
-                                  {countdown && (
-                                    <View style={styles.countdownPill}>
-                                      <Text style={[styles.countdownText, regularFont]}>
-                                        {countdown} {copy.timeLeft}
-                                      </Text>
-                                    </View>
-                                  )}
-
-                                  <View style={styles.compactMetricGrid}>
-                                    <View style={styles.rowBetween}>
-                                      <Text style={[styles.metricLabel, regularFont]}>{bid.counterPrice !== undefined ? copy.statusCounter : copy.rateLabel}</Text>
-                                      <Text testID="bid-rate" style={[styles.metricValuePrimary, strongFont]}>
-                                        {formatPricePerKg(effectivePrice, bid.unit ?? 'kg')}
-                                      </Text>
-                                    </View>
-                                    <View style={styles.rowBetween}>
-                                      <Text style={[styles.metricLabel, regularFont]}>{copy.qtyLabel}</Text>
-                                      <Text style={[styles.metricValueDark, strongFont]}>
-                                        {formatWeight(bid.quantityKg, bid.unit ?? 'kg')}
-                                      </Text>
-                                    </View>
-                                  </View>
-
-                                  <View style={styles.rowBetween}>
-                                    <Text style={[styles.metricLabel, regularFont]}>{copy.total}</Text>
-                                    <Text testID="bid-total" style={styles.compactPrice}>
-                                      {formatCurrency(total)}
-                                    </Text>
-                                  </View>
-
-                                </View>
-                                </Pressable>
-                                  {(isActiveBid || bid.status === 'accepted') && (
-                                    <View style={[styles.compactActionStack, styles.cardActionInset]}>
-                                      {bid.status === 'counteroffer' && !bid.pendingOperation && (
-                                        <Pressable
-                                          style={styles.smallPrimaryBtn}
-                                          onPress={(e) => {
-                                            e.stopPropagation();
-                                            setCounterTargetBid(bid);
-                                          }}
-                                        >
-                                          <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.reviewBtn}</Text>
-                                        </Pressable>
-                                      )}
-                                      {isActiveBid && !bid.pendingOperation && (
-                                        <Pressable
-                                          testID={`withdraw-${bid.id}`} accessibilityRole="button"
-                                          style={[styles.smallSecondaryBtn, styles.withdrawAction]}
-                                          onPress={(e) => {
-                                            e.stopPropagation();
-                                            setWithdrawTargetBid(bid);
-                                          }}
-                                        >
-                                          <Text style={[styles.smallSecondaryBtnText, strongFont, styles.withdrawActionText]}>{copy.withdrawBtn}</Text>
-                                        </Pressable>
-                                      )}
-                                      {bid.status === 'accepted' && (
-                                        <Pressable
-                                          style={styles.smallPrimaryBtn}
-                                          onPress={(e) => {
-                                            e.stopPropagation();
-                                            setSelectedDeal(bid);
-                                          }}
-                                        >
-                                          <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.viewDealBtn}</Text>
-                                        </Pressable>
-                                      )}
-                                    </View>
-                                  )}
-                              </View>
+                              <View key={bid.id} style={styles.bidGroupRow}>
+                                {(bidFilter==='All' && bidsSheetFilter.sortBy==='priority' && (index===0 || ((bid.status==='counteroffer'?0:bid.status==='awaiting'||bid.status==='top_bidder'?1:bid.status==='accepted'?2:3)!==(visibleBids[index-1].status==='counteroffer'?0:visibleBids[index-1].status==='awaiting'||visibleBids[index-1].status==='top_bidder'?1:visibleBids[index-1].status==='accepted'?2:3)))) &&
+                                  <Text style={[styles.sectionHeading,strongFont]}>{bid.status==='counteroffer'?copy.priorityReply:bid.status==='awaiting'||bid.status==='top_bidder'?copy.statusAwaiting:bid.status==='accepted'?copy.recordedDeals:copy.filterWithdrawn}</Text>}
+                              <View testID={`bid-card-${bid.id}`} style={styles.bidListCard}>
+                                {bid.status==='accepted'?<View style={styles.bidListMain}>{bidBody}</View>:<Pressable style={styles.bidListMain} accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${bidName(bid)}, ${badge.label}, ${formatPricePerKg(effectivePrice, bid.unit ?? 'kg')}, ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')}, ${formatCurrency(total)}`} onPress={() => setSelectedBidDetail(bid)}>{bidBody}</Pressable>}
+                                {bid.status!=='accepted'&&<Pressable accessibilityRole="button" style={styles.bidListAction} onPress={()=>bid.status==='counteroffer'&&!bid.pendingOperation?setCounterTargetBid(bid):setSelectedBidDetail(bid)}>
+                                  <Text style={[styles.bidListActionText,strongFont]}>{bid.status==='counteroffer'&&!bid.pendingOperation?copy.reviewBtn:t('View offer','விலை விவரம்','प्रस्ताव देखें')}</Text>
+                                  <MarketLineIcon name="chevron-right" size={18} color={harvestTheme.primary}/>
+                                </Pressable>}
+                              </View></View>
                             );
                           })}
                         </View>
                       )}
                     </>
                   )}
-                </View>
+                </Animated.View>
               </ScrollView>
               </KeyboardAvoidingView>
 
               {/* Bottom Navigation Bar (3 Tabs: Dashboard, Market, My Bids) */}
-              <View style={styles.bottomNav}>
-                <View style={styles.bottomNavInner}>
-                  <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.dashboardTab} accessibilityState={{ selected: activeTab === 'dashboard' }}
-                    style={[styles.navItem, activeTab === 'dashboard' && styles.navItemActive]}
-                    onPress={() => setActiveTab('dashboard')}
-                  >
-                    <DashboardIcon
-                      color={
-                        activeTab === 'dashboard' ? harvestTheme.onSoftMint : harvestTheme.muted
-                      }
-                    />
-                    <Text
-                      style={[styles.navLabel, strongFont, activeTab === 'dashboard' && styles.navLabelActive]}
-                    >
-                      {copy.dashboardTab}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    accessibilityRole="button" accessibilityLabel={copy.marketTab} accessibilityState={{ selected: (activeTab === 'market' || activeTab === 'saved') }}
-                    style={[styles.navItem, (activeTab === 'market' || activeTab === 'saved') && styles.navItemActive]}
-                    onPress={() => setActiveTab('market')}
-                  >
-                    <MarketIcon
-                      color={(activeTab === 'market' || activeTab === 'saved') ? harvestTheme.onSoftMint : harvestTheme.muted}
-                    />
-                    <Text
-                      style={[styles.navLabel, strongFont, (activeTab === 'market' || activeTab === 'saved') && styles.navLabelActive]}
-                    >
-                      {copy.marketTab}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    testID="market-bids-tab" accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : copy.offersTab} accessibilityHint={`${activeBids.length} ${copy.activeCount}`} accessibilityState={{ selected: activeTab === 'bids' }}
-                    style={[styles.navItem, activeTab === 'bids' && styles.navItemActive]}
-                    onPress={() => setActiveTab('bids')}
-                  >
-                    <View style={styles.navIconWrap}>
-                      <BidsIcon
-                        color={activeTab === 'bids' ? harvestTheme.onSoftMint : harvestTheme.muted}
-                      />
-                      {activeBids.length > 0 && (
-                        <View style={styles.navBadge} aria-hidden importantForAccessibility="no-hide-descendants">
-                          <Text style={styles.navBadgeText}>{activeBids.length}</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={[styles.navLabel, strongFont, activeTab === 'bids' && styles.navLabelActive]}>
-                      {locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
+              {!keyboardOpen && activeTab!=='saved' && (
+                <MarketBottomNav
+                  activeTab={activeTab}
+                  onSelect={setActiveTab}
+                  width={width}
+                  dashboardLabel={copy.dashboardTab}
+                  marketLabel={copy.marketTab}
+                  offersLabel={copy.offersTab}
+                  offersText={locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
+                  activeCount={activeBids.length}
+                  activeCountLabel={copy.activeCount}
+                  strongFont={strongFont}
+                  reduceMotion={reduceMotion}
+                />
+              )}
             </>
           )}
         </SafeAreaView>
@@ -1625,12 +1663,15 @@ export default function Marketplace() {
               </View>
               <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
                 <LotGallery key={previewLot.id} images={previewLot.images} fallback={previewLot.image}
-                  height={156} style={styles.drawerGallery} label={lotName(previewLot)} missingLabel={copy.photoUnavailable}
+                  height={compactMarket?128:175} resizeMode="cover" style={styles.drawerGallery} label={lotName(previewLot)} missingLabel={copy.photoUnavailable}
                   previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} galleryTestID="buyer-lot-preview-gallery" />
                 <Text style={[styles.mutedLine, regularFont]}>{growerCode(previewLot.growerCode)}{previewLot.location ? ` · ${previewLot.location}` : ''}</Text>
                 <View style={styles.statGridRow}>
                   <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text><Text style={[styles.statValuePrimary, strongFont]}>{formatPricePerKg(previewLot.askingRate, previewLot.unit ?? 'kg')}</Text></View>
                   <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text><Text style={[styles.statValue, strongFont]}>{formatWeight(previewLot.availableKg, previewLot.unit ?? 'kg')}</Text></View>
+                </View>
+                <View style={styles.previewAttributes} testID="buyer-lot-preview-attributes">
+                  {([[copy.categoryLabel,categoryLabel(previewLot.category,locale)],[copy.gradeLabel,previewLot.grade||copy.gradeUnspecified],[copy.varietyLabel,previewLot.variety],[copy.harvestDateLabel,previewLot.harvestDate],[copy.originLabel,previewLot.location],[copy.qualityLabel,previewLot.quality]] as const).filter(([,value])=>Boolean(value?.trim())).map(([label,value])=><View key={label} style={styles.attributeRow}><Text style={[styles.attributeLabel,regularFont]}>{label}</Text><Text style={[styles.attributeValue,strongFont]}>{value}</Text></View>)}
                 </View>
                 <Text style={[styles.privacyNote, regularFont]}>{copy.privacyNote}</Text>
               </ScrollView>
@@ -1649,6 +1690,16 @@ export default function Marketplace() {
         reduceMotion={reduceMotion}
         onClose={() => setFiltersVisible(false)}
         onApply={setFilters}
+      />
+      <BuyerBidsFilterSheet
+        visible={bidsFilterOpen}
+        locale={locale}
+        initial={bidsSheetFilter}
+        bids={bids}
+        lotsById={lotsById}
+        reduceMotion={reduceMotion}
+        onClose={() => setBidsFilterOpen(false)}
+        onApply={setBidsSheetFilter}
       />
       <PlaceBidSheet
         lot={bidTargetLot}
@@ -1676,21 +1727,37 @@ export default function Marketplace() {
         onConfirm={handleConfirmWithdraw}
       />
 
-      {/* Business Verification Gate Modal */}
+      {/* Post-Login Verification Gate Modal (Business + Identity) */}
       <Modal
-        visible={rewardRouteFocused && !journey.showReward && Boolean(gateLot) && !(journey.businessVerified && pendingVerificationLotRef.current)}
+        visible={rewardRouteFocused && !journey.showReward && Boolean(gateLot) && !(journey.businessVerified && journey.aadhaarIdentityConfirmed === true)}
         transparent
         animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => { pendingVerificationLotRef.current=null;setGateLot(null); restorePreview(); }}
+        onRequestClose={dismissVerificationGate}
       >
         <View style={styles.gateBackdrop}>
-          <View testID="market-verification-gate" style={styles.gateCard}>
-            <Text style={[styles.gateTitle, strongFont]}>{copy.verifyTitle}</Text>
-            <Text style={[styles.gateBody, regularFont]}>{copy.verifyBody}</Text>
+          <View testID="market-verification-gate" style={[styles.gateCard,styles.offerGateCard]}>
+            <Text style={[styles.gateTitle, strongFont]}>
+              {journey.businessVerified
+                ? t('Verify your identity', 'உங்கள் அடையாளத்தை உறுதிசெய்க', 'अपनी पहचान सत्यापित करें')
+                : copy.verifyTitle}
+            </Text>
+            <Text style={[styles.gateBody, regularFont]}>
+              {journey.businessVerified
+                ? t(
+                    'You can browse freely right now. Complete identity verification to place offers.',
+                    'இப்போது நீங்கள் சுதந்திரமாகப் பார்க்கலாம். ஏலம் முன்வைக்க அடையாளச் சரிபார்ப்பை முடிக்கவும்.',
+                    'अभी आप स्वतंत्र रूप से देख सकते हैं। बोली लगाने के लिए पहचान सत्यापन पूरा करें।',
+                  )
+                : copy.verifyBody}
+            </Text>
             <Pressable accessibilityRole="button" style={styles.primaryCta} onPress={startBusinessVerification}>
-              <Text style={[styles.primaryCtaText, strongFont]}>{copy.start}</Text>
+              <Text style={[styles.primaryCtaText, strongFont]}>
+                {journey.businessVerified
+                  ? t('Verify identity', 'அடையாளத்தை உறுதிசெய்', 'पहचान सत्यापित करें')
+                  : copy.start}
+              </Text>
             </Pressable>
-            <Pressable accessibilityRole="button" style={styles.secondaryCta} onPress={() => { pendingVerificationLotRef.current=null;setGateLot(null); restorePreview(); }}>
+            <Pressable accessibilityRole="button" style={styles.secondaryCta} onPress={dismissVerificationGate}>
               <Text style={[styles.secondaryCtaText, strongFont]}>{copy.close}</Text>
             </Pressable>
           </View>
@@ -1778,7 +1845,7 @@ export default function Marketplace() {
                 <View style={styles.bidDetailSummaryBox} testID="buyer-detail-terms">
                   <View style={styles.bidDetailPair}>
                   <View style={styles.flex1}>
-                    <Text style={[styles.metricLabel, regularFont]}>{selectedBidDetail.counterPrice !== undefined ? copy.statusCounter : copy.yourRate}</Text>
+                    <Text style={[styles.metricLabel, regularFont]}>{selectedBidDetail.counterPrice !== undefined ? t('Grower rate','விவசாயி விலை','उत्पादक दर') : copy.yourRate}</Text>
                     <Text style={[styles.metricValuePrimary, strongFont]}>
                       {formatPricePerKg(effectiveRate, selectedBidDetail.unit ?? 'kg')}
                     </Text>
@@ -1893,17 +1960,22 @@ export default function Marketplace() {
       {billingOpen && (
         <BillingFlow onBackRequest={onBillingBackRequest}
           locale={locale}
+          scope={role}
           entry="pricing"
+          withCoins={billingWithCoins}
           controller={billingController}
-          activeMonthly={false}
+          activeMonthly={contactEntitlements.active}
+          pass={contactEntitlements.pass==='ready'||contactEntitlements.pass==='saved'?'available':contactEntitlements.pass}
+          onEntitlementSaved={()=>{setSelectedLot(null);setShowProfile(true);}}
           onClose={() => {
             setBillingOpen(false);
+            setBillingWithCoins(false);
             if (preservedLotForBilling) {
               setSelectedLot(preservedLotForBilling);
               setPreservedLotForBilling(null);
             }
           }}
-          wallet={{ state: 'notEnabled' }}
+          wallet={billingReviewLedger.transactions.some(t=>t.kind==='recharge')?{state:'confirmed',balancePaise:billingReviewLedger.walletPaise}:{state:'notEnabled'}}
         />
       )}
 
@@ -1911,12 +1983,29 @@ export default function Marketplace() {
         <BuyerNotificationsSheet
           locale={locale}
           notifications={notifications}
+          loading={!notificationsHydrated}
           closing={notificationsClosing}
           onClose={requestCloseNotifications}
           onClosed={finishCloseNotifications}
           onMarkRead={markAllNotificationsRead}
         />
       )}
+
+      {rewardRouteFocused && coinBid && <CoinUnlock
+        locale={locale}
+        subject={bidName(coinBid.bid)}
+        contact={{name:tearCopy[locale].sampleName,place:growerCode(coinBid.bid.growerCode),phone:samplePhone}}
+        coinsLeft={coinBid.left}
+        onClose={() => setCoinBid(null)}
+      />}
+
+      <TearTicketSheet
+        visible={rewardRouteFocused && Boolean(tearBid)}
+        locale={locale}
+        subject={tearBid ? `${bidName(tearBid)}\n${growerCode(tearBid.growerCode)}` : ''}
+        onTear={() => { if (tearBid && contactWay==='ticket') dispatch({ type: 'openContact', bidId: tearBid.id, with: 'ticket', at:new Date().toISOString() }); }}
+        onClose={() => setTearBid(null)}
+      />
 
       {/* Gift only after authenticated identity and business confirmation */}
       <FirstBidReward
@@ -1956,1347 +2045,3 @@ export default function Marketplace() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: harvestTheme.bg },
-  flex1: { flex: 1 },
-  kpiLabelWrap: { flex: 1, flexShrink: 1, paddingRight: 6 },
-  topBar: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    borderBottomWidth: 1,
-    borderBottomColor: harvestTheme.border,
-    paddingHorizontal: space.base,
-    paddingVertical: 10,
-  },
-  topInner: {
-    width: '100%',
-    maxWidth: 1152,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  stackInner: { maxWidth: 768 },
-  brandRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
-  brandIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.softMint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  brandTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 15,
-    color: harvestTheme.text,
-    flexShrink: 1,
-  },
-  rolePill: {
-    backgroundColor: harvestTheme.softMint,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    flexShrink: 0,
-  },
-  rolePillText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    color: harvestTheme.onSoftMint,
-  },
-  topRightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
-  bellIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 22,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  bellBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#dc2626',
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bellBadgeText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 10,
-    color: '#ffffff',
-  },
-  profileIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 22,
-    backgroundColor: harvestTheme.softMint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mainScrollContent: {
-    flexGrow: 1,
-    paddingBottom: 28,
-  },
-  mainContainer: {
-    width: '100%',
-    maxWidth: 1152,
-    alignSelf: 'center',
-    paddingHorizontal: space.base,
-    paddingTop: space.base,
-    gap: 12,
-  },
-  stackScrollContent: {
-    flexGrow: 1,
-    paddingBottom: 28,
-  },
-  narrowContainer: {
-    width: '100%',
-    maxWidth: 768,
-    alignSelf: 'center',
-    paddingHorizontal: space.base,
-    paddingTop: space.base,
-    gap: 16,
-  },
-  brandTextColumn: { flexShrink: 1, minWidth: 0, gap: 0, alignItems:'flex-start', paddingTop: 6 },
-  dashboardProgressCard: {
-    backgroundColor: harvestTheme.surface, borderWidth: 1, borderColor: harvestTheme.border,
-    borderRadius: 14, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 8, gap: 1,
-  },
-  dashboardProgressTitle: { color: harvestTheme.text, fontSize: 14, lineHeight: 19 },
-  dashboardProgressAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10 },
-  dashboardProgressCopy: { flex: 1, minWidth: 0, gap: 1 },
-  dashboardProgressActionText: { fontSize: 12, lineHeight: 17, color: harvestTheme.primary },
-  dashboardProgressChevron: { color: harvestTheme.primary, fontSize: 24, lineHeight: 28 },
-  dashboardPrimary: {
-    backgroundColor: harvestTheme.primary, minHeight: 48, padding: 10,
-    borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10,
-  },
-  dashboardPrimaryBadge: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  dashboardPrimaryText: { flex: 1, minWidth: 0, color: '#ffffff', fontSize: 16 },
-  dashboardChevron: { color: '#ffffff', fontSize: 28, lineHeight: 30 },
-  dashboardRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
-  dashboardTile: {
-    flex: 1, minWidth: 0, backgroundColor: harvestTheme.surface,
-    borderRadius: 16, borderWidth: 1, borderColor: harvestTheme.border,
-    padding: 12, gap: 4,
-  },
-  dashboardLabel: { color: harvestTheme.muted, fontSize: 13, lineHeight: 21 },
-  dashboardTileMoney:{fontFamily:'Manrope700',fontSize:18,color:harvestTheme.primary,flexShrink:1},
-  dashboardCount: { fontFamily: 'Manrope700', color: harvestTheme.text, fontSize: 28, lineHeight: 35 },
-  dashboardStatusTrack: {
-    width: '100%', height: 6, borderRadius: 4, overflow: 'hidden',
-    flexDirection: 'row', backgroundColor: harvestTheme.surfaceLow, marginVertical: 3,
-  },
-  dashboardCounterSegment: { backgroundColor: '#B45309' },
-  dashboardAwaitingSegment: { backgroundColor: '#087653' },
-  dashboardLegend: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  dashboardLegendDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
-  dashboardStatusText: { color: harvestTheme.muted, fontSize: 12, lineHeight: 19 },
-  dashboardSummary: {
-    backgroundColor: harvestTheme.surface, borderWidth: 1, borderColor: harvestTheme.border,
-    borderRadius: 16, padding: 14, gap: 6,
-  },
-  dashboardMoney: { fontFamily: 'Manrope700', color: harvestTheme.primary, fontSize: 28, lineHeight: 37 },
-  dashboardDivider: { height: 1, backgroundColor: harvestTheme.border, marginVertical: 3 },
-  dashboardQuantity: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dashboardQuantityLabel: { flex: 1, minWidth: 0 },
-  dashboardQuantityValues: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
-  dashboardQuantityValue: { fontFamily: 'Manrope700', color: harvestTheme.text, fontSize: 18, lineHeight: 24, flexShrink: 1 },
-  dashboardDeals: { gap: 8 },
-  dashboardDealRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: harvestTheme.surface,
-    borderWidth: 1, borderColor: harvestTheme.border, borderRadius: 14, padding: 10, gap: 10,
-  },
-  dashboardDealImage: { width: 56, height: 56, borderRadius: 10 },
-  dashboardDealInfo: { flex: 1, minWidth: 0, gap: 2 },
-  dashboardDealTitle: { fontSize: 14, color: harvestTheme.text },
-  dashboardDealTotal: { fontFamily: 'Manrope700', fontSize: 16, color: harvestTheme.primary },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  kpiCard: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 15,
-    gap: 5,
-    shadowColor: '#142b22',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  kpiCardWide: {
-    flexBasis: '23%',
-  },
-  kpiAmberBorder: { borderColor: '#fde68a' },
-  kpiEmeraldBorder: { borderColor: '#a7f3d0' },
-  kpiSkyBorder: { borderColor: '#bae6fd' },
-  kpiTealBorder: { borderColor: '#99f6e4' },
-  kpiDot: { width: 22, height: 22, borderRadius: 7 },
-  kpiIconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.softMint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kpiLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  kpiValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 23,
-    color: harvestTheme.text,
-  },
-  kpiSub: {
-    fontFamily: 'NotoSans400',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  primaryCta: {
-    minHeight: 56, paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: harvestTheme.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  primaryCtaText: {
-    textAlign: 'center',
-    fontFamily: 'NotoSans600',
-    fontSize: 15,
-    color: '#ffffff',
-  },
-  secondaryCta: {
-    minHeight: 56, paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: harvestTheme.neutralBg,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  secondaryCtaText: {
-    textAlign: 'center',
-    fontFamily: 'NotoSans600',
-    fontSize: 15,
-    color: harvestTheme.text,
-  },
-  alertBanner: {
-    backgroundColor: harvestTheme.coralBg,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#fecaca',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-  },
-  alertBannerText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: harvestTheme.coralText,
-  },
-  analyticsGrid: { gap: 14 },
-  analyticsGridWide: { flexDirection: 'row', alignItems: 'stretch' },
-  analyticsMain: { flex: 7 },
-  analyticsSide: { flex: 5, justifyContent: 'space-between' },
-  sectionHeadingSmall: {
-    fontFamily: 'Manrope700',
-    fontSize: 15,
-    color: harvestTheme.text,
-  },
-  metricToggleWrap: {
-    flexDirection: 'row',
-    backgroundColor: harvestTheme.surfaceLow,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    borderRadius: 10,
-    padding: 3,
-    gap: 2,
-  },
-  metricToggleBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 7,
-  },
-  metricToggleActive: {
-    backgroundColor: harvestTheme.primaryContainer,
-  },
-  metricToggleText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  metricToggleTextActive: {
-    color: '#ffffff',
-  },
-  daySummaryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: harvestTheme.surfaceLow,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  daySummaryLeft: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.text,
-  },
-  daySummaryRight: {
-    fontFamily: 'Manrope700',
-    fontSize: 14,
-    color: harvestTheme.primary,
-  },
-  barChartRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    height: 146,
-    gap: 10,
-    paddingTop: 6,
-  },
-  barCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 5,
-    height: '100%',
-    justifyContent: 'flex-end',
-  },
-  barValuePill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  barValuePillHover: {
-    backgroundColor: harvestTheme.softMint,
-  },
-  barValueLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 10,
-    color: harvestTheme.muted,
-  },
-  barTrack: {
-    width: '100%',
-    maxWidth: 44,
-    height: 98,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.surfaceLow,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  barTrackHover: {
-    transform: [{ scaleY: 1.04 }],
-  },
-  pieRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingTop: 4,
-  },
-  pieChartBox: {
-    width: 124,
-    height: 124,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  pieFallbackRing: {
-    width: 106,
-    height: 106,
-    borderRadius: 53,
-    borderWidth: 16,
-    borderColor: '#059669',
-  },
-  pieCenterOverlay: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pieCenterValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.text,
-  },
-  pieCenterLabel: {
-    fontFamily: 'NotoSans400',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  pieLegendCol: {
-    flex: 1,
-    gap: 8,
-  },
-  mixCardRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: 10,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  barFill: {
-    width: '100%',
-    borderRadius: 8,
-  },
-  barDayLabel: {
-    fontFamily: 'NotoSans400',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  barDayLabelActive: {
-    fontFamily: 'NotoSans600',
-    color: harvestTheme.primary,
-  },
-  stackedBar: {
-    height: 14,
-    borderRadius: 999,
-    backgroundColor: harvestTheme.surfaceLow,
-    flexDirection: 'row',
-    overflow: 'hidden',
-  },
-  mixLegendRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  mixCard: {
-    flex: 1,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    padding: 8,
-    gap: 3,
-  },
-  mixCardActive: {
-    borderColor: harvestTheme.primary,
-  },
-  mixDotRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  mixDot: { width: 8, height: 8, borderRadius: 4 },
-  mixLabel: { fontFamily: 'NotoSans600', fontSize: 11, color: harvestTheme.text },
-  mixPct: { fontFamily: 'Manrope700', fontSize: 14, color: harvestTheme.text },
-  recentSection: { gap: 10 },
-  recentDealRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  recentDealThumb: {
-    width: 56,
-    height: 56,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.surfaceContainer,
-  },
-  sectionHeading: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.text,
-  },
-  card: {
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 16,
-    gap: 10,
-    shadowColor: '#142b22',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  rowBetween: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  cardSectionTitle: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: harvestTheme.muted,
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  selfStart: { alignSelf: 'flex-start' },
-  badgeMt: { marginTop: 4 },
-  badgeText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-  },
-  dealProduceTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 16,
-    color: harvestTheme.text,
-  },
-  mutedLine: {
-    fontFamily: 'NotoSans400',
-    fontSize: 13,
-    color: harvestTheme.muted,
-  },
-  dealAmount: {
-    fontFamily: 'Manrope700',
-    fontSize: 17,
-    color: harvestTheme.primary,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  searchInputWrap: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    backgroundColor: harvestTheme.surface,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1, minWidth: 0,
-    fontFamily: 'NotoSans400',
-    fontSize: 14,
-    color: harvestTheme.text,
-  },
-  filterBtn: {
-    minWidth: 80, paddingHorizontal:8, flexDirection:'row', gap:6,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    backgroundColor: harvestTheme.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterText:{fontSize:12,color:harvestTheme.primary},
-  categoryRow:{flexDirection:'row',flexWrap:'wrap',gap:6},
-  categoryChip:{minHeight:48,minWidth:48,paddingHorizontal:10,borderRadius:12,borderWidth:1,borderColor:harvestTheme.border,backgroundColor:harvestTheme.surface,justifyContent:'center',alignItems:'center',flexGrow:1},
-  categorySelected:{backgroundColor:harvestTheme.primary,borderColor:harvestTheme.primary},
-  categoryText:{fontSize:12,color:harvestTheme.primary,textAlign:'center'},
-  categoryTextSelected:{color:'#fff'},
-  savedLink:{minHeight:48,flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:8,borderRadius:10,backgroundColor:harvestTheme.softMint},
-  saveButton:{width:48,minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:10,flexShrink:0,borderWidth:1,borderColor:harvestTheme.border,backgroundColor:harvestTheme.surface},
-  saveButtonSelected:{backgroundColor:harvestTheme.softMint,borderColor:harvestTheme.primary},
-  lotActions:{flexDirection:'row',alignItems:'stretch',gap:6},
-  viewLotBtn:{minHeight:48,flex:1,minWidth:0,backgroundColor:harvestTheme.surface,borderColor:harvestTheme.primary,borderWidth:1,borderRadius:10,justifyContent:'center',alignItems:'center',paddingHorizontal:4},
-  marketLotFacts:{gap:2},
-  marketPrice:{fontSize:18,color:harvestTheme.primary},
-  savedCard:{backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14,padding:12,gap:10},
-  savedCardTop:{flexDirection:'row',alignItems:'center',gap:10},
-  savedPhoto:{width:64,height:64,borderRadius:10},
-  previewSecondary:{minHeight:48,paddingVertical:8,paddingHorizontal:8},
-  priorityCard:{minHeight:88,flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:14,borderWidth:1,borderColor:harvestTheme.amberBg,backgroundColor:harvestTheme.amberBg},
-  priorityLabel:{fontSize:13,color:harvestTheme.amberText},
-  feedGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'stretch',
-    gap: 8,
-  },
-  produceCardHalf: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    maxWidth: '49.2%', minWidth: 0,
-  },
-  compactCard: {
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    overflow: 'hidden',
-    shadowColor: '#142b22',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  compactImgWrap: {
-    width: '100%',
-    height: 106,
-    backgroundColor: harvestTheme.surfaceContainer,
-    position: 'relative',
-  },
-  compactCardImg: {
-    width: '100%',
-    height: 106,
-    backgroundColor: harvestTheme.surfaceContainer,
-  },
-  compactBadgeOverlay: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    right: 8,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  compactCardBody: {
-    flex: 1, minWidth: 0,
-    padding: 10,
-    gap: 6,
-  },
-  compactTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 14, lineHeight: 20,
-    color: harvestTheme.text,
-    minHeight: 40,
-  },
-  compactMeta: {
-    fontFamily: 'NotoSans400',
-    fontSize: 12, lineHeight: 18,
-    color: harvestTheme.muted,
-  },
-  compactPrice: {
-    fontFamily: 'Manrope700',
-    fontSize: 14,
-    color: harvestTheme.primary,
-  },
-  recentDealBadgeTopRight: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: harvestTheme.softMint,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  recentDealMetricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: harvestTheme.surfaceLow,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  recentDealBigStat: {
-    fontFamily: 'Manrope700',
-    fontSize: 14,
-    color: harvestTheme.text,
-  },
-  recentDealBigRate: {
-    fontFamily: 'Manrope700',
-    fontSize: 14,
-    color: harvestTheme.primary,
-  },
-  recentDealTotalValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 16,
-    color: harvestTheme.primary,
-  },
-  compactStock: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12, lineHeight: 18,
-    color: harvestTheme.text,
-  },
-  compactBidBtn: {
-    minHeight: 48, paddingVertical: 8, paddingHorizontal: 6,
-    borderRadius: 9,
-    backgroundColor: harvestTheme.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 'auto',
-  },
-  countdownPill: {
-    backgroundColor: '#fffbeb',
-    borderWidth: 1,
-    borderColor: '#fde68a',
-    borderRadius: 999,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    alignSelf: 'flex-start',
-  },
-  countdownText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 10,
-    color: '#92400e',
-  },
-  cardActionInset: { paddingHorizontal: 8, paddingBottom: 8 },
-  compactActionStack: {
-    gap: 6,
-    marginTop: 'auto',
-  },
-  cancelLinkBtn: {
-    minHeight:48, justifyContent:'center',
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  cancelLinkText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: harvestTheme.muted,
-  },
-  previewBackdrop: { flex: 1, backgroundColor: 'rgba(17,30,24,.45)', justifyContent:'flex-end', alignItems:'center' },
-  previewScrim: { flex:1, width:'100%' },
-  previewSheet: { width:'100%', maxWidth:430, maxHeight:'92%', backgroundColor:harvestTheme.surface, borderTopLeftRadius:16, borderTopRightRadius:16, padding:16, gap:12 },
-  previewHandle: { width:40, height:4, borderRadius:2, backgroundColor:harvestTheme.borderSubtle, alignSelf:'center' },
-  detailScroll: { flexGrow: 0, flexShrink: 1 },
-  detailContent: { gap: 12 },
-  closeDetail: { width: 48, height: 48, alignItems:'center', justifyContent:'center' },
-  bidDetailModalCard: {
-    maxHeight: '90%',
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 18,
-    gap: 12,
-  },
-  bidDetailBannerImg: {
-    width: '100%',
-    height: 124,
-    borderRadius: 12,
-    backgroundColor: harvestTheme.surfaceContainer,
-  },
-  bidDetailPair: { flexDirection:'row', gap: 12 },
-  bidDetailTotalRow: { flexDirection:'row', alignItems:'center', justifyContent:'space-between', borderTopWidth:1, borderTopColor:harvestTheme.border, paddingTop:8, gap:8 },
-  bidDetailSummaryBox: {
-    flexDirection: 'column',
-    flexShrink: 0,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 11,
-    gap: 8,
-  },
-  rankSection: {
-    gap: 7,
-  },
-  rankHeading: {
-    fontFamily: 'Manrope700',
-    fontSize: 13,
-    color: harvestTheme.text,
-  },
-  rankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  rankRowYou: {
-    borderColor: harvestTheme.primary,
-    backgroundColor: '#f0fdf4',
-  },
-  rankBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rankBadgeTop: {
-    backgroundColor: harvestTheme.softMint,
-  },
-  rankBadgeOther: {
-    backgroundColor: harvestTheme.surfaceHigh,
-  },
-  rankBadgeText: {
-    fontFamily: 'Manrope700',
-    fontSize: 12,
-  },
-  rankBadgeTextTop: {
-    color: harvestTheme.onSoftMint,
-  },
-  rankBadgeTextOther: {
-    color: harvestTheme.muted,
-  },
-  rankBidderName: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: harvestTheme.text,
-  },
-  rankRateText: {
-    fontFamily: 'Manrope700',
-    fontSize: 14,
-    color: harvestTheme.primary,
-  },
-  bidDetailActions: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    flexShrink: 0,
-    gap: 10,
-  },
-  compactMetricGrid: {
-    gap: 4,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderRadius: 8,
-    padding: 8,
-  },
-  notifCloseText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 16,
-    color: harvestTheme.muted,
-  },
-  produceCardThird: {
-    flexBasis: '31.5%',
-    flexGrow: 1,
-  },
-  produceImageWrap: {
-    width: '100%',
-    height: 180,
-    backgroundColor: harvestTheme.surfaceContainer,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  produceImage: {
-    width: '100%',
-    height: '100%',
-  },
-  photoCounterPill: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: 'rgba(17, 30, 24, 0.72)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  photoCounterText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    color: '#ffffff',
-  },
-  photoNavRow: {
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    top: '50%',
-    marginTop: -22,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  photoNavBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoNavArrow: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.text,
-  },
-  produceBody: {
-    padding: 14,
-    gap: 10,
-  },
-  produceTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 16,
-    color: harvestTheme.text,
-  },
-  produceLocation: {
-    fontFamily: 'NotoSans400',
-    fontSize: 13,
-    color: harvestTheme.muted,
-  },
-  producePrice: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.primary,
-  },
-  produceFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: harvestTheme.divider,
-    paddingTop: 10,
-  },
-  stockText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: harvestTheme.text,
-  },
-  smallPrimaryBtn: {
-    minHeight: 48, paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.primaryContainer,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  smallPrimaryBtnText: {
-    textAlign: 'center',
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: '#ffffff',
-  },
-  smallSecondaryBtn: {
-    minHeight: 48, paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.surface,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  withdrawAction: {
-    backgroundColor: harvestTheme.coralBg,
-    borderColor: harvestTheme.coralText,
-    borderWidth: 1,
-  },
-  withdrawActionText: { color: harvestTheme.coralText },
-  withdrawalRecorded: { gap: 4, backgroundColor: harvestTheme.surfaceLow, borderRadius: 10, padding: 10 },
-  smallSecondaryBtnText: {
-    textAlign: 'center',
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    color: harvestTheme.text,
-  },
-  pageTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 22,
-    color: harvestTheme.text,
-  },
-  filterTabScroll: { flexGrow: 0, maxWidth: '100%' },
-  filterTabRow: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    gap: 4,
-    backgroundColor: harvestTheme.surfaceHigh,
-    padding: 4,
-    borderRadius: 20,
-  },
-  filterTab: {
-    minHeight: 48, flexShrink: 0, justifyContent: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 11,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  filterTabActive: {
-    backgroundColor: harvestTheme.surface,
-    shadowColor: '#142b22',
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  filterTabText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  filterTabTextActive: {
-    color: harvestTheme.text,
-  },
-  bidHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  bidThumb: {
-    width: 64,
-    height: 64,
-    borderRadius: 10,
-    backgroundColor: harvestTheme.surfaceContainer,
-  },
-  bidMeta: { flex: 1, gap: 2 },
-  metricStrip: {
-    backgroundColor: harvestTheme.surfaceLow,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 12,
-    gap: 8,
-  },
-  metricRow2Col: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  metricLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  metricValuePrimary: {
-    fontFamily: 'Manrope700',
-    fontSize: 17,
-    color: harvestTheme.primary,
-  },
-  metricValueDark: {
-    fontFamily: 'Manrope700',
-    fontSize: 17,
-    color: harvestTheme.text,
-  },
-  metricTotalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: harvestTheme.divider,
-    paddingTop: 8,
-  },
-  bidActionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingTop: 2,
-  },
-  backBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stackTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 17,
-    color: harvestTheme.text,
-  },
-  stackRightSpacer: { width: 48 },
-  heroImageWrap: {
-    width: '100%',
-    height: 240,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: harvestTheme.surfaceContainer,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    position: 'relative',
-  },
-  lotHeroImage: {
-    width: '100%',
-    height: '100%',
-  },
-  detailGallery: { borderRadius: 16, borderWidth: 1, borderColor: harvestTheme.border },
-  drawerGallery: { borderRadius: 12 },
-  attributeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 6 },
-  attributeLabel: { flex: 1, minWidth: 0, fontSize: 13, color: harvestTheme.muted },
-  attributeValue: { flex: 1, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
-  lotHeader: { gap: 4 },
-  lotHeroTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 22,
-    color: harvestTheme.text,
-  },
-  lotHeroLocation: {
-    fontFamily: 'NotoSans400',
-    fontSize: 14,
-    color: harvestTheme.muted,
-  },
-  statGridRow: { flexDirection: 'row', gap: 12 },
-  statCard: { gap: 4 },
-  statLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  statValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.text,
-  },
-  statValuePrimary: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.primary,
-  },
-  sellerName: {
-    fontFamily: 'Manrope700',
-    fontSize: 16,
-    color: harvestTheme.text,
-  },
-  privacyNote: {
-    fontFamily: 'NotoSans400',
-    fontSize: 13,
-    color: harvestTheme.muted,
-  },
-  stickyBar: {
-    width: '100%',
-    backgroundColor: harvestTheme.surface,
-    borderTopWidth: 1,
-    borderTopColor: harvestTheme.border,
-    paddingHorizontal: space.base,
-    paddingVertical: 12,
-  },
-  stickyInner: {
-    width: '100%',
-    maxWidth: 768,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  stickyPriceWrap: { gap: 2 },
-  stickyPriceLabel: {
-    fontFamily: 'NotoSans400',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  stickyPriceValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.primary,
-  },
-  stickyBtn: { flex: 1 },
-  unlockedBanner: {
-    backgroundColor: harvestTheme.softMint,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  unlockedBannerText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 14,
-    color: harvestTheme.text,
-    textAlign: 'center',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: harvestTheme.divider,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-  },
-  totalRowLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 14,
-    color: harvestTheme.muted,
-  },
-  totalRowValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.primary,
-  },
-  dealHighlightGrid: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  dealHighlightBox: {
-    flex: 1,
-    backgroundColor: harvestTheme.surfaceLow,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 12,
-    gap: 3,
-  },
-  dealHighlightLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    color: harvestTheme.muted,
-  },
-  dealHighlightValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.text,
-  },
-  dealHighlightValuePrimary: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.primary,
-  },
-  dealTotalBigValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 22,
-    color: harvestTheme.primary,
-  },
-  addressMapRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  mapPinBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: harvestTheme.softMint,
-    borderWidth: 1,
-    borderColor: '#a7f3d0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  phoneText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 14,
-    color: harvestTheme.primary,
-  },
-  bottomNav: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    borderTopWidth: 1,
-    borderTopColor: harvestTheme.border,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  bottomNavInner: {
-    width: '100%',
-    maxWidth: 672,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingVertical: 6,
-  },
-  navItemActive: {
-    backgroundColor: harvestTheme.softMint,
-  },
-  navIconWrap: {
-    position: 'relative',
-  },
-  navBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -10,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: harvestTheme.primaryContainer,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navBadgeText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 10,
-    color: '#ffffff',
-  },
-  navLabel: {
-    textAlign: 'center',
-    paddingHorizontal: 2,
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  navLabelActive: {
-    color: harvestTheme.onSoftMint,
-  },
-  profileSurface: { flex: 1, backgroundColor: harvestTheme.bg },
-  profileTopBar: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
-    borderBottomWidth: 1,
-    borderColor: '#dcece2',
-    paddingVertical: 10,
-    paddingHorizontal: space.base,
-  },
-  profileTopInner: {
-    width: '100%',
-    maxWidth: 1152,
-    alignSelf: 'center',
-  },
-  profileScrollContent: { flexGrow: 1, paddingBottom: 48 },
-  profileContent: {
-    width: '100%',
-    maxWidth: 1152,
-    alignSelf: 'center',
-    paddingHorizontal: space.base,
-    paddingTop: space.lg,
-  },
-  gateBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 30, 24, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  gateCard: {
-    width: '100%',
-    maxWidth: 390,
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 22,
-    gap: 12,
-  },
-  gateTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.text,
-  },
-  gateBody: {
-    fontFamily: 'NotoSans400',
-    fontSize: 14,
-    lineHeight: 21,
-    color: harvestTheme.muted,
-    marginBottom: 4,
-  },
-  emptyCard: {
-    backgroundColor: harvestTheme.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    padding: 28,
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 16,
-    color: harvestTheme.text,
-    textAlign: 'center',
-  },
-});

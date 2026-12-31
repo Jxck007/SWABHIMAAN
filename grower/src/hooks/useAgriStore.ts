@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { INITIAL_STATE } from '../data/seedData';
+import { INITIAL_STATE, INITIAL_LISTINGS } from '../data/seedData';
 import { projectMarketSnapshot } from '../domain/marketSnapshot';
 import { reviewProducePhotosSessionOnly } from '../domain/producePhotos';
 import { splitProducePhotoState, restoreProducePhotoState } from '../domain/producePhotoSession';
@@ -26,8 +26,17 @@ import type {
 const STORAGE_KEY = 'agriconnect_state_v1';
 const PHOTO_SESSION_KEY = STORAGE_KEY + '_photo_session';
 function withSessionPhotos(state:AppState):AppState {
- if(!reviewProducePhotosSessionOnly)return state;
- try{return restoreProducePhotoState(state, JSON.parse(window.sessionStorage.getItem(PHOTO_SESSION_KEY)??'null'));}catch{return state;}
+ // Only known, matching seeded inventory can regain bundled example photos.
+ // An owner-created listing with no available photo remains honestly empty.
+ const seeded=state.listings.map(row=>{
+  if(row.imageUrl)return row;
+  const seed=INITIAL_LISTINGS.find(s=>s.id===row.id&&s.name===row.name&&s.category===row.category);
+  if(!seed)return row;
+  return {...row,imageUrl:seed.imageUrl,imageUrls:row.imageUrls?.length?row.imageUrls:seed.imageUrls};
+ });
+ const fallback={...state,listings:seeded};
+ if(!reviewProducePhotosSessionOnly)return fallback;
+ try{return restoreProducePhotoState(fallback, JSON.parse(window.sessionStorage.getItem(PHOTO_SESSION_KEY)??'null'));}catch{return fallback;}
 }
 const API_BASE_URL = (
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL ?? ''
@@ -98,19 +107,19 @@ function ensureBidExpiry(bids: BidRecord[]): BidRecord[] {
 function makeInitialNotifications(): AppNotification[] {
   return [
     {
-      id: 'notif-seed-1',
-      kind: 'accepted',
-      title: 'Deal Accepted',
-      detail: 'Fresh Nashik Tomatoes · 500 kg @ ₹28/kg accepted.',
-      timestamp: 'Yesterday',
-      read: false,
-    },
-    {
       id: 'notif-seed-2',
       kind: 'countered',
       title: 'Counteroffer Active',
       detail: 'Fresh Nashik Tomatoes · Waiting on buyer response.',
       timestamp: '2h ago',
+      read: false,
+    },
+    {
+      id: 'notif-seed-1',
+      kind: 'accepted',
+      title: 'Deal Accepted',
+      detail: 'Fresh Nashik Tomatoes · 500 kg @ ₹28/kg accepted.',
+      timestamp: 'Yesterday',
       read: true,
     },
   ];

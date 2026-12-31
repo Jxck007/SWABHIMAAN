@@ -16,7 +16,6 @@ const fill = c => ({ ty:'fl', c:p(c), o:p(100), r:1 });
 const stroke = (c,w) => ({ ty:'st',c:p(c),o:p(100),w:p(w),lc:2,lj:2,ml:4 });
 const rect = (x,y,w,h,r) => ({ ty:'rc', p:p([x,y]),s:p([w,h]),r:p(r),d:1 });
 const ellipse = (x,y,w,h) => ({ ty:'el', p:p([x,y]),s:p([w,h]),d:1 });
-const path = (v,i,o) => ({ ty:'sh',ks:p({v,i,o,c:false}) });
 const group = (...it) => ({ ty:'gr',it:[...it,{ty:'tr',p:p([0,0]),a:p([0,0]),s:p([100,100]),r:p(0),o:p(100),sk:p(0),sa:p(0)}] });
 const character = input.assets.find(a => a.id === 'character');
 let index = Math.max(...character.layers.map(l=>l.ind));
@@ -24,6 +23,27 @@ const layer = (nm,shapes,[ip,op],ks=trans()) => ({
   ddd:0,ind:++index,ty:4,nm,sr:1,ks,ao:0,ip,op,st:0,bm:0,parent:1,shapes,
 });
 const approvedArm = character.layers.find(l => l.nm === 'Wave arm | locked shoulder 0');
+// Idle is [0,132), while frame 132 starts the separate welcome entrance.
+// Prevent the interpolator from borrowing the next cue's down/hidden pose.
+// Keep the approved neutral pose, downward amplitude and duration; the body
+// now eases out and back to neutral instead of jumping once per idle cycle.
+const idleEnd = 131;
+const rig = character.layers.find(l => l.nm === 'Rig | feet planted');
+const idlePosition = rig.ks.p.k;
+const neutralPosition = idlePosition.find(k => k.t === 0);
+const welcomePosition = idlePosition.find(k => k.t === 132);
+idlePosition.splice(1, 0,
+  { ...structuredClone(neutralPosition), t: 66, s: [...welcomePosition.s] },
+  { t: idleEnd, s: [...neutralPosition.s], h: 1 }
+);
+// The web renderer samples fractional frames, so a hold is necessary through
+// the exclusive upper boundary; native integer playback gets the same pose.
+for (const track of [rig.ks.s.k, input.layers[0].ks.o.k]) {
+  const boundary = track.find(k => k.t === idleEnd);
+  if (!boundary) throw new Error('Missing approved idle boundary');
+  boundary.h = 1;
+}
+
 const maskPatches = (value) => {
   if (!value || typeof value !== 'object') return;
   if (value.a === 1 && Array.isArray(value.k) && value.k[0]?.t !== undefined) {
@@ -60,7 +80,6 @@ const mouth=layer('Language | speaking',[
   group(ellipse(0,13,65,31),fill(rgb(233,77,81))),
   group(ellipse(0,0,112,67),fill(rgb(99,13,21))),
 ],speech,trans(p([568,680,0]),keys([[486,[75,28,100]],[492,[94,88,100]],[497,[100,36,100]],[502,[92,82,100]],[508,[103,47,100]],[514,[91,72,100]],[523,[75,25,100]]]),keys(talk)));
-const arm = (points, i, o) => group(path(points,i,o),stroke(yellow,64),stroke(golden,76));
 const tapPath = (y,x) => ({v:[[380,659],[431,765],[x,y]],i:[[0,0],[-52,2],[-68,10]],o:[[-18,61],[65,4],[0,0]],c:false});
 const movingArm = (name,span,articulation) => layer(name,[
   group({ty:'sh',ks:keys(articulation.map(([t,y,x])=>[t,[tapPath(y,x)]]))},stroke(yellow,64),stroke(golden,76)),

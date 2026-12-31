@@ -32,7 +32,7 @@ try{
    await page.getByRole('radio',{name:'Buyer',exact:true}).tap();await btn('Continue').tap();
  } else await btn('Sign In').tap();
  await by('phone-number').fill('9000000005');
- await btn('Send OTP').tap();await by('otp-code').fill('024681');await btn('Verify').tap();
+ await btn('Send OTP').tap();await by('otp-code').fill('024681');
  if(fixture==='none'){
    await by('reward-box-touch').tap();await by('reward-voucher-save').tap();
  }
@@ -59,8 +59,7 @@ try{
    assert.match(await by('profile-account-name').textContent(),/Meera Patil/);
  }
  // No preselected lot: exercise verification from the Account drawer.
- await by('profile-security').tap();
- await by('profile-business-verification-action').tap();await by('business-full-name').waitFor();
+ await by('profile-verification-status').tap();await by('business-full-name').waitFor();
  if(fixture==='both'){
    await by('onboarding-back').tap();await by('profile-business-verification-action').waitFor();
    await by('profile-business-verification-action').tap();await by('business-full-name').waitFor();

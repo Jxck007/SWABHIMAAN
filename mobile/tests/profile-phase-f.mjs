@@ -19,7 +19,7 @@ try{
  await page.goto(process.env.PROFILE_URL||'http://localhost:19064',{waitUntil:'domcontentloaded',timeout:Number(process.env.PROFILE_BOOT_TIMEOUT||125000)});
  await button('Sign In').waitFor({timeout:50000});await page.evaluate(()=>document.fonts.ready);
  await button('Sign In').click();await by('phone-number').fill('9000000005');await button('Send OTP').click();
- await by('otp-code').fill('024681');await button('Verify').click();await by('market-profile').click();await by('profile-avatar').waitFor();
+ await by('otp-code').fill('024681');await by('market-profile').click();await by('profile-avatar').waitFor();
  let returnEarly=false;
  if(process.env.PHASE_F_BASELINE==='1'){
    for(const [name,id] of [['Delete account','deletion'],['Sign out','signout']]){
@@ -121,7 +121,7 @@ try{
  await button('Sign In').click();
  assert.equal(await by('phone-number').inputValue(),'');
  await by('phone-number').fill('9000000009');await button('Send OTP').click();
- await by('otp-code').fill('024681');await button('Verify').click();
+ await by('otp-code').fill('024681');
  await by('market-profile').click();await by('profile-avatar').waitFor();
  assert.match(await by('profile-phone').textContent(),/0009/);
  assert.doesNotMatch(await by('profile-account-name').textContent(),/Review Test Account/);

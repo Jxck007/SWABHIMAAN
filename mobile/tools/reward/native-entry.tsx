@@ -36,7 +36,7 @@ function NativeScene() {
     onReady={()=>emit('sealed')} onOpen={()=>emit('opening')} onReveal={()=>emit('revealed')}
     fallback={<img src={window.rewardAssets.gift} alt="" style={{position:'absolute',top:'50%',left:'50%',width:size*.65,translate:'-50% -50%'}}/>}>
     <img src={window.rewardAssets.voucher} alt="" style={{position:'absolute',left:`var(--voucher-left,${frame.left}px)`,top:`var(--voucher-top,${frame.top}px)`,
-      width:`var(--voucher-width,${frame.width}px)`,height:`var(--voucher-height,${frame.height}px)`,aspectRatio:'1.6',
+      width:`var(--voucher-width,${frame.width}px)`,height:`var(--voucher-height,${frame.height}px)`,aspectRatio:'1070 / 581',
       translate:'var(--voucher-translate,0 0)',objectFit:'fill'}}/>
   </GiftBox>;
 }

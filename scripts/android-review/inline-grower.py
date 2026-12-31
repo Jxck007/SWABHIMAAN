@@ -6,6 +6,13 @@ html=(d/'index.html').read_text()
 html=re.sub(r'<link[^>]+(?:fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>','',html)
 def asset(path):
  p=d/path.lstrip('/')
+ # Keep six owner-provided seed images readable in the native bridge/session
+ # threshold without enormous 1024px data URLs. Other asset types stay exact.
+ if p.parent == d/'src/assets/images' and p.suffix=='.jpg':
+  thumbnail=p.parent/'native-review'/p.name
+  if not thumbnail.is_file() or thumbnail.stat().st_size>256*1024:
+   raise RuntimeError(f'Missing or oversized native produce thumbnail {path}')
+  p=thumbnail
  if not p.is_file(): raise RuntimeError(f'Missing build asset {path}')
  return 'data:'+ (mimetypes.guess_type(p)[0] or 'application/octet-stream')+';base64,'+base64.b64encode(p.read_bytes()).decode()
 def assets(text):

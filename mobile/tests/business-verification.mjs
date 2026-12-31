@@ -20,7 +20,7 @@ try{
  await page.goto(base,{waitUntil:'domcontentloaded',timeout:125000});
  await btn('Sign In').waitFor({timeout:50000});await page.evaluate(()=>document.fonts.ready);
  await btn('Sign In').tap();await by('phone-number').fill('9000000005');await btn('Send OTP').tap();
- await by('otp-code').fill('024681');await btn('Verify').tap();
+ await by('otp-code').fill('024681');
  await by('market-profile').tap();await by('profile-security').tap();await by('profile-business-verification-action').waitFor();
  assert.equal(await by('profile-business-tick').count(),0);
  const tape=[],cdp=process.env.PROFILE_VIDEO==='1'?await ctx.newCDPSession(page):null;
