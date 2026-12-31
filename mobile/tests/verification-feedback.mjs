@@ -1,7 +1,8 @@
 // Verification answers, OTP boxes, photo sheet, unread badge and grower skeleton.
 // VERIFY_MOBILE_DIST is an `expo export --dev` made with the approved fixtures (see android-review-release.yml).
 import assert from 'node:assert/strict';
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -64,7 +65,6 @@ async function buyer(locale) {
   const { ctx, page, by, btn, shot, errors, l } = await open(locale, 'buyer');
   // A wrong code shows the cross, and typing again clears it at once.
   await by('otp-code').fill('111111');
-  await btn(l.verify).tap();
   await by('verify-error').waitFor();
   await page.waitForTimeout(450);
   await shot('otp-cross');
@@ -75,7 +75,6 @@ async function buyer(locale) {
   await by('otp-code').fill('02468');
   assert.equal(await page.getByTestId('verify-error').count(), 0, 'typing clears the cross without waiting');
   await by('otp-code').fill('024681');
-  await btn(l.verify).tap();
   await by('otp-success-tick').waitFor();
   await page.waitForTimeout(550);
   await shot('otp-success');
@@ -98,9 +97,8 @@ async function buyer(locale) {
 
   // The photo choices live in one sheet: Escape closes only that sheet.
   await by('market-profile').tap();
-  await by('profile-edit').tap();
-  await by('profile-choose-photo').tap();
-  await by('action-sheet-cancel').waitFor();
+  await by('profile-photo').tap();
+  await by('profile-photo-camera').waitFor();
   assert.equal(await page.getByTestId('profile-remove-photo').count(), 0, 'nothing to remove yet');
   await page.waitForTimeout(500);
   await page.keyboard.press('Escape');
@@ -123,7 +121,7 @@ async function buyer(locale) {
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('profile-avatar').getByTestId('profile-photo-preview').waitFor();
 
-  // Business, then Aadhaar: each shows its answer before moving on.
+  // Business, then Aadhaar, in one run.
   await by('profile-verification-status').tap();
   await by('business-full-name').fill('Review Person');
   await by('business-market-name').fill('Fictional Orchard');
@@ -132,20 +130,25 @@ async function buyer(locale) {
   await by('app-bottom-sheet').getByRole('button').last().tap();
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('setup-action-region').getByRole('button').last().tap();
-  await by('verify-success').waitFor();
-  await page.waitForTimeout(500);
-  await shot('business-success');
+  // Verify covers both checks, so the full success waits for the second one.
+  await by('verification-progress').waitFor();
+  assert.equal(await page.getByTestId('verify-success').count(), 0);
+  await shot('business-done-aadhaar-next');
   await by('aadhaar-verification').waitFor();
+  // Take photo opens the camera itself, and a photo over 5 MB is made smaller, not refused.
+  const [camera] = await Promise.all([page.waitForEvent('filechooser'), by('aadhaar-camera').tap()]);
+  assert.equal(await camera.element().getAttribute('capture'), 'environment');
+  const photo = await readFile(new URL('../assets/market/shimla_apples.jpg', import.meta.url));
+  await camera.setFiles({ name: 'camera.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([photo, Buffer.alloc(6 * 1024 * 1024)]) });
+  await by('aadhaar-remove-photo').tap();
   await page.locator('input:visible').first().fill('234123412346');
   await page.getByTestId('verify-sample-identity').filter({ visible: true }).tap();
   await by('aadhaar-otp').fill('111111');
-  await by('verify-sample-identity').tap();
   await by('verify-error').waitFor();
   await page.waitForTimeout(450);
   await shot('aadhaar-cross');
   await by('verify-error').waitFor({ state: 'hidden' });
   await by('aadhaar-otp').fill('246810');
-  await by('verify-sample-identity').tap();
   await by('verify-success').waitFor();
   await page.waitForTimeout(500);
   await shot('aadhaar-success');
@@ -156,9 +159,8 @@ async function buyer(locale) {
 }
 
 async function grower(locale) {
-  const { ctx, page, by, btn, shot, errors, l, releaseGrower } = await open(locale, 'grower');
+  const { ctx, page, by, shot, errors, l, releaseGrower } = await open(locale, 'grower');
   await by('otp-code').fill('024681');
-  await btn(l.verify).tap();
   await by('grower-skeleton').waitFor();
   await page.waitForTimeout(300);
   await shot('grower-skeleton');
@@ -170,9 +172,8 @@ async function grower(locale) {
 }
 
 async function still() {
-  const { ctx, page, by, btn, errors, l } = await open('en', 'buyer', 'reduce');
+  const { ctx, page, by, errors } = await open('en', 'buyer', 'reduce');
   await by('otp-code').fill('111111');
-  await btn(l.verify).tap();
   await by('verify-error').waitFor();
   const seen = await by('verify-error').evaluate(async el => {
     const read = () => new DOMMatrix(getComputedStyle(el).transform).m41;

@@ -169,7 +169,6 @@ try {
     assert.equal(await otp.inputValue(),'11111');
     assert.equal(await button(copy.verify).isDisabled(),true);
     await otp.pressSequentially('1');
-    await button(copy.verify).tap();
     await page.getByText('Incorrect code. Try again.').waitFor();
     assert.equal(await page.getByTestId('otp-rejection-x').count(),0);
     await page.waitForFunction(()=>document.activeElement?.getAttribute('data-testid')==='otp-code');
@@ -180,10 +179,6 @@ try {
     // Browser insertText exercises an autofill-style full text insertion. It is not OS SMS autofill.
     await devtools.send('Input.insertText',{text:'024681'});
     await waitValue(otp,'024681');
-    await keyboard(otp,copy.verify);
-    await page.screenshot({path:resolve(out,'otp-en.png')});
-    await show();
-    await button(copy.verify).tap();
     const verifiedField = page.getByTestId('otp-success').filter({visible:true});
     await verifiedField.getByTestId('otp-verified-status').waitFor();
     assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),0);
@@ -219,8 +214,6 @@ try {
     await heading(copy.otp).waitFor();
     assert.deepEqual(await guideDimensions(), tradeDimensions);
     await paste(otp,'௦௨௪ ௬௮௧');
-    await waitValue(otp,'024681');
-    await button(copy.verify).tap();
     await page.getByText(copy.expired,{exact:true}).waitFor();
     await page.screenshot({path:resolve(out,'otp-ta-expired.png')});
     await show();
@@ -253,12 +246,10 @@ try {
     await heading(copy.otp).waitFor();
     assert.equal(await otp.inputValue(),'');
     await otp.fill('024681');
-    await button(copy.verify).tap();
     await page.getByText(copy.expired,{exact:true}).waitFor();
     await button(copy.resend).tap({timeout:13000});
     await waitValue(otp,'');
     await otp.fill('135790');
-    await button(copy.verify).tap();
     await page.getByTestId('otp-verified-status').filter({visible:true}).waitFor();
     assert.equal(await button('தொடரவும்').filter({visible:true}).count(),0);
     await marketDestination();
@@ -279,8 +270,6 @@ try {
     await heading(copy.otp).waitFor();
     await paste(otp,'०२४-६८१');
     await waitValue(otp,'024681');
-    await keyboard(otp,copy.verify);
-    await button(copy.verify).tap();
     await page.getByText(copy.network,{exact:true}).waitFor();
     assert.equal(await otp.inputValue(),'024681');
     await button(copy.verify).tap();

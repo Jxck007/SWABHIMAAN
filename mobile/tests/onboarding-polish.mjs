@@ -110,14 +110,14 @@ try {
     await otp.fill('0246817');
     assert.equal(await otp.inputValue(),'0246817');
     assert(await button(l.verify).isDisabled(),'overlong code never silently becomes valid');
-    await otp.fill('111111');await motionSamples();await button(l.verify).tap();
+    await motionSamples();await otp.fill('111111');
     await page.getByText(l.rejected,{exact:true}).waitFor();await page.waitForTimeout(1300); // the cross shows first, then the boxes nudge
     assert.equal(await otp.inputValue(),'111111','rejected code stays editable');
     const rejected=await page.evaluate(()=>window.__otpSamples.filter(x=>x.id==='otp-slot-feedback'));
     if(l.reduced) assert(rejected.every(x=>Math.abs(x.x)<0.01),'reduced motion has no shake');
     else assert(rejected.some(x=>Math.abs(x.x)>0.4),'actual incorrect-code nudge');
     await page.screenshot({path:resolve(out,l.locale+'-rejected.png')});
-    await otp.fill('024681');await motionSamples();await button(l.verify).tap();
+    await motionSamples();await otp.fill('024681');
     await test('otp-verified-status').waitFor({timeout:5000});assert.equal(await test('otp-verified-status').textContent(),l.confirmed);
     await page.waitForTimeout(160);
     const success=await page.evaluate(()=>window.__otpSamples.filter(x=>x.id==='otp-success'));

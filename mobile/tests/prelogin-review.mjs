@@ -72,17 +72,12 @@ try {
   await progress(3, 4);
   const otp = field('otp-code');
   await otp.pressSequentially('024681', { delay: 100 });
-  await button('Verify').tap();
   await show('11-otp-expired', page.getByText(/code expired/i));
   await button('Resend code').tap();
   await show('12-otp-resent', page.getByRole('timer').filter({visible:true}));
   await otp.fill('111111');
-  await button('Verify').tap();
   await show('13-otp-incorrect', page.getByText(/incorrect code/i));
   await otp.fill('135790');
-  await otp.press('Tab');
-  await show('14-otp-ready', button('Verify'));
-  await button('Verify').tap();
   await show('15-otp-success', field('otp-success'));
   assert(page.url().includes('/auth/otp'));
   assert.equal(await heading('Business profile').count(), 0);

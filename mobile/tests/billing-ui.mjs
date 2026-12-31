@@ -50,7 +50,7 @@ for(const width of widths){
     await page.waitForTimeout(200);
   }
   await send.tap();
-  await by('otp-code').fill('024681');await button('Verify').tap();await by('market-profile').click({timeout:45000});
+  await by('otp-code').fill('024681');await by('market-profile').click({timeout:45000});
   if(process.env.BILLING_DEBUG)console.log('Settings opened');
   if(locale!=='en'){
     await tap('profile-language');

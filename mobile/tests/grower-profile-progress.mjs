@@ -39,7 +39,7 @@ try {
    await page.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});
    await btn('Get Started').click();await page.getByRole('radio',{name:c.lang,exact:true}).click();await btn(c.next).click();
    await page.getByRole('radio',{name:c.grower,exact:true}).click();await btn(c.next).click();
-   await by('phone-number').fill('9000000005');await page.getByRole('button',{name:new RegExp('^('+c.send+'|'+c.next+')$')}).filter({visible:true}).click();await by('otp-code').fill('024681');await page.getByRole('button',{name:new RegExp('^('+c.verify+'|Verify OTP|OTP-ஐ சரிபார்|OTP की पुष्टि करें)$')}).filter({visible:true}).click();
+   await by('phone-number').fill('9000000005');await page.getByRole('button',{name:new RegExp('^('+c.send+'|'+c.next+')$')}).filter({visible:true}).click();await by('otp-code').fill('024681');
    await dismissReviewPresentation(page);
    const frame=page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
    const card=frame.getByTestId('dashboard-profile-progress'), progress=frame.getByTestId('profile-progress'), action=frame.getByTestId('dashboard-profile-next');

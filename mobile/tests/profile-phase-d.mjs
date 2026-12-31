@@ -29,7 +29,7 @@ try{
  await page.goto(process.env.PROFILE_URL||'http://localhost:19042',{waitUntil:'domcontentloaded',timeout:125000});
  await button('Sign In').waitFor({timeout:50000});await page.evaluate(()=>document.fonts.ready);
  await button('Sign In').tap();await by('phone-number').fill('9000000005');await button('Send OTP').tap();
- await by('otp-code').fill('024681');await button('Verify').tap();
+ await by('otp-code').fill('024681');
  await by('market-profile').tap();await by('profile-identity').waitFor();
  const tape=[];
  const cdp=record?await context.newCDPSession(page):null;

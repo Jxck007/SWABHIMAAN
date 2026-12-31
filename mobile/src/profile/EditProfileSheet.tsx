@@ -9,9 +9,12 @@ import { SavingButton } from '../ui/SavingButton';
 import { settingsCopy } from './settings-copy';
 import { SetupField } from '../setup/SetupField';
 import { colors, motion, radius, space, type } from '../ui/tokens';
-import { avatarAccept, loadAvatar, encodeAvatar, normalizeRotation, rotatedDimensions, sampleAvatar, type AvatarCrop, type AvatarRotation } from './profile-photo';
+import { avatarAccept, loadAvatar, encodeAvatar, isSessionAvatar, normalizeRotation, rotatedDimensions, sampleAvatar, type AvatarCrop, type AvatarRotation } from './profile-photo';
 import { profileCopy } from './copy';
+import { chooseNativePhoto } from '../setup/native-photo';
 
+// iOS has no profile picker in its native module yet.
+const canChoose=Platform.OS==='web'||Platform.OS==='android';
 const orchardSample=require('../../assets/market/shimla_apples.jpg');
 export function AccountAvatar({name,photo,locale,large=false,size}:{name:string;photo?:string;locale:Locale;large?:boolean;size?:number}){
   const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase();
@@ -61,8 +64,9 @@ function boxToAvatarCrop(box: CropBox, w: number, h: number, rotation: AvatarRot
   return { zoom, x, y, rotation };
 }
 
-export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose}:{
-  locale:Locale;accountName:string;accountPhoto?:string;
+export function EditProfileSheet({locale,photoFirst=false,accountName,accountPhoto,onSave,onClose}:{
+  /** Opens straight on the photo choices, for a tap on the profile picture. */
+  photoFirst?:boolean;locale:Locale;accountName:string;accountPhoto?:string;
   onSave:(name:string,photo:string|null)=>void;onClose:()=>void;
 }){
   const c=profileCopy[locale], fonts=languageFonts(locale,Platform.OS==='web');
@@ -70,7 +74,7 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
   const [name,setName]=useState(accountName);
   const [photo,setPhoto]=useState(accountPhoto);
   const [busy,setBusy]=useState(false),[error,setError]=useState(false);
-  const [choosing,setChoosing]=useState(false);
+  const [choosing,setChoosing]=useState(photoFirst&&canChoose);
   const [saved,setSaved]=useState(false);
   const leave=useRef(onClose);leave.current=onClose;
   const [source,setSource]=useState<HTMLImageElement|null>(null);
@@ -88,8 +92,8 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
     | {kind:'pinch';dist:number;box:CropBox}
     | null
   >(null);
-  const canChoose=Platform.OS==='web';
-  const canCamera=canChoose&&typeof navigator!=='undefined'&&(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1));
+  const web=Platform.OS==='web';
+  const canCamera=!web?canChoose:typeof navigator!=='undefined'&&(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1));
   const stage=source?fitImage(source.naturalWidth,source.naturalHeight,rotation):null;
   useEffect(()=>()=>{attempt.current++;},[]);
   // The change is saved at once; the check stays just long enough to be read.
@@ -131,6 +135,17 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
     }catch{if(attempt.current===id){setError(true);}}
     finally{if(attempt.current===id)setBusy(false);}
   };
+  const pickNative=async(fromCamera:boolean)=>{
+    const id=++attempt.current;
+    setBusy(true);setError(false);
+    try{
+      const value=await chooseNativePhoto(fromCamera,true);
+      if(attempt.current!==id||value===null)return;
+      const next='data:image/jpeg;base64,'+value;
+      if(isSessionAvatar(next))setPhoto(next);else setError(true);
+    }catch{if(attempt.current===id)setError(true);}
+    finally{if(attempt.current===id)setBusy(false);}
+  };
   const cancelCrop=()=>{setSource(null);setRotation(0);setError(false);};
   const commitCrop=()=>{
     if(!source||!stage)return;
@@ -148,8 +163,8 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
   };
   const choose=()=>{Keyboard.dismiss();setError(false);setChoosing(true);};
   const photoActions:SheetAction[]=[
-    ...(canCamera?[{label:c.takePhoto,icon:'camera' as const,testID:'profile-photo-camera',onPress:()=>camera.current?.click()}]:[]),
-    {label:c.chooseFiles,icon:'image',testID:'profile-photo-files',onPress:()=>input.current?.click()},
+    ...(canCamera?[{label:c.takePhoto,icon:'camera' as const,testID:'profile-photo-camera',onPress:()=>{if(web)camera.current?.click();else void pickNative(true);}}]:[]),
+    {label:c.chooseFiles,icon:'image',testID:'profile-photo-files',onPress:()=>{if(web)input.current?.click();else void pickNative(false);}},
     ...(photo?[{label:c.removePhoto,icon:'trash-2' as const,testID:'profile-remove-photo',destructive:true,onPress:remove}]:[]),
   ];
   const beginPinch=()=>{
@@ -254,9 +269,9 @@ export function EditProfileSheet({locale,accountName,accountPhoto,onSave,onClose
     footer={source?undefined:<SavingButton testID="profile-save-edits" label={c.save} saved={saved} savedLabel={settingsCopy[locale].saved} onPress={save}
       disabled={busy||!valid||!dirty} labelFontFamily={fonts.strong} accessibilityLanguage={locale}/>}>
     <View style={styles.form}>
-      {canChoose&&<input ref={input} data-testid="profile-photo-input" type="file" accept={avatarAccept} tabIndex={-1} style={{display:'none'}} onChange={fileChange}/>}
-      {canCamera&&<input ref={camera} data-testid="profile-camera-input" type="file" accept="image/*" capture="user" tabIndex={-1} style={{display:'none'}} onChange={fileChange}/>}
-      {source&&canChoose&&stage?<View style={styles.cropEditor} testID="profile-crop-editor">
+      {web&&<input ref={input} data-testid="profile-photo-input" type="file" accept={avatarAccept} tabIndex={-1} style={{display:'none'}} onChange={fileChange}/>}
+      {web&&canCamera&&<input ref={camera} data-testid="profile-camera-input" type="file" accept="image/*" capture="user" tabIndex={-1} style={{display:'none'}} onChange={fileChange}/>}
+      {source&&web&&stage?<View style={styles.cropEditor} testID="profile-crop-editor">
         <div ref={stageRef} data-testid="profile-crop-stage"
           onPointerDown={event=>{pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});if(pointers.current.size>=2){event.currentTarget.setPointerCapture(event.pointerId);beginPinch();}}}
           onPointerMove={onStageMove} onPointerUp={endPointer} onPointerCancel={endPointer}

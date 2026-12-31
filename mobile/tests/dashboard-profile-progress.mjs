@@ -39,7 +39,7 @@ try {
    await page.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});
    await btn('Get Started').click();await page.getByRole('radio',{name:c.lang,exact:true}).click();await btn(c.next).click();
    await page.getByRole('radio',{name:c.buyer,exact:true}).click();await btn(c.next).click();
-   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await btn(c.verify).click();
+   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');
    await dismissReviewPresentation(page);
    const card=by('dashboard-profile-progress'), progress=by('profile-progress'), action=by('dashboard-profile-next');
    await card.waitFor();

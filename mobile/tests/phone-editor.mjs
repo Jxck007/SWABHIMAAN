@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {displayNationalPhone, editPhoneField, editOtp, normalizePhone, completeOtp} from '../src/auth/format.ts';
+import {displayNationalPhone, editPhoneField, editOtp, normalizePhone, completeOtp, enteredWholeCode} from '../src/auth/format.ts';
+// Typing the last digit, pasting or autofilling submits. Correcting one digit of a full code does not.
+for(const [before,after,expected] of [['02468','024681',true],['','024681',true],['111111','024681',true],['023681','024681',false],['02 681','024681',false],['024681','024681',false],['02468','0246 1',false],['024681','0246817',false]])
+  assert.equal(enteredWholeCode(before,after),expected,before+' to '+after);
 const check=(previous,proposal,selection,value,display,position,caret)=>{
   const actual=editPhoneField(previous,proposal,selection,caret);
   assert.deepEqual(actual,{value,display,selection:{start:position,end:position}});

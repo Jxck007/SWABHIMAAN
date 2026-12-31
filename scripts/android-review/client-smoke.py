@@ -96,7 +96,6 @@ if sys.argv[2] == 'buyer':
     reset_buyer()
     tap('market-profile', 'Profile')
     tap('profile-verification-status', 'Business verification', scroll=True)
-    tap('profile-business-verification-action', 'Verify business', scroll=True)
     value('business-full-name', 'Review Person')
     value('business-market-name', 'Fictional Orchard')
     tap('business-map-expand', 'Choose on map', scroll=True)
@@ -112,7 +111,7 @@ if sys.argv[2] == 'buyer':
     tap('business-location-result', 'Chennai Tamil Nadu', 'Chennai', scroll=True)
     locate('business-location-preview-address', 'Chennai')
     screen('native-map-pin')
-    tap('Confirm location', scroll=True)
+    tap('Continue with this location', scroll=True)
     # Known city/state prefill, no invented street/zip; complete manually.
     city = locate('business-location-city', 'City or town')
     assert city.get('text') == 'Chennai', city.attrib

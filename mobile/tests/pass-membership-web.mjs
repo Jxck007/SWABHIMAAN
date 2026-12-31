@@ -30,13 +30,13 @@ try{
   try {
     await page.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
     await btn('Get Started').tap();await btn('Continue').tap();await page.getByRole('radio',{name:'Buyer',exact:true}).tap();await btn('Continue').tap();
-    await by('phone-number').waitFor();await page.waitForTimeout(2500);await by('phone-number').fill('9000000005');await btn('Send OTP').tap();await by('otp-code').fill('024681');await btn('Verify').tap();
+    await by('phone-number').waitFor();await page.waitForTimeout(2500);await by('phone-number').fill('9000000005');await btn('Send OTP').tap();await by('otp-code').fill('024681');
     await tap('market-profile');await by('profile-primary-card').waitFor();await page.waitForTimeout(500);await sectionShot('before-verify');
     await tap('profile-verification-status');
     await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');await tap('business-location-manual');
     for(const [key,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+key).fill(value);
     await btn('Save address').tap();await btn('Verify business').tap();
-    await by('aadhaar-number').fill(aadhaar);await tap('verify-sample-identity');await page.getByText('246810').waitFor();await page.locator('input').last().fill('246810');await tap('verify-sample-identity');
+    await by('aadhaar-number').fill(aadhaar);await tap('verify-sample-identity');await page.getByText('246810').waitFor();await page.locator('input').last().fill('246810');
     await by('reward-voucher-save').waitFor();await tap('reward-voucher-save');await by('first-bid-reward').waitFor({state:'hidden'});
     if(!await by('profile-primary-card').count())await tap('market-profile');
     await by('profile-primary-card').waitFor();await page.waitForTimeout(300);

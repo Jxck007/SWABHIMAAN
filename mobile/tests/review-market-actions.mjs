@@ -27,7 +27,7 @@ for(const [width,locale,dpr] of [[358,'en',2],[320,'ta',1],[390,'hi',1]]){
   return {bell,profile,visibleGap:v.x-s.x-s.width,surface:s};
  };
  try{
- await p.goto(origin,{waitUntil:'domcontentloaded',timeout:90000});await b('Get Started').click();if(locale!=='en')await p.getByText(c.lang,{exact:true}).filter({visible:true}).first().click();await b(c.next).click();await p.getByRole('radio',{name:c.both,exact:true}).click();await b(c.next).click();await by('phone-number').fill('9000000005');await b(c.next).click();await by('otp-code').fill('024681');await b(c.verify).click();await by('dashboard-deal-summary').waitFor();await p.evaluate(()=>document.fonts.ready);
+ await p.goto(origin,{waitUntil:'domcontentloaded',timeout:90000});await b('Get Started').click();if(locale!=='en')await p.getByText(c.lang,{exact:true}).filter({visible:true}).first().click();await b(c.next).click();await p.getByRole('radio',{name:c.both,exact:true}).click();await b(c.next).click();await by('phone-number').fill('9000000005');await b(c.next).click();await by('otp-code').fill('024681');await by('dashboard-deal-summary').waitFor();await p.evaluate(()=>document.fonts.ready);
  await by('dashboard-browse').click();await p.locator('[data-testid^="lot-offer-"]').first().waitFor();
  assert.equal(await p.getByTestId('market-category-row').count(),0);assert.equal(await by('market-filter-button').count(),1);
  console.log('MARKET',width,locale);const buyer=await geometry(by,'market','market-profile');await shot('buyer-market');

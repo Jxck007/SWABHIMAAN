@@ -47,7 +47,7 @@ try{
    await page.getByRole('radio',{name:c.both,exact:true}).click();
    await btn(c.next).click();
    assert.equal(await page.evaluate(()=>document.documentElement.lang),c.lang);
-   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await btn(c.verify).click();await dismissReviewPresentation(page);
+   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await dismissReviewPresentation(page);
    await by('dashboard-deal-summary').waitFor();checks.push('Default and selected locale persist through login and HTML language matches');
    const buyer=by('trading-mode-buyer'),grower=by('trading-mode-grower');assert.equal(await buyer.getAttribute('aria-checked'),'true');
    assert.equal(await buyer.getAttribute('tabindex'),'0');assert.equal(await grower.getAttribute('tabindex'),'-1');

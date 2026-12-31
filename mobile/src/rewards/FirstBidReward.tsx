@@ -173,7 +173,7 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
       style={[styles.motionStatus,{fontFamily:copy.bodyFont}]}>{phase==='loading'?copy.surprise:copy.opening}</Text>}
     {phase!=='loading'&&phase!=='stowing'&&<CelebrationStars {...celebration}/>}
     {(phase==='sealed'||(phase==='revealed'&&!presentationOnly))&&<CelebrationHeadline key={phase} locale={locale} still={celebration.still}
-      text={phase==='sealed'?copy.special:copy.yours} above={height/2-visualFrame.top+(phase==='sealed'?8:24)}/>}
+      text={phase==='sealed'?copy.special:copy.yours} above={height/2-visualFrame.top+(phase==='sealed'?44:36)}/>}
     {(phase==='loading'||phase==='sealed'||phase==='opening')&&<SkipAnimation ref={closeAction} testID="reward-skip" locale={locale} onPress={skip}/>}
     {phase==='revealed'&&presentationOnly&&<SkipAnimation testID="reward-close" locale={locale} label={copy.close} onPress={dismiss}/>}
     {phase==='stowing'&&<Animated.View pointerEvents="none" style={[styles.action,cardFrame,{
@@ -197,6 +197,6 @@ const styles=StyleSheet.create({
   promptText:{textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
   previewNote:{position:'absolute',top:12,left:16,right:16,alignItems:'center',zIndex:2},
   previewTitle:{fontSize:16,lineHeight:22,textAlign:'center',color:'#FFFFFF'},
-  motionStatus:{position:'absolute',bottom:18,left:24,right:24,textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
+  motionStatus:{position:'absolute',bottom:84,left:24,right:24,textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
   web:{backgroundColor:'transparent'},
 });

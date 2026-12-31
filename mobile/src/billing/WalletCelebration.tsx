@@ -73,7 +73,7 @@ function Bank({ amount, locale, balance, reference, onContinue, back }: Props & 
     </View>
     {done ? <Pressable testID="wallet-celebration-continue" accessibilityRole="button" accessibilityLanguage={locale} onPress={leave} style={styles.hit}
       accessibilityLabel={[c.coinsAdded, `+${number.format(amount)} ${c.coins}`, balance && `${c.coinsBalance}: ${balance}`, reference, c.continueGift].filter(Boolean).join('. ')}/>
-      : <SkipAnimation testID="wallet-celebration-skip" locale={locale} top={insets.top + space.sm} onPress={settle}/>}
+      : <SkipAnimation testID="wallet-celebration-skip" locale={locale} onPress={settle}/>}
   </>;
 }
 const styles = StyleSheet.create({

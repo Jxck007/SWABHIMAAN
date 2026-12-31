@@ -33,7 +33,7 @@ try{
    await page.goto(mobileOrigin,{waitUntil:'domcontentloaded',timeout:120000});await btn('Get Started').click();
    await page.getByRole('radio',{name:c.lang,exact:true}).click();await btn(c.next).click();
    await page.getByRole('radio',{name:c.both,exact:true}).click();await btn(c.next).click();
-   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await btn(c.verify).click();
+   await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');
    await by('dashboard-deal-summary').waitFor();await by('trading-mode-buyer').waitFor();
    assert.equal(await by('trading-mode-buyer').getAttribute('aria-checked'),'true');
    const rect=await by('trading-mode-grower').boundingBox();assert(rect.height>=48&&rect.width>=48);

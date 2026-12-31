@@ -42,7 +42,7 @@ async function run({locale,c,width}){
   await page.goto(origin,{waitUntil:'domcontentloaded',timeout:120000});
   await btn('Get Started').click();await page.getByRole('radio',{name:c.lang,exact:true}).click();await btn(c.next).click();
   await page.getByRole('radio',{name:c.buyer,exact:true}).click();await btn(c.next).click();
-  await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await btn(c.verify).click();
+  await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');
   const profile=by('market-profile');await profile.waitFor();
   await btn(c.market).click();await fits('market');await shot('market');
   const firstOffer=baseline?page.getByText(c.offer,{exact:true}).first():by('lot-offer-lot-onions');

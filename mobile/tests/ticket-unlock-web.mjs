@@ -28,14 +28,14 @@ async function visit([locale, width, mode]) {
     await button('Get Started').tap(); await button('Continue').tap();
     await page.getByRole('radio', { name: 'Buyer', exact: true }).tap(); await button('Continue').tap();
     await by('phone-number').waitFor(); await page.waitForTimeout(800);
-    await by('phone-number').fill('9000000005'); await button('Send OTP').tap(); await by('otp-code').fill('024681'); await button('Verify').tap();
+    await by('phone-number').fill('9000000005'); await button('Send OTP').tap(); await by('otp-code').fill('024681');
     await by('market-profile').tap();
-    await by('profile-security').tap(); await by('profile-business-verification-action').tap();
+    await by('profile-verification-status').tap();
     await by('business-full-name').fill('Review Person'); await by('business-market-name').fill('Fictional Orchard'); await by('business-location-manual').tap();
     for (const [id, value] of [['address', 'Fictional Market Road'], ['city', 'Chennai'], ['state', 'Tamil Nadu'], ['postcode', '600001']]) await by('business-location-' + id).fill(value);
     await button('Save address').tap(); await button('Verify business').tap();
     await by('aadhaar-number').fill(sample); await by('verify-sample-identity').tap();
-    await page.getByText('246810').waitFor(); await page.locator('input').last().fill('246810'); await by('verify-sample-identity').tap();
+    await page.getByText('246810').waitFor(); await page.locator('input').last().fill('246810');
     await by('first-bid-reward').waitFor();
     if (mode !== 'reduce') { await by('reward-box-touch').waitFor(); await page.waitForTimeout(1200); await shot('1-gift'); await fits('reward-skip'); await by(mode === 'button' ? 'reward-skip' : 'reward-box-touch').tap(); }
     await by('reward-save-prompt').waitFor(); await page.waitForTimeout(300); await fits('celebration-headline'); await shot('2-ticket');
@@ -75,7 +75,7 @@ async function visit([locale, width, mode]) {
     await by('pricing-monthly').waitFor(); await page.waitForTimeout(500); await fits('pricing-card-monthly'); await fits('pricing-card-wallet'); await shot('8-plans');
     await by('pricing-wallet').tap(); await by('billing-preset-' + (mode === 'button' ? 2500 : 10000)).tap(); await by('billing-continue').tap(); await slideToPay();
     await by('wallet-celebration').waitFor(); assert.equal(await by('app-bottom-sheet').count(), 0, 'the piggy bank opens without the drawer');
-    if (mode !== 'reduce') { const skip = await by('wallet-celebration-skip').boundingBox(), head = await by('celebration-headline').boundingBox(); assert.ok(head.y >= skip.y + skip.height - 14, 'the headline clears Skip'); }
+    if (mode !== 'reduce') { const skip = await by('wallet-celebration-skip').boundingBox(), head = await by('celebration-headline').boundingBox(), words = await by('wallet-celebration-count').boundingBox(); assert.ok(head.y >= 0, 'the headline fits'); assert.ok(skip.y >= words.y + words.height, 'Skip sits below the coins'); }
     if (mode === 'drag') for (const step of [1, 2, 3, 4]) { await page.waitForTimeout(430); await shot('9-jar-' + step); }
     if (mode === 'button') { await page.waitForTimeout(500); await fits('wallet-celebration-skip'); await by('wallet-celebration-skip').tap(); }
     await by('wallet-celebration-continue').waitFor(); await page.waitForTimeout(500); await shot('9-jar-full');

@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Feather } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { offlineMap, offlineCopy, offlineInitialCamera, offlineMinZoom, offlineMaxZoom, searchOfflinePlaces } from './BusinessMap-offline';
 import { addressCopy } from './address-copy';
-import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
-import { OnboardingHeader } from '../onboarding/OnboardingHeader';
+import { colors, radius, size, space, type } from '../ui/tokens';
+import { useKeyboardViewport } from '../auth/useKeyboardViewport';
 import { LoadingMotion } from '../ui/LoadingMotion';
 import { Bone } from '../ui/Skeleton';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -31,14 +32,17 @@ type Props = {
 const mapSearchCopy = {
   en: { title: 'Find a place', field: 'Area, market or landmark', search: 'Search',
     none: 'No places found. Try a nearby landmark or market.', failed: 'Search is unavailable. Try again or enter your address.',
+    clear: 'Clear search', locate: 'Use my location', locating: 'Finding your location…', moving: 'Move the pin to the exact spot…',
     loading: 'Loading map…', searching: 'Searching…', satellite: 'Satellite', street: 'Map' },
   ta: { title: 'இடத்தைத் தேடுங்கள்', field: 'பகுதி, சந்தை அல்லது அடையாள இடம்', search: 'தேடு',
     none: 'இடங்கள் கிடைக்கவில்லை. அருகிலுள்ள சந்தை அல்லது அடையாள இடத்தைத் தேடுங்கள்.',
     failed: 'தேடல் கிடைக்கவில்லை. மீண்டும் முயலவும் அல்லது முகவரியை உள்ளிடவும்.',
+    clear: 'தேடலை அழி', locate: 'எனது இருப்பிடம்', locating: 'உங்கள் இடம் கண்டறியப்படுகிறது…', moving: 'சரியான இடத்திற்கு நகர்த்தவும்…',
     loading: 'வரைபடம் ஏற்றப்படுகிறது…', searching: 'தேடுகிறது…', satellite: 'செயற்கைக்கோள்', street: 'வரைபடம்' },
   hi: { title: 'जगह खोजें', field: 'इलाका, बाज़ार या पहचान वाली जगह', search: 'खोजें',
     none: 'कोई जगह नहीं मिली। पास का बाज़ार या कोई पहचान वाली जगह खोजें।',
     failed: 'खोज अभी उपलब्ध नहीं है। फिर कोशिश करें या पता डालें।',
+    clear: 'खोज मिटाएँ', locate: 'मेरी लोकेशन', locating: 'आपकी लोकेशन ढूँढ रहे हैं…', moving: 'पिन को सही जगह ले जाएँ…',
     loading: 'नक्शा लोड हो रहा है…', searching: 'खोज रहे हैं…', satellite: 'सैटेलाइट', street: 'नक्शा' },
 };
 
@@ -51,15 +55,13 @@ function samePoint(a: Camera, b: Camera) {
 
 export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManual }: Props) {
   const label = businessCopy[locale];
-  const {width:screenWidth,height:screenHeight}=useWindowDimensions();
-  const offlineMapHeight=Math.max(screenWidth>=600&&screenHeight>=480?260:screenHeight>=480?180:130,Math.min(580,screenHeight-(screenWidth<=360?390:350)));
   const copy = mapSearchCopy[locale];
   const local = offlineCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const strong = { fontFamily: fonts.strong };
   const regular = { fontFamily: fonts.regular };
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [layerMode, setLayerMode] = useState<MapLayerMode>('satellite');
+  const [layerMode, setLayerMode] = useState<MapLayerMode>('street');
   const [attempt, setAttempt] = useState(1);
   const [provider, setProvider] = useState<MapProvider>(googleMapsEnabled ? 'google' : 'open');
   const google = provider === 'google';
@@ -85,6 +87,10 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   const [results, setResults] = useState<Place[]>([]);
   const [searchStatus, setSearchStatus] = useState<'idle' | 'searching' | 'failed' | 'empty'>('idle');
   const [searchFocused, setSearchFocused] = useState(false);
+  const { keyboardOpen, webHeight } = useKeyboardViewport(searchFocused);
+  const searchInput = useRef<TextInput>(null);
+  // A chosen Google suggestion whose position is still being fetched.
+  const [picking, setPicking] = useState(false);
   const currentRequest = useRef<AbortController | null>(null);
   const cache = useRef(new Map<string, Place[]>());
   const lastSearch = useRef(0);
@@ -94,6 +100,8 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   const live = useRef(camera);
   live.current = camera;
   const skipNextReverse = useRef<Camera | null>(null);
+  // Raised whenever the pin really moves, so a slower GPS fix cannot replace a newer choice.
+  const selectionTurn = useRef(0);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; clearTimeout(typingTimer.current); currentRequest.current?.abort(); reverseRequest.current?.abort(); }; }, []);
 
@@ -104,7 +112,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     clearTimeout(typingTimer.current);
     currentRequest.current?.abort(); currentRequest.current = null;
     reverseRequest.current?.abort(); reverseRequest.current = null;
-    setResults([]); setSearchStatus('idle'); setAddressStatus('idle'); setBearing(0); setLayerMode('satellite');
+    setResults([]); setSearchStatus('idle'); setAddressStatus('idle'); setBearing(0); setLayerMode('street'); setPicking(false);
     setProvider('open'); setStatus('loading'); setAttempt(value => value + 1);
   }
 
@@ -124,6 +132,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     currentRequest.current = request;
     const timeout = setTimeout(() => request.abort(), 8000);
     setSearchStatus('searching');
+    setPicking(true);
     try {
       const place = await resolveGooglePlace(result, locale, searchSession.current, request.signal);
       if (currentRequest.current === request) select(place);
@@ -132,7 +141,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     } finally {
       clearTimeout(timeout);
       searchSession.current = '';
-      if (currentRequest.current === request) currentRequest.current = null;
+      if (currentRequest.current === request) { currentRequest.current = null; setPicking(false); }
     }
   }
 
@@ -160,6 +169,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
 
   function select(result: Place) {
     Keyboard.dismiss();
+    selectionTurn.current++;
     reverseRequest.current?.abort();reverseRequest.current=null;setAddressStatus('idle');
     const target = cameraWithAddress({ x:result.longitude, y:result.latitude, zoom:offlineMap?offlineInitialCamera.zoom:16 },result);
     skipNextReverse.current = target;
@@ -215,7 +225,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     if (skipNextReverse.current) {
       const target = skipNextReverse.current;
       skipNextReverse.current = null;
-      if (Math.abs(point.x - target.x) < 0.001 && Math.abs(point.y - target.y) < 0.001) {
+      if (Math.abs(point.x - target.x) < 0.00005 && Math.abs(point.y - target.y) < 0.00005) {
         if (Math.abs(before.zoom - point.zoom) > 0.01) setCamera({ ...before, zoom: point.zoom });
         // Only enrich via reverse lookup if the search result was missing a postcode.
         if (!before.postcode && !offlineMap) runReverseLookup(point, 120);
@@ -228,6 +238,11 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
       if(lookupInterrupted.current)runReverseLookup(live.current,120);
       return;
     }
+    selectionTurn.current++;
+    // Moving the pin ends any open search: a late answer cannot replace the newer choice, and the bar never names an old place.
+    clearTimeout(typingTimer.current);
+    currentRequest.current?.abort(); currentRequest.current = null;
+    setPicking(false); setResults([]); setSearchStatus('idle'); setQuery('');
     setHasSelection(true);
     setCamera(point);
     runReverseLookup(point, 420);
@@ -236,6 +251,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
   async function findMyLocation() {
     if (offlineMap || gpsStatus === 'loading') return;
     setGpsStatus('loading');
+    const turn = selectionTurn.current;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -246,6 +262,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
         new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Location timed out')), 10000); }),
       ]);
       if (!mounted.current) return;
+      if (turn !== selectionTurn.current) { setGpsStatus('idle'); return; }
       const { latitude: y, longitude: x } = fix.coords;
       if (!(x >= 67 && x <= 98 && y >= 6 && y <= 38)) throw new Error('Outside the supported region');
       const target = { x, y, zoom: 16 };
@@ -253,13 +270,14 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
       surface.current?.send({ action: 'center', camera: target });
       setHasSelection(true);
       setGpsStatus('idle');
-    } catch { if (mounted.current) setGpsStatus('failed'); }
+    } catch { if (mounted.current) setGpsStatus(turn === selectionTurn.current ? 'failed' : 'idle'); }
     finally { clearTimeout(timer); }
   }
 
   function changeQuery(value: string) {
     currentRequest.current?.abort();
     currentRequest.current = null;
+    setPicking(false);
     setQuery(value);
     setSearchStatus('idle');
     clearTimeout(typingTimer.current);
@@ -304,21 +322,36 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
     }
   }
 
+  function clearSearch() {
+    changeQuery('');
+    searchInput.current?.focus();
+  }
+
   const searchDisabled = query.trim().length < (offlineMap?2:3) || searchStatus === 'searching';
   const mapReady = status === 'ready';
-  const search = <>
-      <View style={[styles.searchHeader,styles.fullSearch,offlineMap&&styles.offlineSearch]} testID="business-map-search-header">
-        <View style={[styles.searchBar, searchFocused && styles.focus]}>
-          <TextInput testID="business-location-search" accessibilityLabel={offlineMap?local.search:copy.title} accessibilityLanguage={locale}
-            placeholder={offlineMap?local.field:copy.field} value={query} maxLength={120} onChangeText={changeQuery}
-            onSubmitEditing={() => void submitSearch()} returnKeyType="search" autoCorrect={false} autoComplete="off"
-            placeholderTextColor={colors.secondary} style={[styles.searchField, regular]}
-            onFocus={event => setSearchFocused(visibleFocus(event.target))}
-            onBlur={() => setSearchFocused(false)} />
-          <SearchButton label={copy.search} locale={locale} onPress={() => void submitSearch()}
-            pending={searchStatus === 'searching'} disabled={searchDisabled} />
-        </View>
-      </View>
+  // Typing and choosing a result need the room; the address returns as soon as either ends.
+  const searchOpen = results.length > 0 || (searchFocused && keyboardOpen);
+  const compact = frameHeight < 300;
+  const panelOpen = searchStatus !== 'idle' || results.length > 0;
+  const search = <View style={styles.searchOverlay} testID="business-map-search-header" pointerEvents="box-none">
+    <View style={[styles.searchBar, searchFocused && styles.focus]}>
+      <IconButton id="business-map-back" label={label.closeMap} locale={locale} onPress={close}>
+        <Feather name="arrow-left" size={22} color={colors.primary} aria-hidden />
+      </IconButton>
+      <TextInput ref={searchInput} testID="business-location-search" accessibilityLabel={offlineMap?local.search:copy.title} accessibilityLanguage={locale}
+        placeholder={offlineMap?local.field:copy.field} value={query} maxLength={120} onChangeText={changeQuery}
+        onSubmitEditing={() => void submitSearch()} returnKeyType="search" autoCorrect={false} autoComplete="off"
+        placeholderTextColor={colors.secondary} style={[styles.searchField, regular]}
+        onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} />
+      {!!query && <IconButton id="business-location-search-clear" label={copy.clear} locale={locale} onPress={clearSearch}>
+        <Feather name="x" size={20} color={colors.secondary} aria-hidden />
+      </IconButton>}
+      <IconButton id="business-location-search-submit" label={copy.search} locale={locale} onPress={() => void submitSearch()}
+        busy={searchStatus === 'searching'} disabled={searchDisabled}>
+        {searchStatus === 'searching' ? <LoadingMotion /> : <Feather name="search" size={20} color={colors.primary} aria-hidden />}
+      </IconButton>
+    </View>
+    {panelOpen && <View style={[styles.searchPanel, { maxHeight: Math.max(96, Math.min(288, frameHeight - searchBand)) }]}>
       {searchStatus !== 'idle' && <Text testID="business-location-search-status"
         accessibilityLiveRegion="polite" style={[styles.searchStatus, styles.message, regular]}>
         {searchStatus === 'empty' ? (offlineMap?local.none:copy.none) : searchStatus === 'failed' ? copy.failed : copy.searching}
@@ -328,169 +361,131 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
         {results.map(result => <PlaceRow key={result.placeId ?? `${result.longitude}:${result.latitude}:${result.label}`} result={result}
           locale={locale} onPress={() => void pick(result)} />)}
       </ScrollView>}
-    </>;
-  const editor = <View style={[styles.mapCard,styles.fullCard]} testID="business-map-widget">
-      <View style={[styles.frame,styles.fullFrame]} testID="business-map-surface" onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}>
-        {status !== 'failed' && <MapSurface key={attempt} ref={surface} provider={provider} camera={camera} locale={locale} mapLabel={label.map}
-          onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
-          onFailure={failMap}
-          onRotate={value => setBearing(Math.round(value))}
-          onMoving={() => {
-            if (reverseRequest.current) lookupInterrupted.current = true;
-            reverseRequest.current?.abort();
-            reverseRequest.current = null;
-            setAddressStatus('idle');
-            setMoving(true);
-          }}
-          onMove={publishCamera} />}
-        {status === 'loading' && <View style={styles.cover}><Bone height="100%" round={0} style={StyleSheet.absoluteFill} /><LoadingMotion /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
-        {mapReady && <>
-          <View style={styles.pinAnchor} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-            <View style={[styles.pinShadow, moving && styles.pinShadowLifted]} />
-            <View style={[styles.pin, moving && styles.pinLifted]}><View style={styles.pinDot} /></View>
-          </View>
-          <BusinessMapControls split={frameHeight < 270}
-            zoomIn={{ label: label.zoomIn, disabled: camera.zoom >= (offlineMap ? offlineMaxZoom : liveMaxZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: 1 }) }}
-            zoomOut={{ label: label.zoomOut, disabled: camera.zoom <= (offlineMap ? offlineMinZoom : liveMinZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: -1 }) }}
-            compass={offlineMap ? undefined : { label: label.northUp, bearing, onPress: () => surface.current?.send({ action: 'north' }) }}
-            locate={offlineMap ? undefined : { label: addressCopy[locale].gps, busy: gpsStatus === 'loading', onPress: () => void findMyLocation() }}>
-            {Platform.OS !== 'web' && <Pressable style={styles.srPan} accessible accessibilityLabel={label.map}
-              accessibilityRole="adjustable" accessibilityActions={directions.map(name => ({ name, label: label[name] }))}
-              onAccessibilityAction={event => {
-                const name = event.nativeEvent.actionName as Direction;
-                if (!directions.includes(name)) return;
-                const [dx, dy] = delta[name];
-                surface.current?.send({ action: 'pan', dx, dy });
-              }} />}
-          </BusinessMapControls>
-          {!offlineMap && (
-            <View style={styles.layerToggle} testID="business-map-layer-toggle">
-              {(['satellite', 'street'] as const).map(mode => {
-                const active = layerMode === mode;
-                return (
-                  <Pressable
-                    key={mode}
-                    testID={`business-map-layer-${mode}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    aria-pressed={active}
-                    onPress={() => {
-                      if (active) return;
-                      setLayerMode(mode);
-                      surface.current?.send({ action: 'style', mode });
-                    }}
-                    style={[styles.layerBtn, active && styles.layerBtnActive]}
-                  >
+    </View>}
+  </View>;
+  const map = <View style={styles.frame} testID="business-map-surface" onLayout={event => setFrameHeight(event.nativeEvent.layout.height)}>
+    {status !== 'failed' && <MapSurface key={attempt} ref={surface} provider={provider} camera={camera} locale={locale} mapLabel={label.map}
+      onReady={() => setStatus(state => state === 'loading' ? 'ready' : state)}
+      onFailure={failMap}
+      onRotate={value => setBearing(Math.round(value))}
+      onMoving={() => {
+        if (reverseRequest.current) lookupInterrupted.current = true;
+        reverseRequest.current?.abort();
+        reverseRequest.current = null;
+        setAddressStatus('idle');
+        setMoving(true);
+      }}
+      onMove={publishCamera} />}
+    {status === 'loading' && <View style={styles.cover}><Bone height="100%" round={0} style={StyleSheet.absoluteFill} /><LoadingMotion /><Text accessibilityLiveRegion="polite" style={[styles.message, regular]}>{copy.loading}</Text></View>}
+    {mapReady && <>
+      <View style={styles.pinAnchor} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+        <View style={[styles.pinShadow, moving && styles.pinShadowLifted]} />
+        <View style={[styles.pin, moving && styles.pinLifted]}><View style={styles.pinDot} /></View>
+      </View>
+      {/* An open search panel would half cover these, so they wait until it closes. */}
+      {!panelOpen && <View style={styles.tools} pointerEvents="box-none">
+        <BusinessMapControls split={compact}
+          zoomIn={{ label: label.zoomIn, disabled: camera.zoom >= (offlineMap ? offlineMaxZoom : liveMaxZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: 1 }) }}
+          zoomOut={{ label: label.zoomOut, disabled: camera.zoom <= (offlineMap ? offlineMinZoom : liveMinZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: -1 }) }}
+          compass={offlineMap ? undefined : { label: label.northUp, bearing, onPress: () => surface.current?.send({ action: 'north' }) }}
+          locate={offlineMap ? undefined : { label: copy.locate, fontFamily: fonts.strong, language: locale, busy: gpsStatus === 'loading', onPress: () => void findMyLocation() }}>
+          {Platform.OS !== 'web' && <Pressable style={styles.srPan} accessible accessibilityLabel={label.map}
+            accessibilityRole="adjustable" accessibilityActions={directions.map(name => ({ name, label: label[name] }))}
+            onAccessibilityAction={event => {
+              const name = event.nativeEvent.actionName as Direction;
+              if (!directions.includes(name)) return;
+              const [dx, dy] = delta[name];
+              surface.current?.send({ action: 'pan', dx, dy });
+            }} />}
+        </BusinessMapControls>
+        {/* A short map keeps the pin clear; an active satellite view can always be left. */}
+        {!offlineMap && (!compact || layerMode === 'satellite') && (
+          <View style={styles.layerToggle} testID="business-map-layer-toggle">
+            <View style={styles.layerTrack} pointerEvents="none" />
+            {(['street', 'satellite'] as const).map(mode => {
+              const active = layerMode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  testID={`business-map-layer-${mode}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  aria-pressed={active}
+                  onPress={() => {
+                    if (active) return;
+                    setLayerMode(mode);
+                    surface.current?.send({ action: 'style', mode });
+                  }}
+                  style={styles.layerBtn}
+                >
+                  <View style={[styles.layerFace, active && styles.layerFaceActive]}>
                     <Text style={[styles.layerText, strong, active && styles.layerTextActive]}>
                       {copy[mode]}
                     </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-          {/* Google draws its own logo and data credits inside the map. */}
-          {!google && <View style={styles.attribution}>
-            {offlineMap ? <Text style={styles.credit}>{local.name}</Text> : layerMode === 'satellite' ? <>
-              <Credit title="© Esri" url="https://www.esri.com/" />
-              <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
-            </> : <>
-              <Credit title="© OpenMapTiles" url="https://openmaptiles.org/" />
-              <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
-            </>}
-          </View>}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>}
+      {/* Google draws its own logo and data credits inside the map. */}
+      {!google && <View style={styles.attribution}>
+        {offlineMap ? <Text style={styles.credit}>{local.name}</Text> : layerMode === 'satellite' ? <>
+          <Credit title="© Esri" url="https://www.esri.com/" />
+          <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
+        </> : <>
+          <Credit title="© OpenMapTiles" url="https://openmaptiles.org/" />
+          <Credit title="© OpenStreetMap" url="https://www.openstreetmap.org/copyright" />
         </>}
-        {status === 'failed' && <View style={styles.cover} accessibilityLiveRegion="polite">
-          <Text style={[styles.message, strong]}>{label.fallback}</Text>
-          <SecondaryButton label={label.retry} labelFontFamily={fonts.strong}
-            onPress={() => { setStatus('loading'); setAttempt(value=>value+1); }} />
-        </View>}
-      </View>
-    </View>;
-  const coordsLabel = `${camera.y.toFixed(4)}° N, ${camera.x.toFixed(4)}° E`;
-  const confirmation = <>
-    {!offlineMap && <View style={styles.sheetHandle} aria-hidden />}
-    {gpsStatus !== 'idle' && <Text accessibilityLiveRegion="polite" testID="business-map-gps-status" style={[styles.gpsStatusText, regular]}>{gpsStatus === 'loading' ? label.locatingAddress : gpsStatus==='denied'?addressCopy[locale].denied:addressCopy[locale].gpsFailed}</Text>}
-    {hasSelection ? (
-      <View style={[styles.address, offlineMap && styles.offlineAddress]} testID="business-location-preview" accessibilityLiveRegion="polite">
+      </View>}
+    </>}
+    {status === 'failed' && <View style={[styles.cover, styles.failed]} accessibilityLiveRegion="polite">
+      <Text style={[styles.message, styles.centerText, strong]}>{label.fallback}</Text>
+      <SecondaryButton testID="business-map-retry" label={label.retry} labelFontFamily={fonts.strong}
+        onPress={() => { setLayerMode('street'); setBearing(0); setStatus('loading'); setAttempt(value=>value+1); }} />
+    </View>}
+    {search}
+  </View>;
+  const looking = !moving && addressStatus === 'loading';
+  const sheet = <View testID="business-map-sheet" style={[styles.sheet, google && styles.googleSheet]}>
+    <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+      {gpsStatus !== 'idle' && <Text accessibilityLiveRegion="polite" testID="business-map-gps-status" style={[styles.gpsStatusText, regular]}>{gpsStatus === 'loading' ? copy.locating : gpsStatus==='denied'?addressCopy[locale].denied:addressCopy[locale].gpsFailed}</Text>}
+      {hasSelection ? <View style={styles.address} testID="business-location-preview" accessibilityLiveRegion="polite">
         <View style={styles.addressHeaderRow}>
-          <Text style={[styles.addressHeading, strong]}>{label.picked}</Text>
-          {!offlineMap && (
-            addressStatus === 'loading' ? (
-              <LoadingMotion />
-            ) : camera.postcode ? (
-              <View style={styles.pinCodePill}>
-                <Text testID="business-location-preview-postcode" style={[styles.pinCodeText, strong]}>{camera.postcode}</Text>
-              </View>
-            ) : null
-          )}
+          <Text accessibilityRole="header" style={[styles.addressHeading, strong]}>{label.picked}</Text>
+          {looking ? <LoadingMotion /> : !moving && camera.postcode ? <View style={styles.pinCodePill}>
+            <Text testID="business-location-preview-postcode" style={[styles.pinCodeText, strong]}>{camera.postcode}</Text>
+          </View> : null}
         </View>
         <Text testID="business-location-preview-address" style={[styles.addressText, strong]} numberOfLines={2}>
-          {moving
-            ? { en: 'Move pin to exact spot…', ta: 'சரியான இடத்திற்கு நகர்த்தவும்…', hi: 'पिन को सही जगह ले जाएँ…' }[locale]
-            : addressStatus === 'loading'
-              ? label.locatingAddress
-              : camera.label || (addressStatus === 'failed' ? addressCopy[locale].reverseFailed : label.pinOnly)}
+          {moving ? copy.moving : looking ? label.locatingAddress
+            : camera.label || (addressStatus === 'failed' ? addressCopy[locale].reverseFailed : label.pinOnly)}
         </Text>
-        {!moving && addressStatus !== 'loading' && (
-          <>
-            {!!camera.detail && (
-              <Text testID="business-location-preview-detail" style={[styles.addressDetail, regular]} numberOfLines={2}>
-                {camera.detail}
-              </Text>
-            )}
-            {!offlineMap && (
-              <View style={styles.metaChipsRow}>
-                {!!camera.fields?.city && (
-                  <View style={styles.metaChip}><Text style={[styles.metaChipText, regular]}>{camera.fields.city}</Text></View>
-                )}
-                {!!camera.fields?.district && camera.fields.district !== camera.fields.city && (
-                  <View style={styles.metaChip}><Text style={[styles.metaChipText, regular]}>{camera.fields.district}</Text></View>
-                )}
-                <Text style={[styles.coordsText, regular]}>{coordsLabel}</Text>
-              </View>
-            )}
-            {!offlineMap && !camera.postcode && (
-              <Text testID="business-location-preview-postcode" style={[styles.postalHint, regular]}>
-                {label.postalUnknown}
-              </Text>
-            )}
-          </>
-        )}
-      </View>
-    ) : mapReady ? (
-      <View style={[styles.address, styles.addressHintCard, offlineMap && styles.offlineAddress]}>
-        <Text style={[styles.message, regular, styles.centerText]}>{offlineMap ? local.hint : label.pickHint}</Text>
-      </View>
-    ) : null}
-    {(mapReady || hasSelection) && <PrimaryButton freshTone label={addressCopy[locale].confirmLocation} labelFontFamily={fonts.strong} accessibilityLanguage={locale}
-      onPress={() => { Keyboard.dismiss(); onConfirm(live.current); }}
-      disabled={moving||addressStatus==='loading'||!hasSelection} />}
-    <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); onManual(hasSelection ? live.current : undefined); }}
-      style={({ pressed }) => [styles.manualLink, pressed && styles.manualLinkPressed]}>
-      <Text style={[styles.manualLinkText, strong]}>{label.manual}</Text>
-    </Pressable>
-  </>;
-  const header=<View style={[styles.fullTop,offlineMap&&styles.offlineTop]}>
-            <View style={styles.fullBrand}><OnboardingHeader locale={locale} backLabel={label.closeMap} onBack={close} focusOnlyKeyboard /></View>
-            <Text accessibilityRole="header" style={[styles.fullTitle,strong]}>{label.location}</Text>
-            {search}
-            {offlineMap && <Text testID="business-map-offline-scope" style={[styles.offlineScope,regular]}>{local.scope}</Text>}
-          </View>;
-  return <Modal visible onRequestClose={close} presentationStyle="fullScreen" animationType="none">
-      <SafeAreaView style={styles.fullRoot} testID="business-map-fullscreen">
-        <KeyboardAvoidingView style={styles.fullRoot} behavior={Platform.OS==='ios'?'padding':undefined}>
-          {offlineMap ? <ScrollView testID="business-map-scroll" style={styles.fullRoot} contentContainerStyle={styles.offlineScrollContent}
-            keyboardShouldPersistTaps="handled" nestedScrollEnabled>
-            {header}
-            <View style={[styles.fullBody,styles.offlineBody,{height:offlineMapHeight}]}>{editor}</View>
-            <View style={[styles.fullFooter,styles.offlineFooterFrame,styles.footerContent,styles.offlineFooter]}>{confirmation}</View>
-          </ScrollView> : <>
-            {header}
-            <View style={styles.fullBody}>{editor}</View>
-            <ScrollView style={[styles.fullFooter, google && styles.googleFooter]} contentContainerStyle={styles.footerContent}
-              keyboardShouldPersistTaps="handled">{confirmation}</ScrollView>
-          </>}
+        {!moving && !looking && !!camera.detail && <Text testID="business-location-preview-detail" style={[styles.message, regular]} numberOfLines={2}>
+          {camera.detail}
+        </Text>}
+        {!moving && !looking && !offlineMap && !!camera.label && !camera.postcode && <Text testID="business-location-preview-postcode" style={[styles.postalHint, regular]}>
+          {label.postalUnknown}
+        </Text>}
+      </View> : mapReady ? <Text style={[styles.message, regular]}>{offlineMap ? local.hint : label.pickHint}</Text> : null}
+      {offlineMap && <Text testID="business-map-offline-scope" style={[styles.message, regular]}>{local.scope}</Text>}
+    </ScrollView>
+    <View style={styles.sheetActions}>
+      {(mapReady || hasSelection) && <PrimaryButton freshTone testID="business-map-continue" label={addressCopy[locale].confirmLocation} labelFontFamily={fonts.strong} accessibilityLanguage={locale}
+        onPress={() => { Keyboard.dismiss(); onConfirm(live.current); }}
+        disabled={moving||addressStatus==='loading'||gpsStatus==='loading'||picking||!hasSelection} />}
+      <Pressable accessibilityRole="button" accessibilityLanguage={locale} testID="business-map-manual" onPress={() => { Keyboard.dismiss(); onManual(hasSelection ? live.current : undefined); }}
+        style={({ pressed }) => [styles.manualLink, pressed && styles.manualLinkPressed]}>
+        <Text style={[styles.manualLinkText, strong]}>{label.manual}</Text>
+      </Pressable>
+    </View>
+  </View>;
+  return <Modal visible onRequestClose={() => { if (results.length) setResults([]); else close(); }} presentationStyle="fullScreen" animationType="none">
+      <SafeAreaView style={styles.root} testID="business-map-fullscreen">
+        <KeyboardAvoidingView style={[styles.root, webHeight !== undefined && { flex: undefined, height: webHeight }]} behavior={Platform.OS==='ios'?'padding':undefined}>
+          {map}
+          {!searchOpen && sheet}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>;
@@ -500,17 +495,14 @@ function visibleFocus(target: unknown) {
   return Platform.OS !== 'web' || !!(target as HTMLElement)?.matches?.(':focus-visible');
 }
 
-function SearchButton({ label, locale, pending, disabled, onPress }:
-  { label: string; locale: Locale; pending: boolean; disabled: boolean; onPress: () => void }) {
+function IconButton({ id, label, locale, busy = false, disabled = false, onPress, children }:
+  { id: string; label: string; locale: Locale; busy?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode }) {
   const [focused, setFocused] = useState(false);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityLanguage={locale}
-    accessibilityState={{ disabled, busy: pending }} testID="business-location-search-submit"
+    accessibilityState={{ disabled, busy }} testID={id}
     disabled={disabled} onPress={onPress} onFocus={event => setFocused(visibleFocus(event.target))} onBlur={() => setFocused(false)}
-    style={({ pressed }) => [styles.searchButton, disabled && styles.searchDisabled, pressed && styles.resultActive, focused && styles.focus]}>
-    {pending ? <LoadingMotion /> :
-      <View style={styles.searchIcon} pointerEvents="none" aria-hidden>
-        <View style={styles.searchLoop} /><View style={styles.searchHandle} />
-      </View>}
+    style={({ pressed }) => [styles.iconButton, disabled && !busy && styles.searchDisabled, pressed && styles.resultActive, focused && styles.iconFocus]}>
+    {children}
   </Pressable>;
 }
 
@@ -529,77 +521,57 @@ function Credit({ title, url }: { title: string; url: string }) {
   return <Text accessibilityRole="link" style={styles.credit} onPress={() => void Linking.openURL(url).catch(() => {})}>{title}</Text>;
 }
 
+const searchBand = size.touch + 2 * space.sm;
+const shadow = { shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: .14, shadowRadius: 8, elevation: 4 } as const;
 const styles = StyleSheet.create({
-  offlineScrollContent:{flexGrow:1},
-  offlineTop:{flexShrink:0},
-  offlineBody:{flexGrow:0,flexShrink:0,flexBasis:'auto',minHeight:130},
-  offlineFooterFrame:{maxHeight:undefined,flexShrink:0},
-  offlineScope:{...type.caption,color:colors.secondary,paddingHorizontal:space.xl,paddingVertical:space.xs},
-  offlineSearch:{paddingBottom:space.xs},
-  offlineFooter:{paddingVertical:space.sm,gap:space.xs},
-  offlineAddress:{minHeight:0,padding:space.sm,gap:2},
-  sheetHandle:{alignSelf:'center',width:40,height:4,borderRadius:2,backgroundColor:colors.controlBorder,opacity:.55,marginBottom:2},
-  address:{gap:6,minHeight:112,padding:space.md,borderRadius:18,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border},
-  addressHintCard:{justifyContent:'center'},
+  root: { flex: 1, backgroundColor: colors.canvas },
+  frame: { flex: 1, minHeight: 160, width: '100%', backgroundColor: '#EDF0E7', overflow: 'hidden' },
+  // The search floats on the map, so everything else on the map starts below it.
+  searchOverlay: { position: 'absolute', top: space.sm, left: space.sm, right: space.sm, maxWidth: 640, zIndex: 6, elevation: 6, gap: space.sm },
+  searchBar: { flexDirection: 'row', alignItems: 'center', minHeight: size.touch + 2, borderRadius: radius.pill,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden', ...shadow },
+  searchField: { ...type.body, flex: 1, minWidth: 0, minHeight: size.touch, color: colors.text, paddingHorizontal: space.xs, paddingVertical: space.xs, outlineStyle: 'solid', outlineWidth: 0 },
+  iconButton: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: 'center', justifyContent: 'center' },
+  iconFocus: { outlineStyle: 'solid', outlineWidth: 2, outlineColor: colors.focus, outlineOffset: -3 },
+  searchPanel: { borderRadius: radius.panel, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden', ...shadow },
+  searchStatus: { paddingHorizontal: space.base, paddingVertical: space.md },
+  results: { flexGrow: 0, flexShrink: 1 },
+  tools: { position: 'absolute', left: 0, right: 0, top: searchBand, bottom: 0, zIndex: 4 },
+  failed: { paddingTop: searchBand },
+  sheet: { width: '100%', maxWidth: 650, maxHeight: '58%', flexShrink: 1, alignSelf: 'center', marginTop: -16, zIndex: 7, elevation: 8,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border, backgroundColor: colors.canvas,
+    shadowColor: '#143624', shadowOffset: { width: 0, height: -4 }, shadowOpacity: .08, shadowRadius: 12 },
+  // Google's logo and credits must stay uncovered, so the sheet does not overlap its map.
+  googleSheet: { marginTop: 0 },
+  // Long addresses and large text scroll here; Continue never leaves the screen.
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetBody: { paddingHorizontal: space.lg, paddingTop: space.base, paddingBottom: space.md, gap: space.sm },
+  sheetActions: { flexShrink: 0, paddingHorizontal: space.lg, paddingBottom: space.xs, gap: space.xs },
+  address: { gap: space.xs, minHeight: 72 },
+  gpsStatusText: { ...type.caption, color: colors.primary },
+  manualLink: { minHeight: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   addressHeaderRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
-  addressHeading:{fontSize:11,lineHeight:14,letterSpacing:.5,textTransform:'uppercase',color:colors.primary},
+  addressHeading:{flexShrink:1,fontSize:11,lineHeight:14,letterSpacing:.5,textTransform:'uppercase',color:colors.primary},
   addressText:{...type.body,fontSize:16,lineHeight:21,color:colors.text},
-  addressDetail:{...type.caption,fontSize:13,lineHeight:18,color:colors.secondary},
   pinCodePill:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.border,borderRadius:radius.pill,paddingHorizontal:10,paddingVertical:2},
   pinCodeText:{fontSize:12,lineHeight:16,color:colors.primary,fontVariant:['tabular-nums']},
-  metaChipsRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,paddingTop:2},
-  metaChip:{backgroundColor:colors.primarySoft,borderRadius:8,paddingHorizontal:8,paddingVertical:2},
-  metaChipText:{fontSize:11,lineHeight:15,color:colors.primary},
-  coordsText:{fontSize:11,lineHeight:15,color:colors.secondary,fontVariant:['tabular-nums'],marginLeft:'auto'},
   postalHint:{fontSize:12,lineHeight:16,color:'#92400E'},
-  gpsStatusText:{...type.caption,color:colors.primary,textAlign:'center'},
   centerText:{textAlign:'center'},
-  manualLink:{minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:radius.pill},
   manualLinkPressed:{backgroundColor:colors.primarySoft},
   manualLinkText:{...type.caption,fontSize:14,color:colors.primary},
-  fullRoot:{flex:1,backgroundColor:colors.canvas},
-  fullTop:{width:"100%",maxWidth:720,alignSelf:"center",flexShrink:1,zIndex:2,backgroundColor:colors.canvas,paddingBottom:space.xs},
-  fullBrand:{paddingHorizontal:space.base},
-  fullBody:{flex:1,minHeight:0,width:'100%',maxWidth:720,alignSelf:'center'},
-  fullTitle:{...type.headline,fontSize:22,lineHeight:28,color:colors.text,paddingHorizontal:space.base,marginTop:2},
-  fullCard:{flex:1,minHeight:0,width:'100%',borderWidth:0,borderRadius:0,backgroundColor:colors.canvas},
-  fullFrame:{flex:1,height:undefined,minHeight:0},
-  fullSearch:{paddingHorizontal:space.base,paddingTop:space.xs,paddingBottom:space.xs,backgroundColor:colors.canvas,borderBottomWidth:0},
-  fullFooter:{width:'100%',maxWidth:650,maxHeight:'54%',flexGrow:0,alignSelf:'center',
-    borderTopLeftRadius:24,borderTopRightRadius:24,marginTop:-16,zIndex:3,
-    borderTopWidth:1,borderLeftWidth:1,borderRightWidth:1,borderColor:colors.border,backgroundColor:colors.canvas,
-    shadowColor:'#143624',shadowOffset:{width:0,height:-4},shadowOpacity:.08,shadowRadius:12,elevation:6},
-  // Google's logo and credits must stay uncovered, so the sheet does not overlap its map.
-  googleFooter:{marginTop:0},
-  footerContent:{paddingHorizontal:space.base,paddingTop:space.sm,paddingBottom:space.md,gap:space.sm},
-  mapCard: { borderRadius: radius.panel, borderWidth: 1, borderColor: colors.controlBorder,
-    overflow: 'hidden', backgroundColor: colors.surface },
-  searchHeader: { padding: space.sm, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  searchBar: { flexDirection: 'row', alignItems: 'center', minHeight: 46, borderRadius: radius.pill,
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
-    shadowColor:'#143624',shadowOffset:{width:0,height:2},shadowOpacity:.05,shadowRadius:6,elevation:2 },
-  searchField: { ...type.body, flex: 1, minWidth: 0, minHeight: 46, color: colors.text,
-    paddingHorizontal: space.base, paddingVertical: space.xs },
-  searchButton: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  searchDisabled: { opacity: 0.55 },
-  searchIcon: { width: 24, height: 24, position: 'relative' },
-  searchLoop: { width: 14, height: 14, position: 'absolute', top: 3, left: 3, borderWidth: 2,
-    borderColor: colors.primary, borderRadius: 7 },
-  searchHandle: { width: 8, height: 2, position: 'absolute', top: 17, left: 13,
-    borderRadius: 1, backgroundColor: colors.primary, transform: [{ rotate: '45deg' }] },
-  searchStatus: { paddingHorizontal: space.md, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: colors.border },
   message: { ...type.caption, color: colors.secondary },
-  results: { maxHeight: 186, flexGrow:0, flexShrink:1, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   result: { minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm, justifyContent: 'center',
     gap: 2, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border },
   resultActive: { backgroundColor: colors.primarySoft },
   resultName: { ...type.body, color: colors.text },
-  frame: { height: 250, position: 'relative', backgroundColor: '#EDF0E7', overflow: 'hidden' },
-  layerToggle: { position: 'absolute', left: space.sm, top: space.sm, flexDirection: 'row', padding: 3, borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border, zIndex: 4,
+  searchDisabled: { opacity: 0.55 },
+  layerToggle: { position: 'absolute', left: space.sm, top: 6, flexDirection: 'row', paddingHorizontal: 3, zIndex: 4 },
+  layerTrack: { position: 'absolute', left: 0, right: 0, top: 6, bottom: 6, borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border,
     shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 },
-  layerBtn: { minHeight: 36, minWidth: 58, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  layerBtnActive: { backgroundColor: colors.primary },
+  layerBtn: { minHeight: 48, minWidth: 48, justifyContent: 'center', elevation: 4 },
+  layerFace: { height: 30, minWidth: 48, paddingHorizontal: 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  layerFaceActive: { backgroundColor: colors.primary },
   layerText: { fontSize: 12, lineHeight: 16, color: colors.primary },
   layerTextActive: { color: colors.onPrimary },
   focus: { borderColor: colors.focus, borderWidth: 2 },

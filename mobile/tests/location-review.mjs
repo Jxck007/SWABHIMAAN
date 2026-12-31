@@ -13,9 +13,9 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,ar
 ]});
 const src=process.env.LOCATION_URL||'http://127.0.0.1:18957';
 const voices={
-  en:['Continue','Buyer','Send OTP','Verify','Verify business','Confirm location','Save address'],
-  ta:['தொடரவும்','வாங்குபவர்','குறியீட்டை அனுப்பு','சரிபார்','வணிகத்தைச் சரிபார்','இருப்பிடத்தை உறுதிசெய்','முகவரியைச் சேமி'],
-  hi:['जारी रखें','खरीदार','कोड भेजें','पुष्टि करें','व्यवसाय सत्यापित करें','लोकेशन की पुष्टि करें','पता सहेजें'],
+  en:['Continue','Buyer','Send OTP','Verify','Verify business','Continue with this location','Save address'],
+  ta:['தொடரவும்','வாங்குபவர்','குறியீட்டை அனுப்பு','சரிபார்','வணிகத்தைச் சரிபார்','இந்த இடத்துடன் தொடரவும்','முகவரியைச் சேமி'],
+  hi:['जारी रखें','खरीदार','कोड भेजें','पुष्टि करें','व्यवसाय सत्यापित करें','इस जगह के साथ आगे बढ़ें','पता सहेजें'],
 };
 const providerFixtures=[
   {name:'Chennai Central',street:'Peoples Park Road',locality:'Periamet',city:'Chennai',district:'Chennai District',state:'Tamil Nadu',postcode:'600012'},
@@ -78,7 +78,7 @@ for(const [w,h,locale] of (process.env.LOCATION_LOCALES ? [[360,800,"ta"],[430,9
   await btn(next).tap();
   await page.getByRole('radio',{name:buyer,exact:true}).tap();
   await btn(next).tap();await by('phone-number').fill('9000000005');
-  await btn(send).tap();await by('otp-code').fill('024681');await btn(verify).tap();
+  await btn(send).tap();await by('otp-code').fill('024681');
   await by('market-lot-tomato').tap();
   await page.getByTestId('market-lot-detail').waitFor();
   const bidText={en:'Place a bid',ta:'விலை முன்வை',hi:'बोली लगाएँ'};
@@ -120,7 +120,7 @@ for(const [w,h,locale] of (process.env.LOCATION_LOCALES ? [[360,800,"ta"],[430,9
     const tap=await preview.boundingBox();
     await page.touchscreen.tap(tap.x+tap.width/2,tap.y+tap.height/2);
     await by('business-map-fullscreen').waitFor();
-    await by('business-map-fullscreen').getByTestId('onboarding-back').tap();
+    await by('business-map-fullscreen').getByTestId('business-map-back').tap();
     await by('business-map-fullscreen').waitFor({state:'hidden'});
     await manual.tap();
     await by('app-bottom-sheet').waitFor();

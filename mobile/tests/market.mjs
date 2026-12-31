@@ -95,7 +95,6 @@ async function toBusiness({page, by, btn, heading}) {
   await by('phone-number').fill('9000000005');
   await btn('Send OTP').tap();
   await by('otp-code').fill('024681');
-  await btn('Verify').tap();
   await by('otp-success-tick').waitFor();
   assert.equal(await btn('Continue').count(),0);
   await by('otp-verified-status').waitFor();

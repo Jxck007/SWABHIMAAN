@@ -25,7 +25,7 @@ const send=(event, data)=>window.ReactNativeWebView.postMessage(JSON.stringify({
 try{
 const satellite=${JSON.stringify(satelliteMapStyle)};
 const street=${JSON.stringify(streetMapStyle)};
-const map=new maplibregl.Map({container:'map',style:satellite,center:${position},zoom:${zoom},minZoom:5,maxZoom:19,maxBounds:[[67,6],[98,38]],attributionControl:false,dragRotate:false,pitchWithRotate:false,scrollZoom:false,touchPitch:false,trackResize:false,renderWorldCopies:false});
+const map=new maplibregl.Map({container:'map',style:street,center:${position},zoom:${zoom},minZoom:5,maxZoom:19,maxBounds:[[67,6],[98,38]],attributionControl:false,dragRotate:false,pitchWithRotate:false,scrollZoom:false,touchPitch:false,trackResize:false,renderWorldCopies:false});
 let lastBearing=0;
 map.on('rotate',()=>{const bearing=Math.round(map.getBearing());if(bearing!==lastBearing){lastBearing=bearing;send('rotate',bearing);}});
 let ready=false;

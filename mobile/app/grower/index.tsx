@@ -84,7 +84,7 @@ export default function GrowerDashboardRoute() {
   const [showProfile, setShowProfile] = useState(false);
   // Keep the originating sheet/history intact until Expo actually navigates.
   // Clearing local layers before router.push races their asynchronous history.go
-  // against the new route. On a verified return, we can safely close Profile.
+  // against the new route. Profile stays open, so a check returns to where it began.
   const profileVerificationNavigation=useRef<'starting'|'away'|null>(null);
   useEffect(()=>{
     if(!rewardRouteFocused){
@@ -93,8 +93,7 @@ export default function GrowerDashboardRoute() {
     }
     if(profileVerificationNavigation.current!=='away')return;
     profileVerificationNavigation.current=null;
-    if(journey.businessVerified)setShowProfile(false);
-    else if(journey.verificationFromProfile)dispatch({type:'cancel'});
+    if(!journey.businessVerified&&journey.verificationFromProfile)dispatch({type:'cancel'});
   },[rewardRouteFocused,journey.businessVerified,journey.verificationFromProfile,dispatch]);
   const [profileOverlay, setProfileOverlay] = useState(false);
   const [profileBackDepth,setProfileBackDepth]=useState(0);
@@ -163,7 +162,10 @@ export default function GrowerDashboardRoute() {
         if (!journey.businessVerified) {
           dispatch({type:'beginProfileVerification'});
           router.push('/setup/business');
-        } else if (journey.aadhaarIdentityConfirmed !== true) router.push('/setup/aadhaar');
+        } else if (journey.aadhaarIdentityConfirmed !== true) {
+          dispatch({type:'beginIdentityVerification',flow:'combined'});
+          router.push('/setup/aadhaar');
+        }
       }
       if (data.type === 'agriconnect:workspace-buyer' && role === 'both' && activeMode === 'grower' && marketReady) setActiveMode('buyer');
       if (data.type === 'switch-role' && data.role === 'buyer') {

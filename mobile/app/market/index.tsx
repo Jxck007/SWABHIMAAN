@@ -243,7 +243,7 @@ export default function Marketplace() {
   const [showProfile, setShowProfile] = useState(false);
   // Keep the originating sheet/history intact until Expo actually navigates.
   // Clearing local layers before router.push races their asynchronous history.go
-  // against the new route. On a verified return, we can safely close Profile.
+  // against the new route. Profile stays open, so a check returns to where it began.
   const profileVerificationNavigation=useRef<'starting'|'away'|null>(null);
   useEffect(()=>{
     if(!rewardRouteFocused){
@@ -252,8 +252,7 @@ export default function Marketplace() {
     }
     if(profileVerificationNavigation.current!=='away')return;
     profileVerificationNavigation.current=null;
-    if(journey.businessVerified)setShowProfile(false);
-    else if(journey.verificationFromProfile)dispatch({type:'cancel'});
+    if(!journey.businessVerified&&journey.verificationFromProfile)dispatch({type:'cancel'});
   },[rewardRouteFocused,journey.businessVerified,journey.verificationFromProfile,dispatch]);
   const [profileBackDepth,setProfileBackDepth]=useState(0);
   const profileBack=useRef<(()=>boolean)|null>(null);
@@ -783,6 +782,7 @@ export default function Marketplace() {
     pendingVerificationLotRef.current = gateLot;
     dispatch({type:'rememberOfferIntent',lotId:gateLot.id});
     if (journey.businessVerified) {
+      dispatch({ type: 'beginIdentityVerification', flow: 'combined' });
       router.push('/setup/aadhaar');
       return;
     }
@@ -1291,7 +1291,7 @@ export default function Marketplace() {
                         <View testID="dashboard-profile-progress" style={styles.dashboardProgressCard}>
                           <Pressable testID="dashboard-profile-next" accessibilityRole="button"
                             onPress={() => {
-                              if (journey.businessVerified) router.push('/setup/aadhaar');
+                              if (journey.businessVerified) { dispatch({type:'beginIdentityVerification',flow:'combined'}); router.push('/setup/aadhaar'); }
                               else { dispatch({type:'beginProfileVerification'}); router.push('/setup/business'); }
                             }}
                             style={({pressed}) => [styles.dashboardProgressAction, pressed && {opacity:0.75}]}>

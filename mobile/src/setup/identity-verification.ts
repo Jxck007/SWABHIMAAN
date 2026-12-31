@@ -11,6 +11,9 @@ export const identityReviewEnabled = __DEV__ &&
   (process.env.EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE === 'approved' ||
     process.env.EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE === 'not-confirmed');
 
+/** Set to true only when a real, approved identity provider answers verify(). */
+export const identityProviderConnected: boolean = false;
+
 // No real identity provider connected. Preview accepts no Aadhaar numbers or documents.
 export const identityVerification: IdentityVerificationService = {
   async verify(signal) {
