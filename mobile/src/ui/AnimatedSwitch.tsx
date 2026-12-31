@@ -16,7 +16,7 @@ export function AnimatedSwitch({ checked, label, locale, testID, onToggle }: {
   const on = useSharedValue(checked ? 1 : 0);
   const held = useSharedValue(0);
   useEffect(() => { on.value = withTiming(checked ? 1 : 0, timing); }, [checked, on]);
-  const track = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.value, [0, 1], ['#849A74', colors.primary]) }));
+  const track = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(on.value, [0, 1], [colors.controlBorder, colors.primary]) }));
   const thumb = useAnimatedStyle(() => ({ width: 20 + held.value * 4, transform: [{ translateX: on.value * (20 - held.value * 4) }] }));
   return (
     <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={label} accessibilityLanguage={locale}

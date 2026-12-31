@@ -201,7 +201,7 @@ const createStyles = (colors: ThemeColors) => {
   navBadgeText: {
     fontFamily: 'NotoSans600',
     fontSize: 10,
-    color: appearanceColor(colors, '#ffffff', 'text'),
+    color: colors.onPrimary,
   },
   navLabel: {
     textAlign: 'center',
