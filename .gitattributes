@@ -1,0 +1,2 @@
+# Third-party skills are kept as their authors wrote them.
+.claude/skills/** -whitespace
