@@ -11,7 +11,12 @@ export const marketStyles = StyleSheet.create({
   priorityIcon:{width:32,height:32,borderRadius:9,backgroundColor:'#F1DEB3',alignItems:'center',justifyContent:'center',flexShrink:0},
   marketLotRow:{flexDirection:'row',gap:8,padding:8,minHeight:120,backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14,alignItems:'stretch'},
   marketLotPhoto:{width:96,alignSelf:'center',flexShrink:0,borderRadius:9,overflow:'hidden'},
-  marketLotPhotoCompact:{width:96},
+  // 320 dp: the price and the offer get their own line under the photo and the name.
+  marketLotPhotoCompact:{width:88,alignSelf:'flex-start'},
+  marketLotNarrow:{padding:10,gap:8,backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14},
+  marketLotRowNarrow:{minHeight:0,padding:0,gap:10,borderWidth:0,borderRadius:0,backgroundColor:'transparent'},
+  marketLotFooterNarrow:{gap:12},marketOfferNarrow:{flexGrow:1,maxWidth:168},marketOfferTextNarrow:{fontSize:14,lineHeight:20},
+  bidListBadgeNarrow:{maxWidth:'100%',marginTop:4},bidListValueNarrow:{fontSize:13},dealHighlightNarrow:{paddingHorizontal:9},statValueNarrow:{fontSize:16,lineHeight:24},
   marketLotBody:{flex:1,minWidth:0,justifyContent:'space-between'},
   marketLotTop:{flexDirection:'row',alignItems:'flex-start'},
   marketLotTitleArea:{flex:1,minWidth:0,minHeight:48,justifyContent:'center'},
@@ -1072,7 +1077,7 @@ export const marketStyles = StyleSheet.create({
   drawerGallery: { borderRadius: 12 },
   attributeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 6 },
   attributeLabel: { flex: 1, minWidth: 0, fontSize: 13, color: harvestTheme.muted },
-  attributeValue: { flex: 1, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
+  attributeValue: { flex: 1.5, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
   lotHeader: { gap: 4 },
   lotHeroTitle: {
     fontFamily: 'Manrope700',

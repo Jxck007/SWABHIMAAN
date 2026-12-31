@@ -8,6 +8,7 @@ import { contactCoins } from '../billing/domain';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
 import { languageFonts, type Locale } from '../onboarding/copy';
+import { useNarrow } from '../ui/useNarrow';
 import { colors, radius, space, type } from '../ui/tokens';
 import { profileCopy } from './copy';
 import type { WalletSectionTarget } from './pass-layout';
@@ -36,9 +37,9 @@ export function miniCard(kind:WalletSectionTarget,{locale,decision,expires}:Held
 
 /** A small card and its state: one control that opens its own part of Passes & wallet. */
 export function EntitlementTile({kind,row,onPress,testID,...held}:Held&{kind:WalletSectionTarget;row:boolean;onPress:()=>void;testID:string}){
-  const f=languageFonts(held.locale),words=benefitWords(kind,held),{fontScale}=useWindowDimensions();
+  const f=languageFonts(held.locale),words=benefitWords(kind,held),{fontScale}=useWindowDimensions(),narrow=useNarrow();
   // Long words stay whole: the picture gives way first.
-  const card=fontScale>1.22?64:held.locale==='en'?112:88;
+  const card=fontScale>1.22?64:narrow?80:held.locale==='en'?112:88;
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLanguage={held.locale} accessibilityLabel={words.title+', '+words.detail}
     onPress={onPress} style={({pressed})=>[s.tile,row?s.row:s.column,pressed&&s.pressed]}>
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.card,row&&{width:card}]}>{miniCard(kind,held,row?card:undefined)}</View>

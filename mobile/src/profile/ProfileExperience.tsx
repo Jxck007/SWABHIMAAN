@@ -22,6 +22,7 @@ import { identityReviewEnabled } from '../setup/identity-verification';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
+import { narrowWidth } from '../ui/useNarrow';
 import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
@@ -138,7 +139,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];
   const {width}=useWindowDimensions();
-  const wide=width>=768;
+  const wide=width>=768,narrow=width<narrowWidth;
   const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
   const walletBalance:WalletBalance=error?{state:'unavailable'}:!account?{state:'loading'}:
     account.wallet.enabled||getBillingConfig().source==='development'
@@ -165,13 +166,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
       onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
-      <View style={styles.tileArt}>
+      <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
         {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
         <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
-          resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:styles.tileMascot}/>
+          resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
       </View>
-      <View style={styles.tileText}>
-        <Text numberOfLines={2} style={[styles.tileLabel,strong]}>{label}</Text>
+      <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
+        <Text numberOfLines={2} style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
         <Text numberOfLines={locale==='en'?2:3} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
       </View>
     </Pressable>;
@@ -185,7 +186,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLanguage={locale}
             accessibilityLabel={journey.accountPhoto?c.changePhoto:c.addPhoto} onPress={()=>{open('edit','profile-photo');setPhotoFirst(true);}}
             style={({pressed})=>pressed&&styles.avatarPressed}>
-            <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={88}/>
+            <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={narrow?64:88}/>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={c.edit} accessibilityLanguage={locale}
             testID="profile-edit" onPress={()=>open('edit')} onFocus={event=>{
@@ -323,6 +324,7 @@ const styles=StyleSheet.create({
   tile:{flex:1,backgroundColor:colors.surface,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,overflow:'hidden',...shadow},
   tilePressed:{backgroundColor:colors.primarySoft},
   tileArt:{height:96,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  tileArtNarrow:{height:76},tileMascotNarrow:{width:72,height:72},tileTextNarrow:{paddingHorizontal:10,minHeight:0},tileLabelNarrow:{fontSize:13.5,lineHeight:20},
   tileFields:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
   tilePhoto:{width:'100%',height:'100%'},tileMascot:{width:92,height:92},
   tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},

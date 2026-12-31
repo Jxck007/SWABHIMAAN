@@ -13,6 +13,7 @@ import { StatusPill } from '../ui/SettingsItem';
 import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { colors, radius, space, type } from '../ui/tokens';
+import { useNarrow } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import type { Benefits } from './benefits';
 import { profileCopy } from './copy';
@@ -38,7 +39,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   onRetry:()=>void;onOpen:(target:WalletSectionTarget|'overview')=>void;onPlans:()=>void;
 }){
   const c=profileCopy[locale],k=checkoutCopy[locale],ec=entitlementCopy[locale],rc=reviewBillingCopy[locale],f=languageFonts(locale);
-  const {fontScale}=useWindowDimensions(),[contentWidth,setContentWidth]=useState(0);
+  const {fontScale}=useWindowDimensions(),narrow=useNarrow(),[contentWidth,setContentWidth]=useState(0);
   const reduced=useReducedMotion(),anim=useRef(new Animated.Value(1)).current,ready=!!account;
   useEffect(()=>{
     // Once, when the account first arrives; balance changes do not replay it.
@@ -48,11 +49,12 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   const walletOn=!!account?.wallet.enabled||decision.walletPaise!=null,expires=account?.membership.expires;
   const {primary,tiles}=arrangeBenefits(decision,walletOn?'on':'off');
   const row=walletTilesStack(contentWidth,fontScale,locale,tiles.length),held={locale,decision,expires,walletOn};
+  const lockedPill=<StatusPill locale={locale} label={k.locked}/>;
   const text=(value:string,strong=false,style?:object)=><Text style={[s.text,{fontFamily:strong?f.strong:f.regular},style]}>{value}</Text>;
   const spoken=(kind:WalletSectionTarget)=>{const words=benefitWords(kind,held);return [words.title,kind==='pass'?ec.oneContact:'',words.detail].filter(Boolean).join(', ');};
   return <View testID="profile-primary-card" onLayout={e=>setContentWidth(e.nativeEvent.layout.width)} style={s.root}>
     <View style={s.head}>
-      <Text accessibilityRole="header" aria-level={2} style={[s.heading,{fontFamily:f.strong}]}>{c.membershipAndWallet}</Text>
+      <Text accessibilityRole="header" aria-level={2} style={[s.heading,narrow&&s.headingNarrow,{fontFamily:f.strong}]}>{c.membershipAndWallet}</Text>
       {ready&&!error&&<Pressable testID="profile-passes" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={ec.manage+', '+c.membershipAndWallet}
         onPress={()=>onOpen('overview')} style={({pressed})=>[s.manage,pressed&&s.pressed]}><Text style={[s.manageText,{fontFamily:f.strong}]}>{ec.manage}</Text></Pressable>}
     </View>
@@ -65,7 +67,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
           onPress={()=>onOpen(primary)} style={({pressed})=>pressed&&s.pressed}><PrimaryCard kind={primary} {...held}/></Pressable>
         :decision.way==='verify'?<View testID="next-contact" accessible accessibilityLanguage={locale} style={[s.panel,s.action]}>
           {/* A state, not a second Verify: the checks start only from the account card. */}
-          <Emblem height={44}/><View style={s.fill}>{text(ec.voucher,true)}{text(k.lockedVoucher,false,s.caption)}</View><StatusPill locale={locale} label={k.locked}/>
+          <Emblem height={narrow?36:44}/><View style={s.fill}>{text(ec.voucher,true)}{text(k.lockedVoucher,false,s.caption)}{narrow&&locale!=='en'&&<View style={s.pillBelow}>{lockedPill}</View>}</View>{!(narrow&&locale!=='en')&&lockedPill}
         </View>
         :<View testID="profile-plan-action" style={s.panel}>
           <View style={s.action}>
@@ -83,6 +85,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
 const s=StyleSheet.create({
   root:{gap:space.md},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',columnGap:space.md},
   heading:{...type.headline,fontSize:20,lineHeight:30,color:colors.text,flex:1,minWidth:0},
+  pillBelow:{alignSelf:'flex-start',marginTop:space.xs},headingNarrow:{fontSize:18,lineHeight:26},
   manage:{minHeight:48,minWidth:48,maxWidth:'45%',justifyContent:'center'},manageText:{...type.button,fontSize:15,color:colors.primary,textDecorationLine:'underline'},
   panel:{borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,padding:space.md,gap:space.md},
   action:{flexDirection:'row',alignItems:'center',gap:space.md,minHeight:72},fill:{flex:1,minWidth:0,gap:2},

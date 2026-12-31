@@ -9,7 +9,7 @@ const context = await browser.newContext({ viewport: { width, height: width === 
 await context.route('**/*', route => new URL(route.request().url()).origin === new URL(base).origin ? route.continue() : route.abort());
 const page = await context.newPage(), errors = []; page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
 const by = id => page.getByTestId(id).filter({ visible: true }), tap = id => by(id).tap(), text = id => by(id).first().innerText();
-/** Nothing leaves the screen, and everything that can be pressed is at least 48 high. */
+/** Nothing leaves the screen, no word is broken over two lines, and everything that can be pressed is at least 48 high. */
 const fits = async name => {
   await page.waitForTimeout(300);
   const bad = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] [role], [data-testid="profile-identity"] [role]')].flatMap(node => {
@@ -18,6 +18,20 @@ const fits = async name => {
     return r.left < -1 || r.right > innerWidth + 1 || (pressable && r.height < 47.5) ? [`${node.dataset.testid ?? node.textContent}: ${Math.round(r.left)}-${Math.round(r.right)}, ${r.height}`] : [];
   }));
   assert.deepEqual(bad, [], name);
+  const broken = await page.evaluate(() => {
+    const found = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const box = node.parentElement.getBoundingClientRect();
+      if (!box.width || node.parentElement.closest('[inert]')) continue;
+      for (const word of node.textContent.matchAll(/\S+/g)) {
+        if (/[-–/·]/.test(word[0])) continue;
+        const range = document.createRange(); range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+        if (new Set([...range.getClientRects()].map(rect => Math.round(rect.top / 6))).size > 1) found.push(word[0]);
+      }
+    }
+    return found;
+  });
+  assert.deepEqual(broken, [], `${name}: broken words`);
 };
 const slide = async (to = 1) => {
   const box = await by('billing-pay').boundingBox(), y = box.y + box.height / 2, x = box.x + 28, cdp = await context.newCDPSession(page);

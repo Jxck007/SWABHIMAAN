@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, findNodeHandle, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewStyle, type PointerEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNarrow } from './useNarrow';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useMotionPreference } from './useReducedMotion';
 import { colors, motion as motionTokens, size, space, type } from './tokens';
@@ -36,7 +37,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   const [backFocused,setBackFocused]=useState(false);
   const [defaultExpanded, setExpanded] = useState(false);
   const expanded = pricing?.expanded ?? defaultExpanded;
-  const {height} = useWindowDimensions();
+  const {height} = useWindowDimensions(), narrow = useNarrow();
   const available = height - inset.top;
   const isPricing = Boolean(pricing);
   const target = Math.max(1,Math.round(available * (expanded ? 1 : pricing?.collapseRatio ?? 0.62)));
@@ -197,14 +198,14 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
         {(!fullScreen||pricing)&&<View testID={pricing?"pricing-drag-handle":undefined} style={[styles.grabArea,(pricing||onDismissRequest||slide)&&styles.dragHandle]} {...((pricing||onDismissRequest||slide)&&Platform.OS==='web'?webDrag:drag.panHandlers)} accessible={false} importantForAccessibility="no">
           <View style={styles.grab}/>
         </View>}
-        <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&!hideHeaderAction&&styles.backHeader,fullScreen&&!pricing&&styles.fullHeader]}>
+        <View style={[styles.header,expansion&&styles.expansionHeader,backHeader&&!hideHeaderAction&&styles.backHeader,fullScreen&&!pricing&&styles.fullHeader,narrow&&styles.narrowHeader]}>
           {backHeader && !hideHeaderAction && <Pressable testID="sheet-back" accessibilityRole="button" accessibilityLabel={closeLabel}
             onPress={dismiss} disabled={backDisabled} onBlur={()=>setBackFocused(false)}
             onFocus={e=>setBackFocused(Platform.OS!=='web'||!!(e.target as unknown as HTMLElement)?.matches?.(':focus-visible'))}
             style={({pressed})=>[styles.close,pressed&&styles.backPressed,backFocused&&styles.backFocused]}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.backIcon}><View style={styles.backTip}/><View style={styles.backStem}/></View>
           </Pressable>}
-          {!hideTitle&&<Text ref={heading} accessibilityRole="header" aria-level={2} style={[styles.title,{fontFamily:font.strong}]}>{title}</Text>}
+          {!hideTitle&&<Text ref={heading} accessibilityRole="header" aria-level={2} style={[styles.title,narrow&&styles.narrowTitle,{fontFamily:font.strong}]}>{title}</Text>}
           {expansion && !pricing && <Pressable testID="sheet-expand" accessibilityRole="button" accessibilityState={{expanded}} aria-expanded={expanded}
             accessibilityLabel={expanded?expansion.collapseLabel:expansion.expandLabel} onPress={()=>setExpanded(v=>!v)} style={styles.close}>
             <Text aria-hidden style={styles.expandIcon}>{expanded?'↓':'↑'}</Text>
@@ -214,14 +215,14 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
             <Text aria-hidden style={styles.closeIcon}>×</Text>
           </Pressable>}
         </View>
-        <ScrollView ref={scrollRef} key={scrollKey} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
+        <ScrollView ref={scrollRef} key={scrollKey} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content,narrow&&styles.narrowSide]}
           style={[styles.scroll,(pricing||fullScreen||!!stableRatio)&&styles.pricingScroll]} nestedScrollEnabled>
           {billingMotion&&!pricing&&!fullScreen?<Animated.View style={{
             opacity:contentMotion.interpolate({inputRange:[0,1],outputRange:[.91,1]}),
             transform:[{translateY:contentMotion.interpolate({inputRange:[0,1],outputRange:[5,0]})}],
           }}>{children}</Animated.View>:children}
         </ScrollView>
-        {!!footer && <View style={styles.footer}>{footer}</View>}
+        {!!footer && <View style={[styles.footer,narrow&&styles.narrowSide]}>{footer}</View>}
       </Animated.View>
       {overlay}
     </KeyboardAvoidingView>
@@ -250,6 +251,7 @@ const styles = StyleSheet.create({
   header:{paddingHorizontal:space.xl, flexDirection:'row', alignItems:'center',gap:space.base},
   expansionHeader:{gap:space.xs},
   title:{...type.headline,color:colors.text,fontSize:23,lineHeight:30,flex:1},
+  narrowHeader:{paddingHorizontal:space.base,gap:space.xs},narrowSide:{paddingHorizontal:space.base},narrowTitle:{fontSize:20,lineHeight:28},
   close:{width:size.touch,height:size.touch,borderRadius:size.touch/2,alignItems:'center',justifyContent:'center'},
   closeIcon:{fontSize:27,lineHeight:32,color:colors.primary},
   scroll:{flexGrow:0,flexShrink:1,minHeight:0},

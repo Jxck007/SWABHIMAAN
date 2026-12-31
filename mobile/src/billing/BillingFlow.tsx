@@ -5,6 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
+import { narrowWidth } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space, type } from '../ui/tokens';
 import { billingCopy, billingLocale } from './copy';
@@ -55,7 +56,7 @@ type Props={locale:Locale;entry:'pricing'|'recharge';/** Offer coins beside the 
 export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,activeMonthly,verified,pass='none',onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
   const c=billingCopy[locale], k=checkoutCopy[locale], {width,fontScale}=useWindowDimensions();
   const f=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
-  const reducedMotion=useReducedMotion();
+  const reducedMotion=useReducedMotion(),narrow=width<narrowWidth;
   const [confirmLeave,setConfirmLeave]=useState(false);
   const [closing,setClosing]=useState(false);
   const [sheetGone,setSheetGone]=useState(false);
@@ -194,7 +195,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     if(toPay>0&&config.methods.length)setPayStep('open');else return run();
   };
   const line=(label:string,value:string,total=false,coin=false)=><View style={[s.line,total&&s.total,coin&&s.lineCoin]}>
-    <Text style={[s.lineLabel,total?strong:regular]}>{label}</Text>{coin?<View style={s.coinValue}><WalletCoin size={28} testID="wallet-coin-value"/><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text></View>:<Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>}
+    <Text style={[s.lineLabel,coin&&narrow&&s.labelNarrow,total?strong:regular]}>{label}</Text>{coin?<View style={s.coinValue}><WalletCoin size={28} testID="wallet-coin-value"/><Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text></View>:<Text style={[s.lineValue,strong,total&&s.totalValue]}>{value}</Text>}
   </View>;
   const actionProps={labelFontFamily:f.strong,accessibilityLanguage:locale};
   const payError=!input.ok&&touched?({
@@ -301,7 +302,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
         <Text accessibilityRole="header" aria-level={3} style={[s.heading,strong]}>{c.amount}</Text>
         <View accessibilityRole="radiogroup" accessibilityLabel={c.suggestions} style={s.packs}>
           {config.suggestedRechargePaise.map(n=><ChoiceRow key={n} testID={'billing-preset-'+n} locale={locale} selected={preset===n} spoken={money(n)+', '+coins(n)}
-            label={money(n)} note={coins(n)} style={[s.pack,twoPacks&&s.packHalf]} trailing={twoPacks&&locale!=='en'?undefined:<WalletCoin size={28} testID={'wallet-coin-pack-'+n}/>}
+            label={money(n)} note={coins(n)} style={[s.pack,twoPacks&&s.packHalf]} trailing={twoPacks&&(narrow||locale!=='en')?undefined:<WalletCoin size={28} testID={'wallet-coin-pack-'+n}/>}
             onPress={()=>{Keyboard.dismiss();rawEdited.current=true;setPreset(n);setRaw((n/100).toString());setTouched(true);}}/>)}
           <ChoiceRow testID="billing-preset-custom" locale={locale} selected={preset==='custom'} style={s.pack} label={customLabel} spoken={customLabel}
             onPress={()=>{rawEdited.current=true;shouldFocusCustom.current=true;setPreset('custom');}}/>
@@ -326,10 +327,10 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     {stage==='review'&&<View testID="billing-review" style={s.stack}>
       {quote&&<>
         <View style={[s.panel,s.product]}>
-          {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" width={large?56:76}/></View>}
+          {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" width={large||narrow?52:76}/></View>}
           <View style={s.grow}><Text style={[s.heading,strong]}>{kind==='wallet'?k.addCoins:membershipName(locale,period)}</Text>
             <Text style={[s.secondary,regular]}>{kind==='wallet'?k.willAdd(coins(quote.basePaise)):period==='yearly'?k.oneYear:k.oneMonth}</Text></View>
-          <Text style={[s.price,strong]}>{money(quote.totalPaise)}</Text>
+          <Text style={[s.price,narrow&&s.priceNarrow,strong]}>{money(quote.totalPaise)}</Text>
         </View>
         {!verified&&<View testID="billing-verify-line" style={s.note}><MarketLineIcon name="info" size={20} color={colors.primary}/><Text style={[s.secondary,s.grow,regular]}>{k.verifyShort}</Text></View>}
         {walletApplicable&&<View style={[s.panel,s.product,s.switchRow]}>
@@ -360,7 +361,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
         <Text style={[s.link,regular]}>{c.terms}</Text>
       </Pressable>
       {dev&&quote&&<View style={s.demo}><Text style={[s.secondary,strong]}>{k.demo}</Text><Text style={[s.secondary,regular]}>{rc.scenario}</Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel={rc.scenario} style={s.presets}>{(['successful','cancelled','failed','pending'] as const).map((v,i)=><Pressable key={v} testID={'billing-demo-'+v} accessibilityRole="radio" accessibilityState={{checked:reviewOutcome===v}} aria-checked={reviewOutcome===v} style={[s.preset,reviewOutcome===v&&s.presetSelected]} onPress={()=>setReviewOutcome(v)}><Text style={[s.secondary,strong,reviewOutcome===v&&s.selected]}>{[rc.success,rc.cancel,rc.failed,rc.pending][i]}</Text></Pressable>)}</View></View>}
+        <View accessibilityRole="radiogroup" accessibilityLabel={rc.scenario} style={s.presets}>{(['successful','cancelled','failed','pending'] as const).map((v,i)=><Pressable key={v} testID={'billing-demo-'+v} accessibilityRole="radio" accessibilityState={{checked:reviewOutcome===v}} aria-checked={reviewOutcome===v} style={[s.preset,narrow&&s.presetNarrow,reviewOutcome===v&&s.presetSelected]} onPress={()=>setReviewOutcome(v)}><Text style={[s.secondary,strong,reviewOutcome===v&&s.selected]}>{[rc.success,rc.cancel,rc.failed,rc.pending][i]}</Text></Pressable>)}</View></View>}
       {!quote&&<Text style={[s.body,regular]}>{membershipActive&&kind==='monthly'?c.alreadyActive:c.paymentOff}</Text>}
     </View>}
     {stage==='outcome'&&<View testID="billing-outcome" style={s.outcome} accessibilityLiveRegion="polite">
@@ -393,6 +394,8 @@ const s=StyleSheet.create({
   panel:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,paddingHorizontal:space.md,paddingVertical:space.sm},
   product:{flexDirection:'row',alignItems:'center',gap:space.md,paddingVertical:space.md},switchRow:{paddingVertical:space.sm},
   price:{fontSize:22,lineHeight:30,color:colors.primary,fontVariant:['tabular-nums'],flexShrink:0},
+  labelNarrow:{...type.caption},presetNarrow:{flexBasis:'44%'},
+  priceNarrow:{fontSize:18,lineHeight:26},
   note:{flexDirection:'row',alignItems:'center',gap:space.md,padding:space.md,borderRadius:radius.control,backgroundColor:colors.primarySoft},
   packs:{flexDirection:'row',flexWrap:'wrap',gap:space.md},pack:{flexBasis:'100%',minWidth:0},packHalf:{flexBasis:'44%',flexGrow:1},
   demo:{gap:space.xs,borderWidth:1,borderStyle:'dashed',borderColor:colors.controlBorder,borderRadius:radius.panel,padding:space.md},fieldGroup:{gap:space.xs},shortfall:{backgroundColor:colors.primarySoft,borderRadius:radius.panel,padding:space.md,gap:space.sm},
