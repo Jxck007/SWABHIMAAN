@@ -1,0 +1,27 @@
+[
+  {
+    "name": "en-360-membership",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "ta-320-membership",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": []
+  }
+]
