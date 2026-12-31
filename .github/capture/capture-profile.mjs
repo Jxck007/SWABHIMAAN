@@ -30,7 +30,7 @@ async function run(name, width, locale, extras) {
   try {
     await page.goto('http://127.0.0.1:19222/', { waitUntil: 'domcontentloaded', timeout: 120000 });
     await btn('Sign In').tap(); await by('phone-number').fill('9000000005'); await btn('Send OTP').tap();
-    await by('otp-code').fill('024681'); await btn('Verify').tap(); await by('market-profile').tap();
+    await by('otp-code').fill('024681'); await btn('Verify').tap({ timeout: 4000 }).catch(() => {}); await by('market-profile').tap();
     await by('profile-security').waitFor();
     if (locale !== 'en') { await by('profile-language').tap(); await page.getByRole('radio', { name: new RegExp(locale === 'ta' ? 'தமிழ்' : 'हिन्दी') }).first().tap(); await btn('Apply').tap(); await page.waitForTimeout(1200); }
     await page.waitForTimeout(1200); await page.evaluate(() => document.fonts.ready);
