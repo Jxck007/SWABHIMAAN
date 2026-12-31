@@ -75,7 +75,7 @@ try{
  }
  await p.setViewportSize({width:390,height:844});
  checks.push('Map shortcuts remain hit-testable and actual zoom changes geometry on compact viewports');
- await shot('map-offline');await btn('Confirm location').click();await by('business-location-address').waitFor();
+ await shot('map-offline');await btn('Continue with this location').click();await by('business-location-address').waitFor();
  assert.equal(await by('business-location-city').inputValue(),'Chennai');
  assert.equal(await by('business-location-state').inputValue(),'Tamil Nadu');
  assert.equal(await by('business-location-address').inputValue(),'');

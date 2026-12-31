@@ -16,7 +16,7 @@ window.gm_authFailure=()=>send('failure');
 window.startMap=()=>{try{
 const element=document.getElementById('map');
 let last=${json({ x: camera.x, y: camera.y, zoom: camera.zoom })},ready=false,moving=false,height=element.clientHeight,heading=0;
-const map=new google.maps.Map(element,{center:{lat:last.y,lng:last.x},zoom:last.zoom,minZoom:${liveMinZoom},maxZoom:${liveMaxZoom},mapTypeId:'hybrid',
+const map=new google.maps.Map(element,{center:{lat:last.y,lng:last.x},zoom:last.zoom,minZoom:${liveMinZoom},maxZoom:${liveMaxZoom},mapTypeId:'roadmap',
  renderingType:'VECTOR',headingInteractionEnabled:true,tiltInteractionEnabled:false,disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'greedy',
  restriction:{latLngBounds:{west:67,east:98,south:6,north:38},strictBounds:false}});
 const begin=()=>{if(ready&&!moving){moving=true;send('moving');}};

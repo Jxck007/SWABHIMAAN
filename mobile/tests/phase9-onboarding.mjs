@@ -48,7 +48,7 @@ for (const [width,height] of dims.filter(x=>!process.env.PHASE9_WIDTH||x[0]===Nu
     await otp.focus();await p.setViewportSize({width,height:345});await by('keyboard-action-region').waitFor();await p.waitForTimeout(220);
     row.keyboardError=await bounds(feedback);row.keyboardAction=await bounds(btn(verify));await shot('otp-keyboard');
     await p.evaluate(()=>document.activeElement?.blur());await p.setViewportSize({width,height});await by('keyboard-action-region').waitFor({state:'hidden'});
-    await otp.fill('024681');await btn(verify).click();await dismissReviewPresentation(p);await by('market-profile').click();await by('profile-security').click();await by('profile-business-verification-action').click();
+    await otp.fill('024681');await btn(verify).click();await dismissReviewPresentation(p);await by('market-profile').click();await by('profile-verification-status').click();
     await by('business-review-notice').waitFor();await by('business-full-name').waitFor();row.businessAction=await bounds(btn(business));await shot('business-initial');
     await by('business-full-name').fill('Sample Grower'); await by('business-market-name').fill('Sample Market');
     row.mixedFont=await by('business-full-name').evaluate(el=>getComputedStyle(el).fontFamily);row.nameAutocomplete=await by('business-full-name').getAttribute('autocomplete');

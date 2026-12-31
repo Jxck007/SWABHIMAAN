@@ -30,7 +30,7 @@ async function visit([locale, width, mode]) {
     await by('phone-number').waitFor(); await page.waitForTimeout(800);
     await by('phone-number').fill('9000000005'); await button('Send OTP').tap(); await by('otp-code').fill('024681'); await button('Verify').tap();
     await by('market-profile').tap();
-    await by('profile-security').tap(); await by('profile-business-verification-action').tap();
+    await by('profile-verification-status').tap();
     await by('business-full-name').fill('Review Person'); await by('business-market-name').fill('Fictional Orchard'); await by('business-location-manual').tap();
     for (const [id, value] of [['address', 'Fictional Market Road'], ['city', 'Chennai'], ['state', 'Tamil Nadu'], ['postcode', '600001']]) await by('business-location-' + id).fill(value);
     await button('Save address').tap(); await button('Verify business').tap();

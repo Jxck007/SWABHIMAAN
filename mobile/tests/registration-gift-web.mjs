@@ -36,7 +36,9 @@ try {
    await by('account-security-sheet').waitFor();
    assert.equal(await by('business-review-notice').count(),0);
    assert.equal(await by('first-bid-reward').count(),0);
-   await by('profile-business-verification-action').tap();
+   // The sheet's own button asks for business alone. Verify on the card covers both checks.
+   await by('sheet-close').tap();await by('app-bottom-sheet').waitFor({state:'hidden'});
+   await by('profile-verification-status').tap();
    await by('business-review-notice').waitFor();
    assert.equal(await by('account-security-sheet').count(),0);
    await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
@@ -52,7 +54,7 @@ try {
    await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
    if(process.env.GIFT_EVIDENCE) await page.screenshot({path:process.env.GIFT_EVIDENCE+'-'+role+'-'+width+'.png'});
    assert.deepEqual(errors,[]);
-   console.log('PASS',role,reduced,'OTP → business-only → explicit sample Aadhaar → gift once');
+   console.log('PASS',role,reduced,'OTP → single-check buttons → Verify both → explicit sample Aadhaar → gift once');
    await context.close();
  }
 } finally {await browser.close();}

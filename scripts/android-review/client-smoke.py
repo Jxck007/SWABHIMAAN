@@ -112,7 +112,7 @@ if sys.argv[2] == 'buyer':
     tap('business-location-result', 'Chennai Tamil Nadu', 'Chennai', scroll=True)
     locate('business-location-preview-address', 'Chennai')
     screen('native-map-pin')
-    tap('Confirm location', scroll=True)
+    tap('Continue with this location', scroll=True)
     # Known city/state prefill, no invented street/zip; complete manually.
     city = locate('business-location-city', 'City or town')
     assert city.get('text') == 'Chennai', city.attrib
