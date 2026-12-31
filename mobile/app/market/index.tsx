@@ -1,3 +1,4 @@
+import { ThemedText as Text, useTheme, useThemedStyles } from '../../src/ui/theme';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -11,7 +12,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
   TextInput,
   View,
   useWindowDimensions,
@@ -41,7 +41,7 @@ import {
   formatCurrency,
   formatWeight as formatStoredWeight,
   formatPricePerKg as formatStoredPrice,
-  harvestTheme,
+  getHarvestTheme,
   initialBuyerBids,
   initialProduceLots,
   type ProduceLot,
@@ -117,7 +117,7 @@ import { CoinUnlock } from '../../src/rewards/CoinUnlock';
 import { UnlockContactBar } from '../../src/market/UnlockContact';
 import { entitlements } from '../../src/billing/entitlements';
 import { useEntitlementNow } from '../../src/billing/useEntitlementNow';
-import { colors } from '../../src/ui/tokens';
+
 
 import { LotPhoto } from '../../src/market/LotPhoto';
 import { LotGallery } from '../../src/market/LotGallery';
@@ -129,16 +129,12 @@ import {
   filterAndSortBuyerBids,
   type BuyerBidsFilterState,
 } from '../../src/market/BuyerBidsFilterSheet';
-import { marketStyles } from '../../src/market/market-styles';
-import { fitTextStyles } from '../../src/ui/typography';
+import { MarketLotCard, marketFixedMetrics, productNameFont } from '../../src/market/MarketLotCard';
+import { createMarketStyles } from '../../src/market/market-styles';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
-
-function productNameFont(value: string) {
-  return { fontFamily: /[\u0B80-\u0BFF]/.test(value) ? 'NotoTamil700' : /[\u0900-\u097F]/.test(value) ? 'NotoDevanagari700' : 'Manrope700' };
-}
 
 interface BuyerNotification {
   id: string;
@@ -185,7 +181,8 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
 function getBadgeProps(
   bid: BuyerBid,
   copy: (typeof marketCopy)['en'],
-  locale: keyof typeof marketCopy
+  locale: keyof typeof marketCopy,
+  harvestTheme: ReturnType<typeof getHarvestTheme>,
 ): { label: string; bg: string; text: string } {
   if (bid.pendingOperation) return { label: copy.confirmationPending, bg: harvestTheme.amberBg, text: harvestTheme.amberText };
   switch (bid.status) {
@@ -212,6 +209,8 @@ function getBadgeProps(
 }
 
 export default function Marketplace() {
+  const { colors, scheme } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
   const router = useRouter();
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits =
@@ -219,7 +218,7 @@ export default function Marketplace() {
   const { marketReady } = useAuthDraft();
   const { locale, role, activeMode, setActiveMode } = useOnboardingPreferences();
   // One sheet of English sizes, refitted for Tamil and Hindi letters.
-  const styles = useMemo(() => fitTextStyles(marketStyles, locale, /(money|count|price|amount|total|value|bigstat)(primary|dark)?$/i), [locale]);
+  const styles = useThemedStyles(createMarketStyles, locale, marketFixedMetrics);
   const { journey, dispatch } = useMarketJourney();
   const rewardRouteFocused = useIsFocused();
   useRegistrationRewardGate(previewAuth && marketReady && activeMode === 'buyer');
@@ -1227,7 +1226,7 @@ export default function Marketplace() {
                   <Pressable accessibilityRole="button" accessibilityLabel={`SWABHIMAAN ${onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}`} accessibilityHint={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
                     <RoleBadge testID="workspace-role-art" role={role==='both'&&!workspaceCompact?'both':'buyer'} size={36} active />
                     <View style={styles.brandTextColumn}>
-                      <BrandWordmark testID="market-brand-wordmark" compact />
+                      <View style={scheme === 'dark' ? styles.brandPlate : undefined}><BrandWordmark testID="market-brand-wordmark" compact /></View>
                       <Text testID="buyer-active-role" style={[styles.rolePillText, regularFont]}>{onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}</Text>
                     </View>
                   </Pressable>
@@ -1435,35 +1434,11 @@ export default function Marketplace() {
                         </View>
                       ) : (
                         <View style={styles.feedGrid}>
-                          {filteredLots.map((lot) => {
-                            const footer=<View style={[styles.marketLotFooter,compactMarket&&styles.marketLotFooterNarrow]}>
-                                  <Text style={[styles.marketPrice,strongFont]}>{formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}</Text>
-                                  <Pressable style={[styles.marketOfferBtn,compactMarket&&styles.marketOfferNarrow]} accessibilityRole="button" testID={`lot-offer-${lot.id}`} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.marketOfferText,compactMarket&&styles.marketOfferTextNarrow,strongFont]}>{copy.makeOffer}</Text></Pressable>
-                                </View>;
-                            return <View key={lot.id} style={compactMarket?styles.marketLotNarrow:undefined}>
-                            <View style={[styles.marketLotRow,compactMarket&&styles.marketLotRowNarrow]}>
-                              <View style={[styles.marketLotPhoto,compactMarket && styles.marketLotPhotoCompact]}>
-                                <LotGallery key={lot.id} images={lot.images} fallback={lot.image}
-                                  height={compactMarket?88:104} compact arrows={!compactMarket} resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}
-                                  previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto}
-                                  photoTestID="buyer-lot-cover-photo" galleryTestID={`lot-gallery-${lot.id}`}
-                                  onOpen={() => setPreviewLot(lot)} openLabel={`${lotName(lot)} · ${copy.lotDetails}`} />
-                              </View>
-                              <View style={styles.marketLotBody}>
-                                <View style={styles.marketLotTop}>
-                                  <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${lotName(lot)}, ${growerCode(lot.growerCode)}, ${formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}, ${formatWeight(lot.availableKg, lot.unit ?? 'kg')}`} accessibilityHint={copy.lotDetails} testID={`lot-card-${lot.id}`}
-                                    style={styles.marketLotTitleArea} onPress={() => setPreviewLot(lot)}>
-                                    <Text style={[styles.marketLotTitle,productNameFont(lotName(lot))]}>{lotName(lot)}</Text>
-                                    <Text style={[styles.compactMeta,regularFont]}>{lot.location || growerCode(lot.growerCode)}{compactMarket?'\n':' · '}{formatWeight(lot.availableKg, lot.unit ?? 'kg')}</Text>
-                                  </Pressable>
-                                  <Pressable testID={`lot-save-${lot.id}`} accessibilityRole="button" accessibilityLabel={saveLabel(lot.id)} accessibilityState={{selected:saved.ids.includes(lot.id),disabled:!saved.ready}} disabled={!saved.ready} onPress={()=>saved.toggle(lot.id)} style={[styles.marketSaveButton,saved.ids.includes(lot.id)&&styles.saveButtonSelected]}><MarketLineIcon name={saved.ids.includes(lot.id)?'bookmark-check':'bookmark'} size={18} color={harvestTheme.primary}/></Pressable>
-                                </View>
-                                {!compactMarket&&footer}
-                              </View>
-                            </View>
-                            {compactMarket&&footer}
-                            </View>;
-                          })}
+                          {filteredLots.map(lot => (
+                            <MarketLotCard key={lot.id} lot={lot} locale={locale} compact={compactMarket}
+                              onOpen={() => setPreviewLot(lot)} onOffer={() => requestPlaceBid(lot)}
+                              saved={saved.ids.includes(lot.id)} saveReady={saved.ready} onSave={() => saved.toggle(lot.id)} />
+                          ))}
                         </View>
                       )}
                     </>
@@ -1590,7 +1565,7 @@ export default function Marketplace() {
                       ) : (
                         <View style={styles.feedGrid}>
                           {visibleBids.map((bid,index) => {
-                            const badge = getBadgeProps(bid, copy, locale);
+                            const badge = getBadgeProps(bid, copy, locale, harvestTheme);
                             const effectivePrice = bid.counterPrice ?? bid.offerPrice;
                             const total = effectivePrice * bid.quantityKg;
                             const isActiveBid =
@@ -1784,7 +1759,7 @@ export default function Marketplace() {
         onRequestClose={() => setSelectedBidDetail(null)}
       >
         {selectedBidDetail && (() => {
-          const detailBadge = getBadgeProps(selectedBidDetail, copy, locale);
+          const detailBadge = getBadgeProps(selectedBidDetail, copy, locale, harvestTheme);
           const effectiveRate = selectedBidDetail.counterPrice ?? selectedBidDetail.offerPrice;
           const detailTotal = effectiveRate * selectedBidDetail.quantityKg;
           const isDetailActive =

@@ -1,8 +1,10 @@
+import type { ThemeColors } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { PanResponder, Platform, Pressable, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import { LotPhoto } from './LotPhoto';
 import { galleryIndex, gallerySwipeDirection } from './gallery-navigation';
-import { harvestTheme } from './buyer-data';
+import { getHarvestTheme } from './buyer-data';
 
 type GalleryProps = {
   images?: ImageSourcePropType[];
@@ -33,6 +35,7 @@ export function LotGallery({
   resizeMode = 'contain', onOpen, openLabel, photoTestID, galleryTestID, previousTestID,
   nextTestID, style,
 }: GalleryProps) {
+  const styles = useThemedStyles(createStyles);
   const photos = images?.length ? images : [fallback];
   const [index, setIndex] = useState(0);
   const count = photos.length;
@@ -105,23 +108,26 @@ export function LotGallery({
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const harvestTheme = getHarvestTheme(colors);
+  return StyleSheet.create({
   gallery: { width:'100%', overflow:'hidden', position:'relative', backgroundColor:harvestTheme.surfaceContainer },
   photo: { width:'100%', height:'100%' },
   image: { width:'100%', height:'100%' },
-  counter: { position:'absolute', left:8, bottom:6, backgroundColor:'rgba(17,30,24,.76)', paddingHorizontal:7, paddingVertical:3,borderRadius:999 },
-  counterText: { fontFamily:'NotoSans600', fontSize:11, lineHeight:15,color:'#fff' },
+  counter: { position:'absolute', left:8, bottom:6, backgroundColor:appearanceColor(colors, 'rgba(17,30,24,.76)', 'primarySoft'), paddingHorizontal:7, paddingVertical:3,borderRadius:999 },
+  counterText: { fontFamily:'NotoSans600', fontSize:11, lineHeight:15,color:appearanceColor(colors, '#fff', 'onPrimary') },
   controls: { position:'absolute', left:0,right:0,top:'50%',marginTop:-24,flexDirection:'row',justifyContent:'space-between' },
   compactControls:{top:'50%',marginTop:-22},
   hit: { width:48,height:48,alignItems:'center',justifyContent:'center' },
   compactHit: { width:44,height:44 },
   compactHitLeft: { alignItems:'flex-start', paddingLeft:4 },
   compactHitRight: { alignItems:'flex-end', paddingRight:4 },
-  arrow: { width:40,height:40,borderRadius:20,backgroundColor:'rgba(255,255,255,.94)',alignItems:'center',justifyContent:'center' },
-  smallArrow: { width:24,height:24,borderRadius:12,backgroundColor:'rgba(255,255,255,.88)' },
+  arrow: { width:40,height:40,borderRadius:20,backgroundColor:appearanceColor(colors, 'rgba(255,255,255,.94)', 'surfaceRaised'),alignItems:'center',justifyContent:'center' },
+  smallArrow: { width:24,height:24,borderRadius:12,backgroundColor:appearanceColor(colors, 'rgba(255,255,255,.88)', 'surfaceRaised') },
   // Draw the chevron rather than relying on a downloadable icon-font glyph.
   chevron:{width:12,height:12,borderTopWidth:2.5,borderRightWidth:2.5,borderColor:harvestTheme.text},
   compactChevron:{width:9,height:9,borderTopWidth:2,borderRightWidth:2},
   chevronLeft:{transform:[{rotate:'-135deg'},{translateX:1},{translateY:-1}]},
   chevronRight:{transform:[{rotate:'45deg'},{translateX:-1},{translateY:1}]},
 });
+};

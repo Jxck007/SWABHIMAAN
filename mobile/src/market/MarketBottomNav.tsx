@@ -1,5 +1,7 @@
+import type { ThemeColors } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -11,7 +13,7 @@ import type { Locale } from '../onboarding/copy';
 import { AppText } from '../ui/AppText';
 import { RubberSegment } from '../ui/RubberSegment';
 import { MarketLineIcon } from './MarketLineIcon';
-import { harvestTheme } from './buyer-data';
+import { getHarvestTheme } from './buyer-data';
 
 export type MarketTabId = 'dashboard' | 'market' | 'bids';
 
@@ -53,6 +55,9 @@ export function MarketBottomNav({
   locale: Locale;
   reduceMotion: boolean;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const tabs: TabMeta[] = [
     { id: 'dashboard', label: dashboardLabel, icon: 'home', accessibilityLabel: dashboardLabel },
     { id: 'market', label: marketLabel, icon: 'store', accessibilityLabel: marketLabel },
@@ -95,7 +100,7 @@ export function MarketBottomNav({
         onChange={val => onSelect(val as MarketTabId)}
         trackColor={harvestTheme.surface}
         thumbColor={harvestTheme.softMint}
-        thumbBorderColor="rgba(22, 74, 49, 0.10)"
+        thumbBorderColor={appearanceColor(colors, "rgba(22, 74, 49, 0.10)", 'controlBorder')}
         textColor={harvestTheme.muted}
         activeTextColor={harvestTheme.onSoftMint}
         size="md"
@@ -127,6 +132,9 @@ function NavTabIcon({
   badge?: number;
   reduceMotion: boolean;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const scale = useSharedValue(active ? 1 : 0.93);
   useEffect(() => {
     scale.value = reduceMotion
@@ -158,7 +166,9 @@ function NavTabIcon({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const harvestTheme = getHarvestTheme(colors);
+  return StyleSheet.create({
   bottomNavWrap: {
     alignSelf: 'center',
     marginBottom: 12,
@@ -191,7 +201,7 @@ const styles = StyleSheet.create({
   navBadgeText: {
     fontFamily: 'NotoSans600',
     fontSize: 10,
-    color: '#ffffff',
+    color: appearanceColor(colors, '#ffffff', 'text'),
   },
   navLabel: {
     textAlign: 'center',
@@ -202,3 +212,4 @@ const styles = StyleSheet.create({
     color: harvestTheme.onSoftMint,
   },
 });
+};

@@ -1,3 +1,5 @@
+import { type ThemeColors, colors, radius, size, space, type } from '../../src/ui/tokens';
+import { useThemedStyles, appearanceColor } from '../../src/ui/theme';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -42,7 +44,6 @@ import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
-import { colors, radius, size, space, type } from '../../src/ui/tokens';
 import { DashboardSkeleton } from '../../src/ui/Skeleton';
 import { useReducedMotion } from '../../src/ui/useReducedMotion';
 
@@ -57,6 +58,7 @@ function growerEntry(locale:string){
 }
 
 export default function GrowerDashboardRoute() {
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits = reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
@@ -383,7 +385,7 @@ const iframeStyle: React.CSSProperties = {
   backgroundColor: colors.canvas,
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, width: '100%', height: '100%', backgroundColor: colors.canvas },
   workspace: {flex:1,minHeight:0}, hiddenWorkspace:{display:'none'},
   dashboardFrame: { flex:1, minHeight:0, position:'relative', overflow:'hidden' },
@@ -411,7 +413,7 @@ const styles = StyleSheet.create({
   profileSurface: { flex: 1, backgroundColor: colors.canvas },
   profileTopBar: {
     width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.95)', 'surfaceRaised'),
     borderBottomWidth: 1,
     borderColor: colors.border,
     paddingVertical: 10,

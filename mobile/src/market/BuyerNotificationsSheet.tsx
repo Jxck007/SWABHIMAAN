@@ -1,6 +1,7 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ThemeColors, radius, space } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, useTheme, appearanceColor } from '../ui/theme';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
-import { colors, radius, space } from '../ui/tokens';
 import { useNarrow } from '../ui/useNarrow';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { localizeBuyerSystemText } from './system-copy';
@@ -44,6 +45,7 @@ function localizedDetail(text: string, locale: Locale) {
 }
 
 function ScriptDetail({text,locale}:{text:string;locale:Locale}) {
+  const styles = useThemedStyles(createStyles);
   const font=languageFonts(locale);
   if(locale==='en')return <Text style={[styles.detail,{fontFamily:font.regular}]}>{text}</Text>;
   const runs=text.split(/([\u0B80-\u0BFF]+|[\u0900-\u097F]+)/u).filter(Boolean);
@@ -60,6 +62,8 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
   onClosed: () => void;
   onMarkRead: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const narrow = useNarrow();
   const c = copy[locale];
   const fonts = languageFonts(locale);
@@ -133,7 +137,7 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   list: { gap: space.sm, paddingBottom: space.sm },
   toolbar: {
     flexDirection: 'row',
@@ -184,8 +188,8 @@ const styles = StyleSheet.create({
   itemNarrow: { padding: 12, gap: 10 },
   iconNarrow: { width: 32, height: 32, borderRadius: 11 },
   unread: {
-    backgroundColor: '#F3F8DE',
-    borderColor: 'rgba(22, 74, 49, 0.22)',
+    backgroundColor: appearanceColor(colors, '#F3F8DE', 'primarySoft'),
+    borderColor: appearanceColor(colors, 'rgba(22, 74, 49, 0.22)', 'controlBorder'),
   },
   iconBadge: {
     width: 40,
