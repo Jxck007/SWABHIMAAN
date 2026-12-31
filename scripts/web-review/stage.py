@@ -10,6 +10,12 @@ for d in ['assets','src/assets','font-licenses']:
     if source.is_dir():
         shutil.copytree(source,out/d,dirs_exist_ok=True)
 csp="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://*.openstreetmap.org https://server.arcgisonline.com; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com https://photon.komoot.io https://nominatim.openstreetmap.org; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; media-src 'self' data: blob:"
+if os.environ.get('EXPO_PUBLIC_GOOGLE_MAPS_KEY','').strip():
+    # Only a build with a Google key may reach Google Maps, Places and Geocoding.
+    google='https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com'
+    for directive,extra in (('script-src',google+" 'wasm-unsafe-eval' blob:"),('style-src','https://fonts.googleapis.com'),('img-src',google),('font-src','https://fonts.gstatic.com'),('connect-src',google+' data: blob:'),('frame-src','https://*.google.com')):
+        assert csp.count(directive+" 'self'")==1
+        csp=csp.replace(directive+" 'self'",directive+" 'self' "+extra)
 meta=f'<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="{csp}"><meta name="description" content="SWABHIMAAN — agricultural trading. Live trades, payments, identity verification and contacts are unavailable.">'
 # Keep the established one-time disclosure for direct public Grower visitors.
 # Embedded Grower views inherit the access-only entry point and offline gates.
