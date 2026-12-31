@@ -349,7 +349,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
             <View style={[styles.pinShadow, moving && styles.pinShadowLifted]} />
             <View style={[styles.pin, moving && styles.pinLifted]}><View style={styles.pinDot} /></View>
           </View>
-          <BusinessMapControls split={frameHeight < 270}
+          <BusinessMapControls split={frameHeight < 204}
             zoomIn={{ label: label.zoomIn, disabled: camera.zoom >= (offlineMap ? offlineMaxZoom : liveMaxZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: 1 }) }}
             zoomOut={{ label: label.zoomOut, disabled: camera.zoom <= (offlineMap ? offlineMinZoom : liveMinZoom), onPress: () => surface.current?.send({ action: 'zoom', amount: -1 }) }}
             compass={offlineMap ? undefined : { label: label.northUp, bearing, onPress: () => surface.current?.send({ action: 'north' }) }}
@@ -365,6 +365,7 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
           </BusinessMapControls>
           {!offlineMap && (
             <View style={styles.layerToggle} testID="business-map-layer-toggle">
+              <View style={styles.layerTrack} pointerEvents="none" />
               {(['satellite', 'street'] as const).map(mode => {
                 const active = layerMode === mode;
                 return (
@@ -379,11 +380,13 @@ export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManu
                       setLayerMode(mode);
                       surface.current?.send({ action: 'style', mode });
                     }}
-                    style={[styles.layerBtn, active && styles.layerBtnActive]}
+                    style={styles.layerBtn}
                   >
-                    <Text style={[styles.layerText, strong, active && styles.layerTextActive]}>
-                      {copy[mode]}
-                    </Text>
+                    <View style={[styles.layerFace, active && styles.layerFaceActive]}>
+                      <Text style={[styles.layerText, strong, active && styles.layerTextActive]}>
+                        {copy[mode]}
+                      </Text>
+                    </View>
                   </Pressable>
                 );
               })}
@@ -595,11 +598,14 @@ const styles = StyleSheet.create({
   resultActive: { backgroundColor: colors.primarySoft },
   resultName: { ...type.body, color: colors.text },
   frame: { height: 250, position: 'relative', backgroundColor: '#EDF0E7', overflow: 'hidden' },
-  layerToggle: { position: 'absolute', left: space.sm, top: space.sm, flexDirection: 'row', padding: 3, borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border, zIndex: 4,
+  // A 36 dp track inside 48 dp touch targets, level with the zoom buttons.
+  layerToggle: { position: 'absolute', left: space.sm, top: 6, flexDirection: 'row', paddingHorizontal: 3, zIndex: 4 },
+  layerTrack: { position: 'absolute', left: 0, right: 0, top: 6, bottom: 6, borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border,
     shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 },
-  layerBtn: { minHeight: 36, minWidth: 58, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  layerBtnActive: { backgroundColor: colors.primary },
+  layerBtn: { minHeight: 48, minWidth: 48, justifyContent: 'center', elevation: 4 },
+  layerFace: { height: 30, minWidth: 48, paddingHorizontal: 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  layerFaceActive: { backgroundColor: colors.primary },
   layerText: { fontSize: 12, lineHeight: 16, color: colors.primary },
   layerTextActive: { color: colors.onPrimary },
   focus: { borderColor: colors.focus, borderWidth: 2 },
