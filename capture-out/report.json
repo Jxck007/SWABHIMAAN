@@ -1,0 +1,187 @@
+[
+  {
+    "name": "en-320",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      },
+      "drawer": {
+        "bad": [],
+        "small": []
+      },
+      "faq": {
+        "bad": [],
+        "small": []
+      },
+      "contact": {
+        "bad": [],
+        "small": []
+      },
+      "terms": {
+        "bad": [],
+        "small": []
+      },
+      "privacy": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "en-360",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "en-412",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      },
+      "drawer": {
+        "bad": [],
+        "small": []
+      },
+      "faq": {
+        "bad": [],
+        "small": []
+      },
+      "contact": {
+        "bad": [],
+        "small": []
+      },
+      "terms": {
+        "bad": [],
+        "small": []
+      },
+      "privacy": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "ta-320",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      },
+      "drawer": {
+        "bad": [],
+        "small": []
+      },
+      "faq": {
+        "bad": [],
+        "small": []
+      },
+      "contact": {
+        "bad": [],
+        "small": []
+      },
+      "terms": {
+        "bad": [],
+        "small": []
+      },
+      "privacy": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "ta-412",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      },
+      "drawer": {
+        "bad": [],
+        "small": []
+      },
+      "faq": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "hi-320",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      },
+      "drawer": {
+        "bad": [],
+        "small": []
+      },
+      "faq": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  },
+  {
+    "name": "hi-412",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      },
+      "toast": {
+        "bad": [],
+        "small": []
+      },
+      "drawer": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "verifyLinkUrl": "http://127.0.0.1:19222/setup/business"
+  }
+]
