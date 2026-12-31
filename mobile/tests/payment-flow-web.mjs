@@ -76,7 +76,7 @@ try {
   // A tap or a half slide pays nothing.
   await tap('billing-pay'); await slide(0.4); await page.waitForTimeout(500); assert.equal(await by('billing-pay-step').count() + await by('billing-outcome').count(), 0);
   // Sliding asks for the app or card first; leaving that step starts no payment.
-  await slide(); await by('billing-pay-step').waitFor(); await fits('pay step'); assert.equal(await by('billing-outcome').count(), 0);
+  await slide(); await by('billing-pay-step').waitFor(); await fits('pay step'); assert.equal(await by('billing-pay-step').locator('img').evaluateAll(all => all.filter(img => img.complete && img.naturalWidth).length), 3, 'the three app logos load'); assert.equal(await by('billing-outcome').count(), 0);
   assert.equal(await by('billing-pay-step').locator('input').count(), 0, 'no card or UPI details are asked for');
   await tap('pay-step-cancel'); await by('billing-pay-step').waitFor({ state: 'hidden' }); await by('billing-review').waitFor(); assert.equal(await by('billing-outcome').count(), 0);
   // Cancelled and failed pay nothing and return to the same choices.
