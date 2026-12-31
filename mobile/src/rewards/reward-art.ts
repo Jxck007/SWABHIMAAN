@@ -16,9 +16,3 @@ export const voucherArt = {
   ta: require('../../assets/rewards/voucher-ta.webp') as number,
   hi: require('../../assets/rewards/voucher-hi.webp') as number,
 };
-
-export const usedVoucherArt = {
-  en: require('../../assets/rewards/voucher-en-used.webp') as number,
-  ta: require('../../assets/rewards/voucher-ta-used.webp') as number,
-  hi: require('../../assets/rewards/voucher-hi-used.webp') as number,
-};

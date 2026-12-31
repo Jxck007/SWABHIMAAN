@@ -22,6 +22,7 @@ export type Journey = {
   /** Non-sensitive navigation intent; never grants eligibility or submits a bid. */
   pendingOfferLotId?: string;
   reward: 'none' | 'available' | 'used';
+  rewardUsedAt?: string;
   showReward: boolean;
   /** Presentation only: never causes an entitlement transition. */
   rewardPresentationSeen?: boolean;
@@ -56,7 +57,7 @@ export type JourneyAction =
   | { type: 'readReward' }
   | { type: 'bid'; amount: number }
   | { type: 'redeem' }
-  | { type: 'openContact'; bidId: string; with: 'membership' | 'ticket' | 'coins' }
+  | { type: 'openContact'; bidId: string; with: 'membership' | 'ticket' | 'coins'; at?: string }
   | { type: 'subscriptionContact' }
   | { type: 'subscribe' };
 
@@ -125,7 +126,7 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
       if (!action.bidId || state.openedContacts?.[action.bidId]) return state;
       if (action.with === 'ticket' && (state.reward !== 'available' || !state.businessVerified)) return state;
       const opened: Journey = { ...state, openedContacts: { ...state.openedContacts, [action.bidId]: action.with } };
-      return action.with === 'ticket' ? { ...opened, reward: 'used', rewardUnread: false } : opened;
+      return action.with === 'ticket' ? { ...opened, reward: 'used', rewardUnread: false, rewardUsedAt: action.at } : opened;
     }
     case 'subscribe': return { ...state, subscribed: true };
     default: return state;

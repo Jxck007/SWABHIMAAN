@@ -1,3 +1,5 @@
+import { entitlements, membershipStatus } from '../billing/entitlements.ts';
+import { contactCoinPackPaise } from '../billing/domain.ts';
 export type Membership = { status: 'none' | 'active' | 'paused' | 'expired'; starts?: string; purchased?: string; expires?: string; renewal?: string };
 export type Transaction = { id: string; kind: 'recharge' | 'contact' | 'subscription'; amountPaise: number; status: 'pending' | 'successful' | 'failed' | 'refunded'; at: string; reference?:string };
 export type Benefits = { membership: Membership; wallet: { availablePaise: number; enabled: boolean }; transactions: Transaction[] };
@@ -12,16 +14,18 @@ export interface AccountBenefitsService {
 }
 /** Choose the most useful confirmed entitlement for the first visible card. */
 export function primaryBenefitFace(account:Benefits):'membership'|'wallet' {
-  return account.wallet.enabled&&account.membership.status!=='active'?'wallet':'membership';
+  return account.wallet.enabled&&membershipStatus(account.membership)!=='active'?'wallet':'membership';
 }
 export const emptyBenefits: Benefits = {membership:{status:'none'}, wallet:{availablePaise:0,enabled:false},transactions:[]};
 export function contactBenefit(account:Benefits, input:{ hasVoucher:boolean; walletChargePaise?:number }):ContactResult {
-  if (account.membership.status === 'active') return {kind:'subscription', account};
-  if (input.hasVoucher && account.wallet.enabled && account.wallet.availablePaise > 0) return {kind:'policyRequired',account};
-  if (input.hasVoucher) return {kind:'voucher',account};
-  const charge = input.walletChargePaise;
-  if (account.wallet.enabled && Number.isSafeInteger(charge) && charge! > 0 && charge! <= account.wallet.availablePaise)
-    return {kind:'wallet',chargePaise:charge!,account:{...account,wallet:{...account.wallet,availablePaise:account.wallet.availablePaise-charge!}}};
+  const decision = entitlements({
+    verified:true, membership:account.membership, pass:input.hasVoucher?'available':'none',
+    wallet:account.wallet.enabled?{state:'confirmed',balancePaise:account.wallet.availablePaise}:{state:'notEnabled'},
+  });
+  if (decision.way === 'membership') return {kind:'subscription', account};
+  if (decision.way === 'ticket') return {kind:'voucher', account};
+  if (decision.way === 'coins')
+    return {kind:'wallet',chargePaise:contactCoinPackPaise,account:{...account,wallet:{...account.wallet,availablePaise:account.wallet.availablePaise-contactCoinPackPaise}}};
   return {kind:'unavailable',account};
 }
 export function reviewBenefits(fixture?:string): Benefits {
@@ -31,7 +35,7 @@ export function reviewBenefits(fixture?:string): Benefits {
   const wallet = fixture === 'wallet' || fixture === 'expired-wallet' || withHistory;
   return {membership:status === 'none' ? {status} : status === 'expired'
     ? {status, starts:'2026-11-01', purchased:'2026-11-01', expires:'2026-11-30'}
-    : {status,starts:'2026-12-01', expires:'2026-12-31'},
+    : {status,starts:new Date().toISOString().slice(0,10), expires:new Date(Date.now()+30*86400000).toISOString().slice(0,10)},
     wallet:{enabled:wallet,availablePaise:wallet ? 42500 : 0},
     transactions:withHistory ? [{id:'fixture-1',kind:'recharge',amountPaise:50000,status:'successful',at:'2026-12-04'},
       {id:'fixture-2',kind:'contact',amountPaise:-7500,status:'successful',at:'2026-12-06'},

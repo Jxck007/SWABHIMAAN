@@ -33,14 +33,14 @@ try {
       await page.getByRole('radio',{name:'Buyer',exact:true}).tap();await button('Continue').tap();
       await by('phone-number').fill('9000000005');await button('Send OTP').tap();
       await by('otp-code').fill('024681');
-      await by('market-profile').tap();await by('profile-membership').tap();
+      await by('market-profile').tap();
       let initialBalance='';
       if(scenario==='membership'){
-        await by('billing-entry').tap();await by('pricing-monthly').tap();await by('billing-review').waitFor();
+        await by('profile-passes').tap();await by('passes-manage-membership').tap();await by('billing-entry').tap();await by('pricing-monthly').tap();await by('billing-review').waitFor();
       }else{
-        await by('membership-view-wallet').tap();await by('wallet-sheet').waitFor();
+        await by('profile-wallet').tap();await by('wallet-sheet').waitFor();
         initialBalance=await by('wallet-balance').textContent();
-        await by('billing-entry').tap();await by('wallet-recharge').waitFor();
+        await button('Add coins').tap();await by('wallet-recharge').waitFor();
         await by('billing-preset-10000').tap();await by('billing-continue').tap();await by('billing-review').waitFor();
       }
       await by('billing-demo-'+(scenario==='membership'?'successful':scenario)).tap();await page.waitForTimeout(300);
@@ -70,7 +70,7 @@ try {
         const newBalance=await by('wallet-balance').textContent();
         const number=s=>Number(s.replace(/[^0-9]/g,''));
         assert.equal(number(newBalance)-number(initialBalance),100,'credit exactly once');
-        await by('billing-entry').tap();await by('wallet-recharge').waitFor();
+        await button('Add coins').tap();await by('wallet-recharge').waitFor();
         assert.equal(await by('wallet-celebration').count(),0,'no replay on reopen');
       }else{
         await by('billing-outcome').waitFor();

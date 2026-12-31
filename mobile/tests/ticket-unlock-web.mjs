@@ -90,7 +90,7 @@ async function visit([locale, width, mode]) {
     await fits('coin-unlock-hint'); assert.match(await by('coin-unlock-phone').textContent(), /^\+91/, 'the card carries the phone line');
     await page.waitForTimeout(1500); assert.equal(await by('coin-unlock').count(), 1, 'the card waits for the person'); await by('coin-unlock-close').tap();
     await by('coin-unlock').waitFor({ state: 'hidden' }); await by('deal-sample-contact').waitFor(); await shot('12-contact'); assert.equal(await by('unlock-contact').count(), 0);
-    await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-membership').tap(); await by('billing-entry').tap();
+    await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-passes').tap(); await by('passes-manage-membership').tap(); await by('billing-entry').tap();
     await by('pricing-monthly').tap(); await slideToPay();
     await by('membership-gift').waitFor();
     assert.equal(await by('app-bottom-sheet').count(), 0, 'the envelope opens without the drawer');

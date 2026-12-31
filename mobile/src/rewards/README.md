@@ -2,7 +2,7 @@
 
 The mobile frontend's verified registration flow presents one seller-contact voucher only after confirmed new registration, authenticated marketplace entry, business review and identity confirmation. Signing in, saving business details or passing business verification alone never create a voucher. Business approval and a submitted, eligible bid are required before redemption.
 
-The gift reuses the approved 3D choreography over the marketplace. Collecting the voucher saves the presentation to Profile without spending it. The same foil card is shown there directly, in color before use and monochrome afterward. There is no Rewards section.
+The gift reuses the approved 3D choreography over the marketplace. Collecting the voucher saves the presentation to Profile without spending it. The same ticket is shown there as `cards/VoucherCard`, in color before use and muted afterward. There is no Rewards section.
 
 Development authentication and entitlement state are local fixtures. In a live system, the server must decide whether a registration is new, issue the entitlement idempotently, restore it for returning accounts, and redeem it atomically against an eligible bid. The client must not infer eligibility from the entry route or from local storage.
 
@@ -12,7 +12,7 @@ Development authentication and entitlement state are local fixtures. In a live s
 `Unlock contact` on an accepted deal chooses one way to open the contact: active
 membership, then the one-time ticket, then 25 coins; otherwise it leads to
 verification or the plans. With a ticket, `TearTicketSheet` rises from the
-bottom. The ticket is spent at the moment the stub tears free, never earlier:
+bottom and splits the live `VoucherCard` at its printed perforation. The ticket is spent at the moment the stub tears free, never earlier:
 letting go before that heals the perforation. "Tear it for me", TalkBack
 activation and reduced motion reach the same result without a drag.
 `tear-physics.ts` is pure and covered by `tests/tear-ticket.mjs`. The opened
@@ -37,6 +37,15 @@ spent and the contact already open, so skipping changes nothing.
 Both are Lottie files in `assets/rewards/lottie`, written by
 `node tools/reward/export-coins.mjs` (there is one piggy bank for each top-up size). Their markers say when the last
 coin is in, the pig jumps or the lock opens; `coin-lottie.ts` reads them.
+
+## The cards
+
+`src/cards` holds the three approved cards: `VoucherCard`, `MembershipCard` and
+`CoinWalletCard`. Their plates in `assets/cards` carry no words; every word is
+live text, and only the plain part of a plate stretches when text needs room.
+`python3 tools/cards/build-plates.py` cuts the plates from `tools/cards/source`.
+The gift paints its ticket on a 3D card, so it uses pictures of the same voucher:
+run `node tools/reward/export-ticket.mjs`, then `build-native.mjs` below.
 
 ## Phone review animation
 

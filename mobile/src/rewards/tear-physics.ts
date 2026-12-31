@@ -18,15 +18,15 @@ export type TearState = {
 const TEAR_ANGLE = Math.PI / 6;
 const RESISTANCE = 0.45;
 const GRAVITY = 2400;
-/** The printed ticket is 640 x 400 with its perforation at x = 490. */
-export const TICKET_RATIO = 1.6;
-const PERFORATION = 490 / 640;
+/** The approved ticket plate is 536 x 294 with its perforation at x = 400.5; its paper is 1070 x 581 once cut out. */
+export const TICKET_RATIO = 1070 / 581;
+const PERFORATION = 400.5 / 536;
 
 export function tearGeometry(width: number): TearGeometry {
   const height = width / TICKET_RATIO, scale = width / 640;
   const fibres = [24];
-  for (let y = 46; y < 365; y += 22) fibres.push(y);
-  fibres.push(376);
+  for (let y = 46; y < 312; y += 22) fibres.push(y);
+  fibres.push(324);
   return { width, height, perforation: width * PERFORATION, fibres: fibres.map(y => y * scale), stretch: height * 0.12 };
 }
 export function initialTear(geo: TearGeometry): TearState {

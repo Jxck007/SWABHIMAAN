@@ -5,11 +5,11 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { useMotionPreference } from './useReducedMotion';
 import { colors, motion as motionTokens, size, space, type } from './tokens';
 
-export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false, stableRatio, onDismissRequest, overlay, scrollKey, billingMotion, slide=false, closeRequested=false, onBackStep }: {
+export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false, stableRatio, onDismissRequest, overlay, scrollKey, scrollRef, billingMotion, slide=false, closeRequested=false, onBackStep }: {
   locale: Locale; title: string; closeLabel: string; onClose: () => void;
   onShow?: () => void; footer?: ReactNode; expansion?: { expandLabel: string; collapseLabel: string }; children: ReactNode; lockPassiveDismiss?:boolean; backHeader?:boolean;
   pricing?: { expanded:boolean; expand:()=>void; collapse:()=>void; collapseRatio:number };
-  stableRatio?: number; onDismissRequest?:()=>void; overlay?: ReactNode; scrollKey?:string;
+  stableRatio?: number; onDismissRequest?:()=>void; overlay?: ReactNode; scrollKey?:string; scrollRef?: React.Ref<ScrollView>;
   billingMotion?:{closing:boolean;onClosed:()=>void;contentKey:string};
   /** Drawer motion: slides up, follows the finger, and plays its exit before onClose runs. */
   slide?:boolean; /** Lets the content ask the sliding sheet to close itself. */ closeRequested?:boolean;
@@ -214,7 +214,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
             <Text aria-hidden style={styles.closeIcon}>×</Text>
           </Pressable>}
         </View>
-        <ScrollView key={scrollKey} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
+        <ScrollView ref={scrollRef} key={scrollKey} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
           style={[styles.scroll,(pricing||fullScreen||!!stableRatio)&&styles.pricingScroll]} nestedScrollEnabled>
           {billingMotion&&!pricing&&!fullScreen?<Animated.View style={{
             opacity:contentMotion.interpolate({inputRange:[0,1],outputRange:[.91,1]}),

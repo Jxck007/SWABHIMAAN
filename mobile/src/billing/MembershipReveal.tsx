@@ -8,11 +8,11 @@ import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from '../rewar
 import { rewardCopy } from '../rewards/reward-copy';
 import { SkipAnimation } from '../rewards/SkipAnimation';
 import { useMotionPreference } from '../ui/useReducedMotion';
-import { colors, radius, space } from '../ui/tokens';
+import { radius, space } from '../ui/tokens';
 import { reviewBillingCopy } from './review-copy';
-import { WalletCoin } from './WalletCoin';
+import { MembershipCard, membershipDetail } from '../cards/MembershipCard';
 
-const CARD_RATIO = 1.75, ENVELOPE_RATIO = 640 / 410, FLAP_RATIO = 640 / 262;
+const CARD_RATIO = 1108 / 700, ENVELOPE_RATIO = 640 / 410, FLAP_RATIO = 640 / 262;
 const OPEN_MS = 2100, BURST_AT = 1200;
 type Props = { locale: Locale; expires?: string; onContinue: () => void };
 /** Progress of one beat of the opening, in milliseconds, eased at both ends. */
@@ -38,6 +38,7 @@ export function MembershipReveal(props: Props) {
 function Reveal({ locale, expires, onContinue, back }: Props & { back: React.RefObject<() => void> }) {
   const c = reviewBillingCopy[locale], font = languageFonts(locale);
   const preference = useMotionPreference(), reduced = preference !== false;
+  const until = membershipDetail(locale, 'active', expires) ?? undefined;
   const { width, height } = useWindowDimensions();
   const [phase, setPhase] = useState<'sealed' | 'opening' | 'revealed'>('sealed');
   const time = useSharedValue(0), float = useSharedValue(0), shine = useSharedValue(0), enter = useSharedValue(0);
@@ -49,9 +50,9 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
 
   // The stage is exactly the card at rest, so the card ends in the true centre.
   const cardWidth = Math.min(330, width - 48, Math.max(220, height * 0.34 * CARD_RATIO));
-  const cardHeight = cardWidth / CARD_RATIO;
-  // Tamil and Hindi names are longer: keep them on one line, whole.
-  const roomy = cardWidth >= 300, titleSize = locale === 'en' ? 21 : roomy ? 18 : 16;
+  // Longer languages print a taller card; the scene is laid out around the real one.
+  const [faceHeight, setFaceHeight] = useState(0);
+  const cardHeight = Math.max(cardWidth / CARD_RATIO, faceHeight);
   const envelope = cardWidth * 0.86, envelopeHeight = envelope / ENVELOPE_RATIO, flapHeight = envelope / FLAP_RATIO;
   const envelopeTop = (cardHeight - envelopeHeight) / 2;
   const inside = (envelope * 0.9) / cardWidth;
@@ -62,10 +63,10 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
     clearTimeout(fallback.current); clearTimeout(burstTimer.current);
     setWon(true);
     setPhase(current => {
-      if (current !== 'revealed') AccessibilityInfo.announceForAccessibility([c.member, c.card, expires].filter(Boolean).join('. '));
+      if (current !== 'revealed') AccessibilityInfo.announceForAccessibility([c.member, c.card, until].filter(Boolean).join('. '));
       return 'revealed';
     });
-  }, [c, expires]);
+  }, [c, until]);
   /** Straight to the finished card: Skip, reduced motion or a stalled animation. */
   const settle = useCallback(() => { enter.value = 1; float.value = 0; nudge.value = 0; shine.value = 0; time.value = OPEN_MS; reveal(); }, [enter, float, nudge, reveal, shine, time]);
   useEffect(() => {
@@ -139,14 +140,10 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
       </Animated.View>
       <Animated.View testID="membership-gift-card" aria-hidden importantForAccessibility="no-hide-descendants"
         style={[styles.card, { width: cardWidth, height: cardHeight }, cardStyle]}>
-        <Image source={require('../../assets/profile/subscription-foil.jpg')} style={[StyleSheet.absoluteFill, styles.fill]} resizeMode="cover" accessible={false}/>
-        <Animated.View style={[styles.shine, { height: cardHeight * 1.6, top: -cardHeight * 0.3 }, shineStyle]}/>
-        <View style={styles.cardTop}><Text maxFontSizeMultiplier={1.2} style={[styles.brand, { fontFamily: 'Manrope700' }]}>SWABHIMAAN</Text><WalletCoin size={38} testID="membership-gift-emblem"/></View>
-        <View style={styles.cardText}>
-          <Text maxFontSizeMultiplier={1.2} style={[styles.title, { fontFamily: font.strong, fontSize: titleSize, lineHeight: Math.round(titleSize * 1.45) }]}>{c.card}</Text>
-          {roomy && <Text maxFontSizeMultiplier={1.2} style={[styles.sub, { fontFamily: font.regular }]}>{c.included}</Text>}
-          {!!expires && <Text testID="membership-gift-expiry" maxFontSizeMultiplier={1.2} style={[styles.sub, styles.gold, { fontFamily: font.strong }]}>{expires}</Text>}
+        <View style={styles.face} onLayout={event => setFaceHeight(Math.round(event.nativeEvent.layout.height))}>
+          <MembershipCard testID="membership-gift-face" locale={locale} status="active" expires={expires} width={cardWidth} still/>
         </View>
+        <Animated.View pointerEvents="none" style={[styles.shine, { height: cardHeight * 1.6, top: -cardHeight * 0.3 }, shineStyle]}/>
       </Animated.View>
       <Animated.View needsOffscreenAlphaCompositing style={[styles.layer, envelopeBox, envelopeStyle, frontLayer]}>
         <Image source={envelopeArt.front} fadeDuration={0} accessible={false} style={fill}/>
@@ -165,7 +162,7 @@ function Reveal({ locale, expires, onContinue, back }: Props & { back: React.Ref
     {phase !== 'opening' && <CelebrationHeadline key={phase} locale={locale} text={revealed ? c.member : rewardCopy[locale].special} above={cardHeight / 2 + space.xl} still={reduced}/>}
     {/* The whole screen is the target: first to open, then to continue. */}
     <Pressable key={revealed ? 'continue' : 'open'} testID={revealed ? 'membership-gift-continue' : 'membership-gift-open'} accessibilityRole="button" accessibilityLanguage={locale}
-      accessibilityLabel={revealed ? [c.member, c.card, c.included, expires, c.continueGift].filter(Boolean).join('. ') : c.openGift}
+      accessibilityLabel={revealed ? [c.member, c.card, c.included, until, c.continueGift].filter(Boolean).join('. ') : c.openGift}
       accessibilityState={{ busy: phase === 'opening' }} disabled={phase === 'opening'} onPress={revealed ? leave : open} style={styles.hit}/>
     {!revealed && <SkipAnimation testID="membership-gift-skip" locale={locale} onPress={settle}/>}
   </View>;
@@ -178,14 +175,9 @@ const styles = StyleSheet.create({
   flap: { position: 'absolute', left: 0 },
   fill: { width: '100%', height: '100%' },
   hit: { ...StyleSheet.absoluteFillObject, zIndex: 5 },
-  card: { position: 'absolute', top: 0, left: 0, zIndex: 2, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.membershipRim, overflow: 'hidden', padding: space.base, backgroundColor: colors.membershipBase, justifyContent: 'space-between' },
+  card: { position: 'absolute', top: 0, left: 0, zIndex: 2, borderRadius: radius.panel, overflow: 'hidden' },
+  face: { position: 'absolute', top: 0, left: 0 },
   shine: { position: 'absolute', left: 0, width: 46, backgroundColor: 'rgba(255,240,196,.2)' },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardText: { gap: 2 },
-  brand: { color: '#F4D98A', fontSize: 13, letterSpacing: 2 },
-  title: { color: colors.onPrimary },
-  sub: { color: colors.onPrimary, fontSize: 13, lineHeight: 20 },
-  gold: { color: '#F4D98A' },
   hint: { position: 'absolute' },
   hintText: { color: '#FFFFFF', fontSize: 16, lineHeight: 24, textAlign: 'center' },
 });

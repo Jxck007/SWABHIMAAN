@@ -3,6 +3,8 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindo
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { colors, radius, space } from '../ui/tokens';
+import { CoinWalletCard } from '../cards/CoinWalletCard';
+import { MembershipCard } from '../cards/MembershipCard';
 import { WalletCoin } from './WalletCoin';
 import { reviewBillingCopy } from './review-copy';
 import { billingCopy, billingLocale } from './copy';
@@ -35,23 +37,25 @@ export function PricingCards({locale,config,expanded,onlyMonthly=false,onExpand,
   const terms=(kind:PaymentKind,monthly:boolean)=><Pressable testID={'pricing-terms-'+kind}
     accessibilityRole="button" accessibilityLabel={(monthly?c.monthly:c.wallet)+' · '+c.terms}
     style={({pressed})=>[s.terms,pressed&&s.press,focused===kind+'-terms'&&s.focus]} {...focus(kind+'-terms')} onPress={()=>onTerms(kind)}>
-      <Text style={[s.small,s.underlined,regular,monthly&&s.onDark]}>{c.terms}</Text>
+      <Text style={[s.small,s.underlined,regular]}>{c.terms}</Text>
     </Pressable>;
   return <View testID="pricing-content" accessibilityLanguage={locale}>
     <View style={[s.deck,(stacked||onlyMonthly)&&s.stacked]}>
       {(onlyMonthly?(['monthly'] as const):(['monthly','wallet'] as const)).map(kind=>{
-        const monthly=kind==='monthly';
-        
-        return <View key={kind} testID={'pricing-card-'+kind} style={[s.card,monthly?s.monthly:s.wallet,onlyMonthly&&s.singleCard,!onlyMonthly&&s.cardFlex,!monthly&&!stacked&&!onlyMonthly&&s.lower]}>
-          <View pointerEvents="none" accessible={false} aria-hidden style={s.art}>
-            <View style={[s.arc,monthly?s.arcDark:s.arcLight]}/><View style={[s.arc,s.arcInner,monthly?s.arcDark:s.arcLight]}/>
+        const monthly=kind==='monthly',solo=onlyMonthly&&config.monthlyAmountPaise!=null;
+        return <View key={kind} testID={'pricing-card-'+kind} style={[s.card,onlyMonthly&&s.singleCard,!onlyMonthly&&s.cardFlex,!monthly&&!stacked&&!onlyMonthly&&s.lower]}>
+          {/* Alone, the plan is shown on its own card, which already carries the name and price. */}
+          <View style={s.art} {...(solo?{}:{'aria-hidden':true,accessibilityElementsHidden:true,importantForAccessibility:'no-hide-descendants' as const})}>
+            {solo?<MembershipCard locale={locale} status="none"/>:<View style={stacked&&s.smallArt}>{monthly?<MembershipCard compact locale={locale} status="none"/>:<CoinWalletCard compact locale={locale} coins={null}/>}</View>}
           </View>
-          <View style={s.planRow}><Text accessibilityRole="header" aria-level={3} style={[s.plan,strong,monthly&&s.onDark]}>{monthly?c.monthly:c.wallet}</Text></View>
-          <View style={s.priceRow}>{!monthly&&<WalletCoin size={34} testID="wallet-coin-pricing"/>}<Text style={[s.price,!monthly&&s.walletPrice,strong,monthly&&s.onDark]}>{monthly
+          {!solo&&<>
+          <Text accessibilityRole="header" aria-level={3} style={[s.plan,strong]}>{monthly?c.monthly:c.wallet}</Text>
+          <View style={s.priceRow}>{!monthly&&<WalletCoin size={34} testID="wallet-coin-pricing"/>}<Text style={[s.price,!monthly&&s.walletPrice,strong]}>{monthly
             ? config.monthlyAmountPaise==null?c.pricingMissing:money(config.monthlyAmountPaise)
             : money(contactCoinPackPaise)}</Text></View>
-          {(monthly?config.monthlyAmountPaise!=null:true)&&<Text style={[s.unit,regular,monthly&&s.softDark]}>{monthly?c.perMonth:new Intl.NumberFormat(billingLocale[locale]).format(coinsForPaise(contactCoinPackPaise))+' '+rc.pack}</Text>}
-          <Text style={[s.benefit,regular,monthly&&s.softDark]}>{monthly?c.monthlyCopy:rc.unlock}</Text>
+          {(monthly?config.monthlyAmountPaise!=null:true)&&<Text style={[s.unit,regular]}>{monthly?c.perMonth:new Intl.NumberFormat(billingLocale[locale]).format(coinsForPaise(contactCoinPackPaise))+' '+rc.pack}</Text>}
+          </>}
+          <Text style={[s.benefit,regular]}>{monthly?c.monthlyCopy:rc.unlock}</Text>
           <View style={s.cardActions}>
             <Pressable testID={'pricing-'+kind} accessibilityRole="button" onPress={()=>onSelect(kind)}
               style={({pressed})=>[s.cta,monthly?s.subscribe:s.recharge,pressed&&s.press,focused===kind&&s.focus]} {...focus(kind)}>
@@ -81,29 +85,22 @@ export function PricingCards({locale,config,expanded,onlyMonthly=false,onExpand,
 }
 
 const s=StyleSheet.create({
-  deck:{flexDirection:'row',alignItems:'stretch',gap:space.sm},
+  deck:{flexDirection:'row',alignItems:'stretch',gap:space.md},
   stacked:{flexDirection:'column'},
-  card:{minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,paddingTop:space.md,paddingHorizontal:space.sm},
+  card:{minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,paddingTop:space.md,paddingHorizontal:space.sm},
   cardFlex:{flex:1.08},
-  monthly:{backgroundColor:colors.primary,borderColor:colors.primary},
-  singleCard:{width:'100%',padding:space.lg,gap:space.xs},
-  wallet:{backgroundColor:colors.primarySoft,borderColor:colors.border},
-  lower:{marginTop:9,flex:.86},
-  art:{position:'absolute',right:0,top:0,width:55,height:48,overflow:'hidden'},
-  arc:{position:'absolute',borderWidth:1,width:76,height:76,right:-31,top:-44,borderRadius:38},
-  arcInner:{width:56,height:56,right:-19,top:-30,borderRadius:28},
-  arcDark:{borderColor:'#FFFFFF38'},arcLight:{borderColor:'#164A3124'},
-  planRow:{flexDirection:'row',alignItems:'center',gap:4},
+  singleCard:{width:'100%',padding:space.md,gap:space.xs},
+  lower:{flex:1},
+  art:{marginBottom:space.sm},smallArt:{width:160},
   plan:{flexShrink:1,fontSize:13,lineHeight:19,color:colors.text},
   priceRow:{flexDirection:'row',alignItems:'center',gap:4,marginTop:space.sm,minHeight:34},
   price:{flexShrink:1,fontSize:25,lineHeight:30,color:colors.primary,fontVariant:['tabular-nums']},
   walletPrice:{fontSize:24,lineHeight:30},
   benefit:{fontSize:13,lineHeight:19,color:colors.secondary,marginTop:space.xs,marginBottom:space.sm},
   unit:{fontSize:12,lineHeight:16,color:colors.secondary},
-  onDark:{color:colors.onPrimary},softDark:{color:colors.primarySoft},
   cardActions:{marginTop:'auto'},
   cta:{minHeight:48,borderRadius:radius.control,borderWidth:1,paddingVertical:space.sm,paddingHorizontal:space.xs,alignItems:'center',justifyContent:'center'},
-  subscribe:{backgroundColor:colors.surface,borderColor:colors.surface},
+  subscribe:{backgroundColor:colors.action,borderColor:colors.action},
   recharge:{backgroundColor:colors.surface,borderColor:colors.primary},
   ctaText:{fontSize:15,lineHeight:21,textAlign:'center',color:colors.primary,flexShrink:1},
   focus:{outlineColor:colors.focus,outlineWidth:2,outlineOffset:2,outlineStyle:'solid' as const},
