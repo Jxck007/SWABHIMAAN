@@ -50,7 +50,7 @@ async function run(name, width, locale, extras) {
         await page.goBack().catch(() => {}); await page.waitForTimeout(1500);
       } else entry.toast = 'no lock shown';
     }
-    for (const [id, file] of [['drawer', 'profile-security'], ['faq', 'profile-faq'], ['contact', 'profile-contact'], ['terms', 'profile-terms'], ['privacy', 'profile-privacy']]) {
+    for (const [id, file] of [['drawer', 'profile-security'], ['business', 'profile-business-summary-action'], ['faq', 'profile-faq'], ['contact', 'profile-contact'], ['terms', 'profile-terms'], ['privacy', 'profile-privacy']]) {
       if (!extras.includes(id)) continue;
       const row = by(file); await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForTimeout(900);
       entry.shots[id] = await audit(page); await page.screenshot({ path: join(out, name + '-' + id + '.png') });
@@ -60,8 +60,9 @@ async function run(name, width, locale, extras) {
   } catch (e) { entry.failed = String(e).slice(0, 400); await page.screenshot({ path: join(out, name + '-failed.png') }).catch(() => {}); }
   report.push(entry); await ctx.close();
 }
-const all = ['toast', 'drawer', 'faq', 'contact', 'terms', 'privacy'];
-for (const [n, w, l, x] of [['en-320', 320, 'en', all], ['en-360', 360, 'en', ['toast']], ['en-412', 412, 'en', all], ['ta-320', 320, 'ta', all], ['ta-412', 412, 'ta', ['toast', 'drawer', 'faq']], ['hi-320', 320, 'hi', ['toast', 'drawer', 'faq']], ['hi-412', 412, 'hi', ['toast', 'drawer']]]) await run(n, w, l, x);
+const all = ['toast', 'drawer', 'business', 'faq', 'contact', 'terms', 'privacy'];
+const runs = process.env.ONLY ? [['en-360-membership', 360, 'en', ['toast']], ['ta-320-membership', 320, 'ta', []]] : [['en-320', 320, 'en', all], ['en-360', 360, 'en', ['toast']], ['en-412', 412, 'en', all], ['ta-320', 320, 'ta', all], ['ta-412', 412, 'ta', ['toast', 'drawer', 'faq']], ['hi-320', 320, 'hi', ['toast', 'drawer', 'faq']], ['hi-412', 412, 'hi', ['toast', 'drawer']]];
+for (const [n, w, l, x] of runs) await run(n, w, l, x);
 await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 await browser.close(); server.close();

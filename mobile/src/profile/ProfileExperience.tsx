@@ -35,6 +35,8 @@ import { settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
+const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
+
 type Panel = 'edit'|'business'|'membership'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
@@ -161,6 +163,19 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     else if(hasBusinessVerification)verifyIdentity();
     else onVerify();
   };
+  const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
+    <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
+      onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
+      <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
+        {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
+        <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
+          resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
+      </View>
+      <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
+        <Text numberOfLines={2} style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
+        <Text numberOfLines={locale==='en'?2:3} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
+      </View>
+    </Pressable>;
   return <View style={styles.root} testID="profile-experience">
     {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
@@ -214,12 +229,14 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
       </View>
     </View>
-    <Enter step={0} style={styles.sectionCard}>{header(c.account)}
-      <SettingsItemGroup>
-        {/* Business and Aadhaar live together in one drawer; it shows status, and Verify stays on the card above. */}
-        <SettingsItem testID="profile-security" locale={locale} icon="store" title={h.detailsTitle} description={h.detailsSummary}
-          onPress={()=>open('security','profile-security','details')}/>
-      </SettingsItemGroup>
+    {/* Two ways into the account drawers. They show status only: Verify stays on the card above. */}
+    <Enter step={0} style={styles.tiles}>
+      <View testID="profile-business-summary" style={styles.tileSlot}>
+        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+(hasBusinessVerification?c.verifiedShort:c.notVerified):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
+      </View>
+      <View style={styles.tileSlot}>
+        {tile('profile-security',h.identityTile,(identityConfirmed?c.verifiedShort:c.notVerified)+' · '+c.mobileNumber,'security',()=>open('security','profile-security','all'))}
+      </View>
     </Enter>
     <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}/>
@@ -312,6 +329,16 @@ const styles=StyleSheet.create({
   verifyChipText:{fontSize:14,lineHeight:20,color:colors.onAction},
   verifiedBadge:{width:28,height:28,borderRadius:14,backgroundColor:colors.primary,alignItems:'center',justifyContent:'center',flexShrink:0},
   avatarTick:{width:7,height:12,borderRightWidth:2,borderBottomWidth:2,borderColor:colors.onPrimary,transform:[{translateY:-1},{rotate:'45deg'}]},
+  tiles:{flexDirection:'row',gap:space.md},tileSlot:{flex:1,minWidth:0},
+  tile:{flex:1,backgroundColor:colors.surface,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,overflow:'hidden',...shadow},
+  tilePressed:{backgroundColor:colors.primarySoft},
+  tileArt:{height:96,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  tileArtNarrow:{height:76},tileMascotNarrow:{width:72,height:72},tileTextNarrow:{paddingHorizontal:10,minHeight:0},tileLabelNarrow:{fontSize:13.5,lineHeight:20},
+  tileFields:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},
+  tilePhoto:{width:'100%',height:'100%'},tileMascot:{width:92,height:92},
+  tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},
+  tileLabel:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
+  tileSubtitle:{...type.caption,fontSize:12,lineHeight:17,color:colors.secondary},
   replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
   replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:colors.secondary},
   cardsGrid:{gap:space.base},
