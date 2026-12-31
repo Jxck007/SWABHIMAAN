@@ -14,7 +14,9 @@ export const VOUCHER_PERFORATION = 400.5 / 536;
 export function VoucherCard({ locale, state, width, compact = false, still = false, testID = 'voucher-card' }: {
   locale: Locale; state: VoucherState | 'locked'; width?: number; compact?: boolean; still?: boolean; testID?: string;
 }) {
-  const c = entitlementCopy[locale], f = languageFonts(locale), used = state === 'used', latin = locale === 'en';
+  const c = entitlementCopy[locale], f = languageFonts(locale), latin = locale === 'en';
+  // A locked voucher is greyed out like a used one; only its words differ.
+  const used = state === 'used' || state === 'locked';
   const status = { ready: c.readyToUse, saved: c.savedForLater, used: c.used, locked: checkoutCopy[locale].locked }[state];
   return <MeasuredCard width={width}>{w => {
     const scale = still || compact ? 1 : 1.5, tint = used ? ink.grey : ink.green;
@@ -23,7 +25,7 @@ export function VoucherCard({ locale, state, width, compact = false, still = fal
     return <CardPlate testID={testID} name={used ? 'voucher-muted' : 'voucher'} width={w}>
       <View style={styles.row}>
         <View style={[styles.body, { width: w * VOUCHER_PERFORATION, paddingLeft: w * 0.065, paddingRight: w * 0.05, paddingVertical: w * 0.045, gap: w * 0.008 }]}>
-          <View style={(used || state === 'locked') && styles.faded}><Emblem height={w * (compact ? 0.17 : latin ? 0.135 : 0.11)}/></View>
+          <View style={used && styles.faded}><Emblem height={w * (compact ? 0.17 : latin ? 0.135 : 0.11)}/></View>
           {!compact && <Text maxFontSizeMultiplier={scale} style={[styles.center, { fontFamily: f.strong, fontSize: label, lineHeight: label * 1.5, letterSpacing: latin ? label * 0.12 : 0, color: tint }]}>
             {latin ? c.voucher.toUpperCase() : c.voucher}</Text>}
           <Text maxFontSizeMultiplier={scale} numberOfLines={compact ? 2 : undefined} style={[styles.center, { fontFamily: f.strong, fontSize: head, lineHeight: head * (latin ? 1.25 : 1.45), color: tint }]}>{c.oneContact}</Text>

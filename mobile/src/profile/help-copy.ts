@@ -55,7 +55,7 @@ const ta: HelpCopy = {
   email: 'மின்னஞ்சல்', call: 'அழைக்க', whatsapp: 'WhatsApp', hours: 'உதவி நேரம்',
   noContact: 'உதவிக் குழுவின் தொடர்பு விவரங்கள் இந்தப் பதிப்பில் இன்னும் இல்லை.',
   lockLabel: 'வவுச்சர் பூட்டியுள்ளது. திறக்கும் வழியைக் காணத் தட்டவும்.',
-  lockToast: 'இந்த வவுச்சரைத் திறக்க உங்கள் வணிகம் மற்றும் ஆதாரைச் சரிபார்க்கவும்.', dismissToast: 'மூடு',
+  lockToast: 'வவுச்சரைத் திறக்க வணிகம், ஆதாரைச் சரிபார்க்கவும்.', dismissToast: 'மூடு',
 };
 
 const hi: HelpCopy = {
@@ -77,7 +77,7 @@ const hi: HelpCopy = {
   email: 'ईमेल', call: 'कॉल करें', whatsapp: 'WhatsApp', hours: 'सहायता का समय',
   noContact: 'इस संस्करण में सहायता टीम के संपर्क विवरण अभी उपलब्ध नहीं हैं।',
   lockLabel: 'वाउचर लॉक है। इसे खोलने का तरीका देखने के लिए टैप करें।',
-  lockToast: 'यह वाउचर खोलने के लिए अपना व्यवसाय और आधार सत्यापित करें।', dismissToast: 'बंद करें',
+  lockToast: 'वाउचर खोलने के लिए व्यवसाय और आधार सत्यापित करें।', dismissToast: 'बंद करें',
 };
 
 export const helpCopy: Record<Locale, HelpCopy> = { en, ta, hi };

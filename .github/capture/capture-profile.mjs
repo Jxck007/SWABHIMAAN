@@ -41,9 +41,11 @@ async function run(name, width, locale, extras) {
     await page.setViewportSize({ width, height: 900 });
     if (extras.includes('toast')) {
       const lock = by('profile-voucher-lock'); if (await lock.count()) { await lock.scrollIntoViewIfNeeded(); await lock.tap(); await by('profile-voucher-toast').waitFor(); await page.waitForTimeout(300);
-        entry.shots.toast = await audit(page); const vb = await by('profile-primary-card').boundingBox();
-        await page.screenshot({ path: join(out, name + '-toast.png'), clip: { x: 0, y: Math.max(0, vb.y - 16), width, height: vb.height + 32 } });
-        await by('profile-voucher-toast-verify').tap(); await page.waitForTimeout(1500); entry.verifyLinkUrl = page.url();
+        entry.shots.toast = await audit(page);
+        await page.screenshot({ path: join(out, name + '-toast.png') });
+        const vb = await by('profile-primary-card').boundingBox();
+        await page.screenshot({ path: join(out, name + '-voucher.png'), clip: { x: 0, y: Math.max(0, vb.y - 8), width, height: vb.height + 16 } });
+        await by('profile-voucher-toast-action').tap(); await page.waitForTimeout(1500); entry.verifyLinkUrl = page.url();
         await page.screenshot({ path: join(out, name + '-after-verify-link.png') });
         await page.goBack().catch(() => {}); await page.waitForTimeout(1500);
       } else entry.toast = 'no lock shown';
