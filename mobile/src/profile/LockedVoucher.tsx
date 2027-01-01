@@ -133,8 +133,6 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
   const far = Math.max(1, ...[...strandA, ...strandB].map(l => Math.hypot(l.x - cross.x, l.y - cross.y)));
 
   const veil = useAnimatedStyle(() => ({ opacity: breaking ? interpolate(t.value, reduced ? [0, 1] : [0.5, 0.75], [1, 0], 'clamp') : 1 }));
-  const pop = useAnimatedStyle(() => breaking && !reduced
-    ? { transform: [{ scale: interpolate(t.value, [SNAP, SNAP + 0.06, SNAP + 0.16], [1, 1.015, 1], 'clamp') }] } : {});
   const lock = useAnimatedStyle(() => {
     const d = breaking ? interpolate(t.value, reduced ? [0, 1] : [0.44, 0.72], [0, 1], 'clamp') : 0;
     return {
@@ -155,7 +153,7 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
     return { opacity: reduced ? 0 : interpolate(p, [0, 0.15, 0.85, 1], [0, 0.85, 0.85, 0]), transform: [{ translateX: -90 + (w + 120) * p }, { rotate: '18deg' }] };
   });
 
-  return <Animated.View testID={breaking ? 'profile-voucher-unchaining' : 'profile-locked-voucher'} style={[s.root, pop]}>
+  return <Animated.View testID={breaking ? 'profile-voucher-unchaining' : 'profile-locked-voucher'} style={s.root}>
     {/* The ready card sits under the locked one; breaking lifts the grey, blur and chains off it. */}
     {breaking && <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <VoucherCard locale={locale} state="ready" testID="unchained-voucher-card"/>
@@ -209,7 +207,7 @@ const s = StyleSheet.create({
   edge: { position: 'absolute', width: EDGE_W, height: EDGE_H, borderRadius: EDGE_H / 2, backgroundColor: silver.edge, borderTopWidth: 1, borderTopColor: silver.shine, zIndex: 1, ...linkShadow },
   crossLink: { zIndex: 2 },
   flash: { position: 'absolute', width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF6D6' },
-  fleck: { position: 'absolute', width: 7, height: 2, borderRadius: 1, backgroundColor: gold.spark },
+  fleck: { position: 'absolute', width: 9, height: 2.5, borderRadius: 1.25, backgroundColor: gold.spark },
   shine: { position: 'absolute', left: 0, width: 46, backgroundColor: 'rgba(255,253,240,0.75)' },
   // 64 x 72 tap area; the lock hangs inside it with its shackle over the crossing.
   lockHit: { position: 'absolute', width: 64, height: 72, alignItems: 'center', zIndex: 3 },
