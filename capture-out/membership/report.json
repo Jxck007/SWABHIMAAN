@@ -1,0 +1,22 @@
+[
+  {
+    "name": "en-360-membership",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": []
+  },
+  {
+    "name": "ta-320-membership",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": []
+  }
+]

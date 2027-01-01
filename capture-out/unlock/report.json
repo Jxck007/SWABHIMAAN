@@ -1,0 +1,24 @@
+[
+  {
+    "name": "en-412-unlock",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "unchaining": 0
+  },
+  {
+    "name": "ta-320-unlock",
+    "shots": {
+      "profile": {
+        "bad": [],
+        "small": []
+      }
+    },
+    "errors": [],
+    "unchaining": 0
+  }
+]
