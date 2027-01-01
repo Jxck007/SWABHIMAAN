@@ -1,3 +1,5 @@
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
+import { useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -11,13 +13,12 @@ import {
   View,
 } from 'react-native';
 import { categoryLabel } from './copy';
-import { harvestTheme, type BuyerBid, type ProduceCategory, type ProduceLot } from './buyer-data';
+import { getHarvestTheme, type BuyerBid, type ProduceCategory, type ProduceLot } from './buyer-data';
 import { FilterIcon, SearchIcon } from './BuyerIcons';
 import { LotPhoto } from './LotPhoto';
 import { marketGrowerCode, marketProduceName } from './presentation';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useNarrow } from '../ui/useNarrow';
-import { colors, radius, space, type } from '../ui/tokens';
 
 export type BuyerBidsSortOption = 'priority' | 'rate_asc' | 'total_desc' | 'qty_desc' | 'ending_soon';
 export type BuyerOfferStage = 'all' | 'counteroffer' | 'awaiting' | 'accepted' | 'closed';
@@ -119,6 +120,8 @@ export function BuyerBidsFilterButton({
   onPress: () => void;
   locale: Locale;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(createS);
   const strong = { fontFamily: languageFonts(locale).strong };
   const active = activeCount > 0;
   return (
@@ -163,6 +166,9 @@ export function BuyerBidsFilterSheet({
   onClose: () => void;
   onApply: (next: BuyerBidsFilterState) => void;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const s = useThemedStyles(createS);
   const t = (en: string, ta: string, hi: string) => (locale === 'ta' ? ta : locale === 'hi' ? hi : en);
   const fonts = languageFonts(locale);
   const strong = { fontFamily: fonts.strong };
@@ -452,12 +458,12 @@ export function BuyerBidsFilterSheet({
   );
 }
 
-const s = StyleSheet.create({
+const createS = (colors: ThemeColors) => StyleSheet.create({
   triggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
+    minHeight: size.touch,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -483,7 +489,7 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.78 },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(20, 54, 36, 0.5)',
+    backgroundColor: appearanceColor(colors, 'rgba(20, 54, 36, 0.5)', 'scrim'),
     justifyContent: 'flex-end',
   },
   dismiss: { flex: 1 },
@@ -601,7 +607,7 @@ const s = StyleSheet.create({
   checkMark: { color: colors.onPrimary, fontSize: 13, lineHeight: 16, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
-    minHeight: 40,
+    minHeight: size.touch,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,

@@ -1,15 +1,13 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTextStyle, useThemedStyles } from '../ui/theme';
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useMotionPreference, useReducedMotion } from '../ui/useReducedMotion';
-import { colors, radius, space, type } from '../ui/tokens';
-import { languageFonts, type Locale } from '../onboarding/copy';
+import { type Locale } from '../onboarding/copy';
 import { editOtp, OTP_LENGTH } from './format';
-import { fresh } from '../onboarding/fresh-theme';
 
 
-const danger = colors.danger;
-const dangerSoft = colors.dangerSoft;
 const slotHeight = 56;
 const indices = Array.from({ length: OTP_LENGTH }, (_, index) => index);
 
@@ -29,7 +27,8 @@ type Props = TextInputProps & {
 export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
   { label, locale, focused, rejected = false, verified = false, verifiedLabel, error, fieldId, value, ...props }, ref,
 ) {
-  const fonts = languageFonts(locale, Platform.OS === 'web');
+  const styles = useThemedStyles(createStyles);
+  const textStyle = useTextStyle();
   const reduced = useReducedMotion();
   const nudge = useSharedValue(0);
   const confirmation = useSharedValue(1);
@@ -135,7 +134,7 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
   const active = Math.min(cursor ?? value.length, value.length, OTP_LENGTH - 1);
   return (
     <View style={styles.group}>
-      <Text nativeID={fieldId + '-label'} style={[styles.label, { fontFamily: fonts.strong }]}>{label}</Text>
+      <Text nativeID={fieldId + '-label'} style={[styles.label, textStyle('label', locale)]}>{label}</Text>
       <View testID="otp-slot-field" style={styles.field} onLayout={event => { width.current = event.nativeEvent.layout.width; setRowWidth(width.current); }}>
         {!verified && <Animated.View testID="otp-slot-feedback" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.row, rejectionMotion]}>
           {indices.map(index => (
@@ -146,7 +145,7 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
         </Animated.View>}
         {verified && <Animated.View testID="otp-success" style={[styles.verifiedOutcome, confirmationMotion]}>
           <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
-            style={[styles.status, { fontFamily: fonts.strong }]}>{verifiedLabel}</Text>
+            style={[styles.status, textStyle('label', locale, 'strong')]}>{verifiedLabel}</Text>
         </Animated.View>}
         {Platform.OS === 'web' && <style>{`input[data-testid="otp-code"],input[data-testid="otp-code"]:focus,input[data-testid="otp-code"]:focus-visible {opacity:0 !important;color:transparent !important;background:transparent !important;border:0 !important;outline:none !important;box-shadow:none !important;caret-color:transparent !important;-webkit-text-fill-color:transparent !important;-webkit-tap-highlight-color:transparent;}input[data-testid="otp-code"]::selection{color:transparent;background:transparent;}`}</style>}
         {!verified && <TextInput
@@ -189,12 +188,13 @@ export const CodeSlots = forwardRef<TextInput, Props>(function CodeSlots(
         />}
       </View>
       {!!error && <Text nativeID={fieldId + '-error'} accessibilityRole="alert" accessibilityLiveRegion="polite"
-        style={[styles.error, { fontFamily: fonts.regular }]}>{error}</Text>}
+        style={[styles.error, textStyle('bodySmall', locale)]}>{error}</Text>}
     </View>
   );
 });
 
 function CodeSlot({ digit, rejected, active }: { digit?: string; rejected: boolean; active: boolean }) {
+  const styles = useThemedStyles(createStyles);
   return <View style={styles.cell}><View testID="otp-slot" style={[styles.slot, !!digit && styles.filled, active && styles.active, rejected && styles.invalid]}>
     {active && !digit && <Caret rejected={rejected} />}
     {!!digit && <Digit key={digit} digit={digit} rejected={rejected} />}
@@ -203,6 +203,7 @@ function CodeSlot({ digit, rejected, active }: { digit?: string; rejected: boole
 
 /** One frame slides from box to box, after ExpoKit's OTP input. Its leading edge arrives first, so it stretches on the way. */
 function FocusFrame({ index, width, visible, reduced }: { index: number; width: number; visible: boolean; reduced: boolean }) {
+  const styles = useThemedStyles(createStyles);
   const cell = (width - space.sm * (OTP_LENGTH - 1)) / OTP_LENGTH;
   const x = index * (cell + space.sm);
   const left = useSharedValue(0);
@@ -226,6 +227,7 @@ function FocusFrame({ index, width, visible, reduced }: { index: number; width: 
 }
 
 function Digit({ digit, rejected }: { digit: string; rejected: boolean }) {
+  const styles = useThemedStyles(createStyles);
   const reduced = useMotionPreference();
   const pop = useSharedValue(reduced === false ? 0.4 : 1);
   useEffect(() => {
@@ -237,6 +239,7 @@ function Digit({ digit, rejected }: { digit: string; rejected: boolean }) {
 }
 
 function Caret({ rejected }: { rejected: boolean }) {
+  const styles = useThemedStyles(createStyles);
   const reduced = useReducedMotion();
   const on = useSharedValue(1);
   useEffect(() => {
@@ -249,30 +252,32 @@ function Caret({ rejected }: { rejected: boolean }) {
   return <Animated.View style={[styles.caret, rejected && styles.caretFailure, blink]} />;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   group: { gap: space.sm },
-  label: { ...type.button, color: colors.text },
+  label: { color: colors.text },
   field: { position: 'relative', width: '100%' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, width: '100%' },
   cell: { flex: 1, minWidth: 0 },
-  slot: { width: '100%', minWidth: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 1.5, borderColor: fresh.fieldEdge, backgroundColor: fresh.cream,
+  slot: { width: '100%', minWidth: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 1.5, borderColor: colors.controlBorder, backgroundColor: colors.canvas,
     justifyContent: 'center', alignItems: 'center', overflow: 'hidden', paddingVertical: space.xs },
-  filled: { borderColor: fresh.muted, backgroundColor: fresh.surface },
-  active: { borderWidth: 2, backgroundColor: fresh.limeSoft },
-  frame: { position: 'absolute', top: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 2, borderColor: fresh.forest },
-  invalid: { borderColor: danger, backgroundColor: dangerSoft },
+  filled: { borderColor: colors.secondary, backgroundColor: colors.surface },
+  active: { borderWidth: 2, backgroundColor: colors.primarySoft },
+  frame: { position: 'absolute', top: 0, height: slotHeight, borderRadius: radius.control, borderWidth: 2, borderColor: colors.primary },
+  invalid: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
+  // eslint-disable-next-line no-restricted-syntax -- large OTP digits are the same in every language
   digit: { ...type.button, color: colors.text, fontSize: 23, lineHeight: 32, fontVariant: ['tabular-nums'] },
-  digitFailure: { color: danger },
-  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: fresh.forest },
+  digitFailure: { color: colors.danger },
+  caret: { position: 'absolute', width: 2, height: 20, borderRadius: 1, backgroundColor: colors.primary },
   // color: transparent alone is insufficient: Android Chromium can paint
   // selected native input glyphs in its selection color above the slots.
   // Hide the entire painted input (not its semantics or interaction region).
   input: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%', opacity: 0, color: 'transparent', backgroundColor: 'transparent',
+    // eslint-disable-next-line no-restricted-syntax -- invisible input; the size only keeps the caret hit area stable
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', borderWidth: 0, padding: 0, margin: 0, fontSize: 19 },
-  caretFailure: { backgroundColor: danger },
+  caretFailure: { backgroundColor: colors.danger },
   verifiedOutcome: { minHeight: 56, paddingVertical: space.sm, paddingHorizontal: space.sm,
-    borderRadius: radius.control, borderWidth: 1, borderColor: fresh.edge, backgroundColor: fresh.limeSoft,
+    borderRadius: radius.control, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.primarySoft,
     alignItems: 'center', justifyContent: 'center' },
-  status: { ...type.button, color: fresh.forest, textAlign: 'center' },
-  error: { ...type.caption, color: danger },
+  status: { color: colors.primary, textAlign: 'center' },
+  error: { color: colors.danger },
 });

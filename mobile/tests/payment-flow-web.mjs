@@ -51,13 +51,13 @@ try {
     await tap('profile-language'); await page.getByRole('radio', { name: locale === 'ta' ? 'தமிழ்' : 'हिन्दी', exact: true }).tap();
     await page.getByRole('button', { name: /Apply|பயன்படுத்து|लागू/ }).filter({ visible: true }).first().tap(); await page.waitForTimeout(400);
   }
-  // One Verify: the locked voucher is only a state.
-  assert.notEqual(await by('next-contact').getAttribute('role'), 'button');
+  // One Verify: the locked voucher only explains itself.
+  assert.equal(await by('next-contact').count(), 0);
   if (en) assert.equal(await page.getByRole('button', { name: /^Verify/ }).filter({ visible: true }).count(), 1);
   await fits('profile');
   await tap('profile-passes'); await by('passes-overview').waitFor();
   assert.notEqual(await by('passes-voucher-locked').getAttribute('role'), 'button');
-  if (en) assert.equal(await page.getByRole('button', { name: 'Add coins', exact: true }).filter({ visible: true }).count(), 1);
+  if (en) assert.equal(await by('passes-overview').getByRole('button', { name: 'Add coins', exact: true }).filter({ visible: true }).count(), 1);
   await fits('passes');
 
   // Plans: the yearly figures come from the two prices.

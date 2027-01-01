@@ -1,3 +1,5 @@
+import { type ThemeColors, colors, radius, size, space, type } from '../../src/ui/tokens';
+import { useThemedStyles, appearanceColor } from '../../src/ui/theme';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -38,11 +40,11 @@ import { languageFonts } from '../../src/onboarding/copy';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
+import { ToastHost } from '../../src/ui/AppToast';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalBackHistory } from '../../src/navigation/useLocalBackHistory';
-import { colors, radius, size, space, type } from '../../src/ui/tokens';
 import { DashboardSkeleton } from '../../src/ui/Skeleton';
 import { useReducedMotion } from '../../src/ui/useReducedMotion';
 
@@ -57,6 +59,7 @@ function growerEntry(locale:string){
 }
 
 export default function GrowerDashboardRoute() {
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits = reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
@@ -133,9 +136,13 @@ export default function GrowerDashboardRoute() {
     return()=>sub.remove();
   });
 
+  // After the gift flies into Profile, Profile opens by itself and the voucher's chains break there.
+  const [celebrateVoucher, setCelebrateVoucher] = useState(false);
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
+    setCelebrateVoucher(true); setShowProfile(true);
   }, [dispatch]);
+  const dismissRewardPreview = useCallback(() => { dispatch({ type: 'dismissRewardPresentation' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
 
   // Seed the selected language once, then update via the trusted bridge without reloading the Grower workspace.
 
@@ -294,9 +301,11 @@ export default function GrowerDashboardRoute() {
                 }}
                 onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}
                 onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
+                celebrateVoucher={celebrateVoucher} onVoucherCelebrated={() => setCelebrateVoucher(false)}
               />
             </View>
           </ScrollView>
+          <ToastHost locale={locale}/>
         </SafeAreaView>
       )}
       <View style={[styles.workspace,showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
@@ -365,7 +374,7 @@ export default function GrowerDashboardRoute() {
         visible={previewAuth && rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && !journey.showReward && journey.showRewardPresentation === true}
         locale={locale}
         presentationOnly
-        onDismiss={() => dispatch({ type:'dismissRewardPresentation' })}
+        onDismiss={dismissRewardPreview}
         profileTarget={profileTarget}
       />
     </View>
@@ -383,7 +392,7 @@ const iframeStyle: React.CSSProperties = {
   backgroundColor: colors.canvas,
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, width: '100%', height: '100%', backgroundColor: colors.canvas },
   workspace: {flex:1,minHeight:0}, hiddenWorkspace:{display:'none'},
   dashboardFrame: { flex:1, minHeight:0, position:'relative', overflow:'hidden' },
@@ -411,7 +420,7 @@ const styles = StyleSheet.create({
   profileSurface: { flex: 1, backgroundColor: colors.canvas },
   profileTopBar: {
     width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.95)', 'canvas'),
     borderBottomWidth: 1,
     borderColor: colors.border,
     paddingVertical: 10,

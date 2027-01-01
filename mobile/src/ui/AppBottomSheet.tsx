@@ -1,10 +1,11 @@
+import { type ThemeColors, motion as motionTokens, size, space, type } from './tokens';
+import { ThemedText as Text, useThemedStyles, appearanceColor } from './theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, findNodeHandle, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewStyle, type PointerEvent } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, findNodeHandle, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type Text as NativeText, useWindowDimensions, type ViewStyle, type PointerEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNarrow } from './useNarrow';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useMotionPreference } from './useReducedMotion';
-import { colors, motion as motionTokens, size, space, type } from './tokens';
 
 export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, footer, children, lockPassiveDismiss=false, expansion, backHeader=false, pricing, fullScreen=false, hideHeaderAction=false, hideTitle=false, backDisabled=false, stableRatio, onDismissRequest, overlay, scrollKey, scrollRef, billingMotion, slide=false, closeRequested=false, onBackStep }: {
   locale: Locale; title: string; closeLabel: string; onClose: () => void;
@@ -17,6 +18,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   /** Replaces closing with an in-sheet step back, such as detail to list. */ onBackStep?:()=>void;
   fullScreen?:boolean; hideHeaderAction?:boolean; hideTitle?:boolean; backDisabled?:boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   const inset = useSafeAreaInsets();
   const preference=useMotionPreference();
   const reduced=preference??true;
@@ -81,7 +83,7 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
     if(skip)sheetHeight.setValue(next);
     else Animated.timing(sheetHeight,{toValue:next,duration:motionTokens.sheetResize,easing:Easing.out(Easing.cubic),useNativeDriver:false}).start();
   };
-  const heading = useRef<Text>(null);
+  const heading = useRef<NativeText>(null);
   const hasOverlay=!!overlay;
   useEffect(()=>{
     if(!hasOverlay||Platform.OS!=='web'||typeof document==='undefined')return;
@@ -229,9 +231,9 @@ export function AppBottomSheet({ locale, title, closeLabel, onClose, onShow, foo
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stage:{flex:1,justifyContent:'flex-end'},
-  shade:{...StyleSheet.absoluteFillObject,backgroundColor:'#14362466'},
+  shade:{...StyleSheet.absoluteFillObject,backgroundColor:appearanceColor(colors, '#14362466', 'scrim')},
   sheet:{backgroundColor:colors.canvas,borderTopLeftRadius:24,borderTopRightRadius:24,width:'100%',maxWidth:650,
     alignSelf:'center',overflow:'hidden'},
   full:{flex:1,maxWidth:undefined,borderTopLeftRadius:0,borderTopRightRadius:0},

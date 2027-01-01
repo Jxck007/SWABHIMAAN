@@ -1,14 +1,15 @@
+import { type ThemeColors, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalBackHistory } from '../navigation/useLocalBackHistory';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { SavedBusiness } from '../market/journey';
 import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
 import { profileCopy } from '../profile/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { OnboardingFooter } from '../ui/OnboardingFooter';
 import { PrimaryButton } from '../ui/PrimaryButton';
-import { colors, space, type } from '../ui/tokens';
 import { emptyAddress, optionalAddressFields, requiredAddressFields, validAddress, type BusinessAddress } from './address';
 import { AddressCompletionSheet } from './AddressCompletionSheet';
 import { BusinessLocationPicker } from './BusinessLocationPicker';
@@ -31,6 +32,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
   verification?:{pending:boolean;error:Exclude<VerificationResult,'approved'>|null};
   onSave:(value:SavedBusiness)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [name, setName] = useState(initial?.name ?? '');
   const [market, setMarket] = useState(initial?.market ?? '');
   const [gst, setGst] = useState(initial?.gst ?? '');
@@ -209,7 +211,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
   </>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   form: { gap: space.base },
   caption: { ...type.caption, color: colors.secondary },
   error: { ...type.caption, color: colors.danger },

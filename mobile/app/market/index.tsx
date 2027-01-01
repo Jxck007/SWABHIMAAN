@@ -1,3 +1,4 @@
+import { ThemedText as Text, useTheme, useThemedStyles } from '../../src/ui/theme';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -11,7 +12,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
+  StyleSheet,
   TextInput,
   View,
   useWindowDimensions,
@@ -41,7 +42,7 @@ import {
   formatCurrency,
   formatWeight as formatStoredWeight,
   formatPricePerKg as formatStoredPrice,
-  harvestTheme,
+  getHarvestTheme,
   initialBuyerBids,
   initialProduceLots,
   type ProduceLot,
@@ -105,6 +106,7 @@ import { TradingModeSwitch } from '../../src/onboarding/TradingModeSwitch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
+import { ToastHost } from '../../src/ui/AppToast';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
@@ -117,7 +119,7 @@ import { CoinUnlock } from '../../src/rewards/CoinUnlock';
 import { UnlockContactBar } from '../../src/market/UnlockContact';
 import { entitlements } from '../../src/billing/entitlements';
 import { useEntitlementNow } from '../../src/billing/useEntitlementNow';
-import { colors } from '../../src/ui/tokens';
+
 
 import { LotPhoto } from '../../src/market/LotPhoto';
 import { LotGallery } from '../../src/market/LotGallery';
@@ -129,15 +131,15 @@ import {
   filterAndSortBuyerBids,
   type BuyerBidsFilterState,
 } from '../../src/market/BuyerBidsFilterSheet';
-import { marketStyles as styles } from '../../src/market/market-styles';
+import { MarketLotCard, marketFixedMetrics, productNameFont } from '../../src/market/MarketLotCard';
+import { createMarketStyles } from '../../src/market/market-styles';
+import { FadeEdgeScroll } from '../../src/ui/FadeEdgeScroll';
+import { StateMascot } from '../../src/brand/StateMascot';
+import { currentOfferDrafts, loadOfferDrafts, offerDraftsLoaded, saveOfferDrafts } from '../../src/market/offer-drafts';
 import { BrandWordmark } from '../../src/brand/BrandWordmark';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
-
-function productNameFont(value: string) {
-  return { fontFamily: /[\u0B80-\u0BFF]/.test(value) ? 'NotoTamil700' : /[\u0900-\u097F]/.test(value) ? 'NotoDevanagari700' : 'Manrope700' };
-}
 
 interface BuyerNotification {
   id: string;
@@ -184,7 +186,8 @@ function mapSyncedListingToLot(item: SyncedGrowerListing, index: number): Produc
 function getBadgeProps(
   bid: BuyerBid,
   copy: (typeof marketCopy)['en'],
-  locale: keyof typeof marketCopy
+  locale: keyof typeof marketCopy,
+  harvestTheme: ReturnType<typeof getHarvestTheme>,
 ): { label: string; bg: string; text: string } {
   if (bid.pendingOperation) return { label: copy.confirmationPending, bg: harvestTheme.amberBg, text: harvestTheme.amberText };
   switch (bid.status) {
@@ -211,12 +214,16 @@ function getBadgeProps(
 }
 
 export default function Marketplace() {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
   const router = useRouter();
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
   const benefits =
     reviewVariant(rawBenefits) ?? reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
   const { marketReady } = useAuthDraft();
   const { locale, role, activeMode, setActiveMode } = useOnboardingPreferences();
+  // One sheet of English sizes, refitted for Tamil and Hindi letters.
+  const styles = useThemedStyles(createMarketStyles, locale, marketFixedMetrics);
   const { journey, dispatch } = useMarketJourney();
   const rewardRouteFocused = useIsFocused();
   useRegistrationRewardGate(previewAuth && marketReady && activeMode === 'buyer');
@@ -296,9 +303,24 @@ export default function Marketplace() {
     return () => anim.stop();
   }, [activeTab, reduceMotion, tabEnter]);
   const [preservedLotForBilling, setPreservedLotForBilling] = useState<ProduceLot | null>(null);
+  // Typed offers are kept on the phone, so an offer started before verification comes back ready to send.
   const [draftsByLot, setDraftsByLot] = useState<
     Record<string, { priceText: string; qtyText: string }>
-  >({});
+  >(() => currentOfferDrafts());
+  const [resumedOfferLotId, setResumedOfferLotId] = useState<string | null>(null);
+  // A short happy moment with the small mascot when an offer goes out or a deal is accepted.
+  const [win, setWin] = useState<{ kind: 'sent' | 'accepted'; at: number } | null>(null);
+  useEffect(() => {
+    if (!win) return;
+    const timer = setTimeout(() => setWin(null), 3200);
+    return () => clearTimeout(timer);
+  }, [win]);
+  useEffect(() => {
+    let live = true;
+    void loadOfferDrafts().then(saved => { if (live) setDraftsByLot(prev => ({ ...saved, ...prev })); });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => { if (offerDraftsLoaded()) saveOfferDrafts(draftsByLot); }, [draftsByLot]);
   const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
   const verificationNavigationRef = useRef(false);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
@@ -348,7 +370,10 @@ export default function Marketplace() {
 
   const profileTarget = useRef<View>(null);
   const bridgeIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const dismissReward = useCallback(() => dispatch({ type: 'dismissReward' }), [dispatch]);
+  // After the gift flies into Profile, Profile opens by itself and the voucher's chains break there.
+  const [celebrateVoucher, setCelebrateVoucher] = useState(false);
+  const dismissReward = useCallback(() => { dispatch({ type: 'dismissReward' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
+  const dismissRewardPreview = useCallback(() => { dispatch({ type: 'dismissRewardPresentation' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
 
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -412,6 +437,7 @@ export default function Marketplace() {
 
   const pushNotification = useCallback(
     (kind: NotificationKind, title: string, detail: string) => {
+      if (kind === 'accepted' && title === 'Deal Accepted') setWin({ kind: 'accepted', at: Date.now() });
       setNotifications((prev) => {
         const duplicate = prev.some(
           (n) => n.kind === kind && n.title === title && n.detail === detail && !n.read
@@ -647,7 +673,7 @@ export default function Marketplace() {
     const timer=setTimeout(()=>{
       pendingVerificationLotRef.current=null;
       dispatch({type:'clearOfferIntent'});setGateLot(null);
-      if(lot){setActiveTab('market');requestPlaceBid(lot);}
+      if(lot){setActiveTab('market');setResumedOfferLotId(lot.id);requestPlaceBid(lot);}
     },250);
     return ()=>clearTimeout(timer);
   // requestPlaceBid reads the current render's buyer/entitlement guards.
@@ -745,7 +771,8 @@ export default function Marketplace() {
     if (previewLot?.id === lot.id) { previewReturnLot.current = lot; setPreviewLot(null); }
     if (pendingLots.current.has(lot.id) || bids.some(bid => bid.lotId === lot.id && bid.pendingOperation === 'submission')) return;
     if (!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) {
-      setGateLot(lot);
+      // Let the buyer type the offer first; the sheet's main button then keeps it and starts verification.
+      setBidTargetLot(lot);
       return;
     }
     if (!contactEntitlements.canBid) {
@@ -779,11 +806,11 @@ export default function Marketplace() {
     setGateLot(null);
   }
 
-  function startBusinessVerification() {
-    if (!gateLot || verificationNavigationRef.current) return;
+  function startBusinessVerification(target: ProduceLot | null = gateLot) {
+    if (!target || verificationNavigationRef.current) return;
     verificationNavigationRef.current=true;
-    pendingVerificationLotRef.current = gateLot;
-    dispatch({type:'rememberOfferIntent',lotId:gateLot.id});
+    pendingVerificationLotRef.current = target;
+    dispatch({type:'rememberOfferIntent',lotId:target.id});
     if (journey.businessVerified) {
       dispatch({ type: 'beginIdentityVerification', flow: 'combined' });
       router.push('/setup/aadhaar');
@@ -860,6 +887,7 @@ export default function Marketplace() {
     setSelectedLot(null);
     setBidFilter('Active');
     setActiveTab('bids');
+    setWin({ kind: 'sent', at: Date.now() });
   }
 
   function performBidAction(bid: BuyerBid, action: 'accept' | 'decline' | 'withdraw', reason?: string) {
@@ -959,9 +987,11 @@ export default function Marketplace() {
                 }}
                 onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}
                 onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
+                celebrateVoucher={celebrateVoucher} onVoucherCelebrated={() => setCelebrateVoucher(false)}
               />
             </View>
           </ScrollView>
+          <ToastHost locale={locale}/>
         </SafeAreaView>
       ) : (
         <SafeAreaView style={styles.root} edges={['top', 'right', 'bottom', 'left']}>
@@ -1432,35 +1462,11 @@ export default function Marketplace() {
                         </View>
                       ) : (
                         <View style={styles.feedGrid}>
-                          {filteredLots.map((lot) => {
-                            const footer=<View style={[styles.marketLotFooter,compactMarket&&styles.marketLotFooterNarrow]}>
-                                  <Text style={[styles.marketPrice,strongFont]}>{formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}</Text>
-                                  <Pressable style={[styles.marketOfferBtn,compactMarket&&styles.marketOfferNarrow]} accessibilityRole="button" testID={`lot-offer-${lot.id}`} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.marketOfferText,compactMarket&&styles.marketOfferTextNarrow,strongFont]}>{copy.makeOffer}</Text></Pressable>
-                                </View>;
-                            return <View key={lot.id} style={compactMarket?styles.marketLotNarrow:undefined}>
-                            <View style={[styles.marketLotRow,compactMarket&&styles.marketLotRowNarrow]}>
-                              <View style={[styles.marketLotPhoto,compactMarket && styles.marketLotPhotoCompact]}>
-                                <LotGallery key={lot.id} images={lot.images} fallback={lot.image}
-                                  height={compactMarket?88:104} compact arrows={!compactMarket} resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}
-                                  previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto}
-                                  photoTestID="buyer-lot-cover-photo" galleryTestID={`lot-gallery-${lot.id}`}
-                                  onOpen={() => setPreviewLot(lot)} openLabel={`${lotName(lot)} · ${copy.lotDetails}`} />
-                              </View>
-                              <View style={styles.marketLotBody}>
-                                <View style={styles.marketLotTop}>
-                                  <Pressable accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${lotName(lot)}, ${growerCode(lot.growerCode)}, ${formatPricePerKg(lot.askingRate, lot.unit ?? 'kg')}, ${formatWeight(lot.availableKg, lot.unit ?? 'kg')}`} accessibilityHint={copy.lotDetails} testID={`lot-card-${lot.id}`}
-                                    style={styles.marketLotTitleArea} onPress={() => setPreviewLot(lot)}>
-                                    <Text style={[styles.marketLotTitle,productNameFont(lotName(lot))]}>{lotName(lot)}</Text>
-                                    <Text style={[styles.compactMeta,regularFont]}>{lot.location || growerCode(lot.growerCode)}{compactMarket?'\n':' · '}{formatWeight(lot.availableKg, lot.unit ?? 'kg')}</Text>
-                                  </Pressable>
-                                  <Pressable testID={`lot-save-${lot.id}`} accessibilityRole="button" accessibilityLabel={saveLabel(lot.id)} accessibilityState={{selected:saved.ids.includes(lot.id),disabled:!saved.ready}} disabled={!saved.ready} onPress={()=>saved.toggle(lot.id)} style={[styles.marketSaveButton,saved.ids.includes(lot.id)&&styles.saveButtonSelected]}><MarketLineIcon name={saved.ids.includes(lot.id)?'bookmark-check':'bookmark'} size={18} color={harvestTheme.primary}/></Pressable>
-                                </View>
-                                {!compactMarket&&footer}
-                              </View>
-                            </View>
-                            {compactMarket&&footer}
-                            </View>;
-                          })}
+                          {filteredLots.map(lot => (
+                            <MarketLotCard key={lot.id} lot={lot} locale={locale} compact={compactMarket}
+                              onOpen={() => setPreviewLot(lot)} onOffer={() => requestPlaceBid(lot)}
+                              saved={saved.ids.includes(lot.id)} saveReady={saved.ready} onSave={() => saved.toggle(lot.id)} />
+                          ))}
                         </View>
                       )}
                     </>
@@ -1468,7 +1474,7 @@ export default function Marketplace() {
 
                   {activeTab === 'saved' && <>
                     {saved.storageError&&<Text accessibilityLiveRegion="polite" style={[styles.mutedLine,regularFont]}>{locale==='ta'?'சேமிக்க முடியவில்லை':locale==='hi'?'सहेज नहीं सके':'Could not save changes'}</Text>}
-                    {!savedLots.length?<View style={styles.savedEmpty}><MarketLineIcon name="bookmark" color={harvestTheme.primary} size={42}/><Text style={[styles.emptyTitle,strongFont]}>{copy.noSavedLots}</Text><Text style={[styles.emptyDescription,regularFont]}>{t('Save produce to compare rates and quantities before making an offer.','விலை மற்றும் அளவை ஒப்பிட சரக்குகளைச் சேமியுங்கள்.','प्रस्ताव देने से पहले दर और मात्रा की तुलना के लिए खेप सहेजें।')}</Text><Pressable accessibilityRole="button" style={styles.smallPrimaryBtn} onPress={()=>setActiveTab('market')}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.browseMarket}</Text></Pressable></View>:savedLots.map(({id,lot})=><View key={id} style={styles.savedCard} testID={'saved-item-'+id}>
+                    {!savedLots.length?<View style={styles.savedEmpty}><StateMascot pose="basket" /><Text style={[styles.emptyTitle,strongFont]}>{copy.noSavedLots}</Text><Text style={[styles.emptyDescription,regularFont]}>{t('Save produce to compare rates and quantities before making an offer.','விலை மற்றும் அளவை ஒப்பிட சரக்குகளைச் சேமியுங்கள்.','प्रस्ताव देने से पहले दर और मात्रा की तुलना के लिए खेप सहेजें।')}</Text><Pressable accessibilityRole="button" style={styles.smallPrimaryBtn} onPress={()=>setActiveTab('market')}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.browseMarket}</Text></Pressable></View>:savedLots.map(({id,lot})=><View key={id} style={styles.savedCard} testID={'saved-item-'+id}>
                       <View style={styles.savedCardTop}>
                         {lot&&<LotPhoto source={lot.image} style={styles.savedPhoto} resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}/>}
                         <View style={styles.flex1}>
@@ -1492,7 +1498,7 @@ export default function Marketplace() {
                         />
                       </View>
                       {bidsFilterCount > 0 && (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabRow} testID="buyer-bids-active-chips">
+                        <FadeEdgeScroll color={harvestTheme.bg} contentContainerStyle={styles.filterTabRow} testID="buyer-bids-active-chips">
                           {bidsSheetFilter.query.trim().length > 0 && (
                             <Pressable accessibilityRole="button" onPress={() => setBidsSheetFilter((f) => ({ ...f, query: '' }))} style={[styles.filterTab, styles.filterTabActive]}>
                               <Text style={[styles.filterTabText, strongFont, styles.filterTabTextActive]}>“{bidsSheetFilter.query.trim()}” ×</Text>
@@ -1525,11 +1531,11 @@ export default function Marketplace() {
                           <Pressable testID="buyer-bids-clear-filters" accessibilityRole="button" onPress={() => setBidsSheetFilter(DEFAULT_BUYER_BIDS_FILTER)} style={styles.filterTab}>
                             <Text style={[styles.filterTabText, strongFont]}>{t('Clear all', 'அனைத்தையும் அழி', 'सभी साफ़ करें')}</Text>
                           </Pressable>
-                        </ScrollView>
+                        </FadeEdgeScroll>
                       )}
 
                       {/* Compact Curved Pill Filter Tabs */}
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll" accessibilityRole="tablist">
+                      <FadeEdgeScroll color={harvestTheme.bg} style={styles.filterTabScroll} contentContainerStyle={styles.filterTabRow} testID="bid-filter-scroll" accessibilityRole="tablist">
                         {(['All', 'Active', 'Accepted', 'Withdrawn'] as BidFilterTab[]).map((tab) => {
                           const active = bidFilter === tab;
                           const tabLabel =
@@ -1560,11 +1566,12 @@ export default function Marketplace() {
                             </Pressable>
                           );
                         })}
-                      </ScrollView>
+                      </FadeEdgeScroll>
 
                       {/* Bid Cards (2x2 Grid) */}
                       {visibleBids.length === 0 ? (
                         <View style={styles.emptyCard}>
+                          <StateMascot pose="basket" size={76} />
                           <Text style={[styles.emptyTitle, strongFont]}>
                             {bidFilter === 'All' && bidsFilterCount === 0 ? copy.noBidsYet : copy.noFilteredBids}
                           </Text>
@@ -1587,7 +1594,7 @@ export default function Marketplace() {
                       ) : (
                         <View style={styles.feedGrid}>
                           {visibleBids.map((bid,index) => {
-                            const badge = getBadgeProps(bid, copy, locale);
+                            const badge = getBadgeProps(bid, copy, locale, harvestTheme);
                             const effectivePrice = bid.counterPrice ?? bid.offerPrice;
                             const total = effectivePrice * bid.quantityKg;
                             const isActiveBid =
@@ -1646,12 +1653,27 @@ export default function Marketplace() {
                   dashboardLabel={copy.dashboardTab}
                   marketLabel={copy.marketTab}
                   offersLabel={copy.offersTab}
-                  offersText={locale === 'ta' ? 'ஏலங்கள்' : copy.offersTab}
+                  offersText={copy.offersTabShort}
                   activeCount={activeBids.length}
                   activeCountLabel={copy.activeCount}
-                  strongFont={strongFont}
+                  locale={locale}
                   reduceMotion={reduceMotion}
                 />
+              )}
+              {win && (
+                <View pointerEvents="box-none" style={styles.winWrap}>
+                  <Pressable testID={'win-' + win.kind} accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => setWin(null)} style={styles.winCard}>
+                    <StateMascot pose="cheer" size={56} />
+                    <View style={styles.flex1}>
+                      <Text style={[styles.winTitle, strongFont]}>{win.kind === 'sent'
+                        ? t('Offer sent', 'விலை அனுப்பப்பட்டது', 'प्रस्ताव भेजा गया')
+                        : t('Deal accepted', 'ஒப்பந்தம் ஏற்கப்பட்டது', 'सौदा स्वीकार हुआ')}</Text>
+                      <Text style={[styles.winBody, regularFont]}>{win.kind === 'sent'
+                        ? t('The grower’s reply will show in My Bids.', 'விவசாயியின் பதில் ஏலங்களில் தெரியும்.', 'उत्पादक का जवाब बोलियों में दिखेगा।')
+                        : t('See the deal in My Bids.', 'ஒப்பந்தத்தை ஏலங்களில் பாருங்கள்.', 'सौदा बोलियों में देखें।')}</Text>
+                    </View>
+                  </Pressable>
+                </View>
               )}
             </>
           )}
@@ -1668,7 +1690,7 @@ export default function Marketplace() {
               <View style={styles.rowBetween}>
                 <Text style={[styles.pageTitle, productNameFont(lotName(previewLot)), styles.flex1]}>{lotName(previewLot)}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel={saveLabel(previewLot.id)} accessibilityState={{selected:saved.ids.includes(previewLot.id),disabled:!saved.ready}} disabled={!saved.ready} style={styles.saveButton} onPress={()=>saved.toggle(previewLot.id)}><MarketLineIcon name={saved.ids.includes(previewLot.id)?'bookmark-check':'bookmark'} size={20} color={harvestTheme.primary}/></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={copy.cancel} style={styles.closeDetail} onPress={() => setPreviewLot(null)}><Text style={styles.notifCloseText}>✕</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={copy.cancel} style={styles.closeDetail} onPress={() => setPreviewLot(null)}><MarketLineIcon name="close" size={20} color={harvestTheme.primary} /></Pressable>
               </View>
               <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
                 <LotGallery key={previewLot.id} images={previewLot.images} fallback={previewLot.image}
@@ -1717,8 +1739,13 @@ export default function Marketplace() {
         onDraftChange={(lotId, nextDraft) =>
           setDraftsByLot((prev) => ({ ...prev, [lotId]: nextDraft }))
         }
-        onClose={() => { setBidTargetLot(null); restorePreview(); }}
-        onSubmit={handlePlaceBid}
+        onClose={() => { setBidTargetLot(null); setResumedOfferLotId(null); restorePreview(); }}
+        onSubmit={(lot, price, quantity) => { setResumedOfferLotId(null); handlePlaceBid(lot, price, quantity); }}
+        verifyLabel={journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? undefined : journey.businessVerified
+          ? t('Verify identity to send', 'அடையாளம் சரிபார்த்து அனுப்பு', 'पहचान सत्यापित करके भेजें')
+          : t('Verify business to send', 'சரிபார்த்து அனுப்பு', 'सत्यापित करके भेजें')}
+        onVerify={lot => { setBidTargetLot(null); startBusinessVerification(lot); }}
+        resumed={!!bidTargetLot && bidTargetLot.id === resumedOfferLotId && !!draftsByLot[bidTargetLot.id]}
       />
       <ReviewCounterofferSheet
         bid={counterTargetBid}
@@ -1740,16 +1767,23 @@ export default function Marketplace() {
       <Modal
         visible={rewardRouteFocused && !journey.showReward && Boolean(gateLot) && !(journey.businessVerified && journey.aadhaarIdentityConfirmed === true)}
         transparent
-        animationType={reduceMotion ? 'none' : 'fade'}
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={dismissVerificationGate}
       >
         <View style={styles.gateBackdrop}>
-          <View testID="market-verification-gate" style={[styles.gateCard,styles.offerGateCard]}>
-            <Text style={[styles.gateTitle, strongFont]}>
-              {journey.businessVerified
-                ? t('Verify your identity', 'உங்கள் அடையாளத்தை உறுதிசெய்க', 'अपनी पहचान सत्यापित करें')
-                : copy.verifyTitle}
-            </Text>
+          <Pressable style={StyleSheet.absoluteFill} onPress={dismissVerificationGate} accessible={false} />
+          <View testID="market-verification-gate" style={[styles.gateCard,styles.offerGateCard]} accessibilityViewIsModal>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetTitleRow}>
+              <Text style={[styles.gateTitle, styles.flex1, strongFont]}>
+                {journey.businessVerified
+                  ? t('Verify your identity', 'உங்கள் அடையாளத்தை உறுதிசெய்க', 'अपनी पहचान सत्यापित करें')
+                  : copy.verifyTitle}
+              </Text>
+              <Pressable onPress={dismissVerificationGate} style={styles.closeDetail} accessibilityRole="button" accessibilityLabel={t('Close', 'மூடு', 'बंद करें')}>
+                <MarketLineIcon name="close" size={20} color={harvestTheme.primary} />
+              </Pressable>
+            </View>
             <Text style={[styles.gateBody, regularFont]}>
               {journey.businessVerified
                 ? t(
@@ -1759,7 +1793,7 @@ export default function Marketplace() {
                   )
                 : copy.verifyBody}
             </Text>
-            <Pressable accessibilityRole="button" style={styles.primaryCta} onPress={startBusinessVerification}>
+            <Pressable accessibilityRole="button" style={styles.primaryCta} onPress={() => startBusinessVerification()}>
               <Text style={[styles.primaryCtaText, strongFont]}>
                 {journey.businessVerified
                   ? t('Verify identity', 'அடையாளத்தை உறுதிசெய்', 'पहचान सत्यापित करें')
@@ -1777,11 +1811,11 @@ export default function Marketplace() {
       <Modal
         visible={Boolean(selectedBidDetail)}
         transparent
-        animationType={reduceMotion ? 'none' : 'fade'}
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={() => setSelectedBidDetail(null)}
       >
         {selectedBidDetail && (() => {
-          const detailBadge = getBadgeProps(selectedBidDetail, copy, locale);
+          const detailBadge = getBadgeProps(selectedBidDetail, copy, locale, harvestTheme);
           const effectiveRate = selectedBidDetail.counterPrice ?? selectedBidDetail.offerPrice;
           const detailTotal = effectiveRate * selectedBidDetail.quantityKg;
           const isDetailActive =
@@ -1814,7 +1848,7 @@ export default function Marketplace() {
                     </Text>
                   </View>
                   <Pressable onPress={() => setSelectedBidDetail(null)} style={styles.closeDetail} accessibilityRole="button" accessibilityLabel={copy.cancel}>
-                    <Text style={styles.notifCloseText}>✕</Text>
+                    <MarketLineIcon name="close" size={20} color={harvestTheme.primary} />
                   </Pressable>
                 </View>
 
@@ -1927,7 +1961,7 @@ export default function Marketplace() {
       <Modal
         visible={Boolean(subscribePromptLot)}
         transparent
-        animationType={reduceMotion ? 'none' : 'fade'}
+        animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={() => { setSubscribePromptLot(null); restorePreview(); }}
       >
         <Pressable
@@ -1935,7 +1969,13 @@ export default function Marketplace() {
           onPress={() => { setSubscribePromptLot(null); restorePreview(); }}
         >
           <Pressable style={styles.gateCard} onPress={(e) => e.stopPropagation()}>
-            <Text style={[styles.gateTitle, strongFont]}>{copy.membershipRequired}</Text>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetTitleRow}>
+              <Text style={[styles.gateTitle, styles.flex1, strongFont]}>{copy.membershipRequired}</Text>
+              <Pressable onPress={() => { setSubscribePromptLot(null); restorePreview(); }} style={styles.closeDetail} accessibilityRole="button" accessibilityLabel={t('Close', 'மூடு', 'बंद करें')}>
+                <MarketLineIcon name="close" size={20} color={harvestTheme.primary} />
+              </Pressable>
+            </View>
             <Text style={[styles.gateBody, regularFont]}>
               {copy.membershipBody}
             </Text>
@@ -2030,7 +2070,7 @@ export default function Marketplace() {
         visible={previewAuth && rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && !journey.showReward && journey.showRewardPresentation === true}
         locale={locale}
         presentationOnly
-        onDismiss={() => dispatch({ type:'dismissRewardPresentation' })}
+        onDismiss={dismissRewardPreview}
         profileTarget={profileTarget}
       />
 

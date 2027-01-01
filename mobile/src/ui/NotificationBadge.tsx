@@ -1,12 +1,14 @@
+import { type ThemeColors, motion } from './tokens';
+import { useThemedStyles } from './theme';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { RollingLabel } from './RollingLabel';
-import { colors, motion } from './tokens';
 import { useReducedMotion } from './useReducedMotion';
 
 /** Unread count on an icon, after ExpoKit's NotificationBadge: springs in, pops when it changes, shrinks away once read. */
 export function NotificationBadge({ count, testID, children }: { count: number; testID?: string; children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
   const reduced = useReducedMotion();
   const shown = count > 9 ? '9+' : String(count);
   // The number stays readable while the badge shrinks away.
@@ -41,8 +43,8 @@ export function NotificationBadge({ count, testID, children }: { count: number; 
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.surface,
     backgroundColor: colors.danger, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  count: { fontFamily: 'NotoSans600', fontSize: 11, lineHeight: 16, color: colors.onPrimary },
+  count: { fontFamily: 'NotoSans600', fontSize: 11, lineHeight: 16, color: colors.onDanger },
 });

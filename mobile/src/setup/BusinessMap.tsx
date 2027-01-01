@@ -1,12 +1,13 @@
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Feather } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { offlineMap, offlineCopy, offlineInitialCamera, offlineMinZoom, offlineMaxZoom, searchOfflinePlaces } from './BusinessMap-offline';
 import { addressCopy } from './address-copy';
-import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, size, space, type } from '../ui/tokens';
 import { useKeyboardViewport } from '../auth/useKeyboardViewport';
 import { LoadingMotion } from '../ui/LoadingMotion';
 import { Bone } from '../ui/Skeleton';
@@ -54,6 +55,8 @@ function samePoint(a: Camera, b: Camera) {
 }
 
 export function BusinessMap({ locale, camera, onMove, onConfirm, onClose, onManual }: Props) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const label = businessCopy[locale];
   const copy = mapSearchCopy[locale];
   const local = offlineCopy[locale];
@@ -497,6 +500,7 @@ function visibleFocus(target: unknown) {
 
 function IconButton({ id, label, locale, busy = false, disabled = false, onPress, children }:
   { id: string; label: string; locale: Locale; busy?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode }) {
+  const styles = useThemedStyles(createStyles);
   const [focused, setFocused] = useState(false);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityLanguage={locale}
     accessibilityState={{ disabled, busy }} testID={id}
@@ -507,6 +511,7 @@ function IconButton({ id, label, locale, busy = false, disabled = false, onPress
 }
 
 function PlaceRow({ result, locale, onPress }: { result: Place; locale: Locale; onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
   const [focused, setFocused] = useState(false);
   const font = languageFonts(locale, Platform.OS === 'web');
   return <Pressable accessibilityRole="button" accessibilityLanguage={locale} testID="business-location-result"
@@ -518,14 +523,15 @@ function PlaceRow({ result, locale, onPress }: { result: Place; locale: Locale; 
 }
 
 function Credit({ title, url }: { title: string; url: string }) {
+  const styles = useThemedStyles(createStyles);
   return <Text accessibilityRole="link" style={styles.credit} onPress={() => void Linking.openURL(url).catch(() => {})}>{title}</Text>;
 }
 
 const searchBand = size.touch + 2 * space.sm;
 const shadow = { shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: .14, shadowRadius: 8, elevation: 4 } as const;
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  frame: { flex: 1, minHeight: 160, width: '100%', backgroundColor: '#EDF0E7', overflow: 'hidden' },
+  frame: { flex: 1, minHeight: 160, width: '100%', backgroundColor: appearanceColor(colors, '#EDF0E7', 'primarySoft'), overflow: 'hidden' },
   // The search floats on the map, so everything else on the map starts below it.
   searchOverlay: { position: 'absolute', top: space.sm, left: space.sm, right: space.sm, maxWidth: 640, zIndex: 6, elevation: 6, gap: space.sm },
   searchBar: { flexDirection: 'row', alignItems: 'center', minHeight: size.touch + 2, borderRadius: radius.pill,
@@ -555,7 +561,7 @@ const styles = StyleSheet.create({
   addressText:{...type.body,fontSize:16,lineHeight:21,color:colors.text},
   pinCodePill:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.border,borderRadius:radius.pill,paddingHorizontal:10,paddingVertical:2},
   pinCodeText:{fontSize:12,lineHeight:16,color:colors.primary,fontVariant:['tabular-nums']},
-  postalHint:{fontSize:12,lineHeight:16,color:'#92400E'},
+  postalHint:{fontSize:12,lineHeight:16,color:appearanceColor(colors, '#92400E', 'pendingText')},
   centerText:{textAlign:'center'},
   manualLinkPressed:{backgroundColor:colors.primarySoft},
   manualLinkText:{...type.caption,fontSize:14,color:colors.primary},
@@ -567,7 +573,7 @@ const styles = StyleSheet.create({
   searchDisabled: { opacity: 0.55 },
   layerToggle: { position: 'absolute', left: space.sm, top: 6, flexDirection: 'row', paddingHorizontal: 3, zIndex: 4 },
   layerTrack: { position: 'absolute', left: 0, right: 0, top: 6, bottom: 6, borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,254,247,0.95)', borderWidth: 1, borderColor: colors.border,
+    backgroundColor: appearanceColor(colors, 'rgba(255,254,247,0.95)', 'surfaceRaised'), borderWidth: 1, borderColor: colors.border,
     shadowColor: '#143624', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 6, elevation: 4 },
   layerBtn: { minHeight: 48, minWidth: 48, justifyContent: 'center', elevation: 4 },
   layerFace: { height: 30, minWidth: 48, paddingHorizontal: 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
@@ -582,12 +588,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary, borderColor: colors.surface, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center',
     shadowColor:'#143624',shadowOffset:{width:0,height:4},shadowOpacity:.28,shadowRadius:6,elevation:5 },
   pinLifted: { transform: [{ translateY: -10 }, { rotate: '45deg' }] },
-  pinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.action },
-  pinShadow: { position: 'absolute', left: -7, top: -2, width: 14, height: 6, borderRadius: 6, backgroundColor: '#14362452' },
+  pinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: appearanceColor(colors, colors.action, 'onPrimary') },
+  pinShadow: { position: 'absolute', left: -7, top: -2, width: 14, height: 6, borderRadius: 6, backgroundColor: appearanceColor(colors, '#14362452', 'scrim') },
   pinShadowLifted: { transform: [{ scale: 0.65 }], opacity: 0.45 },
   attribution: { position: 'absolute', right: 0, bottom: 20, flexDirection: 'row', flexWrap: 'wrap',
-    justifyContent: 'flex-end', gap: 6, backgroundColor: 'rgba(255,254,247,0.88)', paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 8 },
+    justifyContent: 'flex-end', gap: 6, backgroundColor: appearanceColor(colors, 'rgba(255,254,247,0.88)', 'surfaceRaised'), paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 8 },
   credit: { color: colors.secondary, fontSize: 11, lineHeight: 16, textDecorationLine: 'underline' },
   cover: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', gap: space.md, alignItems: 'center',
-    padding: space.base, backgroundColor: '#F4F6EE' },
+    padding: space.base, backgroundColor: appearanceColor(colors, '#F4F6EE', 'primarySoft') },
 });

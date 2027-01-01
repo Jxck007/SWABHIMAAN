@@ -1,11 +1,14 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { forwardRef, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
 
 type Props = TextInputProps & { id: string; label: string; locale: Locale; error?: string };
 
 export const SetupField = forwardRef<TextInput, Props>(function SetupField({ id, label, locale, error, maxLength, autoComplete, autoCorrect, onFocus, onBlur, ...props }, ref) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const font = languageFonts(locale, Platform.OS === 'web');
   const [focused, setFocused] = useState(false);
   return <View style={styles.group}>
@@ -21,7 +24,7 @@ export const SetupField = forwardRef<TextInput, Props>(function SetupField({ id,
   </View>;
 });
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   group: { gap: space.sm },
   label: { ...type.button, color: colors.text },
   input: { ...type.body, color: colors.text, backgroundColor: colors.surface,

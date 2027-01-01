@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { MascotGuide } from '../brand/MascotGuide';
 import type { MascotEvent } from '../brand/mascot-types';
-import { colors, space, type } from '../ui/tokens';
+import { colors, space } from '../ui/tokens';
+import { textStyle } from '../ui/typography';
 import { useMotionPreference } from '../ui/useReducedMotion';
-import { languageFonts, type Locale } from './copy';
+import { type Locale } from './copy';
 import { fresh } from './fresh-theme';
 import { anchoredMascot } from './anchoredMascot';
 
@@ -13,8 +14,13 @@ const motion = require('../../assets/mascot/onboarding-player.json');
 
 export type DialogueSample = { locale: Locale; text: string };
 
-export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, dense = false, revision, availableHeight, samples, freshTone=false, textOnly=false }: {
+/** The one mascot size on every question step, so the guide never seems to grow or shrink between steps. */
+export const STEP_MASCOT = { regular: 96, small: 76 } as const;
+
+export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, dense = false, revision, availableHeight, samples, freshTone=false, textOnly=false, art }: {
   locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; dense?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[]; freshTone?:boolean; textOnly?:boolean;
+  /** Custom artwork (a role or sign-in pose) drawn at the fixed step size. It receives that size. */
+  art?: (size: number) => ReactNode;
 }) {
   const reduced = useMotionPreference();
   const { width, height, fontScale } = useWindowDimensions();
@@ -25,13 +31,18 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
   const key = `${width}:${fontScale}`;
   const sampleHeight = measurement.key === key ? measurement.max : 0;
   // Reserve the longest full caption before a choice swaps the typewriter text.
-  const fallback = Math.max(smallGuide ? 52 : 68, 2 * styles.text.lineHeight * fontScale + 16);
+  const body = textStyle('body', locale);
+  const fallback = Math.max(smallGuide ? 52 : 68, 2 * (body.lineHeight ?? 24) * fontScale + 16);
+  const artSize = freshTone ? (compact || smallGuide ? STEP_MASCOT.small : STEP_MASCOT.regular) : compact || smallGuide ? 54 : 85;
   const bubbleMin = !compact && samples?.length ? { minHeight: Math.max(fallback, sampleHeight + (smallGuide ? 14 : 18)) } : undefined;
   return <View style={[styles.guide, smallGuide && styles.smallGuide,textOnly&&styles.textOnly]} testID="mascot-dialogue">
-    {!hideArtwork && <View testID={auth ? 'auth-mascot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.art}>
-      <MascotGuide size={freshTone?(compact||smallGuide?72:100):compact||smallGuide?54:85} source={focused ? (freshTone?anchoredMascot:motion) : undefined} event={event} eventRevision={revision} />
+    {!hideArtwork && <View testID={auth ? 'auth-mascot-slot' : 'onboarding-mascot'} aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.art, { width: artSize, height: artSize }]}>
+      {art ? art(artSize) : <MascotGuide size={artSize} source={focused ? (freshTone?anchoredMascot:motion) : undefined} event={event} eventRevision={revision} />}
+      {freshTone && <View style={styles.groundShadow} />}
     </View>}
     <View testID="mascot-bubble" style={[styles.bubble,freshTone&&styles.freshBubble, (compact || smallGuide) && styles.compactBubble, bubbleMin,textOnly&&styles.plainBubble]}>
+      {/* Speech-bubble tail pointing back at the mascot. */}
+      {!textOnly && !hideArtwork && <View aria-hidden pointerEvents="none" style={[styles.tail, freshTone && styles.freshTail]} />}
       <DialogueText key={locale + ':' + text} text={text} locale={locale} motionPreference={reduced}
         immediate={compact || !focused || auth} speech={!freshTone&&event === 'languageSpeak'} auth={auth} freshTone={freshTone} />
       {!compact && !!samples?.length && <View aria-hidden pointerEvents="none" importantForAccessibility="no-hide-descendants" style={styles.sizers}>
@@ -43,7 +54,7 @@ export function MascotDialogue({ locale, text, event = 'idle', auth = false, com
               return old.key === key && max === old.max ? old : { key, max };
             });
           }}
-          style={[styles.text, styles.sizer, { fontFamily: languageFonts(sample.locale).regular }]}>{sample.text}</Text>)}
+          style={[styles.text, textStyle('body', sample.locale), styles.sizer]}>{sample.text}</Text>)}
       </View>}
     </View>
   </View>;
@@ -88,7 +99,7 @@ function DialogueText({ text, locale, motionPreference, immediate, speech, auth,
     return () => cancelAnimationFrame(frame);
   }, [immediate, locale, motionPreference, speech, text]);
   const complete = done.current || immediate || motionPreference === true || visual === text;
-  const font = { fontFamily: languageFonts(locale).regular };
+  const font = textStyle('body', locale);
   return <View>
     <Text testID={auth ? 'auth-helper' : 'dialogue-message'} accessibilityLanguage={locale} accessibilityLiveRegion="polite"
       style={[styles.text,freshTone&&styles.freshText, font, !complete && styles.hiddenText]}>{text}</Text>
@@ -99,16 +110,21 @@ function DialogueText({ text, locale, motionPreference, immediate, speech, auth,
 }
 
 const styles = StyleSheet.create({
-  guide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  guide: { flexDirection: 'row', alignItems: 'center', gap: space.md + 2 },
   smallGuide: { gap: space.sm },
-  textOnly:{alignItems:'stretch'},freshBubble:{backgroundColor:fresh.surface,borderColor:fresh.edge,borderRadius:20},
-  plainBubble:{backgroundColor:'transparent',borderWidth:0,minHeight:0,paddingHorizontal:0,paddingVertical:0,borderRadius:0},freshText:{color:fresh.muted},
-  art: { overflow: 'hidden', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  textOnly:{alignItems:'stretch'},freshBubble:{backgroundColor:fresh.surface,borderColor:fresh.edge,borderRadius:20,borderBottomLeftRadius:20},
+  plainBubble:{backgroundColor:'transparent',borderWidth:0,minHeight:0,paddingHorizontal:0,paddingVertical:0,borderRadius:0},freshText:{color:fresh.ink},
+  art: { justifyContent: 'flex-end', alignItems: 'center', flexShrink: 0, alignSelf: 'flex-end' },
+  // Soft ground shadow so the mascot stands on the page instead of floating.
+  groundShadow: { position: 'absolute', bottom: 0, width: '62%', height: 8, borderRadius: 999, backgroundColor: colors.text, opacity: 0.08, zIndex: -1 },
+  tail: { position: 'absolute', left: -7, top: '50%', marginTop: -7, width: 14, height: 14, backgroundColor: colors.surface,
+    borderLeftWidth: 1, borderBottomWidth: 1, borderColor: colors.border, transform: [{ rotate: '45deg' }] },
+  freshTail: { backgroundColor: fresh.surface, borderColor: fresh.edge },
   bubble: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 68, backgroundColor: colors.surface, borderColor: colors.border,
     borderWidth: 1, borderRadius: 16, borderBottomLeftRadius: 5, paddingHorizontal: 13, paddingVertical: space.sm },
   compactBubble: { minHeight: 52, paddingVertical: 6 },
   sizers: { position: 'absolute', left: 13, right: 13, top: 8, opacity: 0, overflow: 'visible' },
   sizer: { position: 'absolute', left: 0, right: 0, top: 0 },
   hiddenText: { opacity: 0 },
-  text: { ...type.body, fontSize: 14, lineHeight: 22, color: colors.text },
+  text: { color: colors.text },
 });

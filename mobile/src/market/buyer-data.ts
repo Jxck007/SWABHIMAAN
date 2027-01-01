@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
-import { colors } from '../ui/tokens';
+import type { ThemeColors } from '../ui/tokens';
 
 import type { ProduceCategory } from './category';
 export type { ProduceCategory } from './category';
@@ -84,7 +84,7 @@ export const defaultFilters: FilterState = {
   sortBy: 'price_asc',
 };
 
-export const harvestTheme = {
+export const getHarvestTheme = (colors: ThemeColors) => ({
   primary: colors.primary,
   primaryContainer: colors.primary,
   bg: colors.canvas,
@@ -102,13 +102,13 @@ export const harvestTheme = {
   onSoftMint: colors.primary,
   tabPill: colors.primarySoft,
   tabPillSoft: colors.primarySoft,
-  amberBg: '#F8EDD3',
-  amberText: '#684B0B',
+  amberBg: colors.pendingSurface,
+  amberText: colors.pendingText,
   coralBg: colors.dangerSoft,
   coralText: colors.danger,
   neutralBg: colors.border,
   neutralText: colors.secondary,
-} as const;
+});
 
 export function formatPricePerKg(price: number, unit: TradeUnit = 'kg'): string {
   const rounded = Math.round(price);

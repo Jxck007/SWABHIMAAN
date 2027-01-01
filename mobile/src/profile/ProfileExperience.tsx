@@ -1,8 +1,10 @@
+import { type ThemeColors, colors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, appearanceColor, useThemedStyles } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { getBillingConfig, type WalletBalance } from '../billing/domain';
 import { billingLocale } from '../billing/copy';
 import { entitlements } from '../billing/entitlements';
@@ -12,7 +14,6 @@ import { checkoutCopy } from '../billing/checkout-copy';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
-import { addressSummary } from '../setup/address';
 import { useMarketJourney } from '../market/state';
 import { languageFonts, languages, onboardingCopy } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
@@ -23,37 +24,44 @@ import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
 import { narrowWidth } from '../ui/useNarrow';
-import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
 import { AccountActionDialog } from './AccountActionDialog';
 import { MembershipWalletSheet, type PassesTarget } from './FinancialSheets';
 import { PassWalletSection } from './PassWalletSection';
-import { SettingsSheets, type SettingsPanel } from './SettingsSheets';
+import { SettingsSheets, settingsPanels, type SettingsPanel } from './SettingsSheets';
+import { helpCopy } from './help-copy';
+import { Crown } from './MembershipBanner';
+import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { profileCopy } from './copy';
-import { settingsCopy } from './settings-copy';
+import { appearanceCopy, settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
-const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
+const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/aadhaar-shield.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
 
-type Panel = 'edit'|'business'|'membership'|'security'|'signout'|SettingsPanel;
-export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
+const unchainKey='swabhimaan.voucher.unchained.v1';
+type Panel = 'edit'|'business'|'membership'|'security'|'signout'|'legal'|SettingsPanel;
+export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false,celebrateVoucher=false,onVoucherCelebrated}: {
+  /** Set after the gift flies into Profile: the voucher's chains break once more even if seen before. */
+  celebrateVoucher?:boolean;onVoucherCelebrated?:()=>void;
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
+  const { colors, preference, textSize } = useTheme();
   const router=useRouter();
   const routeFocused=useIsFocused();
   const identityNavigation=useRef(false);
   useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
+  const styles=useThemedStyles(createBaseStyles, locale);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
-  const c=profileCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
+  const c=profileCopy[locale], h=helpCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
   const billingController=useMemo(()=>makeBillingController(role),[role]);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const [photoFirst,setPhotoFirst]=useState(false);
-  const [accountSection,setAccountSection]=useState<AccountSection>('all');
+  const [accountSection,setAccountSection]=useState<AccountSection>('details');
   const triggerRef=useRef<string|null>(null);
   const [walletTarget,setWalletTarget]=useState<PassesTarget>('overview');
   const accountFocus=useRef<'profile-business-action'|undefined>(undefined);
@@ -102,7 +110,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   useEffect(()=>{let active = true; void service.read().then(value=>{if(active){setAccount(value);setError(false);}},()=>{if(active)setError(true);});return()=>{active=false;};},[service,attempt]);
   const actualName=journey.accountName || journey.businessProfile?.name || '';
   const businesses=journey.businessProfile;
-  const open=(value:Panel,source?:string,section:AccountSection='all')=>{setPhotoFirst(false);setAccountSection(section);setPrefError(false);triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
+  const open=(value:Panel,source?:string,section:AccountSection='details')=>{setPhotoFirst(false);setAccountSection(section);setPrefError(false);triggerRef.current=source??'profile-'+value;Keyboard.dismiss();accountFocus.current=undefined;setPanel(value);};
   const returnToAccount=(id:typeof accountFocus.current)=>{Keyboard.dismiss();accountFocus.current=id;setPanel('security');};
   const close=()=>{
     Keyboard.dismiss();
@@ -140,7 +148,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const modeDetail=onboardingCopy[locale].roleLabels[role];
   const {width}=useWindowDimensions();
   const wide=width>=768,narrow=width<narrowWidth;
-  const settingsPanel=panel==='language'||panel==='mode'||panel==='notifications'||panel==='permissions'||panel==='about'?panel:null;
+  const settingsPanel=panel&&(settingsPanels as readonly string[]).includes(panel)?panel as SettingsPanel:null;
   const walletBalance:WalletBalance=error?{state:'unavailable'}:!account?{state:'loading'}:
     account.wallet.enabled||getBillingConfig().source==='development'
       ?Number.isSafeInteger(account.wallet.availablePaise)&&account.wallet.availablePaise>=0
@@ -149,6 +157,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const now=useEntitlementNow(account?.membership.expires);
   const decision=entitlements({now,membership:account?.membership,pass:journey.reward,wallet:walletBalance,
     verified:hasBusinessVerification&&identityConfirmed});
+  // The voucher's chains break once, the first time Profile shows it free, and again right after the gift.
+  const [unchainSeen,setUnchainSeen]=useState<boolean|null>(null);
+  useEffect(()=>{let live=true;void AsyncStorage.getItem(unchainKey).then(v=>{if(live)setUnchainSeen(v==='1');},()=>{if(live)setUnchainSeen(true);});return()=>{live=false;};},[]);
+  const voucherFree=decision.pass==='ready'||decision.pass==='saved';
+  const unchain=routeFocused&&!journey.showReward&&voucherFree&&(celebrateVoucher||unchainSeen===false);
+  const unchained=useCallback(()=>{setUnchainSeen(true);void AsyncStorage.setItem(unchainKey,'1').catch(()=>{});onVoucherCelebrated?.();},[onVoucherCelebrated]);
   const openWallet=(target:PassesTarget)=>{setWalletTarget(target);open('membership',target==='overview'?'profile-passes':'profile-'+target);};
   // One Verify covers both checks and always opens the next unfinished one.
   const allVerified=hasBusinessVerification&&identityConfirmed;
@@ -159,7 +173,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const verificationCaption=allVerified?(sampleChecks?c.sampleChecks:c.verifyBoth)
     :checksDone===1?k.step(new Intl.NumberFormat(billingLocale[locale]).format(1))+' · '+k.left(hasBusinessVerification?c.aadhaarShort:c.businessShort):c.verifyBoth;
   const verifyNext=()=>{
-    if(allVerified)open('security','profile-verification-status');
+    if(allVerified)open('security','profile-verification-status','details');
     else if(hasBusinessVerification)verifyIdentity();
     else onVerify();
   };
@@ -167,13 +181,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
       onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
       <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
-        {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
         <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
           resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
       </View>
       <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
-        <Text numberOfLines={2} style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
-        <Text numberOfLines={locale==='en'?2:3} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
+        <Text style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
+        <Text style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
       </View>
     </Pressable>;
   return <View style={styles.root} testID="profile-experience">
@@ -201,6 +214,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </View>
         <View style={styles.identityMeta}>
           <Text testID="profile-account-name" numberOfLines={2} style={[styles.name,strong]}>{actualName || c.guest}</Text>
+          {decision.active&&<View testID="profile-member-chip" style={styles.memberChip}><Crown size={14}/><Text style={[styles.memberChipText,strong]}>{h.memberChip}</Text></View>}
           <Text testID="profile-phone" style={[styles.phone,regular]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
         </View>
       </View>
@@ -210,7 +224,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           accessibilityLabel={c.tradingMode+', '+modeDetail} onPress={()=>open('mode')}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
-            <Text numberOfLines={1} style={[styles.statusValue,strong]}>{modeDetail}</Text>
+            <Text style={[styles.statusValue,strong]}>{modeDetail}</Text>
             <Text style={[styles.statusCaption,regular]}>{c.tradingMode}</Text>
           </View>
           <View aria-hidden style={styles.chevron}/>
@@ -229,16 +243,18 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
       </View>
     </View>
+    {/* Two ways into the account drawers. They show status only: Verify stays on the card above. */}
     <Enter step={0} style={styles.tiles}>
       <View testID="profile-business-summary" style={styles.tileSlot}>
-        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+addressSummary(businesses.location.address):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
+        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+(hasBusinessVerification?c.verifiedShort:c.notVerified):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
       </View>
       <View style={styles.tileSlot}>
-        {tile('profile-security',c.accountSecurity,marketReady?c.mobileNumber+' · '+c.aadhaarShort:c.phoneNotVerified,'security',()=>open('security'))}
+        {tile('profile-security',h.identityTile,(identityConfirmed?c.verifiedShort:c.notVerified)+' · '+c.mobileNumber,'security',()=>open('security','profile-security','all'))}
       </View>
     </Enter>
     <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')}/>
+      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}
+      onRecharge={()=>setBilling('recharge')} unchain={unchain} onUnchained={unchained}/>
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
       onPress={onPreviewReward} style={({pressed})=>[styles.replay,pressed&&styles.pressed]}>
       <Text style={[styles.replayText,strong]}>{journey.reward==='none'?c.previewGift:c.replayGift}</Text>
@@ -248,14 +264,17 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <SettingsItemGroup>
           <SettingsItem testID="profile-language" locale={locale} icon="globe" title={c.language} description={languageDetail} onPress={()=>open('language')}/>
+          <SettingsItem testID="profile-appearance" locale={locale} icon="sliders" title={appearanceCopy[locale].title}
+            description={`${appearanceCopy[locale].themes[preference]} · ${appearanceCopy[locale].sizes[textSize]}`} onPress={()=>open('appearance')}/>
           <SettingsItem testID="profile-notifications" locale={locale} icon="bell" title={c.notifications}
             description={s.updatesOn.replace('{on}',String(updatesOn)).replace('{all}',String(Object.keys(prefs).length))} onPress={()=>open('notifications')}/>
         </SettingsItemGroup>
       </View>
-      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.support)}
+      <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(h.helpGroup)}
         <SettingsItemGroup>
-          <SettingsItem testID="profile-permissions" locale={locale} icon="sliders" title={c.permissions} description={s.permissionsSummary} onPress={()=>open('permissions')}/>
-          <SettingsItem testID="profile-about" locale={locale} icon="info" title={c.about} description={`${s.version} ${Constants.expoConfig?.version??s.unknown}`} onPress={()=>open('about')}/>
+          <SettingsItem testID="profile-faq" locale={locale} icon="info" title={h.faq} description={h.faqSummary} onPress={()=>open('faq')}/>
+          <SettingsItem testID="profile-contact" locale={locale} icon="phone" title={h.contact} description={h.contactSummary} onPress={()=>open('contact')}/>
+          <SettingsItem testID="profile-about" locale={locale} icon="file-text" title={h.aboutLegal} description={h.aboutLegalSummary} onPress={()=>open('legal')}/>
         </SettingsItemGroup>
       </View>
     </Enter>
@@ -285,8 +304,16 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
       onSelectLanguage={setLocale} onSelectMode={setRole} preferenceError={prefError}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}
+    {panel==='legal'&&<AppBottomSheet locale={locale} title={h.aboutLegal} closeLabel={c.closeSheet} onClose={close} slide>
+      <View testID="profile-panel-legal" style={styles.legalList}><SettingsItemGroup>
+        <SettingsItem testID="profile-terms" locale={locale} icon="file-text" title={h.terms} description={h.termsSummary} onPress={()=>open('terms','profile-about')}/>
+        <SettingsItem testID="profile-privacy" locale={locale} icon="shield" title={h.privacy} description={h.privacySummary} onPress={()=>open('privacy','profile-about')}/>
+        <SettingsItem testID="profile-permissions" locale={locale} icon="sliders" title={c.permissions} description={s.permissionsSummary} onPress={()=>open('permissions','profile-about')}/>
+        <SettingsItem testID="profile-about-app" locale={locale} icon="info" title={c.about} description={`${s.version} ${Constants.expoConfig?.version??s.unknown}`} onPress={()=>open('about','profile-about')}/>
+      </SettingsItemGroup></View>
+    </AppBottomSheet>}
     {panel==='signout' && <AccountActionDialog locale={locale} onClose={close}
-      onConfirm={()=>{Keyboard.dismiss();setPanel(null);dispatch({type:'reset'});clearReviewLedger();clearBillingReviewController();signOut();router.dismissTo('/');}}/>}
+      onConfirm={()=>{Keyboard.dismiss();setPanel(null);void AsyncStorage.removeItem(unchainKey).catch(()=>{});dispatch({type:'reset'});clearReviewLedger();clearBillingReviewController();signOut();router.dismissTo('/');}}/>}
   </View>;
 }
 const shadow = Platform.select({
@@ -294,7 +321,7 @@ const shadow = Platform.select({
   default: { shadowColor: colors.text, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
 }) as object;
 
-const styles=StyleSheet.create({
+const createBaseStyles=(colors: ThemeColors) => StyleSheet.create({
   root:{gap:space.base},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   screenTitle:{...type.headline,fontSize:28,lineHeight:36,color:colors.text},
   identityCard:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:space.base,gap:space.md,...shadow},
@@ -330,6 +357,8 @@ const styles=StyleSheet.create({
   tileText:{paddingHorizontal:space.md,paddingTop:space.sm,paddingBottom:space.md,gap:2,minHeight:70},
   tileLabel:{...type.body,fontSize:15,lineHeight:21,color:colors.text},
   tileSubtitle:{...type.caption,fontSize:12,lineHeight:17,color:colors.secondary},
+  memberChip:{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:6,marginTop:4,paddingHorizontal:10,paddingVertical:3,borderRadius:radius.pill,backgroundColor:colors.membershipBase},
+  memberChipText:{fontSize:12,lineHeight:17,color:'#F3D488'},legalList:{paddingBottom:space.sm},
   replay:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:space.sm,paddingHorizontal:space.md,borderRadius:12,backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1},
   replayText:{...type.body,color:colors.primary,flexShrink:1},body:{...type.body,color:colors.secondary},
   cardsGrid:{gap:space.base},
@@ -339,7 +368,7 @@ const styles=StyleSheet.create({
   signoutWrap:{paddingTop:space.xs},signout:{minHeight:56,borderWidth:1,borderColor:colors.danger,borderRadius:radius.pill,justifyContent:'center',alignItems:'center',paddingHorizontal:space.md,paddingVertical:space.sm},
   signoutPressed:{backgroundColor:colors.dangerSoft},signoutText:{...type.button,color:colors.danger,textAlign:'center'},
   heading:{...type.headline,color:colors.text,fontSize:19,lineHeight:26},
-  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:'#FFFCF0'},
+  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:appearanceColor(colors, '#FFFCF0', 'text')},
   arrow:{...type.button,color:colors.primary,minWidth:12,textAlign:'right'},
   pressed:{backgroundColor:colors.primarySoft},
 });

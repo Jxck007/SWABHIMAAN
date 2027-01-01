@@ -37,3 +37,28 @@ export const settingsCopy:Record<Locale,typeof en>={
     version:'संस्करण',mapCredits:'मैप स्रोत',licenses:'ओपन-सोर्स फ़ॉन्ट लाइसेंस',linkFailed:'लिंक नहीं खुल सका।',
   },
 };
+
+export const appearanceCopy = {
+  en: {
+    title: 'Appearance', preview: 'Preview', theme: 'Theme', textSize: 'Text size',
+    reset: 'Reset to default', resetDone: 'Restored defaults', sample: 'Sample offer',
+    themes: { system: 'System', light: 'Light', dark: 'Dark' },
+    sizes: { system: 'System', standard: 'Standard', large: 'Large', extraLarge: 'Extra large' },
+  },
+  ta: {
+    title: 'தோற்றம்', preview: 'முன்னோட்டம்', theme: 'நிறத் தோற்றம்', textSize: 'எழுத்து அளவு',
+    reset: 'இயல்புநிலைக்கு மீட்டமை', resetDone: 'இயல்புநிலை மீட்டமைக்கப்பட்டது', sample: 'மாதிரி சலுகை',
+    themes: { system: 'சாதனம்', light: 'வெளிர்', dark: 'இருள்' },
+    sizes: { system: 'சாதனம்', standard: 'வழக்கம்', large: 'பெரியது', extraLarge: 'மிகப் பெரியது' },
+  },
+  hi: {
+    title: 'दिखावट', preview: 'झलक', theme: 'थीम', textSize: 'अक्षर का आकार',
+    reset: 'डिफ़ॉल्ट पर लौटाएँ', resetDone: 'डिफ़ॉल्ट बहाल हो गए', sample: 'नमूना प्रस्ताव',
+    themes: { system: 'सिस्टम', light: 'हल्की', dark: 'गहरी' },
+    sizes: { system: 'सिस्टम', standard: 'सामान्य', large: 'बड़ा', extraLarge: 'बहुत बड़ा' },
+  },
+} satisfies Record<Locale, {
+  title: string; preview: string; theme: string; textSize: string; reset: string; resetDone: string; sample: string;
+  themes: Record<'system' | 'light' | 'dark', string>;
+  sizes: Record<'system' | 'standard' | 'large' | 'extraLarge', string>;
+}>;

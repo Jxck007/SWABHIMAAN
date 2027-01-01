@@ -1,3 +1,5 @@
+import type { ThemeColors } from '../ui/tokens';
+import { ThemedText, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { MarketLineIcon } from './MarketLineIcon';
 import { LotGallery } from './LotGallery';
 import { categoryLabel, marketCopy } from './copy';
@@ -13,7 +15,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   type TextInputProps,
   type TextProps,
@@ -30,7 +31,7 @@ import {
   defaultFilters,
   type FilterState,
   formatCurrency,
-  harvestTheme,
+  getHarvestTheme,
   type ProduceCategory,
   type ProduceLot,
   type SortOption,
@@ -41,7 +42,7 @@ function SheetText({ style, ...props }: TextProps) {
   const { locale } = useOnboardingPreferences();
   const font = languageFonts(locale);
   const strong = /600|700/.test(String(StyleSheet.flatten(style)?.fontFamily ?? ''));
-  return <Text {...props} style={[style, locale !== 'en' && { fontFamily: strong ? font.strong : font.regular }]} />;
+  return <ThemedText {...props} style={[style, locale !== 'en' && { fontFamily: strong ? font.strong : font.regular }]} />;
 }
 function SheetInput({ style, ...props }: TextInputProps) {
   const { locale } = useOnboardingPreferences();
@@ -70,6 +71,9 @@ export function SearchFiltersSheet({
   onClose: () => void;
   onApply: (next: FilterState) => void;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const {locale} = useOnboardingPreferences();
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [draft, setDraft] = useState<FilterState>(initial);
@@ -89,8 +93,8 @@ export function SearchFiltersSheet({
           <View style={styles.filterHandle} />
           <View style={styles.filterHeader}>
             <SheetText style={styles.filterTitle}>{t("Search & Filters", "தேடல் மற்றும் வடிகட்டிகள்", "खोज और फ़िल्टर")}</SheetText>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("Close", "மூடு", "बंद करें")} style={({pressed})=>[styles.filterCloseBtn,pressed&&{opacity:0.75}]} onPress={onClose}>
-              <SheetText style={styles.filterCloseText}>{t("Close", "மூடு", "बंद करें")}</SheetText>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Close", "மூடு", "बंद करें")} style={({pressed})=>[styles.closeButton,pressed&&{opacity:0.75}]} onPress={onClose}>
+              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
 
@@ -123,7 +127,7 @@ export function SearchFiltersSheet({
                     <Pressable key={unit} testID={`unit-filter-${unit}`} accessibilityRole="radio" accessibilityState={{selected: active, checked: active}} aria-checked={active}
                       style={({pressed})=>[styles.segmentItem, active && styles.segmentItemActive, pressed && !active && {opacity:0.75}]}
                       onPress={() => setDraft(prev => ({...prev, unit, minPrice: '', maxPrice: '', minQuantity: ''}))}>
-                      <SheetText style={[styles.segmentText, active && styles.segmentTextActive]}>{unit === 'all' ? t('All units','அனைத்து அலகுகள்','सभी इकाइयाँ') : unit === 'kg' ? t('kg','கிலோ','किलो') : t('Box','பெட்டி','बक्सा')}</SheetText>
+                      <SheetText style={[styles.segmentText, active && styles.segmentTextActive]}>{unit === 'all' ? t('All units','அனைத்தும்','सभी') : unit === 'kg' ? t('kg','கிலோ','किलो') : t('Box','பெட்டி','बक्सा')}</SheetText>
                     </Pressable>
                   );
                 })}
@@ -230,6 +234,9 @@ export function PlaceBidSheet({
   onDraftChange,
   onClose,
   onSubmit,
+  verifyLabel,
+  onVerify,
+  resumed = false,
 }: {
   lot: ProduceLot | null;
   draft?: { priceText: string; qtyText: string };
@@ -237,7 +244,15 @@ export function PlaceBidSheet({
   onDraftChange?: (lotId: string, next: { priceText: string; qtyText: string }) => void;
   onClose: () => void;
   onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
+  /** Set while the buyer still has to verify: the main button keeps the typed offer and starts verification. */
+  verifyLabel?: string;
+  onVerify?: (lot: ProduceLot) => void;
+  /** The offer was typed before verification and is back, ready to send. */
+  resumed?: boolean;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const {locale} = useOnboardingPreferences();
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [priceText, setPriceText] = useState('');
@@ -248,6 +263,7 @@ export function PlaceBidSheet({
 
   const unit = lot?.unit ?? 'kg';
   const unitStep = unit === 'box' ? 5 : 50;
+  const verifyFirst = Boolean(verifyLabel && onVerify);
 
   useEffect(() => {
     if (lot) {
@@ -336,6 +352,8 @@ export function PlaceBidSheet({
           {(!validation.ok && (priceText.length>0 || qtyText.length>0) || submitError) && (
             <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(submitError || (!validation.ok ? validation.error : ''),locale,unit==='box'?'box':'kg')}</SheetText>
           )}
+          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("We'll keep this offer while you verify your business. It will be here, ready to send.","வணிகத்தைச் சரிபார்க்கும் வரை இந்த விலையை வைத்திருப்போம். பிறகு அனுப்பத் தயாராக இருக்கும்.","व्यवसाय सत्यापित होने तक यह प्रस्ताव सहेजा रहेगा। फिर यह भेजने के लिए तैयार मिलेगा।")}</SheetText>}
+          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Your offer is saved. Review it and send.','உங்கள் விலை சேமிக்கப்பட்டது. பார்த்து அனுப்புங்கள்.','आपका प्रस्ताव सहेजा गया है। देखकर भेजें।')}</SheetText>}
           </ScrollView>
           <View style={styles.stickyTotal} accessibilityLiveRegion="polite">
             <View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText>
@@ -343,19 +361,21 @@ export function PlaceBidSheet({
             <SheetText testID="offer-total" style={styles.totalValue}>{total===null?'—':formatCurrency(total)}</SheetText>
           </View>
           <Pressable
-            testID={reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
+            testID={verifyFirst?"offer-verify-first":reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
             disabled={!canSubmit}
             onPress={() => {
               if (!validation.ok) {
                 setSubmitError(validation.error);
                 return;
               }
+              // Verification comes after typing: the draft is already saved by onDraftChange.
+              if (verifyFirst){onVerify?.(lot);return;}
               if (!reviewing){setReviewing(true);return;}
               onSubmit(lot, validation.price, validation.quantityKg);
             }}
             style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
           >
-            <SheetText style={styles.primaryBtnText}>{reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
+            <SheetText style={styles.primaryBtnText}>{verifyFirst?verifyLabel:reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -380,6 +400,8 @@ export function ReviewCounterofferSheet({
   onAccept: (bid: BuyerBid) => void;
   onDecline: (bid: BuyerBid) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme(), harvestTheme = getHarvestTheme(colors);
   const {locale}=useOnboardingPreferences();
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   if (!bid || !bid.counterPrice) return null;
@@ -397,8 +419,8 @@ export function ReviewCounterofferSheet({
           <View style={[styles.handle,styles.tradeHandle]} />
           <View style={styles.sheetHeader}>
             <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("Price changed", "விலை மாறியது", "दर बदली")}</SheetText>
-            <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose}>
-              <SheetText style={styles.closeText}>{t("Close", "மூடு", "बंद करें")}</SheetText>
+            <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose} accessibilityLabel={t("Close", "மூடு", "बंद करें")}>
+              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
 
@@ -450,6 +472,9 @@ export function WithdrawBidDialog({
   onCancel: () => void;
   onConfirm: (bid: BuyerBid, reason: string) => void;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const {locale} = useOnboardingPreferences();
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const [reason, setReason] = useState('');
@@ -472,7 +497,7 @@ export function WithdrawBidDialog({
             <SheetText style={styles.sheetTitle}>{t('Withdraw bid?', 'ஏலத்தைத் திரும்பப் பெறவா?', 'बोली वापस लें?')}</SheetText>
             <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onCancel}
               accessibilityLabel={t('Close withdrawal', 'திரும்பப் பெறுவதை மூடு', 'वापसी बंद करें')}>
-              <SheetText style={styles.closeText}>{t('Close', 'மூடு', 'बंद करें')}</SheetText>
+              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
           <ScrollView style={styles.sheetBody} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.withdrawContent}>
@@ -499,7 +524,7 @@ export function WithdrawBidDialog({
             <Pressable testID="withdraw-confirm" accessibilityRole="button" accessibilityState={{ disabled: !valid }}
               disabled={!valid} style={[styles.dangerBtn, styles.withdrawConfirm, styles.flex1, !valid && styles.btnDisabled]}
               onPress={() => { if (valid) onConfirm(bid, reason.trim()); }}>
-              <SheetText style={styles.primaryBtnText}>{t('Withdraw', 'திரும்பப் பெறு', 'वापस लें')}</SheetText>
+              <SheetText style={[styles.primaryBtnText, { color: colors.onDanger }]}>{t('Withdraw', 'திரும்பப் பெறு', 'वापस लें')}</SheetText>
             </Pressable>
           </View>
         </View>
@@ -508,10 +533,12 @@ export function WithdrawBidDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const harvestTheme = getHarvestTheme(colors);
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(17, 30, 24, 0.45)',
+    backgroundColor: appearanceColor(colors, 'rgba(17, 30, 24, 0.45)', 'scrim'),
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
@@ -545,20 +572,20 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#849A74',
+    backgroundColor: colors.controlBorder,
     opacity: 0.55,
     alignSelf: 'center',
   },
   filterSheet: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: '#FFF9EA',
+    backgroundColor: colors.canvas,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: '#DCDDC5',
+    borderColor: colors.border,
     paddingTop: 10,
     paddingBottom: 0,
     maxHeight: '90%',
@@ -573,7 +600,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 999,
-    backgroundColor: '#849A74',
+    backgroundColor: colors.controlBorder,
     opacity: 0.5,
     alignSelf: 'center',
     marginBottom: 8,
@@ -585,31 +612,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#DCDDC5',
-    backgroundColor: '#FFF9EA',
+    borderBottomColor: colors.border,
+    backgroundColor: colors.canvas,
   },
   filterTitle: {
     fontFamily: 'Manrope700',
     fontSize: 20,
     lineHeight: 26,
-    color: '#143624',
+    color: colors.text,
     flexShrink: 1,
-  },
-  filterCloseBtn: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: '#EDF5CC',
-    borderWidth: 1,
-    borderColor: '#DCDDC5',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterCloseText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#164A31',
   },
   filterBodyContent: {
     paddingHorizontal: 16,
@@ -617,10 +628,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   filterCard: {
-    backgroundColor: '#FFFEF7',
+    backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#DCDDC5',
+    borderColor: colors.border,
     padding: 14,
     gap: 10,
   },
@@ -629,7 +640,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     letterSpacing: 0.2,
-    color: '#4D6250',
+    color: colors.secondary,
   },
   filterChipRow: {
     flexDirection: 'row',
@@ -637,67 +648,67 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChip: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: '#FFF9EA',
+    backgroundColor: colors.canvas,
     borderWidth: 1,
-    borderColor: '#DCDDC5',
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   filterChipActive: {
-    backgroundColor: '#164A31',
-    borderColor: '#164A31',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   filterChipPressed: {
-    backgroundColor: '#EDF5CC',
+    backgroundColor: colors.primarySoft,
   },
   filterChipText: {
     fontFamily: 'NotoSans600',
     fontSize: 14,
     lineHeight: 20,
-    color: '#143624',
+    color: colors.text,
   },
   filterChipTextActive: {
-    color: '#FFFFFF',
+    color: colors.onPrimary,
   },
   segmentTrack: {
     flexDirection: 'row',
-    backgroundColor: '#F4EEDB',
+    backgroundColor: appearanceColor(colors, '#F4EEDB', 'primarySoft'),
     borderRadius: 14,
     padding: 4,
     gap: 4,
     borderWidth: 1,
-    borderColor: '#DCDDC5',
+    borderColor: colors.border,
   },
   segmentItem: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 8,
   },
   segmentItemActive: {
-    backgroundColor: '#164A31',
+    backgroundColor: colors.primary,
   },
   segmentText: {
     fontFamily: 'NotoSans600',
     fontSize: 13,
     lineHeight: 18,
-    color: '#4D6250',
+    color: colors.secondary,
     textAlign: 'center',
   },
   segmentTextActive: {
-    color: '#FFFFFF',
+    color: colors.onPrimary,
   },
   filterHint: {
     fontFamily: 'NotoSans400',
     fontSize: 12.5,
     lineHeight: 18,
-    color: '#4D6250',
+    color: colors.secondary,
   },
   filterInputsWrap: {
     gap: 10,
@@ -710,24 +721,24 @@ const styles = StyleSheet.create({
     fontFamily: 'NotoSans600',
     fontSize: 13,
     lineHeight: 18,
-    color: '#143624',
+    color: colors.text,
   },
   filterInput: {
     minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#849A74',
-    backgroundColor: '#FFF9EA',
+    borderColor: colors.controlBorder,
+    backgroundColor: colors.canvas,
     paddingHorizontal: 12,
     fontFamily: 'NotoSans400',
     fontSize: 15,
-    color: '#143624',
+    color: colors.text,
   },
   sortList: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#DCDDC5',
-    backgroundColor: '#FFF9EA',
+    borderColor: colors.border,
+    backgroundColor: colors.canvas,
     overflow: 'hidden',
   },
   sortRow: {
@@ -741,41 +752,41 @@ const styles = StyleSheet.create({
   },
   sortRowBorder: {
     borderTopWidth: 1,
-    borderTopColor: '#DCDDC5',
+    borderTopColor: colors.border,
   },
   sortRowActive: {
-    backgroundColor: '#EDF5CC',
+    backgroundColor: colors.primarySoft,
   },
   sortRowText: {
     fontFamily: 'NotoSans400',
     fontSize: 14,
     lineHeight: 20,
-    color: '#143624',
+    color: colors.text,
     flex: 1,
   },
   sortRowTextActive: {
     fontFamily: 'NotoSans600',
-    color: '#164A31',
+    color: colors.primary,
   },
   radioOuter: {
     width: 22,
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#849A74',
-    backgroundColor: '#FFFEF7',
+    borderColor: colors.controlBorder,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioOuterActive: {
-    borderColor: '#164A31',
-    backgroundColor: '#164A31',
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
   },
   radioInner: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#C6E94D',
+    backgroundColor: appearanceColor(colors, colors.action, 'onPrimary'),
   },
   filterFooter: {
     flexDirection: 'row',
@@ -784,16 +795,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 20,
-    backgroundColor: '#FFF9EA',
+    backgroundColor: colors.canvas,
     borderTopWidth: 1,
-    borderTopColor: '#DCDDC5',
+    borderTopColor: colors.border,
   },
   filterResetBtn: {
     minHeight: 52,
     borderRadius: 24,
-    backgroundColor: '#FFFEF7',
+    backgroundColor: colors.surface,
     borderWidth: 1.5,
-    borderColor: '#849A74',
+    borderColor: colors.controlBorder,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
@@ -801,27 +812,27 @@ const styles = StyleSheet.create({
   filterResetText: {
     fontFamily: 'NotoSans600',
     fontSize: 15,
-    color: '#143624',
+    color: colors.text,
     textAlign: 'center',
   },
   filterApplyBtn: {
     minHeight: 52,
     borderRadius: 24,
-    backgroundColor: '#C6E94D',
+    backgroundColor: colors.action,
     borderWidth: 1.5,
-    borderColor: '#C6E94D',
+    borderColor: colors.action,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
   filterApplyPressed: {
-    backgroundColor: '#ABD03C',
-    borderColor: '#ABD03C',
+    backgroundColor: colors.actionPressed,
+    borderColor: colors.actionPressed,
   },
   filterApplyText: {
     fontFamily: 'NotoSans600',
     fontSize: 15,
-    color: '#143624',
+    color: colors.onAction,
     textAlign: 'center',
   },
   closeButton: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, flexShrink: 0 },
@@ -836,11 +847,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     flexShrink: 1,
     color: harvestTheme.text,
-  },
-  closeText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 14,
-    color: harvestTheme.primary,
   },
   sheetBody: { flexGrow: 0, flexShrink: 1 },
   sheetBodyContent: { gap: 16, paddingBottom: 8 },
@@ -990,6 +996,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: harvestTheme.text,
   },
+  offerNote: { fontFamily: 'NotoSans400', fontSize: 13, lineHeight: 20, color: harvestTheme.muted, backgroundColor: harvestTheme.softMint, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   errorText: {
     fontFamily: 'NotoSans600',
     fontSize: 13,
@@ -999,7 +1006,8 @@ const styles = StyleSheet.create({
   flex1: { flex: 1, minWidth: 0 },
   primaryBtn: {
     borderRadius: 12,
-    backgroundColor: harvestTheme.primary,
+    // Same lime primary as every other main action.
+    backgroundColor: colors.action,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10, paddingVertical: 12, minHeight: 56,
@@ -1007,12 +1015,12 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontFamily: 'NotoSans600',
     fontSize: 15,
-    color: '#ffffff', textAlign: 'center',
+    color: colors.onAction, textAlign: 'center',
   },
   secondaryBtn: {
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
     borderColor: harvestTheme.border,
     alignItems: 'center',
@@ -1041,3 +1049,4 @@ const styles = StyleSheet.create({
   withdrawConfirm: { minHeight: 56, paddingHorizontal: 8, paddingVertical: 10 },
 
 });
+};

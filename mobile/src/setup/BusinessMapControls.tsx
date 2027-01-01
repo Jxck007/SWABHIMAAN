@@ -1,7 +1,8 @@
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { LoadingMotion } from '../ui/LoadingMotion';
-import { colors, radius, size, space, type } from '../ui/tokens';
 
 /** Native counterpart of mapcn's MapControls (https://www.mapcn.dev/docs/controls):
  * joined zoom buttons, then compass and locate. Each face is 36 dp inside a 48 dp touch target. */
@@ -14,6 +15,7 @@ export function BusinessMapControls({ zoomIn, zoomOut, compass, locate, split = 
   split?: boolean;
   children?: ReactNode;
 }) {
+  const styles = useThemedStyles(createStyles);
   return <><View testID="business-map-controls" style={[styles.stack, styles.right]} pointerEvents="box-none">
     <View>
       <View style={[styles.chip, styles.zoomChip]} pointerEvents="none"><View style={styles.divider} /></View>
@@ -44,6 +46,7 @@ export function BusinessMapControls({ zoomIn, zoomOut, compass, locate, split = 
 }
 
 function LocateIcon({ busy }: { busy: boolean }) {
+  const styles = useThemedStyles(createStyles);
   return busy ? <LoadingMotion size={24} /> : <>
     <View style={styles.ring} />
     <View style={[styles.tick, styles.tickTop]} /><View style={[styles.tick, styles.tickBottom]} />
@@ -54,6 +57,7 @@ function LocateIcon({ busy }: { busy: boolean }) {
 function ControlButton({ id, label, disabled = false, busy = false, joined, onPress, children }: {
   joined?: 'top' | 'bottom'; id: string; label: string; disabled?: boolean; busy?: boolean; onPress: () => void; children: ReactNode;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [focused, setFocused] = useState(false);
   return <Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, busy }}
     disabled={disabled} onPress={onPress}
@@ -68,7 +72,7 @@ function ControlButton({ id, label, disabled = false, busy = false, joined, onPr
 }
 
 const face = 36, corner = 10, targetInset = (size.touch - face) / 2;
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stack: { position: 'absolute', zIndex: 4 },
   right: { top: 0, right: space.sm - targetInset },
   // The zoom targets end where compass starts, so every gap between faces is 12 dp.

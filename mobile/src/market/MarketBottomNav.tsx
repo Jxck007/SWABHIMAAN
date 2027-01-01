@@ -1,5 +1,7 @@
+import type { ThemeColors } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect } from 'react';
-import { Platform, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -7,9 +9,11 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import type { Locale } from '../onboarding/copy';
+import { AppText } from '../ui/AppText';
 import { RubberSegment } from '../ui/RubberSegment';
 import { MarketLineIcon } from './MarketLineIcon';
-import { harvestTheme } from './buyer-data';
+import { getHarvestTheme } from './buyer-data';
 
 export type MarketTabId = 'dashboard' | 'market' | 'bids';
 
@@ -35,7 +39,7 @@ export function MarketBottomNav({
   offersText,
   activeCount,
   activeCountLabel,
-  strongFont,
+  locale,
   reduceMotion,
 }: {
   activeTab: MarketTabId;
@@ -47,9 +51,13 @@ export function MarketBottomNav({
   offersText: string;
   activeCount: number;
   activeCountLabel: string;
-  strongFont: TextStyle;
+  /** Tab labels use the language's own tab size; a long word wraps to a second line instead of shrinking. */
+  locale: Locale;
   reduceMotion: boolean;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const tabs: TabMeta[] = [
     { id: 'dashboard', label: dashboardLabel, icon: 'home', accessibilityLabel: dashboardLabel },
     { id: 'market', label: marketLabel, icon: 'store', accessibilityLabel: marketLabel },
@@ -82,9 +90,9 @@ export function MarketBottomNav({
                 badge={tab.badge}
                 reduceMotion={reduceMotion}
               />
-              <Text style={[styles.navLabel, strongFont, active && styles.navLabelActive]}>
+              <AppText variant="tab" locale={locale} numberOfLines={2} tone="inherit" style={[styles.navLabel, active && styles.navLabelActive]}>
                 {tab.label}
-              </Text>
+              </AppText>
             </View>
           ),
         }))}
@@ -92,7 +100,7 @@ export function MarketBottomNav({
         onChange={val => onSelect(val as MarketTabId)}
         trackColor={harvestTheme.surface}
         thumbColor={harvestTheme.softMint}
-        thumbBorderColor="rgba(22, 74, 49, 0.10)"
+        thumbBorderColor={appearanceColor(colors, "rgba(22, 74, 49, 0.10)", 'border')}
         textColor={harvestTheme.muted}
         activeTextColor={harvestTheme.onSoftMint}
         size="md"
@@ -124,6 +132,9 @@ function NavTabIcon({
   badge?: number;
   reduceMotion: boolean;
 }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
   const scale = useSharedValue(active ? 1 : 0.93);
   useEffect(() => {
     scale.value = reduceMotion
@@ -155,7 +166,9 @@ function NavTabIcon({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const harvestTheme = getHarvestTheme(colors);
+  return StyleSheet.create({
   bottomNavWrap: {
     alignSelf: 'center',
     marginBottom: 12,
@@ -188,17 +201,15 @@ const styles = StyleSheet.create({
   navBadgeText: {
     fontFamily: 'NotoSans600',
     fontSize: 10,
-    color: '#ffffff',
+    color: colors.onPrimary,
   },
   navLabel: {
     textAlign: 'center',
     paddingHorizontal: 2,
-    fontFamily: 'NotoSans600',
-    fontSize: 11,
-    lineHeight: 14,
     color: harvestTheme.muted,
   },
   navLabelActive: {
     color: harvestTheme.onSoftMint,
   },
 });
+};

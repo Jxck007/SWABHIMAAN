@@ -1,9 +1,11 @@
+import { type ThemeColors, size, space } from './tokens';
+import { useThemedStyles } from './theme';
 import type { PropsWithChildren, Ref } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, size, space } from './tokens';
 
 export function Screen({ children, horizontalPadding = space.xl, scrollRef }: PropsWithChildren<{ horizontalPadding?: number; scrollRef?: Ref<ScrollView> }>) {
+  const styles = useThemedStyles(createStyles);
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -13,7 +15,7 @@ export function Screen({ children, horizontalPadding = space.xl, scrollRef }: Pr
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },

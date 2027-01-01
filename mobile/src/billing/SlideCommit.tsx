@@ -1,9 +1,12 @@
+import { type ThemeColors, size } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, PanResponder, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming,
 } from 'react-native-reanimated';
-import { colors, size } from '../ui/tokens';
+import type { Locale } from '../onboarding/copy';
+import { textStyle } from '../ui/typography';
 
 const PAD = 4, HANDLE = size.action - PAD * 2, COMMIT_AT = 0.84;
 const system = { reduceMotion: ReduceMotion.System };
@@ -13,9 +16,11 @@ const system = { reduceMotion: ReduceMotion.System };
  * never here, so the control can not say "Paid" before anything was confirmed.
  * A screen reader activates it with a normal double tap, a keyboard with Enter or Space.
  */
-export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, testID }: {
-  label: string; onConfirm: () => Promise<void> | void; disabled?: boolean; fontFamily: string; testID?: string;
+export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, testID, locale }: {
+  label: string; onConfirm: () => Promise<void> | void; disabled?: boolean; fontFamily: string; testID?: string; locale?: Locale;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [busy, setBusy] = useState(false);
   const [width, setWidth] = useState(280);
   const mounted = useRef(true), committing = useRef(false);
@@ -103,7 +108,8 @@ export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, te
     <Animated.View style={[styles.track, trackStyle]}>
       <Animated.View pointerEvents="none" style={[styles.fill, fillStyle]}/>
       <Animated.View pointerEvents="none" style={[styles.labelLayer, labelStyle]}>
-        <Text numberOfLines={2} adjustsFontSizeToFit maxFontSizeMultiplier={1.4} style={[styles.label, { fontFamily }]}>{label}</Text>
+        {/* Wraps to two lines instead of shrinking; the language sets the size. */}
+        <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={[styles.label, locale && textStyle('labelSmall', locale, 'strong'), !locale && { fontFamily }]}>{label}</Text>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[styles.handle, handleStyle]}>
         {busy ? <ActivityIndicator size="small" color={colors.primary}/> : <View style={styles.chevron}/>}
@@ -112,7 +118,7 @@ export function SlideCommit({ label, onConfirm, disabled = false, fontFamily, te
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   outer: { width: '100%', borderRadius: size.action / 2 },
   disabled: { opacity: 0.5 },
   track: { height: size.action, borderRadius: size.action / 2, overflow: 'hidden', justifyContent: 'center', backgroundColor: colors.primary },

@@ -1,7 +1,8 @@
+import { type ThemeColors, motion, radius } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { colors, motion, radius } from '../ui/tokens';
 import { initialCamera } from './BusinessMap-provider';
 import { offlineMap } from './BusinessMap-offline';
 
@@ -27,6 +28,7 @@ function coveringTiles(side: number) {
 /** Still picture of the map: plain images, so the form never starts a WebGL map or WebView.
  * The drawn streets stay underneath and remain visible offline or until every tile has loaded. */
 export function BusinessMapPreview() {
+  const styles = useThemedStyles(createStyles);
   const [side, setSide] = useState(0);
   const [loaded, setLoaded] = useState(0);
   const tiles = useMemo(() => offlineMap || !side ? [] : coveringTiles(side), [side]);
@@ -52,7 +54,7 @@ export function BusinessMapPreview() {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   frame: { width: '100%', aspectRatio: 1, backgroundColor: '#E7ECE1', overflow: 'hidden' },
   tile: { position: 'absolute', width: TILE + 0.5, height: TILE + 0.5 },
   park: { position: 'absolute', width: '36%', height: '30%', top: '8%', right: '6%', backgroundColor: '#D5E4CF', borderRadius: 40, transform: [{ rotate: '-14deg' }] },
@@ -66,7 +68,7 @@ const styles = StyleSheet.create({
   pin: { position: 'absolute', left: '50%', top: '50%', marginLeft: -16, marginTop: -38, width: 32, height: 32, transform: [{ rotate: '45deg' }],
     borderTopLeftRadius: 18, borderTopRightRadius: 18, borderBottomLeftRadius: 18, borderBottomRightRadius: 3,
     backgroundColor: colors.primary, borderColor: colors.surface, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.action },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: appearanceColor(colors, colors.action, 'onPrimary') },
   credit: { position: 'absolute', right: 0, top: 0, color: colors.secondary, fontSize: 11, lineHeight: 16, paddingHorizontal: 6, paddingVertical: 2,
-    backgroundColor: 'rgba(255,254,247,0.88)', borderBottomLeftRadius: radius.control },
+    backgroundColor: appearanceColor(colors, 'rgba(255,254,247,0.88)', 'surfaceRaised'), borderBottomLeftRadius: radius.control },
 });

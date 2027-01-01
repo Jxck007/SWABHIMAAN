@@ -1,8 +1,9 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { languageFonts, onboardingCopy, type Locale } from './copy';
 import type { TradingMode } from './trading-mode';
 import { RoleBadge } from '../ui/RoleBadge';
-import { colors, radius, size, space, type } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
 
 const labels: Record<Locale,string> = {
@@ -13,6 +14,7 @@ let pendingKeyboardFocus: TradingMode|null=null;
 
 /** Available only when a single account has both trading preferences. */
 export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:Locale;mode:TradingMode;onChange:(mode:TradingMode)=>void;compact?:boolean}) {
+  const styles = useThemedStyles(createStyles);
   const fonts=languageFonts(locale), c=onboardingCopy[locale].roleLabels;
   const [focused, setFocused] = useState<TradingMode|null>(null);
   const group=useRef<View>(null);
@@ -54,7 +56,7 @@ export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:L
     </View>
   </View>;
 }
-const styles=StyleSheet.create({
+const createStyles=(colors: ThemeColors) => StyleSheet.create({
   outer:{backgroundColor:colors.canvas,paddingHorizontal:space.base,paddingVertical:space.xs},
   group:{flexDirection:'row',alignSelf:'center',width:'100%',maxWidth:size.contentMax,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,padding:space.xs/2,backgroundColor:colors.surface,gap:space.xs},
   segment:{flex:1,minHeight:size.touch,margin:1,borderRadius:radius.control,flexDirection:'row',gap:space.xs+2,justifyContent:'center',alignItems:'center',paddingVertical:space.sm,paddingHorizontal:space.sm},
