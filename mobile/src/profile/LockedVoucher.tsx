@@ -65,13 +65,50 @@ function Links({ links, offset = 0, snap, cross, height }: { links: Link[]; offs
   })}</>;
 }
 
+const fire = { core: '#FFF6D6', flame: '#FF8A1F', gold: '#FFD24A', ember: '#FF6A1A', pale: '#FFF1B8' } as const;
+const SPARKS = 22, EMBERS = 12;
+
+/** The fiery burst where the chains snap. Purely decorative; it takes no touches. */
+function Burst({ burst, cross }: { burst: Animated.Value; cross: Point }) {
+  const at = (size: number) => ({ left: cross.x - size / 2, top: cross.y - size / 2, width: size, height: size, borderRadius: size / 2 });
+  return <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.burstLayer}>
+    {/* Fire bloom, then a white-hot flash on top of it. */}
+    <Animated.View style={[at(44), { backgroundColor: fire.flame, opacity: burst.interpolate({ inputRange: [0, 0.06, 0.45], outputRange: [0, 0.85, 0], extrapolate: 'clamp' }),
+      transform: [{ scale: burst.interpolate({ inputRange: [0, 0.45], outputRange: [0.4, 4.2], extrapolate: 'clamp' }) }] }]}/>
+    <Animated.View style={[at(36), { backgroundColor: fire.core, opacity: burst.interpolate({ inputRange: [0, 0.04, 0.22], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
+      transform: [{ scale: burst.interpolate({ inputRange: [0, 0.22], outputRange: [0.5, 3.2], extrapolate: 'clamp' }) }] }]}/>
+    {/* Shock ring. */}
+    <Animated.View style={[at(40), s.shock, { opacity: burst.interpolate({ inputRange: [0, 0.05, 0.6], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
+      transform: [{ scale: burst.interpolate({ inputRange: [0, 0.6], outputRange: [0.3, 7], extrapolate: 'clamp' }) }] }]}/>
+    {/* Sparks thrown out in every direction, pulled down a little as they go. */}
+    {Array.from({ length: SPARKS }, (_, i) => {
+      const angle = (i / SPARKS) * Math.PI * 2 + rand(i, 7) * 0.5, dist = 70 + rand(i, 8) * 110, len = 10 + rand(i, 9) * 14;
+      const color = [fire.gold, fire.flame, fire.pale][i % 3];
+      const x = burst.interpolate({ inputRange: [0, 0.55], outputRange: [0, Math.cos(angle) * dist], extrapolate: 'clamp' });
+      const y = burst.interpolate({ inputRange: [0, 0.3, 0.55], outputRange: [0, Math.sin(angle) * dist * 0.6, Math.sin(angle) * dist + 24], extrapolate: 'clamp' });
+      return <Animated.View key={'s' + i} style={{ position: 'absolute', left: cross.x - len / 2, top: cross.y - 1.5, width: len, height: 3, borderRadius: 2, backgroundColor: color,
+        opacity: burst.interpolate({ inputRange: [0, 0.03, 0.4, 0.55], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }),
+        transform: [{ translateX: x }, { translateY: y }, { rotate: angle + 'rad' }, { scaleX: burst.interpolate({ inputRange: [0, 0.55], outputRange: [1.4, 0.3], extrapolate: 'clamp' }) }] }}/>;
+    })}
+    {/* Embers that drift up and fade after the flash. */}
+    {Array.from({ length: EMBERS }, (_, i) => {
+      const dx = (rand(i, 10) - 0.5) * 120, rise = 40 + rand(i, 11) * 60, size = 4 + rand(i, 12) * 4;
+      return <Animated.View key={'e' + i} style={{ position: 'absolute', left: cross.x - size / 2, top: cross.y - size / 2, width: size, height: size, borderRadius: size / 2,
+        backgroundColor: i % 2 ? fire.ember : fire.gold,
+        opacity: burst.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 0.8, 0], extrapolate: 'clamp' }),
+        transform: [{ translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) }, { translateY: burst.interpolate({ inputRange: [0, 1], outputRange: [0, -rise] }) }] }}/>;
+    })}
+  </View>;
+}
+
 /**
  * The one-time voucher before both checks are done: greyed out, blurred and chained shut,
  * with a gold padlock hanging where two sagging chains cross. Tapping the lock shows a toast
  * whose Verify action starts the combined check.
  *
  * With `breaking`, the same scene plays once: the lock opens and drops, the chains burst
- * link by link from the crossing and every link falls away, the grey lifts and a shine crosses the ready card. A tap skips
+ * link by link from the crossing in a burst of fire, sparks and a shock ring as the card jolts
+ * free, every link falls away, the grey lifts and a shine crosses the ready card. A tap skips
  * to the end; reduced motion fades it out instead.
  */
 export function LockedVoucher({ locale, width, onVerify, breaking = false, onBroken }: {
@@ -85,11 +122,13 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
   // Break timeline pieces, each 0 → 1.
   const pop = useRef(new Animated.Value(0)).current, drop = useRef(new Animated.Value(0)).current;
   const snap = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current, shine = useRef(new Animated.Value(0)).current;
+  // The burst where the chains snap: flash, fire, shock ring, sparks and embers; and the card's jolt.
+  const burst = useRef(new Animated.Value(0)).current, jolt = useRef(new Animated.Value(0)).current;
   const done = useRef(false), run = useRef<Animated.CompositeAnimation | null>(null);
   const finish = () => {
     if (done.current) return;
     done.current = true; run.current?.stop();
-    [pop, drop, snap, lift, shine].forEach(v => v.setValue(1));
+    [pop, drop, snap, lift, shine, burst].forEach(v => v.setValue(1)); jolt.setValue(0);
     onBroken?.();
   };
   useEffect(() => {
@@ -101,6 +140,8 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
       Animated.sequence([-1, 1, -0.7, 0.7, 0].map(toValue => Animated.timing(swing, { toValue, duration: 60, useNativeDriver: native }))),
       t(pop, 140),
       Animated.parallel([
+        Animated.timing(burst, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+        Animated.sequence([1, -0.8, 0.6, -0.4, 0.2, 0].map(toValue => Animated.timing(jolt, { toValue, duration: 55, useNativeDriver: native }))),
         t(drop, 480, Easing.in(Easing.quad)),
         Animated.sequence([Animated.delay(40), t(snap, 1050, Easing.linear)]),
         Animated.sequence([Animated.delay(380), t(lift, 480)]),
@@ -135,7 +176,14 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
     opacity: shine.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 0.9, 0.9, 0] }),
     transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-90, w + 30] }) }, { rotate: '18deg' }],
   };
-  return <View testID={breaking ? 'profile-voucher-unchaining' : 'profile-locked-voucher'} style={s.root}>
+  const joltStyle = breaking ? { transform: [
+    { translateX: jolt.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] }) },
+    { scale: burst.interpolate({ inputRange: [0, 0.08, 0.3, 1], outputRange: [1, 1.045, 1, 1] }) },
+  ] } : null;
+  return <Animated.View testID={breaking ? 'profile-voucher-unchaining' : 'profile-locked-voucher'} style={[s.root, joltStyle]}>
+    {/* A gold glow behind the card as it breaks free. */}
+    {breaking && ch > 0 && <Animated.View pointerEvents="none" aria-hidden style={[s.halo, { opacity: burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.55, 0] }),
+      transform: [{ scale: burst.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}/>}
     {/* The ready card sits under the locked one; breaking lifts the grey, blur and chains off it. */}
     {breaking && <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <VoucherCard locale={locale} state="ready" testID="unchained-voucher-card"/>
@@ -165,10 +213,11 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
       <Animated.View pointerEvents="none" aria-hidden style={[s.ring, s.crossLink, { left: cross.x - RING_W / 2, top: cross.y - RING_H / 2 - 2 }, breaking && { opacity: snap.interpolate({ inputRange: [0, 0.2], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
         <View style={s.ringShine}/>
       </Animated.View>
+      {breaking && <Burst burst={burst} cross={cross}/>}
       {breaking && <Pressable testID="profile-voucher-skip" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={h.skipUnlock}
         onPress={finish} style={StyleSheet.absoluteFill}/>}
     </>}
-  </View>;
+  </Animated.View>;
 }
 
 const shadow = Platform.select({
@@ -187,6 +236,9 @@ const s = StyleSheet.create({
   ringShine: { position: 'absolute', top: -1, left: 6, right: 6, height: 1.5, borderRadius: 1, backgroundColor: silver.shine },
   edge: { position: 'absolute', width: EDGE_W, height: EDGE_H, borderRadius: EDGE_H / 2, backgroundColor: silver.edge, borderTopWidth: 1, borderTopColor: silver.shine, zIndex: 1, ...linkShadow },
   crossLink: { zIndex: 2 },
+  burstLayer: { ...StyleSheet.absoluteFillObject, zIndex: 4 },
+  shock: { borderWidth: 4, borderColor: '#FFD66B', backgroundColor: 'transparent' },
+  halo: { ...StyleSheet.absoluteFillObject, borderRadius: 20, backgroundColor: '#FFD24A' },
   shine: { position: 'absolute', left: 0, width: 46, backgroundColor: 'rgba(255,253,240,0.75)' },
   // 64 x 72 tap area; the lock hangs inside it with its shackle over the crossing.
   lockHit: { position: 'absolute', width: 64, height: 72, alignItems: 'center', zIndex: 3 },

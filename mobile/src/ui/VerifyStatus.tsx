@@ -1,7 +1,8 @@
+import { lightColors, type ThemeColors, motion, space, type } from './tokens';
+import { ThemedText as Text, appearanceColor, useTheme, useThemedStyles } from './theme';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { colors, motion, space, type } from './tokens';
 import { useMotionPreference } from './useReducedMotion';
 
 // Native redraw of ExpoKit's Dot Loader "verifying" ring (MIT: ./LICENSE.expokit).
@@ -20,6 +21,8 @@ const check = [...between([-0.36, 0.03], [-0.1, 0.28], 4), ...between([-0.1, 0.2
 const cross = [...between([-0.27, -0.27], [0.27, 0.27], 7), ...between([0.27, -0.27], [-0.27, 0.27], 7).filter((_, i) => i !== 3)];
 
 export function VerifyStatus({ state, size = 112, testID = 'verify-status' }: { state: VerifyState; size?: number; testID?: string }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const reduced = useMotionPreference();
   const turn = useSharedValue(0);
   const settled = useSharedValue(0);
@@ -72,13 +75,14 @@ export function VerifyStatus({ state, size = 112, testID = 'verify-status' }: { 
       {answered && <>
         <Animated.View style={[StyleSheet.absoluteFill, full]}>{circle(() => 1, tone)}</Animated.View>
         <Animated.View style={[styles.dot, at(0, 0, face), { backgroundColor: tone }, disc]} />
-        {glyph.map(([x, y], i) => <GlyphDot key={state + i} order={i / glyph.length} drawn={drawn} color={state === 'error' ? colors.onPrimary : colors.action} place={at(x * radius, y * radius, size * 0.07)} />)}
+        {glyph.map(([x, y], i) => <GlyphDot key={state + i} order={i / glyph.length} drawn={drawn} color={state === 'error' ? colors.onDanger : appearanceColor(colors, lightColors.action, 'onPrimary')} place={at(x * radius, y * radius, size * 0.07)} />)}
       </>}
     </Animated.View>
   );
 }
 
 function GlyphDot({ order, drawn, color, place }: { order: number; drawn: SharedValue<number>; color: string; place: object }) {
+  const styles = useThemedStyles(createStyles);
   const pop = useAnimatedStyle(() => {
     const on = Math.min(1, Math.max(0, (drawn.value - order * 0.75) / 0.25));
     return { opacity: on, transform: [{ scale: 0.3 + 0.7 * on }] };
@@ -93,6 +97,7 @@ export const verifyHold = { success: 900, error: 900 } as const;
 export function VerifyOverlay({ state, label, fontFamily, language, size = 112, fullScreen = false, onErrorShown }: {
   state: VerifyState | null; label?: string; fontFamily?: string; language?: string; size?: number; fullScreen?: boolean; onErrorShown?: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const shown = useSharedValue(0);
   useEffect(() => { shown.value = withTiming(state ? 1 : 0, { duration: motion.press, reduceMotion: ReduceMotion.System }); }, [shown, state]);
   useEffect(() => {
@@ -110,7 +115,7 @@ export function VerifyOverlay({ state, label, fontFamily, language, size = 112, 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dot: { position: 'absolute' },
   overlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.base },
   fullScreen: { backgroundColor: colors.canvas },

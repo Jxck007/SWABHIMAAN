@@ -1,5 +1,6 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
 import { CoinWalletCard } from '../cards/CoinWalletCard';
@@ -10,7 +11,7 @@ import { billingCopy } from '../billing/copy';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useNarrow } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import type { Benefits } from './benefits';
@@ -42,12 +43,14 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   const c=profileCopy[locale],ec=entitlementCopy[locale],f=languageFonts(locale,Platform.OS==='web');
   const narrow=useNarrow(),[contentWidth,setContentWidth]=useState(0);
   const reduced=useReducedMotion(),anim=useRef(new Animated.Value(1)).current,ready=!!account;
+  const s=useThemedStyles(createSheet, locale);
   useEffect(()=>{
     // Once, when the account first arrives; balance changes do not replay it.
     if(reduced||!ready){anim.setValue(1);return;}
     anim.setValue(0);const a=Animated.timing(anim,{toValue:1,duration:180,useNativeDriver:Platform.OS!=='web'});a.start();return()=>a.stop();
   },[ready,reduced,anim]);
   const walletOn=!!account?.wallet.enabled||decision.walletPaise!=null,expires=account?.membership.expires;
+  const stackCoins=narrow&&locale!=='en';
   const held={locale,decision,expires,walletOn};
   // The voucher shows as one card until it is spent: ready, or saved while a membership pays.
   const voucherHeld=decision.pass==='ready'||decision.pass==='saved';
@@ -76,18 +79,18 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
         <MembershipBanner locale={locale} decision={decision} expires={expires} onPress={()=>decision.active?onOpen('membership'):onPlans()}/>
         {walletOn&&<Pressable testID={controlId.wallet} accessibilityRole="button" accessibilityLanguage={locale}
           accessibilityLabel={benefitWords('wallet',held).title+', '+benefitWords('wallet',held).detail} onPress={()=>onOpen('wallet')}
-          style={({pressed})=>[s.coinRow,pressed&&s.rowPressed]}>
+          style={({pressed})=>[s.coinRow,stackCoins&&s.stackRow,pressed&&s.rowPressed]}>
           <Emblem gold height={30}/>
           <View style={s.fill}>{text(benefitWords('wallet',held).title,true)}{text(benefitWords('wallet',held).detail,false,s.caption)}</View>
           <Pressable testID="profile-add-coins" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={billingCopy[locale].recharge}
-            onPress={onRecharge} style={({pressed})=>[s.addCoins,pressed&&s.addPressed]}>
-            <Text numberOfLines={1} style={[s.addText,{fontFamily:f.strong}]}>{billingCopy[locale].recharge}</Text>
+            onPress={onRecharge} style={({pressed})=>[s.addCoins,stackCoins&&s.addCoinsBelow,pressed&&s.addPressed]}>
+            <Text style={[s.addText,{fontFamily:f.strong}]}>{billingCopy[locale].recharge}</Text>
           </Pressable>
         </Pressable>}
       </Animated.View>}
   </View>;
 }
-const s=StyleSheet.create({
+const createSheet=(colors: ThemeColors) => StyleSheet.create({
   root:{gap:space.md},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',columnGap:space.md},
   heading:{...type.headline,fontSize:20,lineHeight:30,color:colors.text,flex:1,minWidth:0},
   headingNarrow:{fontSize:18,lineHeight:26},
@@ -95,11 +98,15 @@ const s=StyleSheet.create({
   panel:{borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,padding:space.md,gap:space.md},
   action:{flexDirection:'row',alignItems:'center',gap:space.md,minHeight:72},fill:{flex:1,minWidth:0,gap:2},
   tiles:{flexDirection:'row',alignItems:'stretch',gap:space.md},stack:{flexDirection:'column'},
-  text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},caption:{...type.caption,color:colors.secondary},
+  text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},
+  // Size only: the family comes from the language (a Latin family here showed Tamil as empty boxes).
+  caption:{fontSize:type.caption.fontSize,lineHeight:type.caption.lineHeight,color:colors.secondary},
   pressed:{opacity:.85},
   coinRow:{minHeight:64,flexDirection:'row',alignItems:'center',gap:space.md,paddingVertical:space.sm,paddingLeft:space.md,paddingRight:space.sm,
     borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},
+  // Tamil and Hindi words are too long to share a 320 px row with the button.
+  stackRow:{flexWrap:'wrap',paddingRight:space.md},addCoinsBelow:{flexBasis:'100%',maxWidth:'100%'},
   rowPressed:{backgroundColor:colors.primarySoft},
-  addCoins:{minHeight:44,minWidth:64,paddingHorizontal:space.md,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0,maxWidth:'45%'},
-  addPressed:{backgroundColor:colors.actionPressed},addText:{fontSize:14,lineHeight:20,color:colors.onAction},
+  addCoins:{minHeight:48,minWidth:64,paddingHorizontal:space.md,paddingVertical:space.xs,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0,maxWidth:'45%'},
+  addPressed:{backgroundColor:colors.actionPressed},addText:{fontSize:14,lineHeight:20,textAlign:'center',color:colors.onAction},
 });

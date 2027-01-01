@@ -1,10 +1,11 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ThemeColors, radius, space } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, useTheme, appearanceColor } from '../ui/theme';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
-import { colors, radius, space } from '../ui/tokens';
+import { StateMascot } from '../brand/StateMascot';
 import { useNarrow } from '../ui/useNarrow';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { localizeBuyerSystemText } from './system-copy';
-import { BellIcon } from './BuyerIcons';
 import { RowSkeleton } from '../ui/Skeleton';
 import { RollingLabel } from '../ui/RollingLabel';
 
@@ -24,13 +25,13 @@ function classifyNotice(title: string): NoticeKind {
   return 'general';
 }
 
-const badgePalette: Record<NoticeKind, { bg: string; fg: string; glyph: string }> = {
-  counter: { bg: '#F8EDD3', fg: '#684B0B', glyph: '⇄' },
-  accepted: { bg: '#DCF0D9', fg: '#164A31', glyph: '✓' },
-  rejected: { bg: '#F8E9E6', fg: '#9D2F26', glyph: '×' },
-  expired: { bg: '#ECEEE4', fg: '#4D6250', glyph: '⏱' },
-  general: { bg: '#EDF5CC', fg: '#164A31', glyph: '•' },
-};
+const badgePalette = (colors: ThemeColors) => ({
+  counter: { bg: colors.pendingSurface, fg: colors.pendingText, glyph: '⇄' },
+  accepted: { bg: appearanceColor(colors, '#DCF0D9', 'primarySoft'), fg: colors.primary, glyph: '✓' },
+  rejected: { bg: colors.dangerSoft, fg: colors.danger, glyph: '×' },
+  expired: { bg: appearanceColor(colors, '#ECEEE4', 'primarySoft'), fg: colors.secondary, glyph: '⏱' },
+  general: { bg: colors.primarySoft, fg: colors.primary, glyph: '•' },
+});
 
 function localizedDetail(text: string, locale: Locale) {
   const localized = localizeBuyerSystemText(text,locale);
@@ -44,6 +45,7 @@ function localizedDetail(text: string, locale: Locale) {
 }
 
 function ScriptDetail({text,locale}:{text:string;locale:Locale}) {
+  const styles = useThemedStyles(createStyles);
   const font=languageFonts(locale);
   if(locale==='en')return <Text style={[styles.detail,{fontFamily:font.regular}]}>{text}</Text>;
   const runs=text.split(/([\u0B80-\u0BFF]+|[\u0900-\u097F]+)/u).filter(Boolean);
@@ -60,11 +62,14 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
   onClosed: () => void;
   onMarkRead: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const narrow = useNarrow();
   const c = copy[locale];
   const fonts = languageFonts(locale);
   const regular = { fontFamily: fonts.regular };
   const strong = { fontFamily: fonts.strong };
+  const badges = badgePalette(colors);
   const unreadCount = notifications.reduce((acc, item) => acc + (item.read ? 0 : 1), 0);
 
   return (
@@ -89,9 +94,7 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
           </View>
         ) : notifications.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <View style={styles.emptyIcon} aria-hidden>
-              <BellIcon color={colors.primary} />
-            </View>
+            <StateMascot pose="phone" size={80} />
             <Text style={[strong, styles.emptyTitle]}>{c.empty}</Text>
             <Text style={[regular, styles.emptySub]}>{c.emptySub}</Text>
           </View>
@@ -99,7 +102,7 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
           <View style={styles.cards}>
             {notifications.map(item => {
               const kind = classifyNotice(item.title);
-              const badge = badgePalette[kind];
+              const badge = badges[kind];
               return (
                 <View testID={item.read ? 'notification-read' : 'notification-unread'} key={item.id}
                   style={[styles.item, narrow && styles.itemNarrow, !item.read && styles.unread]}>
@@ -133,7 +136,7 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   list: { gap: space.sm, paddingBottom: space.sm },
   toolbar: {
     flexDirection: 'row',
@@ -184,8 +187,8 @@ const styles = StyleSheet.create({
   itemNarrow: { padding: 12, gap: 10 },
   iconNarrow: { width: 32, height: 32, borderRadius: 11 },
   unread: {
-    backgroundColor: '#F3F8DE',
-    borderColor: 'rgba(22, 74, 49, 0.22)',
+    backgroundColor: appearanceColor(colors, '#F3F8DE', 'primarySoft'),
+    borderColor: appearanceColor(colors, 'rgba(22, 74, 49, 0.22)', 'controlBorder'),
   },
   iconBadge: {
     width: 40,

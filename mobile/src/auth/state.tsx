@@ -1,6 +1,7 @@
 import { createContext, type PropsWithChildren, useContext, useEffect, useState } from 'react';
 import type { Challenge, PhoneAuthService } from './contract';
 import { publicAccessOnly, previewAuth } from './service';
+import { clearOfferDrafts } from '../market/offer-drafts';
 import { readReviewSession, rememberReviewSession, clearReviewSession, type ReviewStorage } from './review-session';
 
 const reviewSessionEnabled = publicAccessOnly && previewAuth;
@@ -35,7 +36,7 @@ export function AuthDraftProvider({ children }: PropsWithChildren) {
   }, []);
   const setNext = (step: NextStep | null) => { setStep(step); if (!step) setMarketReady(false); };
   const openMarket = () => { rememberReviewSession(reviewSessionEnabled, storage(), verification?.phone); setPhoneHint(verification?.phone.slice(-4) ?? ''); setRaw(''); setVerification(null); setMarketReady(true); };
-  const signOut = () => { clearReviewSession(reviewSessionEnabled, storage()); setRaw(''); setPhoneHint(''); setVerification(null); setNext(null); };
+  const signOut = () => { clearReviewSession(reviewSessionEnabled, storage()); clearOfferDrafts(); setRaw(''); setPhoneHint(''); setVerification(null); setNext(null); };
   return <Context.Provider value={{ raw, setRaw, verification, setVerification, next, setNext, marketReady, authReady, openMarket, phoneHint, signOut }}>{children}</Context.Provider>;
 }
 

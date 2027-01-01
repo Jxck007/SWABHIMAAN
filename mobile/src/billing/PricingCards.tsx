@@ -1,8 +1,9 @@
+import { type ThemeColors, radius, space } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles, useTextScale } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useReducedMotion } from '../ui/useReducedMotion';
-import { colors, radius, space } from '../ui/tokens';
 import { CoinWalletCard } from '../cards/CoinWalletCard';
 import { MembershipCard } from '../cards/MembershipCard';
 import { WalletCoin } from './WalletCoin';
@@ -12,6 +13,7 @@ import { contactCoinPackPaise, coinsForPaise, formatInr, type BillingConfig, typ
 
 type CardsProps={locale:Locale;config:BillingConfig;expanded:boolean;onExpand:()=>void;onSelect:(kind:PaymentKind)=>void;onTerms:(kind:PaymentKind)=>void};
 export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:CardsProps) {
+  const s = useThemedStyles(createS);
   const reduced=useReducedMotion();
   const tableMotion=useRef(new Animated.Value(expanded?1:0)).current;
   const [retainTable,setRetainTable]=useState(expanded);
@@ -24,7 +26,7 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
     return ()=>fade.stop();
   },[expanded,reduced,tableMotion]);
   const rc=reviewBillingCopy[locale];
-  const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
+  const c=billingCopy[locale], {width}=useWindowDimensions(), fontScale=useTextScale();
   const [focused,setFocused]=useState<string|null>(null);
   const focus=(id:string)=>({onBlur:()=>setFocused(null),onFocus:(e:{target:unknown})=>{
     const target=e.target as {matches?:(selector:string)=>boolean}|null;
@@ -81,7 +83,7 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
   </View>;
 }
 
-const s=StyleSheet.create({
+const createS=(colors: ThemeColors) => StyleSheet.create({
   deck:{flexDirection:'row',alignItems:'stretch',gap:space.md},
   stacked:{flexDirection:'column'},
   card:{minWidth:0,overflow:'hidden',borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,paddingTop:space.md,paddingHorizontal:space.sm},

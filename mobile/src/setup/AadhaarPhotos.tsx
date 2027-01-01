@@ -1,9 +1,10 @@
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Image, Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, size, space, type } from '../ui/tokens';
 import { aadhaarCopy } from './aadhaar-copy';
 import { chooseNativePhoto } from './native-photo';
 
@@ -69,6 +70,8 @@ async function pick(camera: boolean): Promise<Photo | Failure | null> {
 }
 
 export function AadhaarPhotos({ locale, onSelected }: { locale: Locale; onSelected: (selected: boolean) => void }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(createS);
   const t = aadhaarCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const label = [s.label, { fontFamily: fonts.strong }];
@@ -148,7 +151,7 @@ export function AadhaarPhotos({ locale, onSelected }: { locale: Locale; onSelect
   </View>;
 }
 
-const s = StyleSheet.create({
+const createS = (colors: ThemeColors) => StyleSheet.create({
   section: { gap: space.md },
   label: { ...type.button, color: colors.text },
   hint: { ...type.caption, color: colors.secondary, textAlign: 'center' },

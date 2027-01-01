@@ -1,4 +1,6 @@
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ThemeColors, radius, space } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { maskPhone } from '../auth/format';
 import { previewAuth } from '../auth/service';
 import { type SavedBusiness } from '../market/journey';
@@ -7,11 +9,10 @@ import { addressSummary } from '../setup/address';
 import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewCopy } from '../setup/identity-review-copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
-import { colors, radius, space } from '../ui/tokens';
 import { profileCopy } from './copy';
 import { helpCopy } from './help-copy';
 import { settingsCopy } from './settings-copy';
-import { manageSheet as ui } from './manage-sheet-styles';
+import { createManageSheet } from './manage-sheet-styles';
 
 /** 'details' is the Business & Aadhaar drawer: business details, Aadhaar and the number.
  * 'all' is the number and Aadhaar status; 'business' is the business details alone.
@@ -30,6 +31,8 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
   restoreFocus?:'profile-business-action';
   section?:AccountSection;
 }) {
+  const ui = useThemedStyles(createManageSheet, locale);
+  const styles = useThemedStyles(createStyles, locale);
   const c=profileCopy[locale], fonts=languageFonts(locale,Platform.OS==='web');
   const title=section==='business'?c.business:section==='details'?helpCopy[locale].detailsTitle:c.account;
   const identity=section==='all'||section==='details', showBusiness=section==='business'||section==='details';
@@ -91,7 +94,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
   </AppBottomSheet>;
 }
 
-const styles=StyleSheet.create({
+const createStyles=(colors: ThemeColors) => StyleSheet.create({
   group:{gap:space.sm},nowrap:{flexWrap:'nowrap'},
   businessFields:{gap:space.sm},
   businessIdentity:{gap:space.xs},

@@ -1,7 +1,8 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ThemeColors, size, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MembershipCard } from '../cards/MembershipCard';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, size, space, type } from '../ui/tokens';
 import { checkoutCopy } from './checkout-copy';
 import { ChoiceRow } from './ChoiceRow';
 import { billingCopy, billingLocale } from './copy';
@@ -11,6 +12,7 @@ import { formatInr, membershipPricePaise, yearlySaving, type BillingConfig, type
 export function MembershipPlans({ locale, config, period, onPeriod, onTerms }: {
   locale: Locale; config: BillingConfig; period: MembershipPeriod; onPeriod: (period: MembershipPeriod) => void; onTerms: () => void;
 }) {
+  const s = useThemedStyles(createS);
   const c = billingCopy[locale], k = checkoutCopy[locale], f = languageFonts(locale, Platform.OS === 'web');
   const money = (paise: number) => formatInr(paise, billingLocale[locale]), saving = yearlySaving(config);
   const caption = (value: string, testID?: string) => <Text testID={testID} style={[s.caption, { fontFamily: f.regular }]}>{value}</Text>;
@@ -38,7 +40,7 @@ export function MembershipPlans({ locale, config, period, onPeriod, onTerms }: {
     </Pressable>
   </View>;
 }
-const s = StyleSheet.create({
+const createS = (colors: ThemeColors) => StyleSheet.create({
   root: { gap: space.md }, plans: { gap: space.md },
   heading: { fontSize: 17, lineHeight: 25, color: colors.text },
   price: { alignItems: 'flex-end', flexShrink: 0, maxWidth: '40%' },

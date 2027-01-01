@@ -23,14 +23,14 @@ function numberSize(text: string, room: number, max: number) {
 }
 
 /** The available balance: a large serif number with the word beside it. Reads as one text. */
-export function CoinAmount({ locale, coins, fontSize, wordSize, maxScale = 1.3, testID }: {
-  locale: Locale; coins: number; fontSize: number; wordSize: number; maxScale?: number; testID?: string;
+export function CoinAmount({ locale, coins, fontSize, wordSize, maxScale = 1.3, color = ink.green, testID }: {
+  locale: Locale; coins: number; fontSize: number; wordSize: number; maxScale?: number; color?: string; testID?: string;
 }) {
   const latin = locale === 'en';
   // Two texts, so a long word that moves under the number does not take its tall line.
   return <View testID={testID} accessible accessibilityLabel={coinBalance(locale, coins)} style={[styles.amount, { columnGap: wordSize * 0.35 }]}>
-    <Text maxFontSizeMultiplier={maxScale} style={[styles.balance, { fontSize, lineHeight: fontSize * 1.08 }]}>{new Intl.NumberFormat(billingLocale[locale]).format(coins)}</Text>
-    <Text maxFontSizeMultiplier={maxScale} style={{ fontFamily: latin ? 'SourceSerif700' : languageFonts(locale).strong, fontSize: wordSize, lineHeight: wordSize * 1.4, color: ink.green }}>{reviewBillingCopy[locale].coins}</Text>
+    <Text maxFontSizeMultiplier={maxScale} style={[styles.balance, { fontSize, lineHeight: fontSize * 1.08, color }]}>{new Intl.NumberFormat(billingLocale[locale]).format(coins)}</Text>
+    <Text maxFontSizeMultiplier={maxScale} style={{ fontFamily: latin ? 'SourceSerif700' : languageFonts(locale).strong, fontSize: wordSize, lineHeight: wordSize * 1.4, color }}>{reviewBillingCopy[locale].coins}</Text>
   </View>;
 }
 

@@ -1,8 +1,9 @@
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ThemeColors, radius, size, space } from '../ui/tokens';
+import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { colors, radius, size, space } from '../ui/tokens';
 import { checkoutCopy } from './checkout-copy';
 import type { PaymentMethod } from './domain';
 import { SheetDialog } from './SheetDialog';
@@ -19,6 +20,8 @@ export function PayStep({ locale, total, methods, closing, onPick, onCancel, onC
   locale: Locale; total: string; methods: readonly PaymentMethod[]; closing: boolean;
   onPick: (method: PaymentMethod) => void; onCancel: () => void; onClosed: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useThemedStyles(createS);
   const k = checkoutCopy[locale], f = languageFonts(locale, Platform.OS === 'web');
   const row = (id: string, method: PaymentMethod, label: string, first: boolean, app?: typeof sampleUpiApps[number]) => <Pressable key={id} testID={'pay-step-' + id} accessibilityRole="button"
     accessibilityLabel={label} accessibilityLanguage={locale} disabled={closing} onPress={() => onPick(method)} style={({ pressed }) => [s.row, !first && s.divided, pressed && s.pressed]}>
@@ -37,7 +40,7 @@ export function PayStep({ locale, total, methods, closing, onPick, onCancel, onC
     <SecondaryButton label={k.notNow} testID="pay-step-cancel" disabled={closing} onPress={onCancel} labelFontFamily={f.strong} accessibilityLanguage={locale}/>
   </SheetDialog>;
 }
-const s = StyleSheet.create({
+const createS = (colors: ThemeColors) => StyleSheet.create({
   section: { gap: space.xs },
   group: { fontSize: 14, lineHeight: 21, color: colors.secondary },
   panel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.panel, overflow: 'hidden' },

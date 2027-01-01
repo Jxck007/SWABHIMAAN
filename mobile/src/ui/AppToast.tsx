@@ -1,7 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from './tokens';
+import { appearanceColor, ThemedText as Text, useThemedStyles } from './theme';
+import { lightColors, radius, space, type, type ThemeColors } from './tokens';
 import { useReducedMotion } from './useReducedMotion';
 
 /** One short message at the bottom of the screen, with an optional action. */
@@ -25,7 +26,7 @@ const read = () => current;
 export function ToastHost({ locale }: { locale: Locale }) {
   const toast = useSyncExternalStore(subscribe, read, read);
   const reduced = useReducedMotion(), fade = useRef(new Animated.Value(0)).current;
-  const f = languageFonts(locale, Platform.OS === 'web');
+  const f = languageFonts(locale, Platform.OS === 'web'), s = useThemedStyles(createSheet, locale);
   useEffect(() => {
     if (!toast) return;
     if (reduced) { fade.setValue(1); return; }
@@ -58,16 +59,17 @@ export function ToastHost({ locale }: { locale: Locale }) {
 
 const shadow = Platform.select({
   web: { boxShadow: '0 8px 22px rgba(20,54,36,0.30)' },
-  default: { shadowColor: colors.text, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  default: { shadowColor: lightColors.text, shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
 }) as object;
 
-const s = StyleSheet.create({
+// In the dark theme the toast is a raised dark surface, not a bright cream block.
+const createSheet = (colors: ThemeColors) => StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.md, paddingBottom: space.base, alignItems: 'center', zIndex: 50 },
   toast: {
     width: '100%', maxWidth: 520, flexDirection: 'row', alignItems: 'center', gap: space.xs,
-    backgroundColor: colors.text, borderRadius: radius.panel, paddingLeft: space.md, paddingRight: space.xs, paddingVertical: space.xs, ...shadow,
+    backgroundColor: appearanceColor(colors, colors.text, 'surfaceRaised'), borderRadius: radius.panel, paddingLeft: space.md, paddingRight: space.xs, paddingVertical: space.xs, ...shadow,
   },
-  text: { ...type.body, flex: 1, minWidth: 0, color: colors.surface, paddingVertical: space.xs },
+  text: { ...type.body, flex: 1, minWidth: 0, color: appearanceColor(colors, colors.surface, 'text'), paddingVertical: space.xs },
   textEn: { fontSize: 14, lineHeight: 20 }, textTa: { fontSize: 12.5, lineHeight: 18 }, textHi: { fontSize: 13.5, lineHeight: 20 },
   actions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   action: { minHeight: 44, minWidth: 44, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.action },
@@ -75,5 +77,5 @@ const s = StyleSheet.create({
   actionText: { fontSize: 14, lineHeight: 20, color: colors.onAction },
   dismiss: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dismissPressed: { backgroundColor: 'rgba(255,254,247,0.14)' },
-  cross: { position: 'absolute', width: 14, height: 2, borderRadius: 1, backgroundColor: colors.surface },
+  cross: { position: 'absolute', width: 14, height: 2, borderRadius: 1, backgroundColor: appearanceColor(colors, colors.surface, 'text') },
 });

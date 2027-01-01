@@ -1,5 +1,7 @@
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { checkoutCopy } from '../billing/checkout-copy';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements, PassState } from '../billing/entitlements';
@@ -17,7 +19,6 @@ import { Bone } from '../ui/Skeleton';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
-import { colors, radius, space, type } from '../ui/tokens';
 import { type Benefits, type Transaction } from './benefits';
 import { profileCopy } from './copy';
 import { benefitWords } from './EntitlementTile';
@@ -32,6 +33,7 @@ export function MembershipWalletSheet({locale,target,scope='buyer',account,decis
   locale:Locale;target:PassesTarget;scope?:BillingScope;account:Benefits|null;decision:Entitlements;pass:PassState;passUsedAt?:string;error:boolean;sample?:boolean;
   onRetry:()=>void;onClose:()=>void;onPricing:()=>void;onRecharge:()=>void;
 }){
+  const s = useThemedStyles(createS);
   const c=profileCopy[locale],k=checkoutCopy[locale],ec=entitlementCopy[locale],rc=reviewBillingCopy[locale],billing=billingCopy[locale],f=languageFonts(locale);
   const strong={fontFamily:f.strong},regular={fontFamily:f.regular};
   const [stack,setStack]=useState<Screen[]>([target]);
@@ -131,7 +133,7 @@ export function MembershipWalletSheet({locale,target,scope='buyer',account,decis
     </View>
   </AppBottomSheet>;
 }
-const s=StyleSheet.create({
+const createS=(colors: ThemeColors) => StyleSheet.create({
   root:{gap:space.base},section:{gap:space.md},heading:{...type.headline,fontSize:17,lineHeight:26,color:colors.text},
   panel:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,padding:space.base,gap:space.sm},ledger:{paddingVertical:0,gap:0},
   amount:{...type.headline,color:colors.primary,fontSize:26,lineHeight:36,flexShrink:1},

@@ -4,7 +4,6 @@ import { tradeDialogue } from '../onboarding/dialogueCopy';
 import { tradingOptions } from '../onboarding/choice-options';
 import { ChoiceGroup } from '../onboarding/ChoiceGroup';
 import { onboardingCopy } from '../onboarding/copy';
-import { useFreshScene } from '../onboarding/FreshSceneHost';
 import { OnboardingStep } from '../onboarding/OnboardingStep';
 import { useOnboardingPreferences } from '../onboarding/preferences';
 import { RoleMascotStage } from '../onboarding/RoleMascotStage';
@@ -12,7 +11,6 @@ import { RoleMascotStage } from '../onboarding/RoleMascotStage';
 export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
   const { locale, role, setRole, roleChosen } = useOnboardingPreferences();
   const [revision, setRevision] = useState(0);
-  const stage = useFreshScene().height;
   const changed = revision > 0;
   const copy = onboardingCopy[locale];
   const options=tradingOptions(locale);
@@ -30,9 +28,9 @@ export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => 
       onBack={onBack}
       onContinue={onContinue}
       disabled={!roleChosen}
-      hero={
+      hero={size =>
         <RoleMascotStage
-          size={Math.floor(stage * 0.78)}
+          size={size}
           role={selectedRole}
           source={anchoredMascot}
           event={event}

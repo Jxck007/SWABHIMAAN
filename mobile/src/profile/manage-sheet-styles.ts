@@ -1,7 +1,8 @@
+import { appearanceColor } from '../ui/theme';
 import { StyleSheet } from 'react-native';
-import { colors, radius, space, type } from '../ui/tokens';
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
 
-export const manageSheet = StyleSheet.create({
+export const createManageSheet = (colors: ThemeColors) => StyleSheet.create({
   content:{gap:space.md},
   panel:{padding:space.md,borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},
   header:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:space.sm},
@@ -9,9 +10,9 @@ export const manageSheet = StyleSheet.create({
   heading:{...type.headline,fontSize:21,lineHeight:29,color:colors.text},
   label:{...type.caption,fontSize:14,lineHeight:21,color:colors.secondary},
   value:{...type.body,color:colors.text},
-  badge:{...type.caption,color:colors.secondary,backgroundColor:'#EFF1ED',borderRadius:radius.pill,paddingHorizontal:space.sm,paddingVertical:2,flexShrink:1,alignSelf:'flex-start'},
+  badge:{...type.caption,color:colors.secondary,backgroundColor:appearanceColor(colors, '#EFF1ED', 'primarySoft'),borderRadius:radius.pill,paddingHorizontal:space.sm,paddingVertical:2,flexShrink:1,alignSelf:'flex-start'},
   positive:{color:colors.primary,backgroundColor:colors.primarySoft},
-  pending:{color:'#684B0B',backgroundColor:'#F8EDD3'},
+  pending:{color:colors.pendingText,backgroundColor:colors.pendingSurface},
   failed:{color:colors.danger,backgroundColor:colors.dangerSoft},
   divider:{paddingTop:space.sm,borderTopWidth:1,borderColor:colors.border},
 });

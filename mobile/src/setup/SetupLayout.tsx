@@ -1,10 +1,11 @@
+import { type ThemeColors, space, type } from '../ui/tokens';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useKeyboardViewport } from '../auth/useKeyboardViewport';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { OnboardingHeader } from '../onboarding/OnboardingHeader';
 import { OnboardingLayout } from '../ui/OnboardingLayout';
-import { colors, space, type } from '../ui/tokens';
 import { setupCopy } from './copy';
 
 type Props = PropsWithChildren<{
@@ -13,6 +14,7 @@ type Props = PropsWithChildren<{
 }>;
 
 export function SetupLayout({ children, locale, step, title, help, backLabel, onBack, footer, inputFocused = false, showProgress = true, revealEnd = 0 }: Props) {
+  const styles = useThemedStyles(createStyles);
   const { keyboardOpen, webHeight } = useKeyboardViewport(inputFocused);
   const fonts = languageFonts(locale);
   const copy = setupCopy[locale];
@@ -35,7 +37,7 @@ export function SetupLayout({ children, locale, step, title, help, backLabel, on
   </OnboardingLayout>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   header: { gap: space.sm },
   progress: { flexDirection: 'row', gap: space.sm, marginVertical: space.sm },
   bar: { flex: 1, borderRadius: 2, height: 4, backgroundColor: colors.border },

@@ -1,8 +1,10 @@
+import { type ThemeColors, colors, radius, space, type } from '../ui/tokens';
+import { ThemedText as Text, useTheme, appearanceColor, useThemedStyles } from '../ui/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { getBillingConfig, type WalletBalance } from '../billing/domain';
 import { billingLocale } from '../billing/copy';
 import { entitlements } from '../billing/entitlements';
@@ -22,7 +24,6 @@ import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
 import { Enter } from '../ui/Enter';
 import { SettingsItem, SettingsItemGroup } from '../ui/SettingsItem';
 import { narrowWidth } from '../ui/useNarrow';
-import { colors, radius, space, type } from '../ui/tokens';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
 import { AccountActionDialog } from './AccountActionDialog';
@@ -33,11 +34,11 @@ import { helpCopy } from './help-copy';
 import { Crown } from './MembershipBanner';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { profileCopy } from './copy';
-import { settingsCopy } from './settings-copy';
+import { appearanceCopy, settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
-const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
+const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/aadhaar-shield.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
 
 const unchainKey='swabhimaan.voucher.unchained.v1';
 type Panel = 'edit'|'business'|'membership'|'security'|'signout'|'legal'|SettingsPanel;
@@ -46,11 +47,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   celebrateVoucher?:boolean;onVoucherCelebrated?:()=>void;
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
+  const { colors, preference, textSize } = useTheme();
   const router=useRouter();
   const routeFocused=useIsFocused();
   const identityNavigation=useRef(false);
   useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
   const {locale,role,setLocale,setRole}=useOnboardingPreferences();
+  const styles=useThemedStyles(createBaseStyles, locale);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
   const c=profileCopy[locale], h=helpCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
@@ -178,13 +181,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
       onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
       <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
-        {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
         <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
           resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
       </View>
       <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
-        <Text numberOfLines={2} style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
-        <Text numberOfLines={locale==='en'?2:3} style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
+        <Text style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
+        <Text style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
       </View>
     </Pressable>;
   return <View style={styles.root} testID="profile-experience">
@@ -222,7 +224,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
           accessibilityLabel={c.tradingMode+', '+modeDetail} onPress={()=>open('mode')}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
-            <Text numberOfLines={1} style={[styles.statusValue,strong]}>{modeDetail}</Text>
+            <Text style={[styles.statusValue,strong]}>{modeDetail}</Text>
             <Text style={[styles.statusCaption,regular]}>{c.tradingMode}</Text>
           </View>
           <View aria-hidden style={styles.chevron}/>
@@ -262,6 +264,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <SettingsItemGroup>
           <SettingsItem testID="profile-language" locale={locale} icon="globe" title={c.language} description={languageDetail} onPress={()=>open('language')}/>
+          <SettingsItem testID="profile-appearance" locale={locale} icon="sliders" title={appearanceCopy[locale].title}
+            description={`${appearanceCopy[locale].themes[preference]} · ${appearanceCopy[locale].sizes[textSize]}`} onPress={()=>open('appearance')}/>
           <SettingsItem testID="profile-notifications" locale={locale} icon="bell" title={c.notifications}
             description={s.updatesOn.replace('{on}',String(updatesOn)).replace('{all}',String(Object.keys(prefs).length))} onPress={()=>open('notifications')}/>
         </SettingsItemGroup>
@@ -317,7 +321,7 @@ const shadow = Platform.select({
   default: { shadowColor: colors.text, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
 }) as object;
 
-const styles=StyleSheet.create({
+const createBaseStyles=(colors: ThemeColors) => StyleSheet.create({
   root:{gap:space.base},settingsHeader:{gap:space.sm,flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
   screenTitle:{...type.headline,fontSize:28,lineHeight:36,color:colors.text},
   identityCard:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:space.base,gap:space.md,...shadow},
@@ -364,7 +368,7 @@ const styles=StyleSheet.create({
   signoutWrap:{paddingTop:space.xs},signout:{minHeight:56,borderWidth:1,borderColor:colors.danger,borderRadius:radius.pill,justifyContent:'center',alignItems:'center',paddingHorizontal:space.md,paddingVertical:space.sm},
   signoutPressed:{backgroundColor:colors.dangerSoft},signoutText:{...type.button,color:colors.danger,textAlign:'center'},
   heading:{...type.headline,color:colors.text,fontSize:19,lineHeight:26},
-  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:'#FFFCF0'},
+  chevron:{height:8,width:8,borderTopWidth:1.5,borderRightWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:3,flexShrink:0},chevronLight:{borderColor:appearanceColor(colors, '#FFFCF0', 'text')},
   arrow:{...type.button,color:colors.primary,minWidth:12,textAlign:'right'},
   pressed:{backgroundColor:colors.primarySoft},
 });

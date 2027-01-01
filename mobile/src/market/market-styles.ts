@@ -1,14 +1,19 @@
 import { StyleSheet } from 'react-native';
-import { colors, space } from '../ui/tokens';
-import { harvestTheme } from './buyer-data';
+import { appearanceColor } from '../ui/theme';
+import { space, type ThemeColors } from '../ui/tokens';
+import { getHarvestTheme } from './buyer-data';
 
-export const marketStyles = StyleSheet.create({
+// One primary button look across the app: lime (colors.action) with dark text for the main
+// action on a screen. Dark green is kept for selected chips, badges and the like, not for buttons.
+export function createMarketStyles(colors: ThemeColors) {
+  const harvestTheme = getHarvestTheme(colors);
+  return StyleSheet.create({
   root: { flex: 1, backgroundColor: harvestTheme.bg },
   modeSwitchInset:{paddingHorizontal:16,paddingTop:8},
   roleArt:{width:36,height:36,resizeMode:'contain',flexShrink:0},
   compactProgressMeter:{width:92,flexShrink:0},
   dashboardTileHeader:{flexDirection:'row',alignItems:'center',gap:4},
-  priorityIcon:{width:32,height:32,borderRadius:9,backgroundColor:'#F1DEB3',alignItems:'center',justifyContent:'center',flexShrink:0},
+  priorityIcon:{width:32,height:32,borderRadius:9,backgroundColor:appearanceColor(colors, '#F1DEB3', 'pendingSurface'),alignItems:'center',justifyContent:'center',flexShrink:0},
   marketLotRow:{flexDirection:'row',gap:8,padding:8,minHeight:120,backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14,alignItems:'stretch'},
   marketLotPhoto:{width:96,alignSelf:'center',flexShrink:0,borderRadius:9,overflow:'hidden'},
   // 320 dp: the price and the offer get their own line under the photo and the name.
@@ -23,8 +28,8 @@ export const marketStyles = StyleSheet.create({
   marketLotTitle:{fontSize:14,lineHeight:20,color:harvestTheme.text},
   marketSaveButton:{width:48,minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:10,flexShrink:0},
   marketLotFooter:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',justifyContent:'space-between',gap:4},
-  marketOfferBtn:{minHeight:48,minWidth:48,paddingHorizontal:8,borderWidth:1,borderRadius:10,borderColor:harvestTheme.primary,backgroundColor:harvestTheme.primary,justifyContent:'center',alignItems:'center',flexShrink:1},
-  marketOfferText:{fontSize:12,color:'#fff',textAlign:'center'},
+  marketOfferBtn:{minHeight:48,minWidth:48,paddingHorizontal:8,borderWidth:1,borderRadius:10,borderColor:appearanceColor(colors, colors.action, 'primary'),backgroundColor:appearanceColor(colors, colors.action, 'primary'),justifyContent:'center',alignItems:'center',flexShrink:1},
+  marketOfferText:{fontSize:13,color:colors.onAction,textAlign:'center'},
   bidGroupRow:{gap:6},
   bidListCard:{padding:10,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14,backgroundColor:harvestTheme.surface,gap:4},
   bidListMain:{gap:8},
@@ -45,7 +50,7 @@ export const marketStyles = StyleSheet.create({
   kpiLabelWrap: { flex: 1, flexShrink: 1, paddingRight: 6 },
   topBar: {
     width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.95)', 'canvas'),
     borderBottomWidth: 1,
     borderBottomColor: harvestTheme.border,
     paddingHorizontal: space.base,
@@ -86,7 +91,7 @@ export const marketStyles = StyleSheet.create({
   },
   rolePillText: {
     fontFamily: 'NotoSans600',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.onSoftMint,
   },
   topRightRow: {
@@ -145,7 +150,7 @@ export const marketStyles = StyleSheet.create({
   },
   dashboardPrimaryPressed: { backgroundColor: colors.actionPressed },
   dashboardPrimaryBadge: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(20,54,36,0.12)',
+    width: 36, height: 36, borderRadius: 10, backgroundColor: appearanceColor(colors, 'rgba(20,54,36,0.12)', 'primarySoft'),
     alignItems: 'center', justifyContent: 'center',
   },
   dashboardPrimaryText: { flex: 1, minWidth: 0, color: colors.onAction, fontSize: 15 },
@@ -163,11 +168,11 @@ export const marketStyles = StyleSheet.create({
     width: '100%', height: 6, borderRadius: 4, overflow: 'hidden',
     flexDirection: 'row', backgroundColor: harvestTheme.surfaceLow, marginVertical: 3,
   },
-  dashboardCounterSegment: { backgroundColor: '#B45309' },
-  dashboardAwaitingSegment: { backgroundColor: '#087653' },
+  dashboardCounterSegment: { backgroundColor: appearanceColor(colors, '#B45309', 'pendingText') },
+  dashboardAwaitingSegment: { backgroundColor: appearanceColor(colors, '#087653', 'primary') },
   dashboardLegend: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   dashboardLegendDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
-  dashboardStatusText: { color: harvestTheme.muted, fontSize: 11, lineHeight: 17 },
+  dashboardStatusText: { color: harvestTheme.muted, fontSize: 12, lineHeight: 17 },
   dashboardSummary: {
     backgroundColor: harvestTheme.surface, borderWidth: 1, borderColor: harvestTheme.border,
     borderRadius: 16, padding: 14, gap: 6,
@@ -210,10 +215,10 @@ export const marketStyles = StyleSheet.create({
   kpiCardWide: {
     flexBasis: '23%',
   },
-  kpiAmberBorder: { borderColor: '#fde68a' },
-  kpiEmeraldBorder: { borderColor: '#a7f3d0' },
-  kpiSkyBorder: { borderColor: '#bae6fd' },
-  kpiTealBorder: { borderColor: '#99f6e4' },
+  kpiAmberBorder: { borderColor: appearanceColor(colors, '#fde68a', 'controlBorder') },
+  kpiEmeraldBorder: { borderColor: appearanceColor(colors, '#a7f3d0', 'controlBorder') },
+  kpiSkyBorder: { borderColor: appearanceColor(colors, '#bae6fd', 'focus') },
+  kpiTealBorder: { borderColor: appearanceColor(colors, '#99f6e4', 'controlBorder') },
   kpiDot: { width: 22, height: 22, borderRadius: 7 },
   kpiIconBadge: {
     width: 34,
@@ -235,13 +240,13 @@ export const marketStyles = StyleSheet.create({
   },
   kpiSub: {
     fontFamily: 'NotoSans400',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   primaryCta: {
     minHeight: 56, paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: harvestTheme.primaryContainer,
+    backgroundColor: colors.action,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
@@ -250,7 +255,7 @@ export const marketStyles = StyleSheet.create({
     textAlign: 'center',
     fontFamily: 'NotoSans600',
     fontSize: 15,
-    color: '#ffffff',
+    color: colors.onAction,
   },
   secondaryCta: {
     minHeight: 56, paddingVertical: 10,
@@ -272,7 +277,7 @@ export const marketStyles = StyleSheet.create({
     backgroundColor: harvestTheme.coralBg,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#fecaca',
+    borderColor: appearanceColor(colors, '#fecaca', 'controlBorder'),
     paddingHorizontal: 16,
     paddingVertical: 13,
   },
@@ -309,11 +314,11 @@ export const marketStyles = StyleSheet.create({
   },
   metricToggleText: {
     fontFamily: 'NotoSans600',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   metricToggleTextActive: {
-    color: '#ffffff',
+    color: colors.onPrimary,
   },
   daySummaryPill: {
     flexDirection: 'row',
@@ -361,7 +366,7 @@ export const marketStyles = StyleSheet.create({
   },
   barValueLabel: {
     fontFamily: 'NotoSans600',
-    fontSize: 10,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   barTrack: {
@@ -394,7 +399,7 @@ export const marketStyles = StyleSheet.create({
     height: 106,
     borderRadius: 53,
     borderWidth: 16,
-    borderColor: '#059669',
+    borderColor: appearanceColor(colors, '#059669', 'controlBorder'),
   },
   pieCenterOverlay: {
     position: 'absolute',
@@ -408,7 +413,7 @@ export const marketStyles = StyleSheet.create({
   },
   pieCenterLabel: {
     fontFamily: 'NotoSans400',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   pieLegendCol: {
@@ -432,7 +437,7 @@ export const marketStyles = StyleSheet.create({
   },
   barDayLabel: {
     fontFamily: 'NotoSans400',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   barDayLabelActive: {
@@ -464,7 +469,7 @@ export const marketStyles = StyleSheet.create({
   },
   mixDotRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   mixDot: { width: 8, height: 8, borderRadius: 4 },
-  mixLabel: { fontFamily: 'NotoSans600', fontSize: 11, color: harvestTheme.text },
+  mixLabel: { fontFamily: 'NotoSans600', fontSize: 12, color: harvestTheme.text },
   mixPct: { fontFamily: 'Manrope700', fontSize: 14, color: harvestTheme.text },
   recentSection: { gap: 10 },
   recentDealRow: {
@@ -581,8 +586,8 @@ export const marketStyles = StyleSheet.create({
   savedCardTop:{flexDirection:'row',alignItems:'center',gap:10},
   savedPhoto:{width:64,height:64,borderRadius:10},
   previewSecondary:{minHeight:48,paddingVertical:8,paddingHorizontal:8},
-  priorityCard:{minHeight:78,flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:14,borderWidth:1,borderColor:'#F4B84A80',backgroundColor:harvestTheme.amberBg},
-  priorityLabel:{fontSize:11,lineHeight:15,color:harvestTheme.amberText},
+  priorityCard:{minHeight:78,flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:14,borderWidth:1,borderColor:appearanceColor(colors, '#F4B84A80', 'border'),backgroundColor:harvestTheme.amberBg},
+  priorityLabel:{fontSize:12,lineHeight:16,color:harvestTheme.amberText},
   priorityTitle:{fontSize:15,lineHeight:20,color:harvestTheme.text},
   dashboardPageTitle:{fontSize:22,lineHeight:28},
   feedGrid: {
@@ -693,15 +698,15 @@ export const marketStyles = StyleSheet.create({
   compactBidBtn: {
     minHeight: 48, paddingVertical: 8, paddingHorizontal: 6,
     borderRadius: 9,
-    backgroundColor: harvestTheme.primaryContainer,
+    backgroundColor: colors.action,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 'auto',
   },
   countdownPill: {
-    backgroundColor: '#fffbeb',
+    backgroundColor: appearanceColor(colors, '#fffbeb', 'pendingSurface'),
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: appearanceColor(colors, '#fde68a', 'controlBorder'),
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -709,8 +714,8 @@ export const marketStyles = StyleSheet.create({
   },
   countdownText: {
     fontFamily: 'NotoSans600',
-    fontSize: 10,
-    color: '#92400e',
+    fontSize: 12,
+    color: appearanceColor(colors, '#92400e', 'pendingText'),
   },
   cardActionInset: { paddingHorizontal: 8, paddingBottom: 8 },
   compactActionStack: {
@@ -727,7 +732,7 @@ export const marketStyles = StyleSheet.create({
     fontSize: 13,
     color: harvestTheme.muted,
   },
-  previewBackdrop: { flex: 1, backgroundColor: 'rgba(17,30,24,.45)', justifyContent:'flex-end', alignItems:'center' },
+  previewBackdrop: { flex: 1, backgroundColor: appearanceColor(colors, 'rgba(17,30,24,.45)', 'scrim'), justifyContent:'flex-end', alignItems:'center' },
   previewScrim: { flex:1, width:'100%' },
   previewSheet: { width:'100%', maxWidth:430, maxHeight:'94%', backgroundColor:harvestTheme.bg, borderTopLeftRadius:24, borderTopRightRadius:24, padding:12, gap:8 },
   previewHandle: { width:40, height:4, borderRadius:2, backgroundColor:harvestTheme.borderSubtle, alignSelf:'center' },
@@ -737,12 +742,15 @@ export const marketStyles = StyleSheet.create({
   bidDetailModalCard: {
     maxHeight: '90%',
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 480,
     backgroundColor: harvestTheme.surface,
-    borderRadius: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: harvestTheme.border,
     padding: 18,
+    paddingBottom: 28,
     gap: 12,
   },
   bidDetailBannerImg: {
@@ -784,7 +792,7 @@ export const marketStyles = StyleSheet.create({
   },
   rankRowYou: {
     borderColor: harvestTheme.primary,
-    backgroundColor: '#f0fdf4',
+    backgroundColor: appearanceColor(colors, '#f0fdf4', 'primarySoft'),
   },
   rankBadge: {
     width: 30,
@@ -855,14 +863,14 @@ export const marketStyles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     right: 10,
-    backgroundColor: 'rgba(17, 30, 24, 0.72)',
+    backgroundColor: appearanceColor(colors, 'rgba(17, 30, 24, 0.72)', 'scrim'),
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
   photoCounterText: {
     fontFamily: 'NotoSans600',
-    fontSize: 11,
+    fontSize: 12,
     color: '#ffffff',
   },
   photoNavRow: {
@@ -878,7 +886,7 @@ export const marketStyles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.9)', 'surfaceRaised'),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -922,7 +930,7 @@ export const marketStyles = StyleSheet.create({
   smallPrimaryBtn: {
     minHeight: 48, paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: harvestTheme.primaryContainer,
+    backgroundColor: colors.action,
     paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -931,7 +939,7 @@ export const marketStyles = StyleSheet.create({
     textAlign: 'center',
     fontFamily: 'NotoSans600',
     fontSize: 13,
-    color: '#ffffff',
+    color: colors.onAction,
   },
   smallSecondaryBtn: {
     minHeight: 48, paddingVertical: 8,
@@ -1020,7 +1028,7 @@ export const marketStyles = StyleSheet.create({
   },
   metricLabel: {
     fontFamily: 'NotoSans600',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   metricValuePrimary: {
@@ -1077,7 +1085,7 @@ export const marketStyles = StyleSheet.create({
   drawerGallery: { borderRadius: 12 },
   attributeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 6 },
   attributeLabel: { flex: 1, minWidth: 0, fontSize: 13, color: harvestTheme.muted },
-  attributeValue: { flex: 1.5, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
+  attributeValue: { flex: 2, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
   lotHeader: { gap: 4 },
   lotHeroTitle: {
     fontFamily: 'Manrope700',
@@ -1194,7 +1202,7 @@ export const marketStyles = StyleSheet.create({
   },
   dealHighlightLabel: {
     fontFamily: 'NotoSans600',
-    fontSize: 11,
+    fontSize: 12,
     color: harvestTheme.muted,
   },
   dealHighlightValue: {
@@ -1224,7 +1232,7 @@ export const marketStyles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: harvestTheme.softMint,
     borderWidth: 1,
-    borderColor: '#a7f3d0',
+    borderColor: appearanceColor(colors, '#a7f3d0', 'controlBorder'),
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -1261,7 +1269,7 @@ export const marketStyles = StyleSheet.create({
   navBadgeText: {
     fontFamily: 'NotoSans600',
     fontSize: 10,
-    color: '#ffffff',
+    color: colors.onPrimary,
   },
   navLabel: {
     textAlign: 'center',
@@ -1276,9 +1284,9 @@ export const marketStyles = StyleSheet.create({
   profileSurface: { flex: 1, backgroundColor: harvestTheme.bg },
   profileTopBar: {
     width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.95)', 'canvas'),
     borderBottomWidth: 1,
-    borderColor: '#dcece2',
+    borderColor: appearanceColor(colors, '#dcece2', 'border'),
     paddingVertical: 10,
     paddingHorizontal: space.base,
   },
@@ -1295,24 +1303,33 @@ export const marketStyles = StyleSheet.create({
     paddingHorizontal: space.base,
     paddingTop: space.lg,
   },
+  // One sheet pattern across the app: a bottom sheet with the title on the left and × on the right.
   gateBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(17, 30, 24, 0.5)',
-    justifyContent: 'center',
+    backgroundColor: appearanceColor(colors, 'rgba(17, 30, 24, 0.5)', 'scrim'),
+    justifyContent: 'flex-end',
     alignItems: 'center',
-    padding: 20,
   },
   gateCard: {
     width: '100%',
-    maxWidth: 390,
+    maxWidth: 480,
     backgroundColor: harvestTheme.surface,
-    borderRadius: 18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: harvestTheme.border,
-    padding: 22,
+    padding: 20,
+    paddingBottom: 28,
     gap: 12,
   },
-  offerGateCard:{padding:16,gap:8,borderColor:harvestTheme.primary},
+  offerGateCard:{gap:10},
+  winWrap:{position:'absolute',left:0,right:0,bottom:92,alignItems:'center',paddingHorizontal:16},
+  winCard:{width:'100%',maxWidth:448,flexDirection:'row',alignItems:'center',gap:12,padding:12,borderRadius:18,backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,shadowColor:harvestTheme.text,shadowOpacity:0.12,shadowRadius:14,shadowOffset:{width:0,height:6},elevation:6},
+  winTitle:{fontSize:16,lineHeight:22,color:harvestTheme.text},
+  winBody:{fontSize:13,lineHeight:19,color:harvestTheme.muted},
+  sheetHandle:{alignSelf:'center',width:40,height:4,borderRadius:2,backgroundColor:harvestTheme.border,marginBottom:4},
+  sheetTitleRow:{flexDirection:'row',alignItems:'center',gap:8},
   gateTitle: {
     fontFamily: 'Manrope700',
     fontSize: 20,
@@ -1340,4 +1357,5 @@ export const marketStyles = StyleSheet.create({
     color: harvestTheme.text,
     textAlign: 'center',
   },
-});
+  });
+}
