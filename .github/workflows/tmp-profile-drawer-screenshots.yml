@@ -34,17 +34,13 @@ jobs:
         env:
           EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW: '1'
           EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW: '1'
-          EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE: approved
-          EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE: approved
-        run: npx expo export --platform web --dev --output-dir ../web-dist-v
+                  run: npx expo export --platform web --dev --output-dir ../web-dist-v
       - name: Capture
         working-directory: mobile
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
           cp ../.github/capture/capture-profile.mjs ./capture-profile.mjs
-          node capture-profile.mjs ../web-dist ../capture-out || true
-          ONLY=membership node capture-profile.mjs ../web-dist-m ../capture-out/membership || true
           ONLY=unlock node capture-profile.mjs ../web-dist-v ../capture-out/unlock || true
       - name: Commit screenshots
         run: |

@@ -67,7 +67,20 @@ async function run(name, width, locale, extras) {
   report.push(entry); await ctx.close();
 }
 const all = ['toast', 'drawer', 'business', 'faq', 'contact', 'terms', 'privacy'];
-const runs = process.env.ONLY === 'unlock' ? [['en-412-unlock', 412, 'en', ['frames']], ['ta-320-unlock', 320, 'ta', ['frames']]]
+if (process.env.ONLY === 'unlock') {
+  for (const [name, width, l] of [['en-412', 412, 'en'], ['ta-320', 320, 'ta']]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 500 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+    const page = await ctx.newPage(); const entry = { name, shots: {}, errors: [] }; page.on('pageerror', e => entry.errors.push(e.message));
+    try {
+      await page.goto('http://127.0.0.1:19222/dev-unchain?l=' + l, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await page.getByTestId('profile-voucher-unchaining').waitFor({ timeout: 60000 }); const t0 = Date.now();
+      for (const at of [100, 700, 950, 1150, 1400, 1700, 2300]) { await page.waitForTimeout(Math.max(0, at - (Date.now() - t0))); await page.screenshot({ path: join(out, name + '-frame-' + String(at).padStart(4, '0') + '.png') }); }
+      entry.done = await page.getByTestId('dev-done').count();
+    } catch (e) { entry.failed = String(e).slice(0, 300); }
+    report.push(entry); await ctx.close();
+  }
+}
+const runs = process.env.ONLY === 'unlock' ? [] : process.env.ONLY === 'unlockold' ? [['en-412-unlock', 412, 'en', ['frames']], ['ta-320-unlock', 320, 'ta', ['frames']]]
   : process.env.ONLY ? [['en-360-membership', 360, 'en', []], ['ta-320-membership', 320, 'ta', []]]
   : [['en-320', 320, 'en', ['toast', 'legal', 'drawer']], ['en-360', 360, 'en', []], ['en-412', 412, 'en', ['toast']], ['ta-320', 320, 'ta', ['toast', 'legal']], ['ta-412', 412, 'ta', []], ['hi-320', 320, 'hi', ['legal']], ['hi-412', 412, 'hi', []]];
 for (const [n, w, l, x] of runs) await run(n, w, l, x);
