@@ -9,7 +9,9 @@ type HelpCopy = {
   terms: string; termsSummary: string; privacy: string; privacySummary: string;
   questions: Faq[];
   email: string; call: string; whatsapp: string; hours: string; noContact: string;
-  lockLabel: string; lockToast: string; dismissToast: string;
+  lockLabel: string; lockToast: string; dismissToast: string; skipUnlock: string;
+  upgradeTitle: string; renewTitle: string; upgradeLine: string; memberTitle: string; memberChip: string;
+  aboutLegal: string; aboutLegalSummary: string;
 };
 
 const coins = String(contactCoins);
@@ -34,6 +36,7 @@ const en: HelpCopy = {
   noContact: 'Support contact details aren’t available in this version yet.',
   lockLabel: 'Voucher locked. Tap to see how to unlock it.',
   lockToast: 'Verify your business and Aadhaar to unlock this voucher.', dismissToast: 'Dismiss',
+  skipUnlock: 'Voucher unlocked. Tap to skip the animation.', upgradeTitle: 'Upgrade to Monthly', renewTitle: 'Renew Monthly', upgradeLine: 'Seller contacts included', memberTitle: 'Monthly member', memberChip: 'Member', aboutLegal: 'About & legal', aboutLegalSummary: 'Terms, privacy, permissions, version',
 };
 
 const ta: HelpCopy = {
@@ -56,6 +59,7 @@ const ta: HelpCopy = {
   noContact: 'உதவிக் குழுவின் தொடர்பு விவரங்கள் இந்தப் பதிப்பில் இன்னும் இல்லை.',
   lockLabel: 'வவுச்சர் பூட்டியுள்ளது. திறக்கும் வழியைக் காணத் தட்டவும்.',
   lockToast: 'வவுச்சரைத் திறக்க வணிகம், ஆதாரைச் சரிபார்க்கவும்.', dismissToast: 'மூடு',
+  skipUnlock: 'வவுச்சர் திறந்தது. அசைவைத் தவிர்க்கத் தட்டவும்.', upgradeTitle: 'மாதாந்திரத் திட்டம் பெறுக', renewTitle: 'மாதாந்திரத் திட்டத்தைப் புதுப்பி', upgradeLine: 'விற்பனையாளர் தொடர்புகள் அடங்கும்', memberTitle: 'மாதாந்திர உறுப்பினர்', memberChip: 'உறுப்பினர்', aboutLegal: 'பற்றி மற்றும் விதிமுறைகள்', aboutLegalSummary: 'விதிமுறைகள், தனியுரிமை, அனுமதிகள், பதிப்பு',
 };
 
 const hi: HelpCopy = {
@@ -78,6 +82,7 @@ const hi: HelpCopy = {
   noContact: 'इस संस्करण में सहायता टीम के संपर्क विवरण अभी उपलब्ध नहीं हैं।',
   lockLabel: 'वाउचर लॉक है। इसे खोलने का तरीका देखने के लिए टैप करें।',
   lockToast: 'वाउचर खोलने के लिए व्यवसाय और आधार सत्यापित करें।', dismissToast: 'बंद करें',
+  skipUnlock: 'वाउचर खुल गया। एनिमेशन छोड़ने के लिए टैप करें।', upgradeTitle: 'मासिक सदस्यता लें', renewTitle: 'मासिक सदस्यता फिर से लें', upgradeLine: 'विक्रेता संपर्क शामिल', memberTitle: 'मासिक सदस्य', memberChip: 'सदस्य', aboutLegal: 'जानकारी और नियम', aboutLegalSummary: 'शर्तें, गोपनीयता, अनुमतियाँ, संस्करण',
 };
 
 export const helpCopy: Record<Locale, HelpCopy> = { en, ta, hi };
