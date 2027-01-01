@@ -209,7 +209,7 @@ function getBadgeProps(
 }
 
 export default function Marketplace() {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const harvestTheme = getHarvestTheme(colors);
   const router = useRouter();
   const rawBenefits = useLocalSearchParams<{ benefits?: string }>().benefits;
@@ -1226,7 +1226,7 @@ export default function Marketplace() {
                   <Pressable accessibilityRole="button" accessibilityLabel={`SWABHIMAAN ${onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}`} accessibilityHint={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
                     <RoleBadge testID="workspace-role-art" role={role==='both'&&!workspaceCompact?'both':'buyer'} size={36} active />
                     <View style={styles.brandTextColumn}>
-                      <View style={scheme === 'dark' ? styles.brandPlate : undefined}><BrandWordmark testID="market-brand-wordmark" compact /></View>
+                      <BrandWordmark testID="market-brand-wordmark" compact />
                       <Text testID="buyer-active-role" style={[styles.rolePillText, regularFont]}>{onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}</Text>
                     </View>
                   </Pressable>

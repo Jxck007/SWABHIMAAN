@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { appearanceColor } from '../ui/theme';
-import { lightColors, space, type ThemeColors } from '../ui/tokens';
+import { space, type ThemeColors } from '../ui/tokens';
 import { getHarvestTheme } from './buyer-data';
 
 export function createMarketStyles(colors: ThemeColors) {
@@ -64,7 +64,6 @@ export function createMarketStyles(colors: ThemeColors) {
     gap: 6,
   },
   stackInner: { maxWidth: 768 },
-  brandPlate: { backgroundColor: lightColors.canvas, borderRadius: 8, paddingHorizontal: 6, paddingTop: 6 },
   brandRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
   brandIconBadge: {
     width: 34,
@@ -1081,7 +1080,7 @@ export function createMarketStyles(colors: ThemeColors) {
   drawerGallery: { borderRadius: 12 },
   attributeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 6 },
   attributeLabel: { flex: 1, minWidth: 0, fontSize: 13, color: harvestTheme.muted },
-  attributeValue: { flex: 1.5, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
+  attributeValue: { flex: 2, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
   lotHeader: { gap: 4 },
   lotHeroTitle: {
     fontFamily: 'Manrope700',

@@ -2,7 +2,6 @@ import { type ThemeColors, radius, space, type } from '../ui/tokens';
 import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
-import { fresh } from '../onboarding/fresh-theme';
 import { localDigits } from '../auth/format';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { aadhaarCopy } from './aadhaar-copy';
@@ -83,9 +82,9 @@ const createS = (colors: ThemeColors) => StyleSheet.create({
   field: { gap: space.sm },
   label: { ...type.button, color: colors.text },
   input: { ...type.body, textAlign: 'center', fontSize: 19, letterSpacing: 1.5, color: colors.text, minHeight: 54, paddingHorizontal: space.md,
-    paddingVertical: space.sm, borderWidth: 1, borderColor: fresh.fieldEdge, backgroundColor: fresh.surface,
+    paddingVertical: space.sm, borderWidth: 1, borderColor: colors.controlBorder, backgroundColor: colors.surface,
     borderRadius: radius.control, fontVariant: ['tabular-nums'], outlineWidth: 0 },
-  focus: { borderColor: fresh.forest, outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
+  focus: { borderColor: colors.primary, outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
   invalid: { borderColor: colors.danger, outlineColor: colors.danger },
   hint: { ...type.caption, color: colors.secondary },
   error: { color: colors.danger },

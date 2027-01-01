@@ -11,7 +11,7 @@ import { OnboardingPreferences, useOnboardingPreferences } from '../src/onboardi
 import { MarketJourneyProvider } from '../src/market/state';
 import { AuthDraftProvider, useAuthDraft } from '../src/auth/state';
 import { StepProgressProvider } from '../src/onboarding/StepProgress';
-import { AppearanceProvider, useTheme } from '../src/ui/theme';
+import { AppearanceProvider, LightScope, useTheme } from '../src/ui/theme';
 import { LaunchGate } from '../src/launch/LaunchGate';
 import { useReducedMotion } from '../src/ui/useReducedMotion';
 import { FreshSceneHost } from '../src/onboarding/FreshSceneHost';
@@ -29,6 +29,11 @@ const fonts = {
 };
 
 function AppRoutes({reduced}:{reduced:boolean}){
+  const {marketReady}=useAuthDraft();
+  return <LightScope enabled={!marketReady}><Routes reduced={reduced}/></LightScope>;
+}
+
+function Routes({reduced}:{reduced:boolean}){
   const {marketReady,authReady}=useAuthDraft();
   const {preferencesReady}=useOnboardingPreferences();
   const { scheme, colors } = useTheme();
@@ -48,7 +53,7 @@ function AppRoutes({reduced}:{reduced:boolean}){
   }, [colors.canvas, scheme]);
   const freshTheme=useMemo(()=>({...theme,colors:{...theme.colors,background:'transparent'}}),[theme]);
   if(!authReady || (marketReady && !preferencesReady)) return null;
-  return <ThemeProvider value={marketReady?theme:freshTheme}><View style={{ flex: 1, backgroundColor: marketReady ? colors.canvas : undefined }}><StatusBar style={scheme === 'dark' && marketReady ? 'light' : 'dark'} /><FreshSceneHost enabled={!marketReady}><Stack screenOptions={{ headerShown:false, animation:reduced||!marketReady?'none':'default', contentStyle:{backgroundColor:marketReady?colors.canvas:'transparent'} }}>
+  return <ThemeProvider value={marketReady?theme:freshTheme}><View style={{ flex: 1, backgroundColor: marketReady ? colors.canvas : undefined }}><StatusBar style={scheme === 'dark' ? 'light' : 'dark'} /><FreshSceneHost enabled={!marketReady}><Stack screenOptions={{ headerShown:false, animation:reduced||!marketReady?'none':'default', contentStyle:{backgroundColor:marketReady?colors.canvas:'transparent'} }}>
     <Stack.Protected guard={!marketReady}>
       <Stack.Screen name="index" />
       <Stack.Screen name="onboarding/language" options={{animation:'none'}} />

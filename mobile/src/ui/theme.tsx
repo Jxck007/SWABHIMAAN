@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, forwardRef, type PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, useColorScheme, type TextProps, type ViewStyle, type TextStyle, type ImageStyle } from 'react-native';
+import { StyleSheet, Text, useColorScheme, useWindowDimensions, type TextProps, type ViewStyle, type TextStyle, type ImageStyle } from 'react-native';
 import type { Locale } from '../onboarding/copy';
 import { darkColors, lightColors, type ThemeColors } from './tokens';
-import { fitTextStyles, type TextSize } from './typography';
+import { fitTextStyles, textSizeFactors, type TextSize } from './typography';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 const storageKey = 'swabhimaan.appearance.v1';
@@ -80,8 +80,21 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
   }}>{children}</Context.Provider>;
 }
 
+/** Sign-in and onboarding sit on the light launch scene, so they keep the light palette in every theme. */
+export function LightScope({ enabled, children }: PropsWithChildren<{ enabled: boolean }>) {
+  const appearance = useTheme();
+  const value = useMemo<Appearance>(() => enabled ? { ...appearance, scheme: 'light', colors: lightColors } : appearance, [appearance, enabled]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
 export function useTheme() {
   return useContext(Context);
+}
+
+/** How much larger text is drawn, from the phone or from the size chosen in Appearance. Use it for layout decisions. */
+export function useTextScale() {
+  const { fontScale } = useWindowDimensions(), { textSize } = useTheme();
+  return textSize === 'system' ? fontScale : textSizeFactors[textSize];
 }
 
 type NamedStyles<T> = { [Key in keyof T]: ViewStyle | TextStyle | ImageStyle };

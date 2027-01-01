@@ -1,7 +1,8 @@
 import { type ThemeColors, radius, space, type } from '../ui/tokens';
-import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { appearanceColor, ThemedText as Text, useTheme, useThemedStyles, useTextScale } from '../ui/theme';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ink } from '../cards/card-ink';
 import { CoinAmount, CoinWalletCard, coinBalance } from '../cards/CoinWalletCard';
 import { MembershipCard, membershipDetail, membershipName } from '../cards/MembershipCard';
 import { VoucherCard } from '../cards/VoucherCard';
@@ -38,15 +39,15 @@ export function miniCard(kind:WalletSectionTarget,{locale,decision,expires}:Held
 
 /** A small card and its state: one control that opens its own part of Passes & wallet. */
 export function EntitlementTile({kind,row,onPress,testID,...held}:Held&{kind:WalletSectionTarget;row:boolean;onPress:()=>void;testID:string}){
-  const s = useThemedStyles(createS);
-  const f=languageFonts(held.locale),words=benefitWords(kind,held),{fontScale}=useWindowDimensions(),narrow=useNarrow();
+  const s = useThemedStyles(createS), { colors } = useTheme();
+  const f=languageFonts(held.locale),words=benefitWords(kind,held),fontScale=useTextScale(),narrow=useNarrow();
   // Long words stay whole: the picture gives way first.
   const card=fontScale>1.22?64:narrow?80:held.locale==='en'?112:88;
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLanguage={held.locale} accessibilityLabel={words.title+', '+words.detail}
     onPress={onPress} style={({pressed})=>[s.tile,row?s.row:s.column,pressed&&s.pressed]}>
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.card,row&&{width:card}]}>{miniCard(kind,held,row?card:undefined)}</View>
     <View style={row?s.rowText:s.text}>
-      {kind==='wallet'&&held.walletOn&&held.decision.coins!=null?<CoinAmount locale={held.locale} coins={held.decision.coins} fontSize={26} wordSize={15}/>:<Text style={[s.title,{fontFamily:f.strong}]}>{words.title}</Text>}
+      {kind==='wallet'&&held.walletOn&&held.decision.coins!=null?<CoinAmount locale={held.locale} coins={held.decision.coins} fontSize={26} wordSize={15} color={appearanceColor(colors, ink.green, 'text')}/>:<Text style={[s.title,{fontFamily:f.strong}]}>{words.title}</Text>}
       <Text style={[s.detail,{fontFamily:f.regular}]}>{words.detail}</Text>
     </View>
     {row&&fontScale<=1.22&&<View aria-hidden style={s.chevron}/>}

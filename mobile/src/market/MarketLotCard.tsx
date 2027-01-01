@@ -1,12 +1,12 @@
 import { Platform, Pressable, Text, View } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useTheme, useThemedStyles } from '../ui/theme';
-import { formatPricePerKg, formatWeight, type ProduceLot } from './buyer-data';
+import type { ProduceLot } from './buyer-data';
 import { marketCopy } from './copy';
 import { LotGallery } from './LotGallery';
 import { MarketLineIcon } from './MarketLineIcon';
 import { createMarketStyles } from './market-styles';
-import { marketGrowerCode, marketProduceName } from './presentation';
+import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity } from './presentation';
 
 export const marketFixedMetrics = /(money|count|price|amount|total|value|bigstat)(primary|dark)?$/i;
 
@@ -30,8 +30,8 @@ export function MarketLotCard({ lot, locale, compact, onOpen, onOffer, saved, sa
   const fonts = languageFonts(locale);
   const title = marketProduceName(lot.id, lot.title, locale);
   const grower = marketGrowerCode(lot.growerCode, locale);
-  const price = formatPricePerKg(lot.askingRate, lot.unit);
-  const quantity = formatWeight(lot.availableKg, lot.unit);
+  const price = marketPrice(lot.askingRate, lot.unit ?? 'kg', locale);
+  const quantity = marketQuantity(lot.availableKg, lot.unit ?? 'kg', locale);
   const scale = textSize === 'system';
   const footer = (
     <View style={[styles.marketLotFooter, compact && styles.marketLotFooterNarrow]}>

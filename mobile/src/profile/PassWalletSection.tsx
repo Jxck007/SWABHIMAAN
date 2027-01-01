@@ -1,6 +1,6 @@
-import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { type ThemeColors, lightColors, radius, space, type } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { checkoutCopy } from '../billing/checkout-copy';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements } from '../billing/entitlements';
@@ -13,7 +13,7 @@ import { languageFonts, type Locale } from '../onboarding/copy';
 import { StatusPill } from '../ui/SettingsItem';
 import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { ThemedText as Text, useTheme, useThemedStyles, useTextScale } from '../ui/theme';
 import { useNarrow } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import type { Benefits } from './benefits';
@@ -40,9 +40,9 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   onRetry:()=>void;onOpen:(target:WalletSectionTarget|'overview')=>void;onPlans:()=>void;
 }){
   const c=profileCopy[locale],k=checkoutCopy[locale],ec=entitlementCopy[locale],rc=reviewBillingCopy[locale],f=languageFonts(locale);
-  const {fontScale}=useWindowDimensions(),narrow=useNarrow(),[contentWidth,setContentWidth]=useState(0);
+  const fontScale=useTextScale(),narrow=useNarrow(),[contentWidth,setContentWidth]=useState(0);
   const reduced=useReducedMotion(),anim=useRef(new Animated.Value(1)).current,ready=!!account;
-  const s=useThemedStyles(createSheet, locale);
+  const s=useThemedStyles(createSheet, locale),{scheme}=useTheme();
   useEffect(()=>{
     // Once, when the account first arrives; balance changes do not replay it.
     if(reduced||!ready){anim.setValue(1);return;}
@@ -69,7 +69,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
           onPress={()=>onOpen(primary)} style={({pressed})=>pressed&&s.pressed}><PrimaryCard kind={primary} {...held}/></Pressable>
         :decision.way==='verify'?<View testID="next-contact" accessible accessibilityLanguage={locale} style={[s.panel,s.action]}>
           {/* A state, not a second Verify: the checks start only from the account card. */}
-          <Emblem height={narrow?36:44}/><View style={s.fill}>{text(ec.voucher,true)}{text(k.lockedVoucher,false,s.caption)}{narrow&&locale!=='en'&&<View style={s.pillBelow}>{lockedPill}</View>}</View>{!(narrow&&locale!=='en')&&lockedPill}
+          <View style={scheme==='dark'&&s.emblemPlate}><Emblem height={narrow?36:44}/></View><View style={s.fill}>{text(ec.voucher,true)}{text(k.lockedVoucher,false,s.caption)}{narrow&&locale!=='en'&&<View style={s.pillBelow}>{lockedPill}</View>}</View>{!(narrow&&locale!=='en')&&lockedPill}
         </View>
         :<View testID="profile-plan-action" style={s.panel}>
           <View style={s.action}>
@@ -95,5 +95,7 @@ const createSheet=(colors: ThemeColors) => StyleSheet.create({
   text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},
   // Size only: the family comes from the language (a Latin family here showed Tamil as empty boxes).
   caption:{fontSize:type.caption.fontSize,lineHeight:type.caption.lineHeight,color:colors.secondary},
+  // The emblem's green trunk needs its own light ground in the dark theme.
+  emblemPlate:{backgroundColor:lightColors.canvas,borderRadius:radius.control,padding:space.xs},
   pressed:{opacity:.85},
 });

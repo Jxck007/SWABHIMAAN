@@ -1,4 +1,4 @@
-import { type ThemeColors, motion, radius, space, type } from '../ui/tokens';
+import { type ThemeColors, lightColors, motion, radius, space, type } from '../ui/tokens';
 import { ThemedText as Text, useThemedStyles, useTheme, appearanceColor } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
@@ -341,7 +341,7 @@ export function EditProfileSheet({locale,photoFirst=false,accountName,accountPho
           >
             <View style={styles.avatarRing}>
               <AccountAvatar name={name} photo={photo} locale={locale} large size={96} />
-              {busy && <View style={styles.avatarBusy}><LoadingMotion size={36} color={colors.onPrimary} /></View>}
+              {busy && <View style={styles.avatarBusy}><LoadingMotion size={36} color={lightColors.onPrimary} /></View>}
             </View>
             {canChoose && (
               <View style={styles.avatarBadge} aria-hidden importantForAccessibility="no-hide-descendants">
@@ -411,7 +411,7 @@ const createStyles=(colors: ThemeColors) => StyleSheet.create({
     alignItems:'center',
     justifyContent:'center',
   },
-  avatarBusy:{position:'absolute',width:96,height:96,borderRadius:48,backgroundColor:appearanceColor(colors, '#14362499', 'primarySoft'),alignItems:'center',justifyContent:'center'},
+  avatarBusy:{position:'absolute',width:96,height:96,borderRadius:48,backgroundColor:appearanceColor(colors, '#14362499', 'scrim'),alignItems:'center',justifyContent:'center'},
   photoAction:{fontSize:15,lineHeight:22,color:colors.primary},
   cropEditor:{alignItems:"center",gap:space.md},
   cropToolbar:{width:'100%',maxWidth:320,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:space.base,paddingTop:space.xs,paddingBottom:space.xs},

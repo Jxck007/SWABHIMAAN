@@ -1,5 +1,5 @@
 import { type ThemeColors, space, type } from '../ui/tokens';
-import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { ThemedText as Text, useThemedStyles, useTextScale } from '../ui/theme';
 import { type PropsWithChildren, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -26,7 +26,7 @@ export type ShellProps = PropsWithChildren<{
 export function OnboardingShell({ children, locale, title, dialogue, backLabel, onBack, footer,
   flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false, hero }: ShellProps) {
   const styles = useThemedStyles(createStyles);
-  const { fontScale, height } = useWindowDimensions();
+  const { height } = useWindowDimensions(), fontScale = useTextScale();
   const short = height < 650;
   const fonts = languageFonts(locale);
   const arrive=useFreshArrival(completed+1);

@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { welcomeCopy } from './copy';
+import { useTheme } from '../ui/theme';
 import { colors } from '../ui/tokens';
 
 export function BrandWordmark({ testID,compact=false }: { testID: string;compact?:boolean }) {
-  return <View style={styles.mark}>
-    <View pointerEvents="none" aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={styles.sprout}>
+  const { scheme } = useTheme();
+  return <View style={[styles.mark, scheme === 'dark' && styles.plate]}>
+    <View pointerEvents="none" aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.sprout, scheme === 'dark' && styles.sproutOnPlate]}>
       <View style={[styles.leaf, styles.left]} />
       <View style={[styles.leaf, styles.right]} />
     </View>
@@ -13,6 +15,9 @@ export function BrandWordmark({ testID,compact=false }: { testID: string;compact
 }
 const styles = StyleSheet.create({
   mark: { position: 'relative', alignSelf: 'center', alignItems: 'center' },
+  // The logo keeps its own colours, so in the dark theme it gets a light ground that also holds the leaf.
+  plate: { backgroundColor: colors.canvas, borderRadius: 8, paddingHorizontal: 6, paddingTop: 10 },
+  sproutOnPlate: { top: 2 },
   word: { fontFamily: 'Manrope700', color: colors.primary, fontSize: 19, lineHeight: 25, letterSpacing: 0.35, textAlign: 'center' },
   compactWord:{fontSize:16,lineHeight:22,letterSpacing:.15},
   sprout: { position: 'absolute', width: 18, height: 12, left: '50%', marginLeft: 6, top: -8 },

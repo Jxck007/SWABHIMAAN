@@ -1,5 +1,5 @@
 import { type ThemeColors, radius, space } from '../ui/tokens';
-import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { ThemedText as Text, useThemedStyles, useTextScale } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
@@ -26,7 +26,7 @@ export function PricingCards({locale,config,expanded,onExpand,onSelect,onTerms}:
     return ()=>fade.stop();
   },[expanded,reduced,tableMotion]);
   const rc=reviewBillingCopy[locale];
-  const c=billingCopy[locale], {width,fontScale}=useWindowDimensions();
+  const c=billingCopy[locale], {width}=useWindowDimensions(), fontScale=useTextScale();
   const [focused,setFocused]=useState<string|null>(null);
   const focus=(id:string)=>({onBlur:()=>setFocused(null),onFocus:(e:{target:unknown})=>{
     const target=e.target as {matches?:(selector:string)=>boolean}|null;

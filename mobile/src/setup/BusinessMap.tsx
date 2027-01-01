@@ -589,7 +589,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     shadowColor:'#143624',shadowOffset:{width:0,height:4},shadowOpacity:.28,shadowRadius:6,elevation:5 },
   pinLifted: { transform: [{ translateY: -10 }, { rotate: '45deg' }] },
   pinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.action },
-  pinShadow: { position: 'absolute', left: -7, top: -2, width: 14, height: 6, borderRadius: 6, backgroundColor: appearanceColor(colors, '#14362452', 'primarySoft') },
+  pinShadow: { position: 'absolute', left: -7, top: -2, width: 14, height: 6, borderRadius: 6, backgroundColor: appearanceColor(colors, '#14362452', 'scrim') },
   pinShadowLifted: { transform: [{ scale: 0.65 }], opacity: 0.45 },
   attribution: { position: 'absolute', right: 0, bottom: 20, flexDirection: 'row', flexWrap: 'wrap',
     justifyContent: 'flex-end', gap: 6, backgroundColor: appearanceColor(colors, 'rgba(255,254,247,0.88)', 'surfaceRaised'), paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 8 },

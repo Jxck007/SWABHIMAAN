@@ -62,7 +62,7 @@ export function AccountActionDialog(props: Props) {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: appearanceColor(colors, '#14362466', 'primarySoft') },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: appearanceColor(colors, '#14362466', 'scrim') },
   dialog: { width: '100%', maxWidth: 420, maxHeight: '100%', flexShrink: 1, backgroundColor: colors.canvas,
     borderColor: colors.border, borderWidth: 1, borderRadius: radius.panel },
   scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },

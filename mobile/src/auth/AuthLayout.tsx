@@ -1,5 +1,5 @@
 import { type ThemeColors, size, space, type } from '../ui/tokens';
-import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { ThemedText as Text, useThemedStyles, useTextScale } from '../ui/theme';
 import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ type Props = PropsWithChildren<{
 export function AuthLayout({ children, locale, title, helper, backLabel, onBack, inputFocused, footer, verified = false, resendAction, feedbackId, pending=false }: Props) {
   const styles = useThemedStyles(createStyles);
   const { keyboardOpen, webHeight } = useKeyboardViewport(inputFocused);
-  const { fontScale, height } = useWindowDimensions();
+  const { height } = useWindowDimensions(), fontScale = useTextScale();
   const { entry: rawEntry } = useLocalSearchParams<{ entry?: string }>();
   const entry = entryFrom(rawEntry);
   const isOtp = usePathname().endsWith('/otp');

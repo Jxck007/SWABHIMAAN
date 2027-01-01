@@ -1,5 +1,5 @@
 import { type ThemeColors, radius, space, type } from '../ui/tokens';
-import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
+import { ThemedText as Text, useTheme, useThemedStyles, useTextScale } from '../ui/theme';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Keyboard, Linking, Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { languageFonts, type Locale } from '../onboarding/copy';
@@ -57,7 +57,7 @@ type Props={locale:Locale;entry:'pricing'|'recharge';/** Offer coins beside the 
 export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,activeMonthly,verified,pass='none',onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
   const { colors } = useTheme();
   const s = useThemedStyles(createS);
-  const c=billingCopy[locale], k=checkoutCopy[locale], {width,fontScale}=useWindowDimensions();
+  const c=billingCopy[locale], k=checkoutCopy[locale], {width}=useWindowDimensions(), fontScale=useTextScale();
   const f=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:f.strong}, regular={fontFamily:f.regular};
   const reducedMotion=useReducedMotion(),narrow=width<narrowWidth;
   const [confirmLeave,setConfirmLeave]=useState(false);

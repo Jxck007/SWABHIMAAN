@@ -834,7 +834,7 @@ const createStyles = (colors: ThemeColors) => {
   filterApplyText: {
     fontFamily: 'NotoSans600',
     fontSize: 15,
-    color: colors.text,
+    color: colors.onAction,
     textAlign: 'center',
   },
   closeButton: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, flexShrink: 0 },

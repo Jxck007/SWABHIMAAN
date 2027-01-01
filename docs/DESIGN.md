@@ -474,4 +474,4 @@ No backend, payment or verification status should be inferred from the frontend.
 
 ## Dark mode
 
-Appearance in Profile follows the device by default and offers Light and Dark overrides. The mobile palettes are defined in `design-system.json`. Dark mode uses warm off-white for text and lime for primary actions. Use the divider token for separation and the control border token for interactive outlines. Preserve the original colours of artwork, card plates, photos and map tiles. Test text at 4.5:1 and interactive outlines and icons at 3:1.
+Appearance in Profile follows the device by default and offers Light and Dark overrides. The mobile palettes are defined in `design-system.json`. Dark mode uses warm off-white for text and lime for primary actions. Use the divider token for separation and the control border token for interactive outlines. Preserve the original colours of artwork, card plates, photos and map tiles. Test text at 4.5:1 and interactive outlines and icons at 3:1. The splash, launch and sign-in screens stay light in every theme because their artwork is light. The logo sits on a light plate in dark mode.
