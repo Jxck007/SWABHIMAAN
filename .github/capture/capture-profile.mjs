@@ -74,7 +74,7 @@ if (process.env.ONLY === 'unlock') {
     try {
       await page.goto('http://127.0.0.1:19222/dev-unchain?l=' + l, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.getByTestId('profile-voucher-unchaining').waitFor({ timeout: 60000 }); const t0 = Date.now();
-      for (const at of [100, 700, 950, 1150, 1400, 1700, 2300]) { await page.waitForTimeout(Math.max(0, at - (Date.now() - t0))); await page.screenshot({ path: join(out, name + '-frame-' + String(at).padStart(4, '0') + '.png') }); }
+      for (const at of [100, 800, 1000, 1150, 1300, 1500, 1750, 2500]) { await page.waitForTimeout(Math.max(0, at - (Date.now() - t0))); await page.screenshot({ path: join(out, name + '-frame-' + String(at).padStart(4, '0') + '.png') }); }
       entry.done = await page.getByTestId('dev-done').count();
     } catch (e) { entry.failed = String(e).slice(0, 300); }
     report.push(entry); await ctx.close();

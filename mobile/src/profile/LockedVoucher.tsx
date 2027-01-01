@@ -34,12 +34,34 @@ function linksAlong(a: Point, c: Point, b: Point) {
   }
   return out;
 }
-function Links({ links, offset = 0 }: { links: Link[]; offset?: number }) {
+/** A repeatable pseudo-random number in [0, 1) for link i, so every break looks the same. */
+const rand = (i: number, salt: number) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
+
+/**
+ * Chain links. While breaking, every link comes loose on its own: the ones at the crossing go
+ * first, each is thrown a little outward and up, spins, and falls off the card.
+ */
+function Links({ links, offset = 0, snap, cross, height }: { links: Link[]; offset?: number; snap?: Animated.Value; cross: Point; height: number }) {
+  const far = Math.max(1, ...links.map(l => Math.hypot(l.x - cross.x, l.y - cross.y)));
   return <>{links.map((link, i) => {
-    const ring = (i + offset) % 2 === 0, w = ring ? RING_W : EDGE_W, h = ring ? RING_H : EDGE_H;
-    return <View key={i} style={[ring ? s.ring : s.edge, { left: link.x - w / 2, top: link.y - h / 2, transform: [{ rotate: link.angle + 'rad' }] }]}>
+    const n = i + offset, ring = n % 2 === 0, w = ring ? RING_W : EDGE_W, h = ring ? RING_H : EDGE_H;
+    const base = { left: link.x - w / 2, top: link.y - h / 2 };
+    if (!snap) return <View key={i} style={[ring ? s.ring : s.edge, base, { transform: [{ rotate: link.angle + 'rad' }] }]}>{ring && <View style={s.ringShine}/>}</View>;
+    const away = link.x < cross.x ? -1 : 1, near = 1 - Math.hypot(link.x - cross.x, link.y - cross.y) / far;
+    // Start: 0 at the crossing to 0.35 at the ends, with a little jitter.
+    const start = Math.min(0.4, (1 - near) * 0.35 + rand(n, 1) * 0.05);
+    const vx = away * (10 + near * 46 + rand(n, 2) * 26), up = 8 + near * 26 + rand(n, 3) * 14, drop = height * (0.9 + rand(n, 4) * 0.6);
+    const spin = (rand(n, 5) - 0.5) * 540 + away * 90;
+    const k = [0, 0.25, 0.5, 0.75, 1].map(t => start + (1 - start) * t);
+    const p = [0, 0.25, 0.5, 0.75, 1];
+    const tx = snap.interpolate({ inputRange: [0, ...k], outputRange: [0, ...p.map(t => vx * t)], extrapolate: 'clamp' });
+    // Thrown up a little, then gravity: y = -up·t + drop·t².
+    const ty = snap.interpolate({ inputRange: [0, ...k], outputRange: [0, ...p.map(t => -up * t * 2 * (1 - t) + drop * t * t)], extrapolate: 'clamp' });
+    const rot = snap.interpolate({ inputRange: [0, k[0], 1], outputRange: [link.angle + 'rad', link.angle + 'rad', (link.angle + spin * Math.PI / 180) + 'rad'], extrapolate: 'clamp' });
+    const fade = snap.interpolate({ inputRange: [0, k[2], k[4]], outputRange: [1, 1, 0], extrapolate: 'clamp' });
+    return <Animated.View key={i} style={[ring ? s.ring : s.edge, base, { opacity: fade, transform: [{ translateX: tx }, { translateY: ty }, { rotate: rot }] }]}>
       {ring && <View style={s.ringShine}/>}
-    </View>;
+    </Animated.View>;
   })}</>;
 }
 
@@ -48,8 +70,8 @@ function Links({ links, offset = 0 }: { links: Link[]; offset?: number }) {
  * with a gold padlock hanging where two sagging chains cross. Tapping the lock shows a toast
  * whose Verify action starts the combined check.
  *
- * With `breaking`, the same scene plays once: the lock opens and drops, the chains snap at
- * the crossing and fall away, the grey lifts and a shine crosses the ready card. A tap skips
+ * With `breaking`, the same scene plays once: the lock opens and drops, the chains burst
+ * link by link from the crossing and every link falls away, the grey lifts and a shine crosses the ready card. A tap skips
  * to the end; reduced motion fades it out instead.
  */
 export function LockedVoucher({ locale, width, onVerify, breaking = false, onBroken }: {
@@ -80,9 +102,9 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
       t(pop, 140),
       Animated.parallel([
         t(drop, 480, Easing.in(Easing.quad)),
-        Animated.sequence([Animated.delay(60), t(snap, 620, Easing.in(Easing.quad))]),
-        Animated.sequence([Animated.delay(220), t(lift, 420)]),
-        Animated.sequence([Animated.delay(560), t(shine, 520, Easing.inOut(Easing.quad))]),
+        Animated.sequence([Animated.delay(40), t(snap, 1050, Easing.linear)]),
+        Animated.sequence([Animated.delay(380), t(lift, 480)]),
+        Animated.sequence([Animated.delay(760), t(shine, 520, Easing.inOut(Easing.quad))]),
       ]),
     ]);
     run.current.start(({ finished }) => { if (finished) finish(); });
@@ -99,15 +121,6 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
   const w = Math.max(width, 1), ch = cardHeight, cross = { x: w / 2, y: ch * 0.44 };
   const strandA = ch ? linksAlong({ x: -14, y: ch * 0.06 }, cross, { x: w + 14, y: ch * 0.2 }) : [];
   const strandB = ch ? linksAlong({ x: -14, y: ch * 0.9 }, cross, { x: w + 14, y: ch * 0.82 }) : [];
-  const half = (links: Link[], left: boolean) => links.filter(l => left ? l.x < cross.x - 2 : l.x >= cross.x - 2);
-  const fall = (dir: 1 | -1) => ({
-    opacity: snap.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0] }),
-    transform: [
-      { translateY: snap.interpolate({ inputRange: [0, 1], outputRange: [0, ch * 0.9] }) },
-      { translateX: snap.interpolate({ inputRange: [0, 1], outputRange: [0, dir * 18] }) },
-      { rotate: snap.interpolate({ inputRange: [0, 1], outputRange: ['0deg', dir * 16 + 'deg'] }) },
-    ],
-  });
   const rotate = swing.interpolate({ inputRange: [-1, 1], outputRange: ['-12deg', '12deg'] });
   const lockStyle = {
     opacity: drop.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
@@ -137,10 +150,8 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
       </Animated.View>
       <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.clip}>
         {/* One chain falls from the top left and rises to the right; the other rises from the bottom left and falls away. */}
-        <Animated.View style={[StyleSheet.absoluteFill, fall(-1)]}><Links links={half(strandA, true)}/><Links links={half(strandB, true)}/></Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, fall(1)]}>
-          <Links links={half(strandA, false)} offset={half(strandA, true).length}/><Links links={half(strandB, false)} offset={half(strandB, true).length}/>
-        </Animated.View>
+        <Links links={strandA} snap={breaking ? snap : undefined} cross={cross} height={ch}/>
+        <Links links={strandB} offset={1} snap={breaking ? snap : undefined} cross={cross} height={ch}/>
         {breaking && <Animated.View style={[s.shine, { height: ch * 1.6, top: -ch * 0.3 }, shineStyle]}/>}
       </View>
       <Pressable testID="profile-voucher-lock" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={breaking ? h.skipUnlock : h.lockLabel}
