@@ -21,7 +21,7 @@ export async function signIn(browser, { locale = 'en', width = 412, height = 844
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: true, hasTouch: true, reducedMotion,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36', ...context });
   const outside = [];
-  await ctx.route('**/*', async route => {
+  const serveFiles = target => target.route('**/*', async route => {
     const url = new URL(route.request().url());
     const root = roots[url.origin];
     if (!root) {
@@ -42,6 +42,7 @@ export async function signIn(browser, { locale = 'en', width = 412, height = 844
     }
     return route.fulfill({ status: 404 });
   });
+  await serveFiles(ctx);
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
   const errors = [];
@@ -76,5 +77,5 @@ export async function signIn(browser, { locale = 'en', width = 412, height = 844
   await by('market-profile').waitFor();
   await page.waitForTimeout(500);
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
-  return { ctx, page, by, btn, errors, outside, fits, celebrations: () => page.evaluate(() => window.celebrations) };
+  return { ctx, serve: serveFiles, page, by, btn, errors, outside, fits, celebrations: () => page.evaluate(() => window.celebrations) };
 }
