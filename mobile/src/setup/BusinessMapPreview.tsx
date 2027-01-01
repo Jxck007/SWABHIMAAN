@@ -68,7 +68,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pin: { position: 'absolute', left: '50%', top: '50%', marginLeft: -16, marginTop: -38, width: 32, height: 32, transform: [{ rotate: '45deg' }],
     borderTopLeftRadius: 18, borderTopRightRadius: 18, borderBottomLeftRadius: 18, borderBottomRightRadius: 3,
     backgroundColor: colors.primary, borderColor: colors.surface, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.action },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: appearanceColor(colors, colors.action, 'onPrimary') },
   credit: { position: 'absolute', right: 0, top: 0, color: colors.secondary, fontSize: 11, lineHeight: 16, paddingHorizontal: 6, paddingVertical: 2,
     backgroundColor: appearanceColor(colors, 'rgba(255,254,247,0.88)', 'surfaceRaised'), borderBottomLeftRadius: radius.control },
 });

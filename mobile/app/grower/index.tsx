@@ -413,7 +413,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   profileSurface: { flex: 1, backgroundColor: colors.canvas },
   profileTopBar: {
     width: '100%',
-    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.95)', 'surfaceRaised'),
+    backgroundColor: appearanceColor(colors, 'rgba(255,255,255,0.95)', 'canvas'),
     borderBottomWidth: 1,
     borderColor: colors.border,
     paddingVertical: 10,

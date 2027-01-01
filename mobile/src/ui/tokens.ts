@@ -13,14 +13,15 @@ export const lightColors = {
 export type ThemeColors = { readonly [Key in keyof typeof lightColors]: string };
 export const colors = lightColors;
 
+// Near-black neutrals with the light theme's hierarchy: sage stands in for forest, lime stays for the main action.
 export const darkColors = {
   ...lightColors,
-  canvas: '#0F1F17', surface: '#16291F', surfaceRaised: '#1D3428',
-  text: '#F4EEDC', secondary: '#C3CBB6',
-  primary: '#C6E94D', onPrimary: '#143624', primarySoft: '#26432F',
-  border: '#2E4A38', controlBorder: '#7D9A77',
-  danger: '#FF9B8C', onDanger: '#143624', dangerSoft: '#40221E', focus: '#9CC3F5',
-  pendingText: '#F3D488', pendingSurface: '#3A3118', scrim: 'rgba(0,0,0,0.6)',
+  canvas: '#0E0F0D', surface: '#181A17', surfaceRaised: '#22251F',
+  text: '#F1EDE2', secondary: '#B4B8AB',
+  primary: '#BDD3A3', onPrimary: '#16200F', primarySoft: '#272D22',
+  border: '#2A2D27', controlBorder: '#747D6B',
+  danger: '#F2A093', onDanger: '#2A0F0B', dangerSoft: '#36221F', focus: '#9CC3F5',
+  pendingText: '#E9C888', pendingSurface: '#2A2418', scrim: 'rgba(0,0,0,0.6)',
 } as const satisfies ThemeColors;
 
 export const space = { xs: 4, sm: 8, md: 12, base: 16, lg: 20, xl: 24, xxl: 32, section: 40 } as const;

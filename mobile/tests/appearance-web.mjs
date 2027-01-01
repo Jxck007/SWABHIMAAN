@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { launch, origin, signIn } from './review-app-helper.mjs';
 
 const key = 'swabhimaan.appearance.v1', browser = await launch();
-const light = 'rgb(255, 249, 234)', dark = 'rgb(15, 31, 23)';
+const light = 'rgb(255, 249, 234)', dark = 'rgb(14, 15, 13)';
 const saved = value => ({ storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: key, value }] }] } });
 const canvas = page => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const ratio = node => node.evaluate(element => {

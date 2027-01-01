@@ -788,7 +788,7 @@ const createStyles = (colors: ThemeColors) => {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.action,
+    backgroundColor: appearanceColor(colors, colors.action, 'onPrimary'),
   },
   filterFooter: {
     flexDirection: 'row',

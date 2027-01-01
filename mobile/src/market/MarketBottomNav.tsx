@@ -100,7 +100,7 @@ export function MarketBottomNav({
         onChange={val => onSelect(val as MarketTabId)}
         trackColor={harvestTheme.surface}
         thumbColor={harvestTheme.softMint}
-        thumbBorderColor={appearanceColor(colors, "rgba(22, 74, 49, 0.10)", 'controlBorder')}
+        thumbBorderColor={appearanceColor(colors, "rgba(22, 74, 49, 0.10)", 'border')}
         textColor={harvestTheme.muted}
         activeTextColor={harvestTheme.onSoftMint}
         size="md"
