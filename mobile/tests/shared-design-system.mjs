@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { colors, size, motion } from '../src/ui/tokens.ts';
+import { colors, darkColors, size, motion } from '../src/ui/tokens.ts';
 import { resolveTradingMode } from '../src/onboarding/trading-mode.ts';
 const {design,quality}=JSON.parse(readFileSync(new URL('../../docs/design-system.json',import.meta.url)));
 for (const [name,value] of Object.entries(colors)) assert.equal(value.toUpperCase(),design.colors[name].toUpperCase(),name);
+assert.deepEqual(Object.keys(darkColors).sort(), Object.keys(colors).sort());
+assert.deepEqual(darkColors, design.colorsDark);
 assert.equal(size.touch,quality.touchTargetDp);
 assert.equal(size.action,quality.actionMinHeightDp);
 assert.equal(size.settingsRow,quality.settingsRowMinHeightDp);

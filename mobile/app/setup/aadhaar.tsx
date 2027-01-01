@@ -1,6 +1,8 @@
+import { type ThemeColors, radius, size, space, type } from '../../src/ui/tokens';
+import { appearanceColor, ThemedText as Text, useThemedStyles } from '../../src/ui/theme';
 import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
@@ -17,7 +19,6 @@ import { OnboardingLayout } from '../../src/ui/OnboardingLayout';
 import { setupCopy } from '../../src/setup/copy';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
-import { colors, radius, size, space, type } from '../../src/ui/tokens';
 import { aadhaarCopy } from '../../src/setup/aadhaar-copy';
 import { AadhaarNumber, numberError } from '../../src/setup/AadhaarNumber';
 import { AadhaarPhotos } from '../../src/setup/AadhaarPhotos';
@@ -26,6 +27,7 @@ import { enteredWholeCode } from '../../src/auth/format';
 import { verifyHold, VerifyOverlay, type VerifyState } from '../../src/ui/VerifyStatus';
 
 export default function AadhaarVerificationRoute() {
+  const styles = useThemedStyles(createStyles);
   const { marketReady } = useAuthDraft();
   const { locale, activeMode } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
@@ -175,14 +177,14 @@ export default function AadhaarVerificationRoute() {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: { flex: 1 },
   form: { gap: space.lg, paddingTop: space.xl, paddingBottom: space.base },
   compact: { gap: space.base, paddingTop: space.sm },
   progress: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm,
     borderRadius: radius.control, backgroundColor: colors.primarySoft },
   progressTick: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: 10, height: 6, marginTop: -2, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: colors.action, transform: [{ rotate: '-45deg' }] },
+  tick: { width: 10, height: 6, marginTop: -2, borderLeftWidth: 2, borderBottomWidth: 2, borderColor: appearanceColor(colors, colors.action, 'onPrimary'), transform: [{ rotate: '-45deg' }] },
   progressText: { ...type.caption, color: colors.primary, flex: 1 },
   title: { ...type.headline, color: colors.text },
   group: { gap: space.sm },
