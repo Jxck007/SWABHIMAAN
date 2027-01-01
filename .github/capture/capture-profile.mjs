@@ -20,7 +20,7 @@ const audit = page => page.evaluate(() => {
   return { bad: [...new Set(bad)].slice(0, 25), small: [...new Set(small)] };
 });
 async function run(name, width, locale, extras) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: process.env.ONLY === 'unlock' ? 'no-preference' : 'reduce' });
   await ctx.route('https://tiles.openfreemap.org/**', r => r.abort());
   const page = await ctx.newPage(); page.setDefaultTimeout(25000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -33,6 +33,12 @@ async function run(name, width, locale, extras) {
     await by('otp-code').fill('024681'); await btn('Verify').tap({ timeout: 4000 }).catch(() => {}); await by('market-profile').tap();
     await by('profile-security').waitFor();
     if (locale !== 'en') { await by('profile-language').tap(); await page.getByRole('radio', { name: new RegExp(locale === 'ta' ? 'தமிழ்' : 'हिन्दी') }).first().tap(); await btn('Apply').tap(); await page.waitForTimeout(1200); }
+    if (extras.includes('frames')) {
+      const card = page.getByTestId('profile-primary-card').first(); await card.waitFor();
+      entry.unchaining = await page.getByTestId('profile-voucher-unchaining').count();
+      let t0 = Date.now();
+      for (const at of [0, 600, 900, 1200, 1500, 2400]) { await page.waitForTimeout(Math.max(0, at - (Date.now() - t0))); const b = await card.boundingBox(); if (b) await page.screenshot({ path: join(out, name + '-frame-' + at + '.png'), clip: { x: 0, y: Math.max(0, b.y - 8), width, height: Math.min(520, b.height + 16) } }); }
+    }
     await page.waitForTimeout(1200); await page.evaluate(() => document.fonts.ready);
     const root = by('profile-experience'); const box = await root.boundingBox();
     await page.setViewportSize({ width, height: Math.ceil(box.y + box.height + 40) }); await page.waitForTimeout(400);
@@ -50,7 +56,7 @@ async function run(name, width, locale, extras) {
         await page.goBack().catch(() => {}); await page.waitForTimeout(1500);
       } else entry.toast = 'no lock shown';
     }
-    for (const [id, file] of [['drawer', 'profile-security'], ['business', 'profile-business-summary-action'], ['faq', 'profile-faq'], ['contact', 'profile-contact'], ['terms', 'profile-terms'], ['privacy', 'profile-privacy']]) {
+    for (const [id, file] of [['drawer', 'profile-security'], ['legal', 'profile-about'], ['business', 'profile-business-summary-action'], ['faq', 'profile-faq'], ['contact', 'profile-contact'], ['terms', 'profile-terms'], ['privacy', 'profile-privacy']]) {
       if (!extras.includes(id)) continue;
       const row = by(file); await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForTimeout(900);
       entry.shots[id] = await audit(page); await page.screenshot({ path: join(out, name + '-' + id + '.png') });
@@ -61,7 +67,9 @@ async function run(name, width, locale, extras) {
   report.push(entry); await ctx.close();
 }
 const all = ['toast', 'drawer', 'business', 'faq', 'contact', 'terms', 'privacy'];
-const runs = process.env.ONLY ? [['ta-320-membership', 320, 'ta', []]] : [['ta-320', 320, 'ta', ['toast']], ['hi-320', 320, 'hi', []], ['en-412', 412, 'en', []]];
+const runs = process.env.ONLY === 'unlock' ? [['en-412-unlock', 412, 'en', ['frames']], ['ta-320-unlock', 320, 'ta', ['frames']]]
+  : process.env.ONLY ? [['en-360-membership', 360, 'en', []], ['ta-320-membership', 320, 'ta', []]]
+  : [['en-320', 320, 'en', ['toast', 'legal', 'drawer']], ['en-360', 360, 'en', []], ['en-412', 412, 'en', ['toast']], ['ta-320', 320, 'ta', ['toast', 'legal']], ['ta-412', 412, 'ta', []], ['hi-320', 320, 'hi', ['legal']], ['hi-412', 412, 'hi', []]];
 for (const [n, w, l, x] of runs) await run(n, w, l, x);
 await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));

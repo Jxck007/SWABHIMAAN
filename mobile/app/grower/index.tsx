@@ -134,9 +134,13 @@ export default function GrowerDashboardRoute() {
     return()=>sub.remove();
   });
 
+  // After the gift flies into Profile, Profile opens by itself and the voucher's chains break there.
+  const [celebrateVoucher, setCelebrateVoucher] = useState(false);
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
+    setCelebrateVoucher(true); setShowProfile(true);
   }, [dispatch]);
+  const dismissRewardPreview = useCallback(() => { dispatch({ type: 'dismissRewardPresentation' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
 
   // Seed the selected language once, then update via the trusted bridge without reloading the Grower workspace.
 
@@ -295,6 +299,7 @@ export default function GrowerDashboardRoute() {
                 }}
                 onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}
                 onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
+                celebrateVoucher={celebrateVoucher} onVoucherCelebrated={() => setCelebrateVoucher(false)}
               />
             </View>
           </ScrollView>
@@ -367,7 +372,7 @@ export default function GrowerDashboardRoute() {
         visible={previewAuth && rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && !journey.showReward && journey.showRewardPresentation === true}
         locale={locale}
         presentationOnly
-        onDismiss={() => dispatch({ type:'dismissRewardPresentation' })}
+        onDismiss={dismissRewardPreview}
         profileTarget={profileTarget}
       />
     </View>

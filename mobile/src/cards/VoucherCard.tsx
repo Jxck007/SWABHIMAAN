@@ -15,7 +15,8 @@ export function VoucherCard({ locale, state, width, compact = false, still = fal
   locale: Locale; state: VoucherState | 'locked'; width?: number; compact?: boolean; still?: boolean; testID?: string;
 }) {
   const c = entitlementCopy[locale], f = languageFonts(locale), latin = locale === 'en';
-  const used = state === 'used';
+  // A locked voucher is greyed out like a used one; only its words differ.
+  const used = state === 'used' || state === 'locked';
   const status = { ready: c.readyToUse, saved: c.savedForLater, used: c.used, locked: checkoutCopy[locale].locked }[state];
   return <MeasuredCard width={width}>{w => {
     const scale = still || compact ? 1 : 1.5, tint = used ? ink.grey : ink.green;

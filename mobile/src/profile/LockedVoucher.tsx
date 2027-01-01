@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BlurView } from 'expo-blur';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { VoucherCard } from '../cards/VoucherCard';
 import type { Locale } from '../onboarding/copy';
 import { showToast } from '../ui/AppToast';
@@ -8,14 +8,15 @@ import { useReducedMotion } from '../ui/useReducedMotion';
 import { profileCopy } from './copy';
 import { helpCopy } from './help-copy';
 
-const silver = { ring: '#A3A8AB', rim: '#7B8085', edge: '#868B8F', shine: '#E4E7E8' } as const;
-const gold = { body: '#C9972E', rim: '#9A7020', light: '#EBC765', shackle: '#B4862A', shackleDark: '#8C6618', hole: '#3B2C0C' } as const;
+const silver = { ring: '#A3A8AB', edge: '#868B8F', shine: '#E4E7E8' } as const;
+const gold = { body: '#C9972E', rim: '#9A7020', light: '#EBC765', shackle: '#B4862A', hole: '#3B2C0C' } as const;
 const RING_W = 26, RING_H = 15, EDGE_W = 18, EDGE_H = 5, STEP = 15;
 const SHACKLE_H = 22, BODY_H = 36;
 /** Half the lock's height: it swings from the top of its shackle. */
 const PIVOT = (SHACKLE_H - 3 + BODY_H) / 2;
 
 type Point = { x: number; y: number };
+type Link = { x: number; y: number; angle: number };
 /** Links placed at even spacing along a quadratic curve from a to b that passes through c. */
 function linksAlong(a: Point, c: Point, b: Point) {
   const ctrl = { x: 2 * c.x - (a.x + b.x) / 2, y: 2 * c.y - (a.y + b.y) / 2 };
@@ -23,25 +24,19 @@ function linksAlong(a: Point, c: Point, b: Point) {
     x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * ctrl.x + t * t * b.x,
     y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * ctrl.y + t * t * b.y,
   });
-  const samples = 240, out: { x: number; y: number; angle: number }[] = [];
+  const samples = 240, out: Link[] = [];
   let prev = at(0), travelled = 0, next = 0;
   for (let i = 1; i <= samples; i++) {
-    const p = at(i / samples), d = Math.hypot(p.x - prev.x, p.y - prev.y);
-    travelled += d;
-    while (travelled >= next) {
-      out.push({ x: p.x, y: p.y, angle: Math.atan2(p.y - prev.y, p.x - prev.x) });
-      next += STEP;
-    }
+    const p = at(i / samples);
+    travelled += Math.hypot(p.x - prev.x, p.y - prev.y);
+    while (travelled >= next) { out.push({ x: p.x, y: p.y, angle: Math.atan2(p.y - prev.y, p.x - prev.x) }); next += STEP; }
     prev = p;
   }
   return out;
 }
-
-/** One sagging strand of chain. Purely decorative. */
-function Strand({ a, c, b }: { a: Point; c: Point; b: Point }) {
-  const links = linksAlong(a, c, b);
+function Links({ links, offset = 0 }: { links: Link[]; offset?: number }) {
   return <>{links.map((link, i) => {
-    const ring = i % 2 === 0, w = ring ? RING_W : EDGE_W, h = ring ? RING_H : EDGE_H;
+    const ring = (i + offset) % 2 === 0, w = ring ? RING_W : EDGE_W, h = ring ? RING_H : EDGE_H;
     return <View key={i} style={[ring ? s.ring : s.edge, { left: link.x - w / 2, top: link.y - h / 2, transform: [{ rotate: link.angle + 'rad' }] }]}>
       {ring && <View style={s.ringShine}/>}
     </View>;
@@ -49,50 +44,118 @@ function Strand({ a, c, b }: { a: Point; c: Point; b: Point }) {
 }
 
 /**
- * The one-time voucher before both checks are done: blurred and chained shut, with a gold
- * padlock hanging where two sagging chains cross. Tapping the lock shows a toast at the
- * bottom of the screen whose Verify action starts the combined check.
+ * The one-time voucher before both checks are done: greyed out, blurred and chained shut,
+ * with a gold padlock hanging where two sagging chains cross. Tapping the lock shows a toast
+ * whose Verify action starts the combined check.
+ *
+ * With `breaking`, the same scene plays once: the lock opens and drops, the chains snap at
+ * the crossing and fall away, the grey lifts and a shine crosses the ready card. A tap skips
+ * to the end; reduced motion fades it out instead.
  */
-export function LockedVoucher({ locale, width, onVerify }: { locale: Locale; width: number; onVerify: () => void }) {
+export function LockedVoucher({ locale, width, onVerify, breaking = false, onBroken }: {
+  locale: Locale; width: number; onVerify?: () => void; breaking?: boolean; onBroken?: () => void;
+}) {
   const h = helpCopy[locale], c = profileCopy[locale];
   const reduced = useReducedMotion();
   const [cardHeight, setCardHeight] = useState(0);
-  const swing = useRef(new Animated.Value(0)).current;
   const native = Platform.OS !== 'web';
-  const tap = () => {
+  const swing = useRef(new Animated.Value(0)).current;
+  // Break timeline pieces, each 0 → 1.
+  const pop = useRef(new Animated.Value(0)).current, drop = useRef(new Animated.Value(0)).current;
+  const snap = useRef(new Animated.Value(0)).current, lift = useRef(new Animated.Value(0)).current, shine = useRef(new Animated.Value(0)).current;
+  const done = useRef(false), run = useRef<Animated.CompositeAnimation | null>(null);
+  const finish = () => {
+    if (done.current) return;
+    done.current = true; run.current?.stop();
+    [pop, drop, snap, lift, shine].forEach(v => v.setValue(1));
+    onBroken?.();
+  };
+  useEffect(() => {
+    if (!breaking || cardHeight === 0 || done.current) return;
+    const t = (v: Animated.Value, duration: number, easing = Easing.out(Easing.cubic)) => Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: native });
+    if (reduced) run.current = Animated.parallel([t(drop, 300), t(snap, 300), t(lift, 300)]);
+    else run.current = Animated.sequence([
+      Animated.delay(450),
+      Animated.sequence([-1, 1, -0.7, 0.7, 0].map(toValue => Animated.timing(swing, { toValue, duration: 60, useNativeDriver: native }))),
+      t(pop, 140),
+      Animated.parallel([
+        t(drop, 480, Easing.in(Easing.quad)),
+        Animated.sequence([Animated.delay(60), t(snap, 620, Easing.in(Easing.quad))]),
+        Animated.sequence([Animated.delay(220), t(lift, 420)]),
+        Animated.sequence([Animated.delay(560), t(shine, 520, Easing.inOut(Easing.quad))]),
+      ]),
+    ]);
+    run.current.start(({ finished }) => { if (finished) finish(); });
+    return () => run.current?.stop();
+  }, [breaking, cardHeight, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tapLock = () => {
+    if (breaking) { finish(); return; }
     if (!reduced) {
       swing.setValue(0);
       Animated.sequence([-1, 1, -0.6, 0.6, -0.25, 0].map(toValue => Animated.timing(swing, { toValue, duration: 70, useNativeDriver: native }))).start();
     }
-    showToast({ message: h.lockToast, actionLabel: c.verifyShort, onAction: onVerify, dismissLabel: h.dismissToast, testID: 'profile-voucher-toast' });
+    if (onVerify) showToast({ message: h.lockToast, actionLabel: c.verifyShort, onAction: onVerify, dismissLabel: h.dismissToast, testID: 'profile-voucher-toast' });
   };
-  const w = Math.max(width, 1), ch = cardHeight;
-  // Where the two chains meet: a little below the middle, as if pulled down by the lock.
-  const cross = { x: w / 2, y: ch * 0.44 };
+  const w = Math.max(width, 1), ch = cardHeight, cross = { x: w / 2, y: ch * 0.44 };
+  const strandA = ch ? linksAlong({ x: -14, y: ch * 0.06 }, cross, { x: w + 14, y: ch * 0.2 }) : [];
+  const strandB = ch ? linksAlong({ x: -14, y: ch * 0.9 }, cross, { x: w + 14, y: ch * 0.82 }) : [];
+  const half = (links: Link[], left: boolean) => links.filter(l => left ? l.x < cross.x - 2 : l.x >= cross.x - 2);
+  const fall = (dir: 1 | -1) => ({
+    opacity: snap.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0] }),
+    transform: [
+      { translateY: snap.interpolate({ inputRange: [0, 1], outputRange: [0, ch * 0.9] }) },
+      { translateX: snap.interpolate({ inputRange: [0, 1], outputRange: [0, dir * 18] }) },
+      { rotate: snap.interpolate({ inputRange: [0, 1], outputRange: ['0deg', dir * 16 + 'deg'] }) },
+    ],
+  });
   const rotate = swing.interpolate({ inputRange: [-1, 1], outputRange: ['-12deg', '12deg'] });
-  return <View testID="profile-locked-voucher" style={s.root}>
-    <View onLayout={e => setCardHeight(e.nativeEvent.layout.height)} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+  const lockStyle = {
+    opacity: drop.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
+    transform: [
+      { translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [0, ch] }) },
+      { translateY: -PIVOT }, { rotate }, { rotate: drop.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '28deg'] }) }, { translateY: PIVOT },
+    ],
+  };
+  const shackleStyle = { transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [0, -7] }) }, { translateX: pop.interpolate({ inputRange: [0, 1], outputRange: [0, 4] }) }] };
+  const veil = { opacity: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
+  const shineStyle = {
+    opacity: shine.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 0.9, 0.9, 0] }),
+    transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-90, w + 30] }) }, { rotate: '18deg' }],
+  };
+  return <View testID={breaking ? 'profile-voucher-unchaining' : 'profile-locked-voucher'} style={s.root}>
+    {/* The ready card sits under the locked one; breaking lifts the grey, blur and chains off it. */}
+    {breaking && <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <VoucherCard locale={locale} state="ready" testID="unchained-voucher-card"/>
+    </View>}
+    <Animated.View onLayout={e => setCardHeight(e.nativeEvent.layout.height)} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[breaking && StyleSheet.absoluteFill, breaking && veil]}>
       <VoucherCard locale={locale} state="locked" testID="locked-voucher-card"/>
-    </View>
+    </Animated.View>
     {ch > 0 && <>
-      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.chains}>
-        <BlurView intensity={28} tint="light" experimentalBlurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined} style={StyleSheet.absoluteFill}/>
+      <Animated.View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.clip, breaking && veil]}>
+        <BlurView intensity={22} tint="light" experimentalBlurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined} style={StyleSheet.absoluteFill}/>
+      </Animated.View>
+      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.clip}>
         {/* One chain falls from the top left and rises to the right; the other rises from the bottom left and falls away. */}
-        <Strand a={{ x: -14, y: ch * 0.06 }} c={cross} b={{ x: w + 14, y: ch * 0.2 }}/>
-        <Strand a={{ x: -14, y: ch * 0.9 }} c={cross} b={{ x: w + 14, y: ch * 0.82 }}/>
+        <Animated.View style={[StyleSheet.absoluteFill, fall(-1)]}><Links links={half(strandA, true)}/><Links links={half(strandB, true)}/></Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, fall(1)]}>
+          <Links links={half(strandA, false)} offset={half(strandA, true).length}/><Links links={half(strandB, false)} offset={half(strandB, true).length}/>
+        </Animated.View>
+        {breaking && <Animated.View style={[s.shine, { height: ch * 1.6, top: -ch * 0.3 }, shineStyle]}/>}
       </View>
-      <Pressable testID="profile-voucher-lock" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={h.lockLabel}
-        onPress={tap} style={[s.lockHit, { left: cross.x - 32, top: cross.y - 6 }]}>
-        <Animated.View style={[s.lock, { transform: [{ translateY: -PIVOT }, { rotate }, { translateY: PIVOT }] }]}>
-          <View style={s.shackle}><View style={s.shackleInner}/></View>
-          <View style={s.body}>
-            <View style={s.bodyShine}/>
-            <View style={s.keyhole}/><View style={s.keyStem}/>
-          </View>
+      <Pressable testID="profile-voucher-lock" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={breaking ? h.skipUnlock : h.lockLabel}
+        onPress={tapLock} style={[s.lockHit, { left: cross.x - 32, top: cross.y - 6 }]}>
+        <Animated.View style={[s.lock, lockStyle]}>
+          <Animated.View style={[s.shackle, shackleStyle]}><View style={s.shackleShine}/></Animated.View>
+          <View style={s.body}><View style={s.bodyShine}/><View style={s.keyhole}/><View style={s.keyStem}/></View>
         </Animated.View>
       </Pressable>
-      {/* The links at the crossing sit over the shackle, so the lock reads as hung on the chain. */}
-      <View pointerEvents="none" aria-hidden style={[s.ring, s.crossLink, { left: cross.x - RING_W / 2, top: cross.y - RING_H / 2 - 2 }]}><View style={s.ringShine}/></View>
+      {/* The link at the crossing sits over the shackle, so the lock reads as hung on the chain. */}
+      <Animated.View pointerEvents="none" aria-hidden style={[s.ring, s.crossLink, { left: cross.x - RING_W / 2, top: cross.y - RING_H / 2 - 2 }, breaking && { opacity: snap.interpolate({ inputRange: [0, 0.2], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
+        <View style={s.ringShine}/>
+      </Animated.View>
+      {breaking && <Pressable testID="profile-voucher-skip" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={h.skipUnlock}
+        onPress={finish} style={StyleSheet.absoluteFill}/>}
     </>}
   </View>;
 }
@@ -108,16 +171,17 @@ const linkShadow = Platform.select({
 
 const s = StyleSheet.create({
   root: { position: 'relative' },
-  chains: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', borderRadius: 16 },
+  clip: { ...StyleSheet.absoluteFillObject, overflow: 'hidden', borderRadius: 16 },
   ring: { position: 'absolute', width: RING_W, height: RING_H, borderRadius: RING_H / 2, borderWidth: 3.5, borderColor: silver.ring, ...linkShadow },
   ringShine: { position: 'absolute', top: -1, left: 6, right: 6, height: 1.5, borderRadius: 1, backgroundColor: silver.shine },
   edge: { position: 'absolute', width: EDGE_W, height: EDGE_H, borderRadius: EDGE_H / 2, backgroundColor: silver.edge, borderTopWidth: 1, borderTopColor: silver.shine, zIndex: 1, ...linkShadow },
   crossLink: { zIndex: 2 },
+  shine: { position: 'absolute', left: 0, width: 46, backgroundColor: 'rgba(255,253,240,0.75)' },
   // 64 x 72 tap area; the lock hangs inside it with its shackle over the crossing.
-  lockHit: { position: 'absolute', width: 64, height: 72, alignItems: 'center' },
+  lockHit: { position: 'absolute', width: 64, height: 72, alignItems: 'center', zIndex: 3 },
   lock: { alignItems: 'center' },
   shackle: { width: 26, height: SHACKLE_H, borderWidth: 5, borderBottomWidth: 0, borderColor: gold.shackle, borderTopLeftRadius: 13, borderTopRightRadius: 13, marginBottom: -3 },
-  shackleInner: { position: 'absolute', top: -5, left: 2, width: 6, height: 2, borderRadius: 1, backgroundColor: gold.light },
+  shackleShine: { position: 'absolute', top: -5, left: 2, width: 6, height: 2, borderRadius: 1, backgroundColor: gold.light },
   body: { width: 42, height: BODY_H, borderRadius: 10, borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: gold.body, borderWidth: 1, borderColor: gold.rim, borderBottomWidth: 4, alignItems: 'center', paddingTop: 9, ...shadow },
   bodyShine: { position: 'absolute', top: 3, left: 5, right: 12, height: 3, borderRadius: 1.5, backgroundColor: gold.light },
   keyhole: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: gold.hole },
