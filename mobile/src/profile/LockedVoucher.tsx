@@ -65,34 +65,35 @@ function Links({ links, offset = 0, snap, cross, height }: { links: Link[]; offs
   })}</>;
 }
 
-const fire = { core: '#FFF6D6', flame: '#FF8A1F', gold: '#FFD24A', ember: '#FF6A1A', pale: '#FFF1B8' } as const;
-const SPARKS = 22, EMBERS = 12;
+const fire = { core: '#FFF6D6', red: '#FF4A14', flame: '#FF8A1F', yellow: '#FFC43D', gold: '#FFD24A', ember: '#FF6A1A', pale: '#FFF1B8' } as const;
+const SPARKS = 34, EMBERS = 18;
 
 /** The fiery burst where the chains snap. Purely decorative; it takes no touches. */
 function Burst({ burst, cross }: { burst: Animated.Value; cross: Point }) {
   const at = (size: number) => ({ left: cross.x - size / 2, top: cross.y - size / 2, width: size, height: size, borderRadius: size / 2 });
   return <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.burstLayer}>
-    {/* Fire bloom, then a white-hot flash on top of it. */}
-    <Animated.View style={[at(44), { backgroundColor: fire.flame, opacity: burst.interpolate({ inputRange: [0, 0.06, 0.45], outputRange: [0, 0.85, 0], extrapolate: 'clamp' }),
-      transform: [{ scale: burst.interpolate({ inputRange: [0, 0.45], outputRange: [0.4, 4.2], extrapolate: 'clamp' }) }] }]}/>
-    <Animated.View style={[at(36), { backgroundColor: fire.core, opacity: burst.interpolate({ inputRange: [0, 0.04, 0.22], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
-      transform: [{ scale: burst.interpolate({ inputRange: [0, 0.22], outputRange: [0.5, 3.2], extrapolate: 'clamp' }) }] }]}/>
+    {/* Fire bloom in three layers, red outside to yellow inside, then a white-hot flash on top. */}
+    {([[fire.red, 5.6, 0.5], [fire.flame, 4.4, 0.45], [fire.yellow, 3.2, 0.38]] as const).map(([color, scale, end], i) =>
+      <Animated.View key={'f' + i} style={[at(44), { backgroundColor: color, opacity: burst.interpolate({ inputRange: [0, 0.05, end], outputRange: [0, 0.92, 0], extrapolate: 'clamp' }),
+        transform: [{ scale: burst.interpolate({ inputRange: [0, end], outputRange: [0.4, scale], extrapolate: 'clamp' }) }] }]}/>)}
+    <Animated.View style={[at(40), { backgroundColor: fire.core, opacity: burst.interpolate({ inputRange: [0, 0.03, 0.2], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
+      transform: [{ scale: burst.interpolate({ inputRange: [0, 0.2], outputRange: [0.5, 4.2], extrapolate: 'clamp' }) }] }]}/>
     {/* Shock ring. */}
     <Animated.View style={[at(40), s.shock, { opacity: burst.interpolate({ inputRange: [0, 0.05, 0.6], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
       transform: [{ scale: burst.interpolate({ inputRange: [0, 0.6], outputRange: [0.3, 7], extrapolate: 'clamp' }) }] }]}/>
     {/* Sparks thrown out in every direction, pulled down a little as they go. */}
     {Array.from({ length: SPARKS }, (_, i) => {
-      const angle = (i / SPARKS) * Math.PI * 2 + rand(i, 7) * 0.5, dist = 70 + rand(i, 8) * 110, len = 10 + rand(i, 9) * 14;
+      const angle = (i / SPARKS) * Math.PI * 2 + rand(i, 7) * 0.5, dist = 90 + rand(i, 8) * 140, len = 12 + rand(i, 9) * 18;
       const color = [fire.gold, fire.flame, fire.pale][i % 3];
       const x = burst.interpolate({ inputRange: [0, 0.55], outputRange: [0, Math.cos(angle) * dist], extrapolate: 'clamp' });
       const y = burst.interpolate({ inputRange: [0, 0.3, 0.55], outputRange: [0, Math.sin(angle) * dist * 0.6, Math.sin(angle) * dist + 24], extrapolate: 'clamp' });
-      return <Animated.View key={'s' + i} style={{ position: 'absolute', left: cross.x - len / 2, top: cross.y - 1.5, width: len, height: 3, borderRadius: 2, backgroundColor: color,
+      return <Animated.View key={'s' + i} style={{ position: 'absolute', left: cross.x - len / 2, top: cross.y - 2, width: len, height: 4, borderRadius: 2, backgroundColor: color,
         opacity: burst.interpolate({ inputRange: [0, 0.03, 0.4, 0.55], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }),
         transform: [{ translateX: x }, { translateY: y }, { rotate: angle + 'rad' }, { scaleX: burst.interpolate({ inputRange: [0, 0.55], outputRange: [1.4, 0.3], extrapolate: 'clamp' }) }] }}/>;
     })}
     {/* Embers that drift up and fade after the flash. */}
     {Array.from({ length: EMBERS }, (_, i) => {
-      const dx = (rand(i, 10) - 0.5) * 120, rise = 40 + rand(i, 11) * 60, size = 4 + rand(i, 12) * 4;
+      const dx = (rand(i, 10) - 0.5) * 160, rise = 50 + rand(i, 11) * 80, size = 4 + rand(i, 12) * 5;
       return <Animated.View key={'e' + i} style={{ position: 'absolute', left: cross.x - size / 2, top: cross.y - size / 2, width: size, height: size, borderRadius: size / 2,
         backgroundColor: i % 2 ? fire.ember : fire.gold,
         opacity: burst.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 0.8, 0], extrapolate: 'clamp' }),
@@ -237,7 +238,7 @@ const s = StyleSheet.create({
   edge: { position: 'absolute', width: EDGE_W, height: EDGE_H, borderRadius: EDGE_H / 2, backgroundColor: silver.edge, borderTopWidth: 1, borderTopColor: silver.shine, zIndex: 1, ...linkShadow },
   crossLink: { zIndex: 2 },
   burstLayer: { ...StyleSheet.absoluteFillObject, zIndex: 4 },
-  shock: { borderWidth: 4, borderColor: '#FFD66B', backgroundColor: 'transparent' },
+  shock: { borderWidth: 5, borderColor: '#FFC43D', backgroundColor: 'transparent' },
   halo: { ...StyleSheet.absoluteFillObject, borderRadius: 20, backgroundColor: '#FFD24A' },
   shine: { position: 'absolute', left: 0, width: 46, backgroundColor: 'rgba(255,253,240,0.75)' },
   // 64 x 72 tap area; the lock hangs inside it with its shackle over the crossing.
