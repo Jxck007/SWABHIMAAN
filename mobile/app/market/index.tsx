@@ -105,6 +105,7 @@ import { TradingModeSwitch } from '../../src/onboarding/TradingModeSwitch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
+import { ToastHost } from '../../src/ui/AppToast';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
@@ -350,7 +351,10 @@ export default function Marketplace() {
 
   const profileTarget = useRef<View>(null);
   const bridgeIframeRef = useRef<HTMLIFrameElement | null>(null);
-  const dismissReward = useCallback(() => dispatch({ type: 'dismissReward' }), [dispatch]);
+  // After the gift flies into Profile, Profile opens by itself and the voucher's chains break there.
+  const [celebrateVoucher, setCelebrateVoucher] = useState(false);
+  const dismissReward = useCallback(() => { dispatch({ type: 'dismissReward' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
+  const dismissRewardPreview = useCallback(() => { dispatch({ type: 'dismissRewardPresentation' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
 
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -961,9 +965,11 @@ export default function Marketplace() {
                 }}
                 onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}
                 onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
+                celebrateVoucher={celebrateVoucher} onVoucherCelebrated={() => setCelebrateVoucher(false)}
               />
             </View>
           </ScrollView>
+          <ToastHost locale={locale}/>
         </SafeAreaView>
       ) : (
         <SafeAreaView style={styles.root} edges={['top', 'right', 'bottom', 'left']}>
@@ -2008,7 +2014,7 @@ export default function Marketplace() {
         visible={previewAuth && rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && !journey.showReward && journey.showRewardPresentation === true}
         locale={locale}
         presentationOnly
-        onDismiss={() => dispatch({ type:'dismissRewardPresentation' })}
+        onDismiss={dismissRewardPreview}
         profileTarget={profileTarget}
       />
 

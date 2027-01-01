@@ -12,11 +12,16 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { AnimatedSwitch } from '../ui/AnimatedSwitch';
 import { SavingButton } from '../ui/SavingButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
+import { billingCopy } from '../billing/copy';
 import { profileCopy } from './copy';
 import { appearanceCopy, settingsCopy } from './settings-copy';
 import { AppearanceSettings } from './AppearanceSettings';
+import { helpCopy, readSupportContact } from './help-copy';
 
-export type SettingsPanel='appearance'|'language'|'mode'|'notifications'|'permissions'|'about';
+export const settingsPanels=['appearance','language','mode','notifications','permissions','about','faq','contact','terms','privacy'] as const;
+export type SettingsPanel=typeof settingsPanels[number];
+type HelpPanel='faq'|'contact'|'terms'|'privacy';
+const helpPanels:readonly SettingsPanel[]=['faq','contact','terms','privacy'];
 const notificationKeys=['trading','deals','renewals','optional'] as const;
 type NotificationKey=typeof notificationKeys[number];
 type LocationStatus='granted'|'denied'|'prompt'|'unknown';
@@ -75,6 +80,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
   preferences:Record<NotificationKey,boolean>; onPreference:(key:NotificationKey,value:boolean)=>void; preferenceError:boolean; onClose:()=>void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const c=profileCopy[locale],s=settingsCopy[locale],meta=notifMeta[locale],font=languageFonts(locale,Platform.OS==='web');
   const strong={fontFamily:font.strong},regular={fontFamily:font.regular},button={labelFontFamily:font.strong,accessibilityLanguage:locale};
   const [draftLocale,setDraftLocale]=useState(locale),[draftRole,setDraftRole]=useState(role);
@@ -90,7 +96,10 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
     commit();setSaved(true);
     savedTimer.current=setTimeout(()=>setLeaving(true),motion.savedHold);
   };
-  const title=panel==='appearance'?appearanceCopy[locale].title:c[panel];
+  const h=helpCopy[locale];
+  const title=panel==='appearance'?appearanceCopy[locale].title:helpPanels.includes(panel)?h[panel as HelpPanel]:c[panel as Exclude<SettingsPanel,HelpPanel|'appearance'>];
+  const [openFaq,setOpenFaq]=useState<number|null>(0);
+  const support=readSupportContact(Constants.expoConfig?.extra);
   useEffect(()=>{
     if(panel!=='permissions')return;
     let live=true;
@@ -126,6 +135,13 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
       {...(Platform.OS==='web'?{href:url,hrefAttrs:{target:'_blank',rel:'noopener noreferrer'}}:{})}>
       <Text style={[styles.linkText,strong]}>{label}</Text>
     </Pressable>);
+  const contactRow=(id:string,icon:'phone'|'reply'|'file-text',label:string,value:string,url:string)=>
+    <Pressable key={id} testID={id} accessibilityRole="link" accessibilityLanguage={locale} accessibilityLabel={label+', '+value} style={({pressed})=>[styles.contactRow,pressed&&styles.faqPressed]}
+      onPress={()=>{if(Platform.OS!=='web'){setError(false);void Linking.openURL(url).catch(()=>setError(true));}}}
+      {...(Platform.OS==='web'?{href:url,hrefAttrs:{target:'_blank',rel:'noopener noreferrer'}}:{})}>
+      <MarketLineIcon name={icon} size={20} color={colors.primary}/>
+      <View style={styles.contactText}><Text style={[styles.label,strong]}>{label}</Text><Text style={[styles.linkText,regular]}>{value}</Text></View>
+    </Pressable>;
   const footer=panel==='language'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftLocale!==locale,()=>onSelectLanguage(draftLocale))}/>:
     panel==='mode'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftRole!==role,()=>onSelectMode(draftRole))}/>:undefined;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} slide closeRequested={leaving} footer={footer}>
@@ -183,6 +199,34 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
         <View style={styles.group}>{heading(s.licenses)}{links(fontsUsed)}</View>
         {error&&<Text accessibilityRole="alert" style={[styles.detail,regular]}>{s.linkFailed}</Text>}
       </>}
+      {panel==='faq'&&<View style={styles.group} testID="help-faq">
+        {h.questions.map((item,index)=>{const expanded=openFaq===index,last=index===h.questions.length-1;return <View key={item.q} style={[styles.faqItem,last&&styles.rowLast]}>
+          <Pressable testID={'help-faq-'+index} accessibilityRole="button" accessibilityLanguage={locale} accessibilityState={{expanded}}
+            onPress={()=>setOpenFaq(expanded?null:index)} style={({pressed})=>[styles.faqQuestion,pressed&&styles.faqPressed]}>
+            <Text style={[styles.label,styles.faqText,strong]}>{item.q}</Text>
+            <View aria-hidden style={[styles.faqChevron,expanded&&styles.faqChevronOpen]}/>
+          </Pressable>
+          {expanded&&<Text testID={'help-faq-answer-'+index} style={[styles.detail,styles.faqAnswer,regular]}>{item.a}</Text>}
+        </View>;})}
+      </View>}
+      {panel==='contact'&&<>
+        {support.email||support.phone||support.whatsapp?<View style={styles.group} testID="help-contact">
+          {support.phone&&contactRow('help-contact-phone','phone',h.call,support.phone,'tel:'+support.phone.replace(/[^+0-9]/g,''))}
+          {support.whatsapp&&contactRow('help-contact-whatsapp','reply',h.whatsapp,support.whatsapp,'https://wa.me/'+support.whatsapp.replace(/[^0-9]/g,''))}
+          {support.email&&contactRow('help-contact-email','file-text',h.email,support.email,'mailto:'+support.email)}
+          {support.hours&&line(h.hours,support.hours,true)}
+        </View>:<View style={styles.group} testID="help-contact-empty"><Text style={[styles.detail,regular]}>{h.noContact}</Text></View>}
+        {error&&<Text accessibilityRole="alert" style={[styles.detail,regular]}>{s.linkFailed}</Text>}
+      </>}
+      {panel==='terms'&&<View style={styles.group} testID="help-terms">
+        <Text style={[styles.detail,regular]}>{billingCopy[locale].planTerms}</Text>
+        <Text style={[styles.detail,regular]}>{billingCopy[locale].rechargeTerms}</Text>
+      </View>}
+      {panel==='privacy'&&<View style={styles.group} testID="help-privacy">
+        <Text style={[styles.detail,regular]}>{c.permissionHelp}</Text>
+        <Text style={[styles.detail,regular]}>{c.localPhoto}</Text>
+        <Text style={[styles.detail,regular]}>{c.notificationHelp}</Text>
+      </View>}
     </View>
   </AppBottomSheet>;
 }
@@ -196,6 +240,13 @@ const createStyles=(colors: ThemeColors) => StyleSheet.create({
   label:{...type.body,color:colors.text,flexShrink:1},
   detail:{...type.caption,color:colors.secondary,flexShrink:1,marginVertical:space.xs},
   link:{paddingVertical:space.sm,minHeight:48,justifyContent:'center'},
+  faqItem:{borderBottomWidth:1,borderBottomColor:colors.border},
+  faqQuestion:{minHeight:52,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.sm,borderRadius:radius.control},
+  faqPressed:{backgroundColor:colors.primarySoft},faqText:{flex:1,minWidth:0},faqAnswer:{marginTop:0,paddingBottom:space.sm},
+  faqChevron:{width:8,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:4,marginTop:-3,flexShrink:0},
+  faqChevronOpen:{transform:[{rotate:'-135deg'}],marginTop:3},
+  contactRow:{minHeight:56,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.md,borderBottomWidth:1,borderBottomColor:colors.border,borderRadius:radius.control},
+  contactText:{flex:1,minWidth:0,gap:2},
   linkText:{...type.body,color:colors.primary,textDecorationLine:'underline'},
   essentialCard:{
     flexDirection:'row',

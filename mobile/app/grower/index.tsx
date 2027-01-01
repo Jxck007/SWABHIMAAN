@@ -40,6 +40,7 @@ import { languageFonts } from '../../src/onboarding/copy';
 import { rewardCopy } from '../../src/rewards/reward-copy';
 import { reviewVariant } from '../../src/profile/benefits';
 import { ProfileExperience } from '../../src/profile/ProfileExperience';
+import { ToastHost } from '../../src/ui/AppToast';
 import { FirstBidReward } from '../../src/rewards/FirstBidReward';
 import { useRegistrationRewardGate } from '../../src/rewards/useRegistrationRewardGate';
 import { useIsFocused } from '@react-navigation/native';
@@ -135,9 +136,13 @@ export default function GrowerDashboardRoute() {
     return()=>sub.remove();
   });
 
+  // After the gift flies into Profile, Profile opens by itself and the voucher's chains break there.
+  const [celebrateVoucher, setCelebrateVoucher] = useState(false);
   const dismissReward = useCallback(() => {
     dispatch({ type: 'dismissReward' });
+    setCelebrateVoucher(true); setShowProfile(true);
   }, [dispatch]);
+  const dismissRewardPreview = useCallback(() => { dispatch({ type: 'dismissRewardPresentation' }); setCelebrateVoucher(true); setShowProfile(true); }, [dispatch]);
 
   // Seed the selected language once, then update via the trusted bridge without reloading the Grower workspace.
 
@@ -296,9 +301,11 @@ export default function GrowerDashboardRoute() {
                 }}
                 onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBackState}
                 onPreviewReward={previewAuth && journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? () => dispatch({ type:'replayRewardPresentation' }) : undefined}
+                celebrateVoucher={celebrateVoucher} onVoucherCelebrated={() => setCelebrateVoucher(false)}
               />
             </View>
           </ScrollView>
+          <ToastHost locale={locale}/>
         </SafeAreaView>
       )}
       <View style={[styles.workspace,showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
@@ -367,7 +374,7 @@ export default function GrowerDashboardRoute() {
         visible={previewAuth && rewardRouteFocused && marketReady && journey.businessVerified && journey.aadhaarIdentityConfirmed === true && !journey.showReward && journey.showRewardPresentation === true}
         locale={locale}
         presentationOnly
-        onDismiss={() => dispatch({ type:'dismissRewardPresentation' })}
+        onDismiss={dismissRewardPreview}
         profileTarget={profileTarget}
       />
     </View>

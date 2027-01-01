@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { checkoutCopy } from '../billing/checkout-copy';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { CardPlate, Emblem, MeasuredCard, plateRatio } from './CardPlate';
@@ -11,10 +12,12 @@ export const VOUCHER_PERFORATION = 400.5 / 536;
 
 /** One free contact as a paper ticket. `still` keeps the printed size for scenes that move it. */
 export function VoucherCard({ locale, state, width, compact = false, still = false, testID = 'voucher-card' }: {
-  locale: Locale; state: VoucherState; width?: number; compact?: boolean; still?: boolean; testID?: string;
+  locale: Locale; state: VoucherState | 'locked'; width?: number; compact?: boolean; still?: boolean; testID?: string;
 }) {
-  const c = entitlementCopy[locale], f = languageFonts(locale), used = state === 'used', latin = locale === 'en';
-  const status = { ready: c.readyToUse, saved: c.savedForLater, used: c.used }[state];
+  const c = entitlementCopy[locale], f = languageFonts(locale), latin = locale === 'en';
+  // A locked voucher is greyed out like a used one; only its words differ.
+  const used = state === 'used' || state === 'locked';
+  const status = { ready: c.readyToUse, saved: c.savedForLater, used: c.used, locked: checkoutCopy[locale].locked }[state];
   return <MeasuredCard width={width}>{w => {
     const scale = still || compact ? 1 : 1.5, tint = used ? ink.grey : ink.green;
     const head = w * (latin ? 0.082 : locale === 'hi' ? 0.07 : 0.058);

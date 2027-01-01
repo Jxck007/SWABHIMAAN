@@ -10,12 +10,14 @@ import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewCopy } from '../setup/identity-review-copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { profileCopy } from './copy';
+import { helpCopy } from './help-copy';
 import { settingsCopy } from './settings-copy';
 import { createManageSheet } from './manage-sheet-styles';
 
-/** 'all' is the number and Aadhaar status; 'business' is the business details.
- * Neither starts a check: Verify lives in one place, on the Profile card. */
-export type AccountSection='all'|'business';
+/** 'details' is the Business & Aadhaar drawer: business details, Aadhaar and the number.
+ * 'all' is the number and Aadhaar status; 'business' is the business details alone.
+ * None starts a check: Verify lives in one place, on the Profile card. */
+export type AccountSection='all'|'business'|'details';
 
 export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,businessVerified,onClose,onEditBusiness,identityConfirmed,restoreFocus,section='all'}:{
   locale:Locale;
@@ -32,7 +34,8 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
   const ui = useThemedStyles(createManageSheet, locale);
   const styles = useThemedStyles(createStyles, locale);
   const c=profileCopy[locale], fonts=languageFonts(locale,Platform.OS==='web');
-  const title=section==='business'?c.business:c.account;
+  const title=section==='business'?c.business:section==='details'?helpCopy[locale].detailsTitle:c.account;
+  const identity=section==='all'||section==='details', showBusiness=section==='business'||section==='details';
   const regular={fontFamily:fonts.regular}, strong={fontFamily:fonts.strong};
   const maskedNumber=/^[0-9]{4}$/.test(phoneHint)?maskPhone(phoneHint):null;
   const status=(text:string,verified:boolean)=> <Text style={[ui.badge,strong,verified&&ui.positive]}>{text}</Text>;
@@ -42,19 +45,7 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
     });
   }}>
     <View testID="account-security-sheet" accessibilityLanguage={locale} style={ui.content}>
-      {section==='all'&&<View style={[ui.panel,styles.group]} testID="security-mobile">
-        <View style={ui.header}>
-          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.mobileNumber}</Text>
-          {status(phoneVerified&&!!maskedNumber?(previewAuth?c.phonePreviewConfirmed:c.phoneVerified):c.phoneNotVerified,phoneVerified&&!!maskedNumber&&!previewAuth)}
-        </View>
-        <Text testID="security-masked-phone" style={[ui.heading,strong]}>{maskedNumber??c.unverifiedPhone}</Text>
-        <Text style={[ui.divider,ui.label,regular]} testID="security-phone-readonly">{c.phoneReadOnly}</Text>
-      </View>}
-      {section==='all'&&<View style={[ui.panel,styles.group]} testID="security-aadhaar">
-        <View style={ui.header}><Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>
-          {status(identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending,identityConfirmed)}</View>
-      </View>}
-      {section==='business'&&<View style={[ui.panel,styles.group]} testID="profile-business">
+      {showBusiness&&<View style={[ui.panel,styles.group]} testID="profile-business">
         <View style={[ui.header,styles.nowrap]}>
           <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{business?c.businessShort:c.noBusiness}</Text>
           <View style={styles.actions}>
@@ -68,7 +59,8 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
         {business ? <View style={styles.businessFields}>
           <View style={styles.businessIdentity}>
             <Text testID="account-business-name" style={[ui.heading,strong]}>{business.market}</Text>
-            {businessVerified&&<View testID="profile-business-verified">{status(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified,!businessReviewEnabled)}</View>}
+            {businessVerified?<View testID="profile-business-verified">{status(businessReviewEnabled?identityReviewCopy[locale].businessSample:c.businessVerified,!businessReviewEnabled)}</View>
+              :section==='details'&&<View testID="profile-business-unverified">{status(c.notVerified,false)}</View>}
           </View>
           <View style={styles.fields}>
             <View style={[ui.divider,styles.field]}>
@@ -85,6 +77,18 @@ export function AccountSecuritySheet({locale,phoneHint,phoneVerified,business,bu
             </View>
           </View>
         </View> : null}
+      </View>}
+      {identity&&<View style={[ui.panel,styles.group]} testID="security-aadhaar">
+        <View style={ui.header}><Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{identityReviewCopy[locale].title}</Text>
+          {status(identityConfirmed?identityReviewCopy[locale].completed:identityReviewCopy[locale].pending,identityConfirmed)}</View>
+      </View>}
+      {identity&&<View style={[ui.panel,styles.group]} testID="security-mobile">
+        <View style={ui.header}>
+          <Text accessibilityRole="header" style={[ui.sectionTitle,strong]}>{c.mobileNumber}</Text>
+          {status(phoneVerified&&!!maskedNumber?(previewAuth?c.phonePreviewConfirmed:c.phoneVerified):c.phoneNotVerified,phoneVerified&&!!maskedNumber&&!previewAuth)}
+        </View>
+        <Text testID="security-masked-phone" style={[ui.heading,strong]}>{maskedNumber??c.unverifiedPhone}</Text>
+        <Text style={[ui.divider,ui.label,regular]} testID="security-phone-readonly">{c.phoneReadOnly}</Text>
       </View>}
     </View>
   </AppBottomSheet>;
