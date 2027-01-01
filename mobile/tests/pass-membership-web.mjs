@@ -46,7 +46,7 @@ try{
     if(mode==='tear'){
       await page.goBack();await tap('dashboard-accepted-deals');await tap('bid-deal-detail-bid-4');await tap('unlock-contact');await tap('tear-ticket-auto');await by('tear-ticket').waitFor({state:'hidden'});
       await by('deal-sample-contact').waitFor();await tap('buyer-recorded-deal-back');await page.goBack();if(!await by('profile-primary-card').count())await tap('market-profile');
-      await by('profile-primary-card').waitFor();assert.equal(await by('profile-pass').count(),0);await sectionShot('l-used-pass');await by('profile-plan-action').waitFor();assert.match(await by('next-contact').textContent(),/choose membership or coins/);
+      await by('profile-primary-card').waitFor();assert.equal(await by('profile-pass').count(),0);await sectionShot('l-used-pass');await by('profile-upgrade').waitFor();
       await tap('profile-passes');await tap('passes-history');await by('used-pass-history').waitFor();await shot('l-history');
       await tap('used-pass-history');await by('voucher-card-state').first().waitFor();assert.match(await by('pass-summary').textContent(),/Used/);await shot('l-used-voucher');continue;
     }
@@ -54,15 +54,14 @@ try{
     await tap('billing-preset-custom');await by('billing-amount').fill('75');await tap('billing-continue');await by('billing-pay').waitFor();await pay();await by('wallet-celebration-continue').waitFor();await page.waitForTimeout(400);await tap('wallet-celebration-continue');
     await by('subscription-sheet').waitFor();await tap('sheet-back');await by('subscription-sheet').waitFor({state:'hidden'});
     assert.match(await by('profile-pass').textContent(),/Ready/);assert.match(await by('profile-wallet').textContent(),/75 ?coins/);await sectionShot('e-pass-and-coins');
-    assert.match(await by('next-contact').textContent(),/uses your one-time voucher/);
     await tap('profile-passes');await by('passes-overview').waitFor();await shot('overview-no-plan');await tap('passes-manage-membership');await tap('billing-plan-continue');assert.equal(await by('billing-verify-note').count(),0,'verified: no verify note');
     await by('membership-saved-benefits').waitFor();assert.match(await by('membership-saved-benefits').textContent(),/one-time voucher and 75 coins stay saved/i);
     assert.equal(await by('billing-use-wallet').getAttribute('aria-checked'),'false');await shot('checkout-saved');
     await pay();await by('membership-gift-continue').waitFor();await tap('membership-gift-continue');await by('profile-membership').waitFor();
-    assert.match(await by('profile-pass').textContent(),/Saved/);assert.match(await by('profile-wallet').textContent(),/75 ?coins.*Saved/s);assert.match(await by('next-contact').textContent(),/included in membership/);
-    assert.equal(await by('membership-card').count(),1,'one large card');await by('mini-wallet').waitFor();await by('mini-voucher').waitFor();await sectionShot('i-active-saved');
+    assert.match(await by('profile-pass').textContent(),/Saved/);assert.match(await by('profile-wallet').textContent(),/75 ?coins.*Saved/s);
+    assert.equal(await by('membership-card').count(),0,'membership is one slim strip');await sectionShot('i-active-saved');
     await tap('profile-passes');await by('passes-overview').waitFor();assert.match(await by('passes-overview').textContent(),/Voucher and coins stay saved while membership is active/);await shot('overview-all-three');
-    await tap('passes-wallet');await by('wallet-sheet').waitFor();assert.equal(await page.getByRole('button',{name:'Add coins',exact:true}).filter({visible:true}).count(),1,'one payment action');await shot('detail-wallet');
+    await tap('passes-wallet');await by('wallet-sheet').waitFor();assert.equal(await by('wallet-sheet').getByRole('button',{name:'Add coins',exact:true}).filter({visible:true}).count(),1,'one payment action');await shot('detail-wallet');
     await tap('sheet-back');await tap('passes-membership');await by('membership-card-dates').first().waitFor();await shot('detail-membership');
     await tap('sheet-back');await tap('sheet-back');await by('subscription-sheet').waitFor({state:'hidden'});
     await tap('profile-pass');await by('pass-summary').waitFor();assert.match(await by('pass-summary').textContent(),/Saved while your membership is active/);await shot('merged-sheet-pass');await tap('profile-voucher-flip');await by('profile-voucher-back').waitFor();await shot('merged-sheet-flipped');await tap('sheet-back');

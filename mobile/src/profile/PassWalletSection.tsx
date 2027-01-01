@@ -50,6 +50,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
     anim.setValue(0);const a=Animated.timing(anim,{toValue:1,duration:180,useNativeDriver:Platform.OS!=='web'});a.start();return()=>a.stop();
   },[ready,reduced,anim]);
   const walletOn=!!account?.wallet.enabled||decision.walletPaise!=null,expires=account?.membership.expires;
+  const stackCoins=narrow&&locale!=='en';
   const held={locale,decision,expires,walletOn};
   // The voucher shows as one card until it is spent: ready, or saved while a membership pays.
   const voucherHeld=decision.pass==='ready'||decision.pass==='saved';
@@ -78,12 +79,12 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
         <MembershipBanner locale={locale} decision={decision} expires={expires} onPress={()=>decision.active?onOpen('membership'):onPlans()}/>
         {walletOn&&<Pressable testID={controlId.wallet} accessibilityRole="button" accessibilityLanguage={locale}
           accessibilityLabel={benefitWords('wallet',held).title+', '+benefitWords('wallet',held).detail} onPress={()=>onOpen('wallet')}
-          style={({pressed})=>[s.coinRow,pressed&&s.rowPressed]}>
+          style={({pressed})=>[s.coinRow,stackCoins&&s.stackRow,pressed&&s.rowPressed]}>
           <Emblem gold height={30}/>
           <View style={s.fill}>{text(benefitWords('wallet',held).title,true)}{text(benefitWords('wallet',held).detail,false,s.caption)}</View>
           <Pressable testID="profile-add-coins" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={billingCopy[locale].recharge}
-            onPress={onRecharge} style={({pressed})=>[s.addCoins,pressed&&s.addPressed]}>
-            <Text numberOfLines={1} style={[s.addText,{fontFamily:f.strong}]}>{billingCopy[locale].recharge}</Text>
+            onPress={onRecharge} style={({pressed})=>[s.addCoins,stackCoins&&s.addCoinsBelow,pressed&&s.addPressed]}>
+            <Text style={[s.addText,{fontFamily:f.strong}]}>{billingCopy[locale].recharge}</Text>
           </Pressable>
         </Pressable>}
       </Animated.View>}
@@ -103,7 +104,9 @@ const createSheet=(colors: ThemeColors) => StyleSheet.create({
   pressed:{opacity:.85},
   coinRow:{minHeight:64,flexDirection:'row',alignItems:'center',gap:space.md,paddingVertical:space.sm,paddingLeft:space.md,paddingRight:space.sm,
     borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},
+  // Tamil and Hindi words are too long to share a 320 px row with the button.
+  stackRow:{flexWrap:'wrap',paddingRight:space.md},addCoinsBelow:{flexBasis:'100%',maxWidth:'100%'},
   rowPressed:{backgroundColor:colors.primarySoft},
-  addCoins:{minHeight:44,minWidth:64,paddingHorizontal:space.md,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0,maxWidth:'45%'},
-  addPressed:{backgroundColor:colors.actionPressed},addText:{fontSize:14,lineHeight:20,color:colors.onAction},
+  addCoins:{minHeight:48,minWidth:64,paddingHorizontal:space.md,paddingVertical:space.xs,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0,maxWidth:'45%'},
+  addPressed:{backgroundColor:colors.actionPressed},addText:{fontSize:14,lineHeight:20,textAlign:'center',color:colors.onAction},
 });
