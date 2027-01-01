@@ -42,7 +42,7 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   // The square stage keeps motion space reserved without an extra backdrop.
   const stage=useFreshScene().height;
   return (
-    <OnboardingLayout freshTone headerChrome={<FreshChrome locale={locale}/>} heroChrome={<FreshHeroSlot><MascotGuide size={Math.floor(stage*.98)} source={visible&&focused?anchoredMascot:undefined} event={cue}/></FreshHeroSlot>} footer={
+    <OnboardingLayout freshTone headerChrome={<FreshChrome locale={locale}/>} heroChrome={<FreshHeroSlot><MascotGuide size={Math.floor(stage*.86)} source={visible&&focused?anchoredMascot:undefined} event={cue}/></FreshHeroSlot>} footer={
       <OnboardingFooter>
         <SecondaryButton freshTone label={copy.signIn} accessibilityLanguage={locale} onPress={onSignIn} />
         <PrimaryButton freshTone label={copy.start} accessibilityLanguage={locale} onPress={onStart} arrow />
@@ -60,7 +60,7 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow:1,paddingTop: space.xl, gap: space.lg,justifyContent:'center' },
+  content: { flexGrow:1,paddingTop: space.lg, gap: space.lg,justifyContent:'flex-start' },
   compact: { paddingTop: space.lg, gap: space.md },
   intro: { alignItems: 'center', gap: space.sm },
   title: { color: fresh.ink, maxWidth: 360, textAlign: 'center' },

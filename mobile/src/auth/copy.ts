@@ -23,7 +23,7 @@ const en = {
 export const authCopy: Record<Locale, typeof en> = {
   en,
   ta: {
-    phoneTitle: 'உங்கள் மொபைல் எண்', otpTitle: 'எண்ணைச் சரிபார்க்கவும்',
+    phoneTitle: 'மொபைல் எண்', otpTitle: 'எண் சரிபார்ப்பு',
     phoneHelp: '6 இலக்கக் குறியீடு அனுப்புவோம்.', phoneNote: '10 இலக்க இந்திய மொபைல் எண்.', offerNote: 'சந்தையை உடனே பார்க்கலாம். விலை முன்வைக்க வணிகச் சரிபார்ப்பு தேவை.',
     otpHelp: 'SMS குறியீட்டை உள்ளிடுங்கள்.', previewPhoneHelp: 'மொபைல் எண்ணை உள்ளிடவும்.', previewOtpHelp: '6 இலக்கக் குறியீட்டை உள்ளிடவும்.',
     phone: 'மொபைல் எண்', code: 'சரிபார்ப்புக் குறியீடு', country: 'இந்தியா, +91',
@@ -85,10 +85,10 @@ const publicEn = {
 export const publicAccessCopy: Record<Locale,typeof publicEn> = {
  en:publicEn,
  ta:{
-  phoneTitle:'உங்கள் மொபைல் எண்', phoneHelp:'உங்கள் மொபைல் எண்ணை உள்ளிடுங்கள்.', phoneNote:'10 இலக்க இந்திய மொபைல் எண்.', offerNote: 'சந்தையை உடனே பார்க்கலாம். விலை முன்வைக்க வணிகச் சரிபார்ப்பு தேவை.',
+  phoneTitle:'மொபைல் எண்', phoneHelp:'உங்கள் மொபைல் எண்ணை உள்ளிடுங்கள்.', phoneNote:'10 இலக்க இந்திய மொபைல் எண்.', offerNote: 'சந்தையை உடனே பார்க்கலாம். விலை முன்வைக்க வணிகச் சரிபார்ப்பு தேவை.',
   phone:'மொபைல் எண்', send:'தொடரவும்', sending:'சரிபார்க்கிறது…',
   invalidPhone:'சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடுங்கள்.', unavailable:'மொபைல் எண் அங்கீகரிக்கப்படவில்லை.',
-  otpTitle:'OTP-ஐ சரிபார்க்கவும்', otpHelp:'6 இலக்க OTP-ஐ உள்ளிடுங்கள்.', code:'OTP',
+  otpTitle:'OTP சரிபார்ப்பு', otpHelp:'6 இலக்க OTP-ஐ உள்ளிடுங்கள்.', code:'OTP',
   verify:'OTP-ஐ சரிபார்', verifying:'சரிபார்க்கிறது…', verified:'சரிபார்க்கப்பட்டது',
   change:'எண்ணை மாற்று', backPhone:'மொபைல் எண்ணுக்குத் திரும்பு',
   resend:'புதிய OTP கோரவும்', resending:'கோருகிறது…', resendIn:'{seconds} விநாடிகளில் புதிய OTP கோரலாம்',

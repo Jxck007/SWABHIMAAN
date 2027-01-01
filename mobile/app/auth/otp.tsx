@@ -170,7 +170,7 @@ export default function OtpRoute() {
         </View>
       ) : <>
         <View style={styles.meta}>
-          <Text nativeID="otp-destination" testID="otp-destination" style={[styles.number, textStyle('bodySmall', locale, 'medium')]}>{maskPhone(verification.phone)}</Text>
+          <Text nativeID="otp-destination" testID="otp-destination" numberOfLines={1} style={[styles.number, textStyle('bodySmall', locale, 'medium')]}>{maskPhone(verification.phone)}</Text>
           <TextAction label={copy.change} locale={locale} onPress={change} disabled={!!pending} />
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
@@ -253,8 +253,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 2,
   },
-  number: { color: colors.text, flexShrink: 1 },
-  action: { minHeight: 48, alignSelf: 'flex-start', flexShrink: 0, flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
+  // The masked number stays on one line; a long link label may wrap inside its own space instead.
+  number: { color: colors.text, flexShrink: 0 },
+  action: { minHeight: 48, alignSelf: 'flex-start', flexShrink: 1, flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
   actionText: { color: fresh.forest, textDecorationLine: 'underline' },
   disabled: { color: colors.secondary, textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },

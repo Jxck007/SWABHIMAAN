@@ -37,7 +37,8 @@ export function FreshSceneHost({enabled,children}:PropsWithChildren<{enabled:boo
  const viewport=hydrated&&dimensions.width?dimensions:{width:390,height:844,fontScale:1};
  const usableWidth=viewport.width-insets.left-insets.right;
  const preferredWidth=Math.max(1,Math.min(size.contentMax,usableWidth));
- const height=Math.max(56,Math.min(220,preferredWidth*.58,viewport.height*(viewport.height<650?.213:.26)));
+ // Welcome is the only screen with the scene, so it can take more of the page instead of leaving an empty band.
+ const height=Math.max(56,Math.min(300,preferredWidth*.78,viewport.height*(viewport.height<650?.27:.35)));
  // Extreme landscape heights narrow the scene symmetrically rather than
  // severing the sun or stretching the source. Portrait uses the full width.
  const width=Math.min(preferredWidth,height*2.65);
