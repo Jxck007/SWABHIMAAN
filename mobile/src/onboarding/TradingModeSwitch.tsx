@@ -60,7 +60,7 @@ const createStyles=(colors: ThemeColors) => StyleSheet.create({
   outer:{backgroundColor:colors.canvas,paddingHorizontal:space.base,paddingVertical:space.xs},
   group:{flexDirection:'row',alignSelf:'center',width:'100%',maxWidth:size.contentMax,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,padding:space.xs/2,backgroundColor:colors.surface,gap:space.xs},
   segment:{flex:1,minHeight:size.touch,margin:1,borderRadius:radius.control,flexDirection:'row',gap:space.xs+2,justifyContent:'center',alignItems:'center',paddingVertical:space.sm,paddingHorizontal:space.sm},
-  outerCompact:{paddingHorizontal:0,paddingVertical:0},
+  outerCompact:{backgroundColor:'transparent',paddingHorizontal:0,paddingVertical:0},
   compactSelected:{backgroundColor:colors.primarySoft},
   compactSelectedLabel:{color:colors.primary},
   selected:{backgroundColor:colors.primary},

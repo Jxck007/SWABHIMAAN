@@ -1,8 +1,8 @@
-import { Fragment, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Gavel,
+  Clock,
   MapPin,
-  Package,
+  ShieldCheck,
   ChevronRight,
   MessageCircle,
   Phone,
@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatINR, formatNumberIN, getTelUrl, getWhatsAppUrl } from '../data/seedData';
-import type { OrderRecord, ProduceListing } from '../types';
+import type { BidRecord, OrderRecord, ProduceListing } from '../types';
 import { displayTime } from '../display-copy';
 import { useGrowerLocale } from '../locale';
 import { useDialogScope } from '../hooks/useDialogScope';
@@ -21,12 +21,12 @@ interface SellerDashboardProps {
   locale: DashboardLocale;
   farmName: string;
   location: string;
-  activeListingsCount: number;
   pendingBidsCount: number;
   negotiatingLotsCount: number;
   recentOrder: OrderRecord | null;
   recentOrders?: OrderRecord[];
   ownListings: ProduceListing[];
+  incomingBids: BidRecord[];
   onAddProduce: () => void;
   onOpenBids: (listingId?: string) => void;
   onOpenStock: () => void;
@@ -36,12 +36,12 @@ interface SellerDashboardProps {
 
 export function SellerDashboard({
   locale,
-  activeListingsCount,
   pendingBidsCount,
   negotiatingLotsCount,
   recentOrder,
   recentOrders,
   ownListings,
+  incomingBids,
   onAddProduce,
   onOpenBids,
   onOpenStock,
@@ -74,114 +74,104 @@ export function SellerDashboard({
   const dealValue = orders.reduce((sum, order) => sum + order.totalValue, 0);
   const displayUnit = (unit: string) => unit === 'kg' || unit === 'box' ? c[unit] : unit;
   const formatQty = (qty: number, unit: string) => `${formatNumberIN(qty)} ${displayUnit(unit)}`;
+  const [nowMs,setNowMs]=useState(()=>Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setNowMs(Date.now()),30_000);return()=>clearInterval(timer);},[]);
+  // The offer that ends first is answered first. Who sent it stays private until a deal.
+  const waiting=incomingBids.filter(bid=>bid.status==='pending').sort((a,b)=>(a.expiresAtMs??Infinity)-(b.expiresAtMs??Infinity));
+  const first=waiting[0], gap=first?Math.abs(first.listedPricePerKg-first.offeredPricePerKg):0;
+  const photoOf=(bid:BidRecord)=>ownListings.find(lot=>lot.id===bid.listingId)?.imageUrl??bid.imageUrls?.[0];
+  const minutes=first?.expiresAtMs?Math.max(0,Math.floor((first.expiresAtMs-nowMs)/60_000)):0;
+  const timeLeft=minutes?`${Math.floor(minutes/60)}h ${minutes%60}m ${t('left','மீதி','शेष')}`:'';
   return (
-    <div className="space-y-2 md:space-y-3" data-testid="seller-dashboard">
-      <div className="flex items-center justify-between gap-3">
-        <h1 id="grower-work-heading" data-testid="dashboard-trading-title" className="font-display text-[22px] leading-[28px] font-bold text-on-surface">{t('Your trading desk','உங்கள் வர்த்தக மேடை','आपका व्यापार केंद्र')}</h1>
-        <button type="button" onClick={onAddProduce} className="hidden md:inline-flex min-h-11 px-5 rounded-full bg-action hover:bg-action-pressed text-on-action items-center gap-2 font-display font-bold text-[14px] whitespace-nowrap shrink-0 focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]">
-          <Plus aria-hidden="true" size={18}/><span>{c.add}</span>
-        </button>
-      </div>
-      {(profileCompletion===1||profileCompletion===2)&&onContinueProfile&&(
-        <section data-testid="dashboard-profile-progress" aria-labelledby="profile-progress-title" className="rounded-[12px] bg-surface-container-lowest border border-surface-container-high px-3 py-[7px] flex items-center gap-[7px]">
-          <button type="button" data-testid="dashboard-profile-next" onClick={onContinueProfile}
-            className="flex-1 min-w-0 min-h-12 flex items-center gap-2 text-left rounded-[10px] font-display font-bold text-primary active:opacity-75 transition-opacity motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            <span className="min-w-0 flex-1 flex flex-col gap-px">
-              <span id="profile-progress-title" className="text-[14px] leading-[19px] text-on-surface">{c.completeProfile}</span>
-              <span data-testid="dashboard-profile-action-label" className="text-[12px] leading-[17px] text-primary">{profileCompletion===1?c.verifyBusiness:c.verifyIdentity}</span>
-            </span>
-          </button>
-          <div role="progressbar" aria-label={c.profileProgress} aria-valuemin={0} aria-valuemax={3} aria-valuenow={profileCompletion}
-            aria-valuetext={c.profileStep(profileCompletion+1)} data-testid="profile-progress" className="w-[92px] shrink-0">
-            <div aria-hidden="true" className="flex items-center justify-between gap-1">
-              {[0,1,2].map(i=><Fragment key={i}>
-                {i>0&&<div className="flex-1 h-0.5 rounded-full bg-surface-container-high overflow-hidden"><div className={`h-full rounded-full bg-primary transition-transform duration-[240ms] ease-out origin-left motion-reduce:transition-none ${i<=profileCompletion?'scale-x-100':'scale-x-0'}`}/></div>}
-                <span data-testid="progress-step" className={`w-[18px] h-[18px] shrink-0 rounded-full flex items-center justify-center font-body text-[9px] leading-3 font-semibold ${i<profileCompletion?'bg-primary text-on-primary':i===profileCompletion?'bg-secondary-container text-primary border border-primary':'bg-surface-container-high text-on-surface-variant'}`}>
-                  {i<profileCompletion?<span aria-hidden="true" className="block w-[5px] h-[9px] border-b-[1.7px] border-r-[1.7px] border-white -translate-y-px rotate-45"/>:i+1}
-                </span>
-              </Fragment>)}
+    <div className="space-y-7" data-testid="seller-dashboard">
+      {first ? <section aria-labelledby="grower-work-heading" className="space-y-3" data-testid="seller-today-work">
+        <h1 id="grower-work-heading" data-testid="seller-new-offers-count" className="font-display text-[22px] leading-[29px] font-bold text-on-surface">{pendingBidsCount===1
+          ?t('A buyer sent you an offer','ஒரு வாங்குபவர் விலை கூறியுள்ளார்','एक खरीदार ने बोली भेजी है')
+          :t(`${pendingBidsCount} offers need your reply`,`${pendingBidsCount} ஏலங்களுக்கு உங்கள் பதில் தேவை`,`${pendingBidsCount} बोलियों को आपका जवाब चाहिए`)}</h1>
+        <div className="rounded-2xl border border-surface-container-high bg-surface-container-lowest overflow-hidden">
+          <div className="relative w-full aspect-[1.58] max-h-[340px] overflow-hidden bg-secondary-container flex flex-col justify-end">
+            {photoOf(first)&&<ProduceImage src={photoOf(first)!} alt="" className="absolute inset-x-0 -top-[12%] w-full h-[145%] max-w-none object-cover"/>}
+            {timeLeft&&<span className="absolute top-3 left-3 rounded-full bg-surface-container-lowest px-2.5 py-1 flex items-center gap-1.5 text-[12px] leading-[18px] font-semibold text-on-surface"><Clock size={14} aria-hidden="true" className="text-primary"/>{timeLeft}</span>}
+            <div className="relative px-3.5 py-2.5 bg-[#0D3124]/78 text-white">
+              <h2 className="font-display font-bold text-[18px] leading-[25px] text-white break-words">{first.produceName}</h2>
+              <p className="text-[13px] leading-[19px]">{formatQty(first.requestedQtyKg,first.unit)}, {formatINR(first.offeredPricePerKg*first.requestedQtyKg)} {t('in total','மொத்தம்','कुल')}</p>
             </div>
           </div>
-        </section>
-      )}
-      <section aria-labelledby="grower-work-heading" className="space-y-2" data-testid="seller-today-work">
-        <button type="button" data-testid="seller-bids-link" onClick={()=>onOpenBids()} className="w-full min-h-[78px] rounded-[14px] border border-[#F4B84A]/50 bg-pending-surface text-pending p-3 flex items-center text-left gap-[10px] focus-visible:ring-2 focus-visible:ring-primary active:opacity-85">
-          <span aria-hidden="true" className="w-8 h-8 rounded-[9px] flex items-center justify-center bg-[#F1DEB3] shrink-0"><Gavel size={19}/></span>
-          <span data-testid="seller-offer-action" className="flex-1 min-w-0 flex flex-col">
-            <span data-testid="dashboard-priority-label" className="font-display font-bold text-[11px] leading-[15px]">{pendingBidsCount>0?t('Needs your reply','உங்கள் பதில் தேவை','आपके जवाब की ज़रूरत'):c.offersClear}</span>
-            <strong data-testid="seller-new-offers-count" className="text-[15px] leading-[20px] font-display font-bold text-on-surface">{c.newOffers(pendingBidsCount)}</strong>
-            <span className="text-[11px] leading-[17px] text-on-surface-variant">{t('Review the bid terms','ஏல விதிமுறைகளைப் பாருங்கள்','बोली की शर्तें देखें')}</span>
-          </span><ChevronRight size={20} aria-hidden="true" className="shrink-0"/>
-        </button>
-        <button type="button" onClick={onAddProduce} data-testid="seller-add-produce" className="md:hidden w-full min-h-[52px] px-4 py-3 rounded-full bg-action hover:bg-action-pressed text-on-action flex items-center gap-[9px] text-left font-display font-bold text-[15px] focus-visible:ring-2 focus-visible:ring-focus active:bg-action-pressed transition-colors">
-          <Plus aria-hidden="true" size={22}/><span className="flex-1">{c.add}</span><ChevronRight size={20} aria-hidden="true"/>
-        </button>
-        <div aria-label={c.overview} className="grid grid-cols-2 gap-2">
-          <button type="button" data-testid="seller-stock-link" onClick={onOpenStock} className="text-left min-w-0 min-h-[104px] rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest flex flex-col items-start justify-start gap-1 focus-visible:ring-2 focus-visible:ring-primary active:opacity-80">
-            <span className="flex items-start justify-between gap-1 w-full text-[12px] font-semibold text-on-surface-variant"><span className="min-w-0 [overflow-wrap:anywhere]">{c.active}</span><Package size={16} className="shrink-0 text-primary" aria-hidden="true"/></span>
-            <strong data-testid="seller-active-lots-count" className="text-[26px] font-display font-bold tabular-nums leading-tight text-on-surface">{formatNumberIN(activeListingsCount)}</strong>
-            <span className="text-[12px] leading-snug text-on-surface-variant break-words">{t('View your inventory','உங்கள் இருப்பைக் காண்க','अपना स्टॉक देखें')}</span>
-          </button>
-          <button type="button" onClick={()=>onOpenBids()} data-testid="seller-negotiating-lots" className="text-left min-w-0 min-h-[104px] rounded-2xl p-3 border border-surface-container-high bg-surface-container-lowest flex flex-col items-start justify-start gap-1 focus-visible:ring-2 focus-visible:ring-primary active:opacity-80">
-            <span className="flex items-start justify-between gap-1 w-full text-[12px] font-semibold text-on-surface-variant"><span className="min-w-0 [overflow-wrap:anywhere]">{t('In negotiation','பேச்சில்','बातचीत में')}</span><Gavel size={16} className="shrink-0 text-primary" aria-hidden="true"/></span>
-            <strong data-testid="seller-negotiating-lots-count" className="text-[26px] font-display font-bold tabular-nums leading-tight text-on-surface">{formatNumberIN(negotiatingLotsCount)}</strong>
-            <span className="text-[12px] leading-snug text-on-surface-variant break-words">{t('Lots with active bids','செயலில் உள்ள ஏல சரக்கு','सक्रिय बोलियों की खेपें')}</span>
-          </button>
-        </div>
-      </section>
-      <section aria-labelledby="stock-chart-title" className="min-w-0 space-y-2">
-        <div className="flex flex-wrap justify-between items-baseline gap-1"><h2 id="stock-chart-title" className="font-display text-[18px] font-bold text-on-surface">{t('Available stock','கிடைக்கும் இருப்பு','उपलब्ध स्टॉक')}</h2>{units.length===1&&<span className="text-[12px] text-on-surface-variant">{formatQty(units[0].ready+units[0].reserved,units[0].unit)} {t('total','மொத்தம்','कुल')}</span>}</div>
-        <div className="bg-surface-container-lowest border border-surface-container-high rounded-2xl p-3 space-y-3">
-        {units.map((item,index)=>{
-          const total=item.ready+item.reserved;
-          const share=(value:number)=>total>0?`${100*value/total}%`:'0%';
-          return <div key={item.unit} data-testid={`seller-stock-${item.unit}`} className={`min-w-0 space-y-2 ${index>0?'border-t border-surface-container-high pt-3':''}`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-              {units.length>1&&<h3 className="text-[13px] font-semibold text-on-surface-variant">{item.unit==='kg'?c.stockKg:c.stockBoxes}</h3>}
-              <p data-testid="seller-stock-total" className={units.length===1?'sr-only':'text-[13px] font-semibold text-on-surface tabular-nums'}>{formatQty(total,item.unit)}</p>
+          <div className="p-3.5 space-y-3.5">
+            <div className="flex items-end gap-2">
+              <div><p className="text-[12px] leading-[18px] text-on-surface-variant">{t('Buyer offers','ஏலம்','खरीदार की बोली')}</p><strong className="block font-display text-[20px] leading-[26px] tabular-nums">{formatINR(first.offeredPricePerKg)}</strong></div>
+              <div className="flex-1 min-w-[76px] h-[26px] flex items-center">
+                <i className="w-2 h-2 shrink-0 rounded-full border-2 border-primary"/><i className="flex-1 border-t border-dashed border-outline"/>
+                <span className="rounded-full whitespace-nowrap bg-pending-surface text-pending px-2 py-0.5 text-[12px] leading-[18px] font-semibold">{gap===0?t('Same rate','அதே விலை','बराबर दर'):t(`₹${gap} apart`,`₹${gap} வித்தியாசம்`,`₹${gap} का अंतर`)}</span>
+                <i className="flex-1 border-t border-dashed border-outline"/><i className="w-2 h-2 shrink-0 rounded-full bg-primary"/>
+              </div>
+              <div className="text-right"><p className="text-[12px] leading-[18px] text-on-surface-variant">{t('You ask','கேட்பது','आपकी दर')}</p><strong className="block font-display text-[20px] leading-[26px] tabular-nums">{formatINR(first.listedPricePerKg)}</strong></div>
             </div>
-            <dl className="grid grid-cols-2 divide-x divide-surface-container-high">
-              {([['ready',c.ready,item.ready,'text-primary'],['reserved',c.stockReserved,item.reserved,'text-pending']] as const).map(([key,label,value,color],i)=><div key={key} className={`min-w-0 ${i?'pl-3':'pr-3'}`}>
-                <dt className="text-[12px] font-semibold text-on-surface-variant break-words">{label}</dt>
-                <dd data-testid={`seller-stock-${key}-value`} className={`font-display ${color} font-bold text-[22px] leading-tight tabular-nums break-words`}>{formatNumberIN(value)} <span className="text-[12px] text-on-surface-variant font-normal">{displayUnit(item.unit)}</span></dd>
-              </div>)}
-            </dl>
-            <div data-testid="seller-stock-segmented" className="flex h-2 rounded-full overflow-hidden bg-surface-container-high" aria-hidden="true">
-              <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready),borderRight:item.ready&&item.reserved?'3px solid var(--color-surface-container-lowest)':'none'}} className="h-full flex-none bg-primary"/>
-              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-[#F4B84A]"/>
-            </div>{total===0&&<p className="text-[13px] text-on-surface-variant">{c.noStock}</p>}
-          </div>;
-        })}</div>
-      </section>
-      <section className="space-y-2.5" data-testid="seller-deal-summary">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[18px] font-semibold text-on-surface">{c.recent}</h2>
-          <p className="flex flex-wrap gap-1.5 items-baseline text-[12px] text-on-surface-variant">{c.dealValue}
-            <span data-testid="seller-deal-value" className="text-[16px] font-display font-bold text-primary tabular-nums">{formatINR(dealValue)}</span>
-          </p>
+            <button type="button" data-testid="seller-bids-link" onClick={()=>onOpenBids(first.listingId)} className="w-full min-h-12 rounded-xl bg-action active:bg-action-pressed text-on-action font-display font-bold text-[16px] leading-[22px] px-4 py-2.5">{t('Review offer','விலையைப் பார்','बोली देखें')}</button>
+          </div>
+          {waiting.slice(1,3).map(bid=><button key={bid.id} type="button" data-testid="seller-next-offer" onClick={()=>onOpenBids(bid.listingId)} className="w-full min-h-[68px] border-t border-surface-container-high px-3.5 py-2.5 flex items-center gap-3 text-left active:opacity-80">
+            {photoOf(bid)&&<ProduceImage src={photoOf(bid)!} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0"/>}
+            <span className="flex-1 min-w-0"><strong className="block font-display text-[14px] leading-5 break-words">{bid.produceName}</strong><span className="block text-[12px] leading-[18px] text-on-surface-variant">{formatQty(bid.requestedQtyKg,bid.unit)}. {t(`Offer ${formatINR(bid.offeredPricePerKg)}, you ask ${formatINR(bid.listedPricePerKg)}`,`விலை ${formatINR(bid.offeredPricePerKg)}, நீங்கள் கேட்பது ${formatINR(bid.listedPricePerKg)}`,`बोली ${formatINR(bid.offeredPricePerKg)}, आपकी दर ${formatINR(bid.listedPricePerKg)}`)}</span></span>
+            <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-primary"/>
+          </button>)}
+          {pendingBidsCount>3&&<button type="button" data-testid="seller-all-offers" onClick={()=>onOpenBids()} className="w-full min-h-12 border-t border-surface-container-high px-3.5 flex items-center justify-between gap-3 font-display font-bold text-[14px] text-left">{t(`See all ${pendingBidsCount} offers`,`${pendingBidsCount} ஏலங்களையும் பார்`,`सभी ${pendingBidsCount} बोलियाँ देखें`)}<ChevronRight size={18} aria-hidden="true" className="text-primary"/></button>}
         </div>
-        {dealsToShow.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {dealsToShow.map((order) => {
-              const matchedLot = ownListings.find((l) => l.id === order.listingId);
-              return (
-                <button key={order.id} type="button" onClick={() => setSelectedDeal(order)}
-                  aria-description={c.accepted}
-                  className="text-left min-w-0 bg-surface-container-lowest border border-surface-container-high rounded-xl p-3 flex items-center gap-3 tactile-card focus-visible:ring-2 focus-visible:ring-primary transition-opacity active:opacity-85 motion-reduce:transition-none">
-                  {matchedLot?.imageUrl && <ProduceImage src={matchedLot.imageUrl} alt="" className="w-12 h-12 rounded-lg shrink-0" />}
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-display font-bold text-[14px] leading-snug break-words">{order.produceName}</h3>
-                    <p className="text-[12px] text-on-surface-variant leading-relaxed">
-                      {formatQty(order.confirmedQtyKg, order.unit)} · {formatINR(order.acceptedPricePerKg)}/{displayUnit(order.unit)}
-                    </p>
+      </section> : <section data-testid="seller-today-work" className="space-y-1">
+        <h1 data-testid="seller-new-offers-count" className="font-display text-[22px] leading-[29px] font-bold text-on-surface">{c.offersClear}</h1>
+        {negotiatingLotsCount>0&&<button type="button" data-testid="seller-bids-link" onClick={()=>onOpenBids()} className="min-h-12 flex items-center gap-1 text-[14px] font-display font-bold text-primary text-left">{t(`${negotiatingLotsCount} ${negotiatingLotsCount===1?'lot':'lots'} in negotiation`,`${negotiatingLotsCount} சரக்கு பேச்சில் உள்ளது`,`${negotiatingLotsCount} खेप पर बातचीत चल रही है`)}<ChevronRight size={18} aria-hidden="true"/></button>}
+      </section>}
 
-                  </div>
-                  <strong className="font-display text-[14px] font-bold text-primary tabular-nums text-right max-w-[40%] break-words">{formatINR(order.totalValue)}</strong>
-                </button>
-              );
-            })}
-          </div>
-        ) : <p className="bg-surface-container-lowest border border-surface-container-high rounded-xl p-4 text-sm text-on-surface-variant">{c.noDeals}</p>}
+      <section className="space-y-3" data-testid="seller-stock-overview">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 className="font-display text-[18px] leading-[25px] font-bold text-on-surface">{t('Your stock','உங்கள் இருப்பு','आपका स्टॉक')}</h2>
+          <button type="button" data-testid="seller-add-produce" onClick={onAddProduce} className={`min-h-12 rounded-xl px-4 flex items-center gap-2 font-display font-bold text-[14px] ${first?'border border-primary text-primary bg-surface-container-lowest active:bg-secondary-container':'bg-action active:bg-action-pressed text-on-action'}`}><Plus size={18} aria-hidden="true"/>{c.add}</button>
+        </div>
+        {units.map(item=>{
+          const total=item.ready+item.reserved, share=(n:number)=>`${total>0?(n/total)*100:0}%`;
+          return <div key={item.unit} className="space-y-2" data-testid={`seller-stock-${item.unit}`}>
+            <div data-testid="seller-stock-segmented" aria-hidden="true" className="h-2.5 rounded-full overflow-hidden flex bg-surface-container-high">
+              <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready),borderRight:item.ready&&item.reserved?'3px solid var(--color-background)':'none'}} className="h-full flex-none bg-primary"/>
+              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-[#F4B84A]"/>
+            </div>
+            {total===0?<p className="text-[13px] text-on-surface-variant">{c.noStock}</p>:<div className="flex justify-between gap-3">
+              <p><strong data-testid="seller-stock-ready-value" className="block font-display text-[16px] leading-[22px] tabular-nums">{formatQty(item.ready,item.unit)}</strong><span className="text-[12px] leading-[18px] text-on-surface-variant">{t('Ready to sell','விற்பனைக்குத் தயார்','बेचने को तैयार')}</span></p>
+              <p className="text-right"><strong data-testid="seller-stock-reserved-value" className="block font-display text-[16px] leading-[22px] tabular-nums text-pending">{formatQty(item.reserved,item.unit)}</strong><span className="text-[12px] leading-[18px] text-on-surface-variant">{t('Reserved in bids','ஏலத்தில் முன்பதிவு','बोलियों में आरक्षित')}</span></p>
+            </div>}
+          </div>;
+        })}
+        {ownListings.length>0&&<div data-testid="seller-stock-cards" className="-mx-4 px-4 flex gap-3 overflow-x-auto no-scrollbar">
+          {ownListings.map(lot=>{const bids=incomingBids.filter(bid=>bid.listingId===lot.id&&(bid.status==='pending'||bid.status==='countered')).length;return <button key={lot.id} type="button" data-testid="seller-stock-card" onClick={onOpenStock} className="w-[152px] shrink-0 flex flex-col text-left active:opacity-80">
+            <ProduceImage src={lot.imageUrl} alt="" className="w-[152px] h-[136px] rounded-2xl object-cover mb-2"/>
+            <strong className="block font-display text-[14px] leading-5 break-words">{lot.name}</strong>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-2"><strong className="font-display text-[16px] leading-[23px] text-primary tabular-nums">{formatINR(lot.pricePerUnit)}/{displayUnit(lot.unit)}</strong>{bids>0&&<span className="text-[12px] leading-[18px] text-on-surface-variant">{t(bids===1?'1 bid':`${bids} bids`,`${bids} ஏலம்`,bids===1?'1 बोली':`${bids} बोलियाँ`)}</span>}</span>
+          </button>;})}
+        </div>}
+      </section>
+
+      {(profileCompletion===1||profileCompletion===2)&&onContinueProfile&&(
+        <button type="button" data-testid="dashboard-profile-next" onClick={onContinueProfile} className="w-full min-h-16 rounded-2xl border border-surface-container-high bg-surface-container-lowest px-3.5 py-2.5 flex items-center gap-3 text-left active:opacity-80">
+          <ShieldCheck size={22} aria-hidden="true" className="shrink-0 text-primary"/>
+          <span data-testid="dashboard-profile-progress" className="flex-1 min-w-0">
+            <strong data-testid="dashboard-profile-action-label" className="block font-display text-[14px] leading-5">{profileCompletion===1?t('Verify your business to close deals','ஒப்பந்தம் முடிக்க வணிகத்தைச் சரிபார்க்கவும்','सौदा पूरा करने के लिए व्यवसाय सत्यापित करें'):t('Verify your identity to finish','முடிக்க அடையாளத்தைச் சரிபார்க்கவும்','पूरा करने के लिए पहचान सत्यापित करें')}</strong>
+            <span role="progressbar" aria-label={c.profileProgress} aria-valuemin={0} aria-valuemax={3} aria-valuenow={profileCompletion} aria-valuetext={c.profileStep(profileCompletion+1)} data-testid="profile-progress" className="mt-0.5 flex items-center gap-1.5">{[0,1,2].map(i=><i key={i} data-testid="progress-step" className={`w-[18px] h-1 rounded-full ${i<profileCompletion?'bg-primary':i===profileCompletion?'bg-mango':'bg-surface-container-high'}`}/>)}<span className="text-[12px] leading-[18px] text-on-surface-variant">{c.profileStep(profileCompletion+1)}</span></span>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-primary"/>
+        </button>
+      )}
+
+      <section className="space-y-1" data-testid="seller-deal-summary">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-[18px] leading-[25px] font-bold text-on-surface">{t('Your deals','உங்கள் ஒப்பந்தங்கள்','आपके सौदे')}</h2>
+          {dealsToShow.length>0&&<span data-testid="seller-deal-value" className="text-[18px] font-display font-bold text-primary tabular-nums">{formatINR(dealValue)}</span>}
+        </div>
+        {dealsToShow.length>0?<div className="divide-y divide-surface-container-high">{dealsToShow.map(order=>{
+          const photo=ownListings.find(lot=>lot.id===order.listingId)?.imageUrl;
+          return <button key={order.id} type="button" onClick={()=>setSelectedDeal(order)} aria-description={c.accepted} className="w-full min-h-[68px] py-2.5 flex items-center gap-3 text-left active:opacity-80">
+            {photo&&<ProduceImage src={photo} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0"/>}
+            <span className="flex-1 min-w-0"><strong className="block font-display text-[14px] leading-5 break-words">{order.produceName}</strong><span className="block text-[12px] leading-[18px] text-on-surface-variant">{formatQty(order.confirmedQtyKg,order.unit)}, {formatINR(order.acceptedPricePerKg)}/{displayUnit(order.unit)}</span></span>
+            <strong className="font-display text-[15px] text-primary tabular-nums text-right">{formatINR(order.totalValue)}</strong>
+          </button>;
+        })}</div>:<p className="text-[13px] leading-5 text-on-surface-variant">{c.noDeals}</p>}
       </section>
 
       {selectedDeal && (() => {

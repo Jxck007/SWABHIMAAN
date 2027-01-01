@@ -36,6 +36,8 @@ export interface ProduceLot {
   unit?: TradeUnit;
   growerCode: string;
   sellerVerified?: boolean;
+  /** The only thing a buyer may see about a grower before a deal. */
+  sellerRating?: { score: number; deals: number };
   image: ImageSourcePropType | { uri: string };
   images?: (ImageSourcePropType | { uri: string })[];
   sellerContact?: SellerContact;
@@ -134,6 +136,7 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 1500,
     growerCode: 'Grower #G-402',
     sellerVerified: false,
+    sellerRating: { score: 4.6, deals: 38 },
     image: require('../../assets/market/stitch_tomatoes.png'),
     images: [
       require('../../assets/market/stitch_tomatoes.png'),
@@ -148,6 +151,7 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 800,
     growerCode: 'Grower #G-118',
     sellerVerified: false,
+    sellerRating: { score: 4.8, deals: 52 },
     image: require('../../assets/market/stitch_mangoes.png'),
     images: [
       require('../../assets/market/stitch_mangoes.png'),
@@ -162,6 +166,7 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 1200,
     growerCode: 'Grower #G-205',
     sellerVerified: false,
+    sellerRating: { score: 4.3, deals: 21 },
     image: require('../../assets/market/stitch_apples.png'),
     images: [
       require('../../assets/market/stitch_apples.png'),
@@ -176,6 +181,7 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 2400,
     growerCode: 'Grower #G-319',
     sellerVerified: false,
+    sellerRating: { score: 4.5, deals: 64 },
     image: require('../../assets/market/red_onions.jpg'),
     images: [
       require('../../assets/market/red_onions.jpg'),
@@ -190,6 +196,7 @@ export const initialProduceLots: ProduceLot[] = [
     availableKg: 3200,
     growerCode: 'Grower #G-514',
     sellerVerified: false,
+    sellerRating: { score: 4.7, deals: 17 },
     image: require('../../assets/market/basmati_paddy.jpg'),
   },
 ];

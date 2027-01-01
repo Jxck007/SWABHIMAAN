@@ -1,4 +1,4 @@
-import { type ThemeColors, colors, radius, size, space, type } from '../../src/ui/tokens';
+import { type ThemeColors, colors, lightColors, radius, size, space, type } from '../../src/ui/tokens';
 import { useThemedStyles, appearanceColor } from '../../src/ui/theme';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,7 +11,8 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
@@ -103,6 +104,7 @@ export default function GrowerDashboardRoute() {
   const profileBack=useRef<(()=>boolean)|null>(null);
   const onProfileBackState=useCallback((depth:number,back:()=>boolean)=>{profileBack.current=back;setProfileBackDepth(depth);},[]);
   const [growerBackDepth,setGrowerBackDepth]=useState(0);
+  const { top } = useSafeAreaInsets();
   const profileTarget = useRef<View>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const webViewRef = useRef<WebView | null>(null);
@@ -308,7 +310,8 @@ export default function GrowerDashboardRoute() {
           <ToastHost locale={locale}/>
         </SafeAreaView>
       )}
-      <View style={[styles.workspace,showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
+      {!showProfile&&loaded&&<StatusBar style="light"/>}
+      <View style={[styles.workspace,loaded&&{paddingTop:top,backgroundColor:lightColors.primary},showProfile&&styles.hiddenWorkspace]} aria-hidden={showProfile} accessibilityElementsHidden={showProfile} importantForAccessibility={showProfile?'no-hide-descendants':'auto'} pointerEvents={showProfile?'none':'auto'}>
           <View style={styles.dashboardFrame}>
           {!loaded && (
             <View style={styles.loader} testID="grower-load-state" accessibilityLiveRegion="polite">

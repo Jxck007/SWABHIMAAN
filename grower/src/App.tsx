@@ -275,6 +275,7 @@ export default function App() {
         farmName={headerName}
         location={headerLocation}
         role={store.state.role}
+        open={bothWorkspaces&&store.state.role==='seller'}
         bothWorkspaces={bothWorkspaces}
         workspaceCompact={workspaceCompact}
         unreadNotifications={store.unreadNotificationCount}
@@ -289,7 +290,7 @@ export default function App() {
       />
 
       <main ref={mainRef} data-testid="grower-scroll-content" onScroll={event=>{const y=event.currentTarget.scrollTop;setWorkspaceCompact(old=>old?y>8:y>=48);}} className="grower-scroll-content w-full">
-      {bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-4 pt-2 bg-background" data-testid="grower-workspace-switch-inset">
+      {bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-3 pt-2 pb-3.5 rounded-b-3xl bg-primary" data-testid="grower-workspace-switch-inset">
         <div role="radiogroup" aria-label={t('Trading workspace','வர்த்தகப் பகுதி','व्यापार का क्षेत्र')} data-testid="trading-mode-switch" className="mx-auto flex w-full max-w-[480px] gap-1 rounded-2xl border border-[#DCE3DB] bg-white p-0.5">
           <button type="button" data-testid="trading-mode-buyer" role="radio" aria-checked="false" tabIndex={-1} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 text-primary text-[16px] leading-6 font-display font-bold" onClick={selectBuyerWorkspace}>{t('Buyer','வாங்குபவர்','खरीदार')}</button>
           <button type="button" data-testid="trading-mode-grower" role="radio" aria-checked="true" tabIndex={0} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 bg-[#E5F0E8] text-primary text-[16px] leading-6 font-display font-bold" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)){event.preventDefault();selectBuyerWorkspace();}}}>{t('Grower','விவசாயி','उत्पादक')}</button>
@@ -307,12 +308,12 @@ export default function App() {
                 locale={locale}
                 farmName={store.state.profile.farmName}
                 location={store.state.profile.location}
-                activeListingsCount={store.activeListingsCount}
                 pendingBidsCount={store.pendingIncomingCount}
                 negotiatingLotsCount={store.ownListings.filter(lot=>store.getActiveBidCountForListing(lot.id)>0).length}
                 recentOrder={recentSellerOrder}
                 recentOrders={store.sellerOrders}
                 ownListings={store.ownListings}
+                incomingBids={store.incomingBids}
                 onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
                 onOpenBids={handleOpenBids}
                 onOpenStock={() => setSellerTab('stock')}

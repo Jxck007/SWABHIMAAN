@@ -76,8 +76,8 @@ async function run({locale,c,width}){
     return;
   }
   if(!baseline) {
-    await by('lot-card-lot-onions').click();await by('lot-preview-sheet').waitFor();await shot('preview');
-    await by('lot-preview-details').click();await page.keyboard.press('Escape');await by('lot-preview-sheet').waitFor();
+    await by('lot-card-lot-onions').click({position:{x:24,y:40}});await by('lot-preview-sheet').waitFor();await shot('preview');
+    await by('lot-preview-grow').click();await page.keyboard.press('Escape');await by('lot-preview-sheet').waitFor();
     await by('lot-preview-offer').click();await by('market-verification-gate').waitFor();await fits('gate');await shot('gate');
   } else {
     await firstOffer.click();await by('market-verification-gate').waitFor();

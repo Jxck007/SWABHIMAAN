@@ -8,7 +8,6 @@ import { AppText } from '../ui/AppText';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { useTheme, useThemedStyles } from '../ui/theme';
 import { radius, space, type ThemeColors } from '../ui/tokens';
-import { narrowWidth, useNarrow } from '../ui/useNarrow';
 import { appearanceCopy } from './settings-copy';
 
 function AppearanceOptions<Key extends string>({ label, locale, options, selected, onSelect }: {
@@ -40,14 +39,11 @@ export function AppearanceSettings({ locale }: { locale: Locale }) {
   const { preference, setPreference, textSize, setTextSize, reset } = useTheme();
   const copy = appearanceCopy[locale];
   const styles = useThemedStyles(createStyles);
-  const narrow = useNarrow();
-  const [width, setWidth] = useState(0);
   const [message, setMessage] = useState<string>();
   return <View style={styles.group}>
     <AppText locale={locale} variant="label" accessibilityRole="header">{copy.preview}</AppText>
-    <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-      <MarketLotCard lot={initialProduceLots[0]} locale={locale} compact={narrow || (width > 0 && width < narrowWidth)}
-        onOffer={() => setMessage(copy.sample)} />
+    <View style={{ width: 190 }}>
+      <MarketLotCard lot={initialProduceLots[0]} locale={locale} onOffer={() => setMessage(copy.sample)} />
     </View>
     <AppearanceOptions label={copy.theme} locale={locale} options={copy.themes} selected={preference}
       onSelect={value => { setMessage(undefined); setPreference(value); }} />

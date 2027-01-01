@@ -44,7 +44,7 @@ try {
    const card=by('dashboard-profile-progress'), progress=by('profile-progress'), action=by('dashboard-profile-next');
    await card.waitFor();
    assert.equal(await progress.getAttribute('aria-valuenow'),'1');assert.equal(await progress.getAttribute('aria-valuemax'),'3');
-   assert((await action.textContent()).includes(c.business));assert.equal(await progress.getByTestId('progress-step').count(),3);
+   assert((await action.textContent()).replace('your ','').includes(c.business));assert.equal(await progress.getByTestId('progress-step').count(),3);
    for (const width of [320,390]) {
     await page.setViewportSize({width,height:width===320?568:844});assert(await fits());assert((await action.boundingBox()).height>=48);await screenshot(`initial-${width}`);
    }
@@ -54,7 +54,7 @@ try {
    for(const [field,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+field).fill(value);
    await btn(c.save).click();await btn(c.business).click();await by('aadhaar-verification').waitFor();
    await btn(c.back).click();await card.waitFor();assert.equal(await progress.getAttribute('aria-valuenow'),'2');
-   assert((await action.textContent()).includes(c.identity));
+   assert((await action.textContent()).replace('your ','').includes(c.identity));
    for (const width of [320,390]) {
     await page.setViewportSize({width,height:width===320?568:844});assert(await fits());await screenshot(`identity-pending-${width}`);
    }

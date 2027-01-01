@@ -128,7 +128,7 @@ try{
  assert.deepEqual(untrustedImageRequests,[]);
  await bridge.evaluate(parentOrigin=>{const state=JSON.parse(window.localStorage.getItem('agriconnect_state_v1')||'{}');const photos=JSON.parse(window.sessionStorage.getItem('agriconnect_state_v1_photo_session')||'{}');const listings=(state.listings||[]).filter(l=>l.listedForBids!==false).map(l=>({...l,...(photos.listings?.[l.id]||{})}));window.parent.postMessage({type:'agriconnect:sync',listings,bids:state.bids||[]},parentOrigin);},mobileOrigin);
  await search.fill('Review Apple Lot');await lot.waitFor();
- await lot.click();await by('lot-preview-sheet').waitFor();await by('lot-preview-details').click();await by('buyer-lot-detail-photo').waitFor();
+ await lot.click();await by('lot-preview-sheet').waitFor();await by('lot-preview-grow').click();await by('buyer-lot-detail-photo').waitFor();
  await btn('Next photo').click();
  const detail=by('buyer-lot-detail-photo');await detail.waitFor();
  await page.waitForFunction(expected=>{const e=document.querySelector('[data-testid=buyer-lot-detail-photo]');return e&&(e.querySelector('img')?.getAttribute('src')||e.getAttribute('src')||getComputedStyle(e).backgroundImage).includes(expected);},originalCover);

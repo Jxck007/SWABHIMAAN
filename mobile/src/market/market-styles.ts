@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { appearanceColor } from '../ui/theme';
-import { space, type ThemeColors } from '../ui/tokens';
+import { lightColors, space, type ThemeColors } from '../ui/tokens';
 import { getHarvestTheme } from './buyer-data';
 
 // One primary button look across the app: lime (colors.action) with dark text for the main
@@ -9,11 +9,7 @@ export function createMarketStyles(colors: ThemeColors) {
   const harvestTheme = getHarvestTheme(colors);
   return StyleSheet.create({
   root: { flex: 1, backgroundColor: harvestTheme.bg },
-  modeSwitchInset:{paddingHorizontal:16,paddingTop:8},
   roleArt:{width:36,height:36,resizeMode:'contain',flexShrink:0},
-  compactProgressMeter:{width:92,flexShrink:0},
-  dashboardTileHeader:{flexDirection:'row',alignItems:'center',gap:4},
-  priorityIcon:{width:32,height:32,borderRadius:9,backgroundColor:appearanceColor(colors, '#F1DEB3', 'pendingSurface'),alignItems:'center',justifyContent:'center',flexShrink:0},
   marketLotRow:{flexDirection:'row',gap:8,padding:8,minHeight:120,backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14,alignItems:'stretch'},
   marketLotPhoto:{width:96,alignSelf:'center',flexShrink:0,borderRadius:9,overflow:'hidden'},
   // 320 dp: the price and the offer get their own line under the photo and the name.
@@ -44,7 +40,6 @@ export function createMarketStyles(colors: ThemeColors) {
   bidListActionText:{fontSize:13,color:harvestTheme.primary,flex:1},
   savedEmpty:{minHeight:260,alignItems:'center',justifyContent:'center',padding:20,gap:12},
   emptyDescription:{fontSize:13,lineHeight:20,color:harvestTheme.muted,textAlign:'center'},
-  previewAttributes:{backgroundColor:harvestTheme.surface,borderColor:harvestTheme.border,borderWidth:1,borderRadius:12,paddingHorizontal:10,paddingVertical:4},
 
   flex1: { flex: 1 },
   kpiLabelWrap: { flex: 1, flexShrink: 1, paddingRight: 6 },
@@ -105,7 +100,6 @@ export function createMarketStyles(colors: ThemeColors) {
     width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
   },
   topActionSurface:{width:40,height:40,borderRadius:18,backgroundColor:harvestTheme.softMint,alignItems:'center',justifyContent:'center',position:'relative'},
-  notificationSurface:{borderWidth:1,borderColor:harvestTheme.border},
   profileIconBtn: {
     width: 48,height: 48,borderRadius:12,alignItems:'center',justifyContent:'center',
   },
@@ -121,7 +115,11 @@ export function createMarketStyles(colors: ThemeColors) {
     paddingTop: 12,
     gap: 8,
   },
-  marketContainer:{gap:4,paddingTop:8},
+  marketModeSwitch:{paddingBottom:8},
+  greenBadge:{width:40,height:40,borderRadius:20,backgroundColor:lightColors.canvas,alignItems:'center',justifyContent:'center'},
+  greenSurface:{backgroundColor:'transparent'}, onGreen:{color:lightColors.primarySoft},
+  homeSearch:{minHeight:48,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:14,marginBottom:14,borderRadius:12,backgroundColor:colors.surface},
+  homeSearchText:{flex:1,fontSize:15,lineHeight:22,color:colors.secondary},
   stackScrollContent: {
     flexGrow: 1,
     paddingBottom: 28,
@@ -135,44 +133,14 @@ export function createMarketStyles(colors: ThemeColors) {
     gap: 16,
   },
   brandTextColumn: { flexShrink: 1, minWidth: 0, gap: 0, alignItems:'flex-start', paddingTop: 6 },
-  dashboardProgressCard: {
-    backgroundColor: harvestTheme.surface, borderWidth: 1, borderColor: harvestTheme.border,
-    borderRadius: 12, paddingHorizontal: 12, paddingVertical: 7, gap: 7, flexDirection:'row',alignItems:'center',
-  },
-  dashboardProgressTitle: { color: harvestTheme.text, fontSize: 14, lineHeight: 19 },
-  dashboardProgressAction: { flex:1,minWidth:0,minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 10 },
-  dashboardProgressCopy: { flex: 1, minWidth: 0, gap: 1 },
-  dashboardProgressActionText: { fontSize: 12, lineHeight: 17, color: harvestTheme.primary },
   dashboardProgressChevron: { color: harvestTheme.primary, fontSize: 24, lineHeight: 28 },
-  dashboardPrimary: {
-    backgroundColor: colors.action, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12,
-    borderRadius: 24, flexDirection: 'row', alignItems: 'center', gap: 9,
-  },
-  dashboardPrimaryPressed: { backgroundColor: colors.actionPressed },
   dashboardPrimaryBadge: {
     width: 36, height: 36, borderRadius: 10, backgroundColor: appearanceColor(colors, 'rgba(20,54,36,0.12)', 'primarySoft'),
     alignItems: 'center', justifyContent: 'center',
   },
-  dashboardPrimaryText: { flex: 1, minWidth: 0, color: colors.onAction, fontSize: 15 },
   dashboardChevron: { color: colors.onAction, fontSize: 28, lineHeight: 30 },
-  dashboardRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
-  dashboardTile: {
-    flex: 1, minWidth: 0, backgroundColor: harvestTheme.surface,
-    borderRadius: 16, borderWidth: 1, borderColor: harvestTheme.border,
-    padding: 10, gap: 4, minHeight:116,
-  },
-  dashboardLabel: { color: harvestTheme.muted, fontSize: 12, lineHeight: 18 },
-  dashboardTileMoney:{fontFamily:'Manrope700',fontSize:18,color:harvestTheme.primary,flexShrink:1},
-  dashboardCount: { fontFamily: 'Manrope700', color: harvestTheme.text, fontSize: 25, lineHeight: 31 },
-  dashboardStatusTrack: {
-    width: '100%', height: 6, borderRadius: 4, overflow: 'hidden',
-    flexDirection: 'row', backgroundColor: harvestTheme.surfaceLow, marginVertical: 3,
-  },
-  dashboardCounterSegment: { backgroundColor: appearanceColor(colors, '#B45309', 'pendingText') },
-  dashboardAwaitingSegment: { backgroundColor: appearanceColor(colors, '#087653', 'primary') },
   dashboardLegend: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   dashboardLegendDot: { width: 7, height: 7, borderRadius: 4, marginTop: 6 },
-  dashboardStatusText: { color: harvestTheme.muted, fontSize: 12, lineHeight: 17 },
   dashboardSummary: {
     backgroundColor: harvestTheme.surface, borderWidth: 1, borderColor: harvestTheme.border,
     borderRadius: 16, padding: 14, gap: 6,
@@ -183,15 +151,6 @@ export function createMarketStyles(colors: ThemeColors) {
   dashboardQuantityLabel: { flex: 1, minWidth: 0 },
   dashboardQuantityValues: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
   dashboardQuantityValue: { fontFamily: 'Manrope700', color: harvestTheme.text, fontSize: 18, lineHeight: 24, flexShrink: 1 },
-  dashboardDeals: { gap: 8 },
-  dashboardDealRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: harvestTheme.surface,
-    borderWidth: 1, borderColor: harvestTheme.border, borderRadius: 11, padding: 8, gap: 8,
-  },
-  dashboardDealImage: { width: 44, height: 44, borderRadius: 7 },
-  dashboardDealInfo: { flex: 1, minWidth: 0, gap: 2 },
-  dashboardDealTitle: { fontSize: 13, color: harvestTheme.text },
-  dashboardDealTotal: { fontFamily: 'Manrope700', fontSize: 13, color: harvestTheme.primary },
   kpiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -471,7 +430,6 @@ export function createMarketStyles(colors: ThemeColors) {
   mixDot: { width: 8, height: 8, borderRadius: 4 },
   mixLabel: { fontFamily: 'NotoSans600', fontSize: 12, color: harvestTheme.text },
   mixPct: { fontFamily: 'Manrope700', fontSize: 14, color: harvestTheme.text },
-  recentSection: { gap: 10 },
   recentDealRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -538,44 +496,7 @@ export function createMarketStyles(colors: ThemeColors) {
     fontSize: 17,
     color: harvestTheme.primary,
   },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  searchInputWrap: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    backgroundColor: harvestTheme.surface,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1, minWidth: 0,
-    fontFamily: 'NotoSans400',
-    fontSize: 14,
-    color: harvestTheme.text,
-  },
-  filterBtn: {
-    width:48, minWidth:48, paddingHorizontal:0, flexDirection:'row', gap:6,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: harvestTheme.border,
-    backgroundColor: harvestTheme.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterBtnActive:{backgroundColor:harvestTheme.softMint,borderColor:harvestTheme.primary},
-  filterActiveDot:{position:'absolute',right:6,top:6,width:7,height:7,borderRadius:4,backgroundColor:harvestTheme.primary},
-  marketInventoryHeader:{marginTop:8},
   categoryText:{fontSize:12,color:harvestTheme.primary,textAlign:'center'},
-  savedLink:{minHeight:48,flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:4,borderRadius:10,backgroundColor:harvestTheme.bg},
   saveButton:{width:48,minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:10,flexShrink:0,borderWidth:1,borderColor:harvestTheme.border,backgroundColor:harvestTheme.surface},
   saveButtonSelected:{backgroundColor:harvestTheme.softMint,borderColor:harvestTheme.primary},
   lotActions:{flexDirection:'row',alignItems:'stretch',gap:6},
@@ -585,11 +506,6 @@ export function createMarketStyles(colors: ThemeColors) {
   savedCard:{backgroundColor:harvestTheme.surface,borderWidth:1,borderColor:harvestTheme.border,borderRadius:14,padding:12,gap:10},
   savedCardTop:{flexDirection:'row',alignItems:'center',gap:10},
   savedPhoto:{width:64,height:64,borderRadius:10},
-  previewSecondary:{minHeight:48,paddingVertical:8,paddingHorizontal:8},
-  priorityCard:{minHeight:78,flexDirection:'row',alignItems:'center',gap:10,padding:12,borderRadius:14,borderWidth:1,borderColor:appearanceColor(colors, '#F4B84A80', 'border'),backgroundColor:harvestTheme.amberBg},
-  priorityLabel:{fontSize:12,lineHeight:16,color:harvestTheme.amberText},
-  priorityTitle:{fontSize:15,lineHeight:20,color:harvestTheme.text},
-  dashboardPageTitle:{fontSize:22,lineHeight:28},
   feedGrid: {
     flexDirection: 'column',
     alignItems: 'stretch',
@@ -732,10 +648,6 @@ export function createMarketStyles(colors: ThemeColors) {
     fontSize: 13,
     color: harvestTheme.muted,
   },
-  previewBackdrop: { flex: 1, backgroundColor: appearanceColor(colors, 'rgba(17,30,24,.45)', 'scrim'), justifyContent:'flex-end', alignItems:'center' },
-  previewScrim: { flex:1, width:'100%' },
-  previewSheet: { width:'100%', maxWidth:430, maxHeight:'94%', backgroundColor:harvestTheme.bg, borderTopLeftRadius:24, borderTopRightRadius:24, padding:12, gap:8 },
-  previewHandle: { width:40, height:4, borderRadius:2, backgroundColor:harvestTheme.borderSubtle, alignSelf:'center' },
   detailScroll: { flexGrow: 0, flexShrink: 1 },
   detailContent: { gap: 12 },
   closeDetail: { width: 48, height: 48, alignItems:'center', justifyContent:'center' },
@@ -1081,48 +993,11 @@ export function createMarketStyles(colors: ThemeColors) {
     width: '100%',
     height: '100%',
   },
-  detailGallery: { borderRadius: 16, borderWidth: 1, borderColor: harvestTheme.border },
   drawerGallery: { borderRadius: 12 },
-  attributeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 6 },
-  attributeLabel: { flex: 1, minWidth: 0, fontSize: 13, color: harvestTheme.muted },
-  attributeValue: { flex: 2, minWidth: 0, fontSize: 13, textAlign: 'right', color: harvestTheme.text },
-  lotHeader: { gap: 4 },
-  lotHeroTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 22,
-    color: harvestTheme.text,
-  },
-  lotHeroLocation: {
-    fontFamily: 'NotoSans400',
-    fontSize: 14,
-    color: harvestTheme.muted,
-  },
-  statGridRow: { flexDirection: 'row', gap: 12 },
-  statCard: { gap: 4 },
-  statLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  statValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.text,
-  },
-  statValuePrimary: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    color: harvestTheme.primary,
-  },
   sellerName: {
     fontFamily: 'Manrope700',
     fontSize: 16,
     color: harvestTheme.text,
-  },
-  privacyNote: {
-    fontFamily: 'NotoSans400',
-    fontSize: 13,
-    color: harvestTheme.muted,
   },
   stickyBar: {
     width: '100%',
@@ -1140,18 +1015,6 @@ export function createMarketStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: 12,
   },
-  stickyPriceWrap: { gap: 2 },
-  stickyPriceLabel: {
-    fontFamily: 'NotoSans400',
-    fontSize: 12,
-    color: harvestTheme.muted,
-  },
-  stickyPriceValue: {
-    fontFamily: 'Manrope700',
-    fontSize: 18,
-    color: harvestTheme.primary,
-  },
-  stickyBtn: { flex: 1 },
   sampleContact: { gap: 4, marginTop: 8 },
   unlockedBanner: {
     backgroundColor: harvestTheme.softMint,

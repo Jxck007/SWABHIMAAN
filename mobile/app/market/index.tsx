@@ -13,12 +13,16 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { cropOf } from '../../src/market/crops';
+import { LotPreview } from '../../src/market/LotPreview';
 import { MarketBottomNav } from '../../src/market/MarketBottomNav';
+import { BuyerHome } from '../../src/market/BuyerHome';
+import { GreenTail, GreenTop } from '../../src/market/GreenTop';
+import { MarketBrowse } from '../../src/market/MarketBrowse';
 import { RoleBadge } from '../../src/ui/RoleBadge';
 import { previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
@@ -51,7 +55,6 @@ import {
   AccountIcon,
   BackArrowIcon,
   BellIcon,
-  FilterIcon,
   MapPinIcon,
   SearchIcon,
 } from '../../src/market/BuyerIcons';
@@ -89,9 +92,9 @@ import {
   type SyncedGrowerListing,
 } from '../../src/market/grower-sync';
 import { reconcileBuyerBid } from '../../src/market/bid-reconciliation';
-import { availableProduceCategories, normalizeProduceCategory } from '../../src/market/category';
+import { availableProduceCategories, normalizeProduceCategory, type ProduceCategory } from '../../src/market/category';
 import { categoryLabel, marketCopy } from '../../src/market/copy';
-import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from '../../src/market/presentation';
+import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity } from '../../src/market/presentation';
 import { narrowWidth } from '../../src/ui/useNarrow';
 import { NotificationBadge } from '../../src/ui/NotificationBadge';
 import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
@@ -99,8 +102,6 @@ import { useMarketJourney } from '../../src/market/state';
 import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
 import { useKeyboardViewport } from '../../src/auth/useKeyboardViewport';
 import { OnboardingHeader } from '../../src/onboarding/OnboardingHeader';
-import { StepProgress } from '../../src/onboarding/StepProgress';
-import { identityReviewCopy } from '../../src/setup/identity-review-copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { TradingModeSwitch } from '../../src/onboarding/TradingModeSwitch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -131,7 +132,7 @@ import {
   filterAndSortBuyerBids,
   type BuyerBidsFilterState,
 } from '../../src/market/BuyerBidsFilterSheet';
-import { MarketLotCard, marketFixedMetrics, productNameFont } from '../../src/market/MarketLotCard';
+import { marketFixedMetrics, productNameFont } from '../../src/market/MarketLotCard';
 import { createMarketStyles } from '../../src/market/market-styles';
 import { FadeEdgeScroll } from '../../src/ui/FadeEdgeScroll';
 import { StateMascot } from '../../src/brand/StateMascot';
@@ -270,11 +271,17 @@ export default function Marketplace() {
   const onProfileBackState=useCallback((depth:number,back:()=>boolean)=>{profileBack.current=back;setProfileBackDepth(depth);},[]);
   const onBillingBackRequest=useCallback((back:()=>void)=>{billingBack.current=back;},[]);
 
-  const [selectedLot, setSelectedLot] = useState<ProduceLot | null>(null);
   const [previewLot, setPreviewLot] = useState<ProduceLot | null>(null);
+  const [previewAmong, setPreviewAmong] = useState<ProduceLot[]>([]);
+  const [previewFull, setPreviewFull] = useState(false);
+  const closePreview = () => { setPreviewLot(null); setPreviewFull(false); };
+  const openPreview = (lot: ProduceLot, among: ProduceLot[] = [lot]) => { setPreviewAmong(among); setPreviewFull(false); setPreviewLot(lot); };
+  const [marketCrop, setMarketCrop] = useState<string | null>(null);
+  const [searchOnOpen, setSearchOnOpen] = useState(false);
+  const openMarket = (category: ProduceCategory = 'All', crop: string | null = null) => { setSearchQuery(''); setFilters(old => ({ ...(crop ? defaultFilters : old), category })); setMarketCrop(crop); setActiveTab('market'); };
   const previewReturnLot = useRef<ProduceLot | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<BuyerBid | null>(null);
-  useEffect(()=>{if(!selectedLot&&!selectedDeal&&!showProfile){mainScroll.current?.scrollTo({y:0,animated:false});setWorkspaceCompact(false);}},[activeTab,selectedLot,selectedDeal,showProfile]);
+  useEffect(()=>{if(!selectedDeal&&!showProfile){mainScroll.current?.scrollTo({y:0,animated:false});setWorkspaceCompact(false);}},[activeTab,selectedDeal,showProfile]);
   const [bidTargetLot, setBidTargetLot] = useState<ProduceLot | null>(null);
   const [gateLot, setGateLot] = useState<ProduceLot | null>(null);
   const [subscribePromptLot, setSubscribePromptLot] = useState<ProduceLot | null>(null);
@@ -393,7 +400,7 @@ export default function Marketplace() {
     if (withdrawTargetBid) {setWithdrawTargetBid(null);return true;}
     if (counterTargetBid) {setCounterTargetBid(null);return true;}
     if (bidTargetLot) {setBidTargetLot(null);restorePreview();return true;}
-    if (previewLot) {setPreviewLot(null);return true;}
+    if (previewLot) {if(previewFull)setPreviewFull(false);else closePreview();return true;}
     if (filtersVisible) {setFiltersVisible(false);return true;}
     return false;
   };
@@ -404,13 +411,12 @@ export default function Marketplace() {
       setShowProfile(false);return true;
     }
     if(selectedDeal){setSelectedDeal(null);return true;}
-    if(selectedLot){setPreviewLot(selectedLot);setSelectedLot(null);return true;}
     if(activeTab==='saved'){setActiveTab('market');return true;}
     if(activeTab!=='dashboard'){setActiveTab('dashboard');return true;}
     return false;
   };
   const localDepth=(activeTab==='dashboard'?0:activeTab==='saved'?2:1)
-    +(selectedLot?2:selectedDeal?1:previewLot||previewReturnLot.current?1:0)
+    +(selectedDeal?1:previewLot?previewFull?2:1:previewReturnLot.current?1:0)
     +(showProfile?1+profileBackDepth:0)
     +[billingOpen,tearBid,coinBid,selectedBidDetail,notificationsOpen,subscribePromptLot,gateLot,withdrawTargetBid,counterTargetBid,bidTargetLot,filtersVisible].filter(Boolean).length;
   useLocalBackHistory(rewardRouteFocused && marketReady && activeMode === 'buyer',localDepth,closeWorkspaceLayer);
@@ -422,7 +428,6 @@ export default function Marketplace() {
         if (event.key!=='Escape'||profileOverlay||notificationsOpen||billingOpen||selectedBidDetail||subscribePromptLot||gateLot||withdrawTargetBid||counterTargetBid||bidTargetLot||previewLot||filtersVisible)return;
         if(showProfile)setShowProfile(false);
         else if(selectedDeal)setSelectedDeal(null);
-        else if(selectedLot){setPreviewLot(selectedLot);setSelectedLot(null);}
         else if(activeTab==='saved')setActiveTab('market');
       };
       window.addEventListener('keydown',onKeyDown);
@@ -682,15 +687,9 @@ export default function Marketplace() {
 
   const savedLots = useMemo(() => saved.ids.map(id=>({id,lot:allLots.find(lot=>lot.id===id&&lot.availableKg>0)})),[allLots,saved.ids]);
   const categoryIds=useMemo(()=>availableProduceCategories(allLots),[allLots]);
-  const filtersActive = filters.category!==defaultFilters.category || filters.unit!==defaultFilters.unit || !!filters.minPrice.trim() || !!filters.maxPrice.trim() || !!filters.minQuantity.trim() || filters.sortBy!==defaultFilters.sortBy;
-  const filteredLots = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const matching = allLots.filter(lot => {
-      if (filters.category !== 'All' && lot.category !== filters.category) return false;
-      return !q || lot.title.toLowerCase().includes(q) || marketProduceName(lot.id, lot.title, locale).toLowerCase().includes(q) || lot.growerCode.toLowerCase().includes(q) || marketGrowerCode(lot.growerCode, locale).toLowerCase().includes(q);
-    });
-    return filterLotsByUnit(matching, filters);
-  }, [allLots, searchQuery, filters, locale]);
+  const filtersActive = filters.unit!==defaultFilters.unit || !!filters.minPrice.trim() || !!filters.maxPrice.trim() || !!filters.minQuantity.trim() || filters.sortBy!==defaultFilters.sortBy;
+  // The open category tab is the filter's category; the Market applies it itself so that search covers every crop.
+  const filteredLots = useMemo(() => filterLotsByUnit(allLots, filters), [allLots, filters]);
 
   const activeBids = useMemo(
     () =>
@@ -768,7 +767,7 @@ export default function Marketplace() {
     if (previewReturnLot.current) { setPreviewLot(previewReturnLot.current); previewReturnLot.current = null; }
   }
   function requestPlaceBid(lot: ProduceLot) {
-    if (previewLot?.id === lot.id) { previewReturnLot.current = lot; setPreviewLot(null); }
+    if (previewLot) { previewReturnLot.current = lot; setPreviewLot(null); }
     if (pendingLots.current.has(lot.id) || bids.some(bid => bid.lotId === lot.id && bid.pendingOperation === 'submission')) return;
     if (!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) {
       // Let the buyer type the offer first; the sheet's main button then keeps it and starts verification.
@@ -884,7 +883,6 @@ export default function Marketplace() {
     }
     previewReturnLot.current = null;
     setBidTargetLot(null);
-    setSelectedLot(null);
     setBidFilter('Active');
     setActiveTab('bids');
     setWin({ kind: 'sent', at: Date.now() });
@@ -952,7 +950,6 @@ export default function Marketplace() {
 
   const recentDeals = acceptedDeals.slice(0, 3);
   const priorityBid = activeBids.find(b=>b.status==='counteroffer'&&!b.pendingOperation&&!isBidExpired(b.expiresAtMs,nowMs));
-  const saveLabel=(lotId:string)=>saved.ids.includes(lotId)?copy.removeSavedLot:copy.saveLot;
 
   return (
     <View style={styles.root}>
@@ -1029,7 +1026,6 @@ export default function Marketplace() {
                       <LotPhoto source={selectedDeal.image} style={styles.recentDealThumb} resizeMode="cover" label={bidName(selectedDeal)} missingLabel={copy.photoUnavailable} />
                       <View style={styles.flex1}>
                         <Text style={[styles.dealProduceTitle, productNameFont(bidName(selectedDeal))]}>{bidName(selectedDeal)}</Text>
-                        <Text style={styles.mutedLine}>{selectedDeal.location}</Text>
                       </View>
                     </View>
                     <View style={styles.dealHighlightGrid}>
@@ -1145,103 +1141,6 @@ export default function Marketplace() {
                 </View>
               )}
             </>
-          ) : selectedLot ? (
-            /* Stack Screen: Lot Details with Multi-Photo Gallery */
-            <>
-              <View style={styles.topBar}>
-                <View style={[styles.topInner, styles.stackInner]}>
-                  <Pressable onPress={() => {setPreviewLot(selectedLot); setSelectedLot(null);}} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={copy.back}>
-                    <BackArrowIcon color={harvestTheme.text} />
-                  </Pressable>
-                  <Text style={[styles.stackTitle, strongFont]}>{copy.lotDetails}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={saveLabel(selectedLot.id)} accessibilityState={{selected:saved.ids.includes(selectedLot.id),disabled:!saved.ready}} disabled={!saved.ready} onPress={()=>saved.toggle(selectedLot.id)} style={styles.saveButton}><MarketLineIcon name={saved.ids.includes(selectedLot.id)?'bookmark-check':'bookmark'} size={20} color={harvestTheme.primary}/></Pressable>
-                </View>
-              </View>
-              <ScrollView style={styles.flex1} contentContainerStyle={styles.stackScrollContent}>
-                <View style={styles.narrowContainer}>
-                  <LotGallery key={selectedLot.id} images={selectedLot.images} fallback={selectedLot.image}
-                    height={compactMarket?172:214} resizeMode="cover" style={styles.detailGallery} label={lotName(selectedLot)} missingLabel={copy.photoUnavailable}
-                    previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} photoTestID="buyer-lot-detail-photo"
-                    galleryTestID="buyer-lot-detail-gallery" previousTestID="buyer-photo-prev" nextTestID="buyer-photo-next" />
-
-                  <View style={styles.lotHeader}>
-                    <Text style={[styles.lotHeroTitle, productNameFont(lotName(selectedLot))]}>{lotName(selectedLot)}</Text>
-                    <Text style={[styles.lotHeroLocation, regularFont]}>
-                      {growerCode(selectedLot.growerCode)} · {copy.minLabel}{' '}
-                      {selectedLot.availableKg < (selectedLot.unit === 'box' ? 5 : 50)
-                        ? selectedLot.availableKg
-                        : selectedLot.unit === 'box'
-                          ? 5
-                          : 50}{' '}
-                      {marketUnitLabel(selectedLot.unit ?? 'kg', locale)}
-                    </Text>
-                  </View>
-
-                  <View style={styles.statGridRow}>
-                    <View style={[styles.card, styles.flex1, styles.statCard]}>
-                      <Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text>
-                      <Text style={[styles.statValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>
-                        {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
-                      </Text>
-                    </View>
-                    <View style={[styles.card, styles.flex1, styles.statCard]}>
-                      <Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text>
-                      <Text style={[styles.statValue, compactMarket&&styles.statValueNarrow, strongFont]}>
-                        {formatWeight(selectedLot.availableKg, selectedLot.unit ?? 'kg')}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.card} testID="buyer-lot-attributes">
-                    <Text style={[styles.cardSectionTitle, strongFont]}>{copy.produceDetails}</Text>
-                    {([
-                      [copy.categoryLabel, categoryLabel(selectedLot.category,locale)],
-                      [copy.gradeLabel, selectedLot.grade || copy.gradeUnspecified],
-                      [copy.varietyLabel, selectedLot.variety],
-                      [copy.harvestDateLabel, selectedLot.harvestDate],
-                      [copy.originLabel, selectedLot.location],
-                      [copy.qualityLabel, selectedLot.quality],
-                    ] as const).filter(([, value]) => Boolean(value?.trim())).map(([label, value]) => (
-                      <View key={label} style={styles.attributeRow}>
-                        <Text style={[styles.attributeLabel, regularFont]}>{label}</Text>
-                        <Text style={[styles.attributeValue, strongFont]}>{value}</Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  <View style={styles.card}>
-                    <View style={styles.rowBetween}>
-                      <Text style={[styles.sellerName, strongFont]}>{growerCode(selectedLot.growerCode)}</Text>
-                      <View style={[styles.badge, { backgroundColor: harvestTheme.softMint }]}>
-                        <Text style={[styles.badgeText, strongFont, { color: harvestTheme.onSoftMint }]}>
-                          {selectedLot.sellerVerified ? copy.verifiedGrower : copy.growerLot}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={[styles.privacyNote, regularFont]}>
-                      {copy.privacyNote}
-                    </Text>
-                  </View>
-                </View>
-              </ScrollView>
-
-              <View style={styles.stickyBar}>
-                <View style={styles.stickyInner}>
-                  <View style={styles.stickyPriceWrap}>
-                    <Text style={[styles.stickyPriceLabel, regularFont]}>{copy.askingRate}</Text>
-                    <Text style={[styles.stickyPriceValue, strongFont]}>
-                      {formatPricePerKg(selectedLot.askingRate, selectedLot.unit ?? 'kg')}
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={[styles.primaryCta, styles.stickyBtn]} accessibilityRole="button"
-                    onPress={() => requestPlaceBid(selectedLot)}
-                  >
-                    <Text style={[styles.primaryCtaText, strongFont]}>{copy.makeOffer}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </>
           ) : (
             /* Main Tabbed Shell */
             <>
@@ -1249,13 +1148,13 @@ export default function Marketplace() {
               {activeTab==='saved'?<View style={styles.topBar}><View style={[styles.topInner,styles.stackInner]}>
                 <Pressable testID="saved-back" accessibilityRole="button" accessibilityLabel={copy.back} style={styles.backBtn} onPress={()=>setActiveTab('market')}><BackArrowIcon color={harvestTheme.text}/></Pressable>
                 <Text style={[styles.stackTitle,strongFont]}>{copy.savedLots}</Text><View style={styles.stackRightSpacer}/>
-              </View></View>:<View style={styles.topBar}>
+              </View></View>:activeTab==='market'?null:<GreenTop open={role==='both'||activeTab==='dashboard'}>
                 <View style={styles.topInner}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`SWABHIMAAN ${onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}`} accessibilityHint={copy.dashboardTab} style={styles.brandRow} onPress={() => setActiveTab('dashboard')}>
-                    <RoleBadge testID="workspace-role-art" role={role==='both'&&!workspaceCompact?'both':'buyer'} size={36} active />
+                    <View style={styles.greenBadge}><RoleBadge testID="workspace-role-art" role={role==='both'&&!workspaceCompact?'both':'buyer'} size={32} active /></View>
                     <View style={styles.brandTextColumn}>
-                      <BrandWordmark testID="market-brand-wordmark" compact />
-                      <Text testID="buyer-active-role" style={[styles.rolePillText, regularFont]}>{onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}</Text>
+                      <BrandWordmark testID="market-brand-wordmark" compact onGreen />
+                      <Text testID="buyer-active-role" style={[styles.rolePillText, styles.onGreen, regularFont]}>{onboardingCopy[locale].roleLabels[role==='both'&&!workspaceCompact?'both':'buyer']}</Text>
                     </View>
                   </Pressable>
 
@@ -1268,7 +1167,7 @@ export default function Marketplace() {
                       style={styles.bellIconBtn}
                     >
                       <NotificationBadge testID="market-notification-badge" count={notificationsHydrated ? unreadNotificationCount : 0}>
-                        <View testID="market-notification-surface" pointerEvents="none" aria-hidden style={[styles.topActionSurface,styles.notificationSurface]}><BellIcon color={harvestTheme.primary} /></View>
+                        <View testID="market-notification-surface" pointerEvents="none" aria-hidden style={[styles.topActionSurface,styles.greenSurface]}><BellIcon color="#FFFFFF" /></View>
                       </NotificationBadge>
                     </Pressable>
 
@@ -1280,18 +1179,25 @@ export default function Marketplace() {
                       onPress={() => setShowProfile(true)}
                       style={styles.profileIconBtn}
                     >
-                      <View testID="market-profile-surface" pointerEvents="none" aria-hidden style={styles.topActionSurface}><AccountIcon color={harvestTheme.primary} /></View>
+                      <View testID="market-profile-surface" pointerEvents="none" aria-hidden style={[styles.topActionSurface,styles.greenSurface]}><AccountIcon color="#FFFFFF" /></View>
                     </Pressable>
                   </View>
                 </View>
-              </View>}
+              </GreenTop>}
 
               {/* Main Content */}
               <KeyboardAvoidingView
                 style={styles.flex1}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               >
-              <ScrollView
+              {activeTab === 'market' ? <MarketBrowse locale={locale} lots={filteredLots} categories={categoryIds}
+                category={filters.category} onCategory={category => setFilters(old => ({ ...old, category }))} crop={marketCrop} onCrop={setMarketCrop}
+                query={searchQuery} onQuery={setSearchQuery} onSearchFocus={on => { setSearchFocused(on); setSearchOnOpen(false); }} sortLabel={sortLabel}
+                filtersActive={filtersActive} filtersOpen={filtersVisible} onFilter={() => setFiltersVisible(true)} onReset={() => setFilters(defaultFilters)}
+                filterLabel={filtersActive?`${copy.searchFilters}, ${t('Filters applied','வடிகட்டிகள் பயன்படுத்தப்பட்டன','फ़िल्टर लागू हैं')}`:copy.searchFilters}
+                saved={saved} onSaved={() => setActiveTab('saved')} onOpen={openPreview} onOffer={requestPlaceBid}
+                autoFocus={searchOnOpen} modeSwitch={role === 'both' && <View style={styles.marketModeSwitch}><TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} compact /></View>} />
+              : <ScrollView
                 ref={mainScroll}
                 testID="buyer-scroll-content"
                 onScroll={event=>{const y=Math.max(0,event.nativeEvent.contentOffset.y);setWorkspaceCompact(old=>old?y>8:y>=48);}}
@@ -1300,12 +1206,16 @@ export default function Marketplace() {
                 contentContainerStyle={styles.mainScrollContent}
                 keyboardShouldPersistTaps="handled"
               >
-              {role === 'both' && activeTab!=='saved' && <View style={styles.modeSwitchInset}><TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} compact /></View>}
+              {activeTab!=='saved' && (role === 'both' || activeTab==='dashboard') && <GreenTail>
+                {role === 'both' && <View style={styles.marketModeSwitch}><TradingModeSwitch locale={locale} mode={activeMode} onChange={setActiveMode} compact /></View>}
+                {activeTab==='dashboard' && <Pressable testID="dashboard-search" accessibilityRole="search" accessibilityLabel={copy.searchA11y} style={({pressed})=>[styles.homeSearch,pressed&&{opacity:.9}]} onPress={()=>{setSearchOnOpen(true);openMarket();}}>
+                  <SearchIcon color={colors.secondary}/><Text style={[styles.homeSearchText,regularFont]}>{copy.searchPlaceholder}</Text>
+                </Pressable>}
+              </GreenTail>}
                 <Animated.View
                   testID="market-home"
                   style={[
                     styles.mainContainer,
-                    activeTab==='market'&&styles.marketContainer,
                     !reduceMotion && {
                       opacity: tabEnter,
                       transform: [{
@@ -1318,158 +1228,15 @@ export default function Marketplace() {
                   ]}
                 >
                   {activeTab === 'dashboard' && (
-                    <>
-                      <Text testID="dashboard-trading-title" accessibilityRole="header" aria-level={1} style={[styles.pageTitle,styles.dashboardPageTitle,strongFont]}>{copy.tradingDesk}</Text>
-                      {(!journey.businessVerified || journey.aadhaarIdentityConfirmed !== true) && (
-                        <View testID="dashboard-profile-progress" style={styles.dashboardProgressCard}>
-                          <Pressable testID="dashboard-profile-next" accessibilityRole="button"
-                            onPress={() => {
-                              if (journey.businessVerified) { dispatch({type:'beginIdentityVerification',flow:'combined'}); router.push('/setup/aadhaar'); }
-                              else { dispatch({type:'beginProfileVerification'}); router.push('/setup/business'); }
-                            }}
-                            style={({pressed}) => [styles.dashboardProgressAction, pressed && {opacity:0.75}]}>
-                            <View style={styles.dashboardProgressCopy}>
-                              <Text style={[styles.dashboardProgressTitle, strongFont]}>{copy.completeProfile}</Text>
-                              <Text style={[styles.dashboardProgressActionText, strongFont]}>
-                                {journey.businessVerified ? identityReviewCopy[locale].open : copy.start}
-                              </Text>
-                            </View>
-                          </Pressable>
-                          <View style={styles.compactProgressMeter}><StepProgress flow="profile" locale={locale} completed={journey.businessVerified ? 2 : 1} compact /></View>
-                        </View>
-                      )}
-                      {priorityBid && <Pressable testID="dashboard-priority-counter" style={styles.priorityCard} accessibilityRole="button" onPress={()=>setCounterTargetBid(priorityBid)}>
-                        <View style={styles.priorityIcon}><MarketLineIcon name="reply" size={19} color={harvestTheme.amberText}/></View>
-                        <View style={styles.flex1}><Text testID="dashboard-priority-label" style={[styles.priorityLabel,strongFont]}>{copy.priorityReply}</Text>
-                        <Text testID="dashboard-priority-title" style={[styles.priorityTitle,productNameFont(bidName(priorityBid))]}>{bidName(priorityBid)}</Text>
-                        <Text style={[styles.dashboardStatusText,regularFont]}>{t('Grower asks','விவசாயி கேட்கும் விலை','उत्पादक की दर')} {formatPricePerKg(priorityBid.counterPrice ?? priorityBid.offerPrice, priorityBid.unit ?? 'kg')} · {formatWeight(priorityBid.quantityKg,priorityBid.unit ?? 'kg')}</Text></View>
-                        <MarketLineIcon name="chevron-right" size={20} color={harvestTheme.amberText}/>
-                      </Pressable>}
-                      <Pressable testID="dashboard-browse" accessibilityRole="button" accessibilityLabel={copy.browseMarket} style={({pressed})=>[styles.dashboardPrimary,pressed&&styles.dashboardPrimaryPressed]} onPress={()=>setActiveTab('market')}>
-                        <MarketLineIcon name="shopping-bag" size={22} color={colors.onAction}/><Text style={[styles.dashboardPrimaryText,strongFont]}>{copy.browseMarket}</Text><MarketLineIcon name="chevron-right" size={20} color={colors.onAction}/>
-                      </Pressable>
-                      <View testID="dashboard-deal-summary" style={styles.dashboardRow}>
-                        <Pressable
-                          testID="dashboard-active-bids"
-                          accessibilityRole="button"
-                          accessibilityLabel={Platform.OS === 'web' ? undefined : `${copy.activeBids} ${activeBids.length}, ${counterofferCount} ${copy.mixCounter}, ${awaitingCount} ${copy.mixAwaiting}`}
-                          accessibilityHint={copy.myBids}
-                          style={({ pressed }) => [styles.dashboardTile, pressed && { opacity: 0.85 }]}
-                          onPress={() => { setBidFilter('Active'); setActiveTab('bids'); }}
-                        >
-                          <View style={styles.dashboardTileHeader}><Text style={[styles.dashboardLabel, strongFont,styles.flex1]}>{copy.activeBids}</Text><MarketLineIcon name="file-text" size={18} color={harvestTheme.primary}/></View>
-                          <Text style={styles.dashboardCount}>{activeBids.length}</Text>
-                          {activeBids.length > 0 && (
-                            <View style={styles.dashboardStatusTrack} accessible={false}>
-                              {!!counterofferCount && <View style={[styles.dashboardCounterSegment, { flex: counterofferCount }]} />}
-                              {!!awaitingCount && <View style={[styles.dashboardAwaitingSegment, { flex: awaitingCount }]} />}
-                            </View>
-                          )}
-                          <Text style={[styles.dashboardStatusText, regularFont]}>{counterofferCount} {copy.mixCounter} · {awaitingCount} {copy.mixAwaiting}</Text>
-                        </Pressable>
-                        <Pressable
-                          testID="dashboard-accepted-deals"
-                          accessibilityRole="button"
-                          accessibilityLabel={Platform.OS === 'web' ? undefined : `${copy.acceptedDeals} ${acceptedDeals.length}`}
-                          accessibilityHint={copy.viewDealBtn}
-                          style={({ pressed }) => [styles.dashboardTile, pressed && { opacity: 0.85 }]}
-                          onPress={() => { setBidFilter('Accepted'); setActiveTab('bids'); }}
-                        >
-                          <View style={styles.dashboardTileHeader}><Text style={[styles.dashboardLabel,strongFont,styles.flex1]}>{copy.recordedDeals}</Text><MarketLineIcon name="circle-check" size={18} color={harvestTheme.primary}/></View>
-                          <Text style={styles.dashboardCount}>{acceptedDeals.length}</Text>
-                          <Text style={[styles.dashboardStatusText,regularFont]}>{copy.dealValue}</Text>
-                          <Text testID="dashboard-deal-value" style={styles.dashboardTileMoney}>{formatCurrency(dealValue)}</Text>
-                        </Pressable>
-                      </View>
-                      {/* Recent Deals (2x2 Compact Grid) */}
-                      {recentDeals.length > 0 && (
-                        <View style={styles.recentSection}>
-                          <View style={styles.rowBetween}><Text style={[styles.sectionHeading, strongFont]}>{copy.recentActivity}</Text><Text style={[styles.compactMeta,regularFont]}>{acceptedDeals.length} {copy.recordedDeals}</Text></View>
-                          <View style={styles.dashboardDeals}>
-                            {recentDeals.map((deal) => (
-                              <Pressable
-                                key={deal.id}
-                                accessibilityRole="button"
-                                accessibilityLabel={Platform.OS === 'web' ? undefined : `${bidName(deal)}, ${formatWeight(deal.quantityKg, deal.unit ?? 'kg')}, ${formatPricePerKg(deal.offerPrice, deal.unit ?? 'kg')}, ${formatCurrency(deal.offerPrice * deal.quantityKg)}`}
-                                accessibilityHint={copy.viewDealBtn}
-                                style={({ pressed }) => [styles.dashboardDealRow, pressed && { opacity: 0.85 }]}
-                                onPress={() => setSelectedDeal(deal)}
-                              >
-                                <LotPhoto source={deal.image} style={styles.dashboardDealImage} resizeMode="cover" label={bidName(deal)} missingLabel={copy.photoUnavailable} />
-                                <View style={styles.dashboardDealInfo}>
-                                  <Text style={[styles.dashboardDealTitle, productNameFont(bidName(deal))]}>{bidName(deal)}</Text>
-                                  <Text style={[styles.dashboardStatusText, regularFont]}>
-                                    {formatWeight(deal.quantityKg, deal.unit ?? 'kg')} · {formatPricePerKg(deal.offerPrice, deal.unit ?? 'kg')}
-                                  </Text>
-                                </View>
-                                <Text style={styles.dashboardDealTotal}>{formatCurrency(deal.offerPrice * deal.quantityKg)}</Text>
-                              </Pressable>
-                            ))}
-                          </View>
-                        </View>
-                      )}
-                    </>
-                  )}
-
-                  {activeTab === 'market' && (
-                    <>
-                      <View style={styles.rowBetween}><Text accessibilityRole="header" aria-level={1} style={[styles.pageTitle,strongFont, styles.flex1]}>{copy.marketTab}</Text>
-                        <Pressable testID="market-open-saved" style={styles.savedLink} accessibilityRole="button" accessibilityLabel={copy.savedLots+' '+saved.ids.length} onPress={()=>setActiveTab('saved')}><MarketLineIcon name="bookmark" size={20} color={harvestTheme.primary}/><Text style={[styles.categoryText,strongFont]}>{copy.savedLots} ({saved.ids.length})</Text></Pressable>
-                      </View>
-                      {/* Search & Filter Row */}
-                      <View style={styles.searchRow}>
-                        <View style={styles.searchInputWrap}>
-                          <SearchIcon color={harvestTheme.muted} />
-                          <TextInput
-                            style={[styles.searchInput, regularFont]}
-                            placeholder={copy.searchPlaceholder}
-                            placeholderTextColor={harvestTheme.muted}
-                            accessibilityLabel={copy.searchA11y}
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            onFocus={()=>setSearchFocused(true)} onBlur={()=>setSearchFocused(false)}
-                          />
-                        </View>
-                        <Pressable
-                          testID="market-filter-button" style={[styles.filterBtn,filtersActive&&styles.filterBtnActive]} accessibilityRole="button"
-                          onPress={() => setFiltersVisible(true)}
-                          accessibilityLabel={filtersActive?`${copy.searchFilters}, ${t('Filters applied','வடிகட்டிகள் பயன்படுத்தப்பட்டன','फ़िल्टर लागू हैं')}${filters.category!=='All'?', '+categoryLabel(filters.category,locale):''}`:copy.searchFilters}
-                          accessibilityState={{expanded:filtersVisible}}
-                        >
-                          <FilterIcon color={harvestTheme.primary} />
-                          {filtersActive&&<View testID="market-filter-active" pointerEvents="none" aria-hidden style={styles.filterActiveDot}/>}
-                        </Pressable>
-                      </View>
-
-                      <View style={[styles.rowBetween,styles.marketInventoryHeader]}>
-                        <Text style={[styles.sectionHeading,strongFont]}>{copy.inventory}</Text>
-                        <Text style={[styles.compactMeta,regularFont]}>{sortLabel}</Text>
-                      </View>
-                      {saved.storageError&&<Text accessibilityLiveRegion="polite" style={[styles.mutedLine,regularFont]}>{locale==='ta'?'சேமிக்க முடியவில்லை':locale==='hi'?'सहेज नहीं सके':'Could not save changes'}</Text>}
-                      {/* Produce Feed (2x2 Grid) */}
-                      {filteredLots.length === 0 ? (
-                        <View style={styles.emptyCard}>
-                          <Text style={[styles.emptyTitle, strongFont]}>{copy.noProduce}</Text>
-                          <Pressable
-                            style={styles.smallPrimaryBtn} accessibilityRole="button"
-                            onPress={() => {
-                              setSearchQuery('');
-                              setFilters(defaultFilters);
-                            }}
-                          >
-                            <Text style={[styles.smallPrimaryBtnText, strongFont]}>{copy.resetFilters}</Text>
-                          </Pressable>
-                        </View>
-                      ) : (
-                        <View style={styles.feedGrid}>
-                          {filteredLots.map(lot => (
-                            <MarketLotCard key={lot.id} lot={lot} locale={locale} compact={compactMarket}
-                              onOpen={() => setPreviewLot(lot)} onOffer={() => requestPlaceBid(lot)}
-                              saved={saved.ids.includes(lot.id)} saveReady={saved.ready} onSave={() => saved.toggle(lot.id)} />
-                          ))}
-                        </View>
-                      )}
-                    </>
+                    <BuyerHome locale={locale} lots={allLots.filter(lot => lot.availableKg > 0)} attention={priorityBid} timeLeft={formatCountdown(priorityBid?.expiresAtMs,nowMs)?.replace(/^0/,'').replace(/ \d+s$/,'')}
+                      attentionCount={counterofferCount} waitingCount={awaitingCount} deals={recentDeals} dealCount={acceptedDeals.length} dealValue={dealValue}
+                      verifyStep={journey.businessVerified ? journey.aadhaarIdentityConfirmed === true ? undefined : 3 : 2}
+                      onVerify={() => {
+                        if (journey.businessVerified) { dispatch({type:'beginIdentityVerification',flow:'combined'}); router.push('/setup/aadhaar'); }
+                        else { dispatch({type:'beginProfileVerification'}); router.push('/setup/business'); }
+                      }}
+                      onReply={setCounterTargetBid} onBids={() => { setBidFilter('Active'); setActiveTab('bids'); }} onLot={openPreview} onDeal={setSelectedDeal}
+                      onDeals={() => { setBidFilter('Accepted'); setActiveTab('bids'); }} onMarket={() => openMarket()} onCrop={(crop, category) => openMarket(category, crop)} />
                   )}
 
                   {activeTab === 'saved' && <>
@@ -1483,7 +1250,7 @@ export default function Marketplace() {
                         </View>
                         <Pressable testID={'saved-remove-'+id} accessibilityRole="button" accessibilityLabel={copy.removeSavedLot} style={styles.saveButton} onPress={()=>saved.toggle(id)}><MarketLineIcon name="close" size={20} color={harvestTheme.primary}/></Pressable>
                       </View>
-                      {lot&&<View style={styles.lotActions}><Pressable testID={'saved-view-'+id} accessibilityRole="button" style={styles.viewLotBtn} onPress={()=>setPreviewLot(lot)}><Text style={[styles.categoryText,strongFont]}>{copy.viewLot}</Text></Pressable><Pressable testID={'saved-offer-'+id} accessibilityRole="button" style={[styles.compactBidBtn,styles.flex1]} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.makeOffer}</Text></Pressable></View>}
+                      {lot&&<View style={styles.lotActions}><Pressable testID={'saved-view-'+id} accessibilityRole="button" style={styles.viewLotBtn} onPress={()=>openPreview(lot,savedLots.flatMap(item=>item.lot??[]))}><Text style={[styles.categoryText,strongFont]}>{copy.viewLot}</Text></Pressable><Pressable testID={'saved-offer-'+id} accessibilityRole="button" style={[styles.compactBidBtn,styles.flex1]} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.makeOffer}</Text></Pressable></View>}
                     </View>)}
                   </>}
                   {activeTab === 'bids' && (
@@ -1641,7 +1408,7 @@ export default function Marketplace() {
                     </>
                   )}
                 </Animated.View>
-              </ScrollView>
+              </ScrollView>}
               </KeyboardAvoidingView>
 
               {/* Bottom Navigation Bar (3 Tabs: Dashboard, Market, My Bids) */}
@@ -1680,38 +1447,9 @@ export default function Marketplace() {
         </SafeAreaView>
       )}
 
-      {/* Lot preview is a single drawer. Detail navigation is optional. */}
-      <Modal visible={Boolean(previewLot)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setPreviewLot(null)}>
-        {previewLot && (
-          <View style={styles.previewBackdrop}>
-            <Pressable style={styles.previewScrim} onPress={() => setPreviewLot(null)} accessibilityRole="button" accessibilityLabel={copy.cancel} />
-            <View accessibilityViewIsModal style={styles.previewSheet} testID="lot-preview-sheet">
-              <View style={styles.previewHandle} />
-              <View style={styles.rowBetween}>
-                <Text style={[styles.pageTitle, productNameFont(lotName(previewLot)), styles.flex1]}>{lotName(previewLot)}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel={saveLabel(previewLot.id)} accessibilityState={{selected:saved.ids.includes(previewLot.id),disabled:!saved.ready}} disabled={!saved.ready} style={styles.saveButton} onPress={()=>saved.toggle(previewLot.id)}><MarketLineIcon name={saved.ids.includes(previewLot.id)?'bookmark-check':'bookmark'} size={20} color={harvestTheme.primary}/></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={copy.cancel} style={styles.closeDetail} onPress={() => setPreviewLot(null)}><MarketLineIcon name="close" size={20} color={harvestTheme.primary} /></Pressable>
-              </View>
-              <ScrollView style={styles.detailScroll} contentContainerStyle={styles.detailContent}>
-                <LotGallery key={previewLot.id} images={previewLot.images} fallback={previewLot.image}
-                  height={compactMarket?128:175} resizeMode="cover" style={styles.drawerGallery} label={lotName(previewLot)} missingLabel={copy.photoUnavailable}
-                  previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} galleryTestID="buyer-lot-preview-gallery" />
-                <Text style={[styles.mutedLine, regularFont]}>{growerCode(previewLot.growerCode)}{previewLot.location ? ` · ${previewLot.location}` : ''}</Text>
-                <View style={styles.statGridRow}>
-                  <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.askingRate}</Text><Text style={[styles.statValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>{formatPricePerKg(previewLot.askingRate, previewLot.unit ?? 'kg')}</Text></View>
-                  <View style={[styles.card, styles.flex1, styles.statCard]}><Text style={[styles.statLabel, regularFont]}>{copy.availableStock}</Text><Text style={[styles.statValue, compactMarket&&styles.statValueNarrow, strongFont]}>{formatWeight(previewLot.availableKg, previewLot.unit ?? 'kg')}</Text></View>
-                </View>
-                <View style={styles.previewAttributes} testID="buyer-lot-preview-attributes">
-                  {([[copy.categoryLabel,categoryLabel(previewLot.category,locale)],[copy.gradeLabel,previewLot.grade||copy.gradeUnspecified],[copy.varietyLabel,previewLot.variety],[copy.harvestDateLabel,previewLot.harvestDate],[copy.originLabel,previewLot.location],[copy.qualityLabel,previewLot.quality]] as const).filter(([,value])=>Boolean(value?.trim())).map(([label,value])=><View key={label} style={styles.attributeRow}><Text style={[styles.attributeLabel,regularFont]}>{label}</Text><Text style={[styles.attributeValue,strongFont]}>{value}</Text></View>)}
-                </View>
-                <Text style={[styles.privacyNote, regularFont]}>{copy.privacyNote}</Text>
-              </ScrollView>
-              <View style={styles.lotActions}><Pressable style={[styles.secondaryCta,styles.previewSecondary,styles.flex1]} accessibilityRole="button" testID="lot-preview-details" onPress={() => {setSelectedLot(previewLot); setPreviewLot(null);}}><Text style={[styles.secondaryCtaText,strongFont]}>{copy.moreDetails}</Text></Pressable><Pressable style={[styles.primaryCta,styles.previewSecondary,styles.flex1]} accessibilityRole="button" testID="lot-preview-offer" onPress={() => requestPlaceBid(previewLot)}><Text style={[styles.primaryCtaText, strongFont]}>{copy.makeOffer}</Text></Pressable>
-              </View>
-            </View>
-          </View>
-        )}
-      </Modal>
+      <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
+        onClose={closePreview} onOffer={requestPlaceBid} saved={saved}
+        onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
 
       {/* Modals & Bottom Sheets */}
       <SearchFiltersSheet
@@ -2016,12 +1754,12 @@ export default function Marketplace() {
           activeMonthly={contactEntitlements.active}
           verified={journey.businessVerified && journey.aadhaarIdentityConfirmed === true}
           pass={contactEntitlements.pass==='ready'||contactEntitlements.pass==='saved'?'available':contactEntitlements.pass}
-          onEntitlementSaved={()=>{setSelectedLot(null);setShowProfile(true);}}
+          onEntitlementSaved={()=>{setShowProfile(true);}}
           onClose={() => {
             setBillingOpen(false);
             setBillingWithCoins(false);
             if (preservedLotForBilling) {
-              setSelectedLot(preservedLotForBilling);
+              openPreview(preservedLotForBilling);
               setPreservedLotForBilling(null);
             }
           }}

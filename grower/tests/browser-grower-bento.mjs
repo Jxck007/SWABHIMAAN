@@ -21,25 +21,25 @@ try{
   });
   const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+'/?locale='+locale);const by=id=>p.getByTestId(id);
   await by('seller-dashboard').waitFor();
-  assert.equal(await by('seller-active-lots-count').innerText(),'3');
-  assert.equal(await by('seller-negotiating-lots-count').innerText(),'2'); // unique lots, not duplicate bids
+  assert.equal(await by('seller-stock-card').count(),3);
+  assert(!/Chennai|Buyer$/m.test(await by('seller-dashboard').innerText()),'The buyer stays private');
   assert.match(await by('seller-new-offers-count').innerText(),/^2/);
   const verifyStock=async(unit,word,total,available,reserved)=>{
-    const graph=by('seller-stock-'+unit);assert.equal((await graph.getByTestId('seller-stock-total').innerText()).trim(),`${total} ${word}`);
+    const graph=by('seller-stock-'+unit);
     for(const [key,value] of [['ready',available],['reserved',reserved]]){const segment=graph.getByTestId('seller-stock-'+key+'-bar');assert.equal((await graph.getByTestId('seller-stock-'+key+'-value').innerText()).trim(),`${value} ${word}`);const ratio=await segment.evaluate(e=>e.getBoundingClientRect().width/e.parentElement.getBoundingClientRect().width);assert(Math.abs(ratio-value/total)<.012);}
     assert.equal(await graph.getByTestId('seller-stock-segmented').count(),1);
   };
   await verifyStock('kg',c.kg,100,75,25);
   await verifyStock('box',c.box,5,3,2);
-  for(const id of ['seller-stock-link','seller-bids-link','seller-add-produce']){const b=await by(id).boundingBox();assert(b&&b.height>=48);}
+  for(const id of ['seller-stock-card','seller-bids-link','seller-add-produce']){const b=await by(id).first().boundingBox();assert(b&&b.height>=48);}
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert(await by('grower-scroll-content').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No clipped text or horizontal inner scroll');
   await p.screenshot({path:resolve(evidence,`${locale}-${width}.png`)});
   await by('seller-bids-link').click();await by('grower-bid-filters').waitFor();
-  await by('grower-nav-dashboard').click();await by('seller-stock-link').click();await p.getByRole('heading',{name:c.stock,exact:true}).waitFor();
+  await by('grower-nav-dashboard').click();await by('seller-stock-card').first().click();await p.getByRole('heading',{name:c.stock,exact:true}).waitFor();
   await by('grower-nav-dashboard').click();await by('seller-add-produce').click();await by('produce-photo-picker').waitFor();
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(writes,[]);
   await ctx.close();
-  console.log('PASS',locale,width,'actual unique negotiations, pending offers, segmented kilograms/boxes, 48px controls, navigation');
+  console.log('PASS',locale,width,'pending offers, private buyer, segmented kilograms/boxes, 48px controls, navigation');
  }
 }finally{await browser.close();}

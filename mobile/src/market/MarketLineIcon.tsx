@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-type IconName='ticket'|'phone'|'chevron-right'|'shopping-bag'|'file-text'|'check-square'|'credit-card'|'package'|'bookmark'|'bookmark-check'|'close'|'home'|'store'|'gavel'|'reply'|'circle-check'|'globe'|'bell'|'shield'|'info'|'sliders'|'clock'|'plus-circle';
+type IconName='ticket'|'phone'|'chevron-right'|'shopping-bag'|'file-text'|'check-square'|'credit-card'|'package'|'bookmark'|'bookmark-check'|'close'|'home'|'store'|'gavel'|'reply'|'circle-check'|'globe'|'bell'|'shield'|'info'|'sliders'|'clock'|'plus-circle'|'chevron-down';
 type Line=[number,number,number,number];
 type Rect=[number,number,number,number,number];
 const drawings:Record<IconName,{lines:Line[];rects?:Rect[]}>={
@@ -9,6 +9,7 @@ const drawings:Record<IconName,{lines:Line[];rects?:Rect[]}>={
   gavel:{lines:[[7,3,14,10],[14,10,11,13],[11,13,4,6],[4,6,7,3],[14,11,21,18],[21,18,18,21],[18,21,11,14],[3,21,11,21]]},
   reply:{lines:[[9,9,4,13],[4,13,9,17],[4,13,15,13],[15,13,19,11],[19,11,20,7]]},
   'circle-check':{rects:[[2,2,20,20,10]],lines:[[7,12,10,15],[10,15,17,8]]},
+  'chevron-down':{lines:[[5,9,12,16],[12,16,19,9]]},
   'chevron-right':{lines:[[9,5,16,12],[16,12,9,19]]},
   'shopping-bag':{rects:[[4,6,16,15,2]],lines:[[8,9,8,5],[8,5,10,3],[10,3,14,3],[14,3,16,5],[16,5,16,9]]},
   'file-text':{rects:[[5,3,14,18,2]],lines:[[9,9,15,9],[9,13,15,13],[9,17,13,17]]},
