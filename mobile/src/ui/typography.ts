@@ -104,10 +104,12 @@ const scriptFit: Record<Exclude<Locale, 'en'>, { body: number; heading: number; 
   hi: { body: 1, heading: 0.95, minLine: 1.45, remapLatin: false },
 };
 const latinWeight: Record<string, TextWeight> = { NotoSans400: 'regular', NotoSans600: 'medium' };
+/** Style names for tab labels and count badges, the only text allowed under 12 px. */
+const SMALL_CHROME = /(tab|nav|badge)/i;
 
 /**
  * Refits a screen's existing text styles for Tamil or Hindi without rewriting them:
- * sizes scale per script (never below 11 px), line height gets the room the script
+ * sizes scale per script (never below 12 px, except tab labels and badges), line height gets the room the script
  * needs, letter spacing goes to 0, and Tamil swaps Noto Sans body text for Noto Sans
  * Tamil so the letters never fall back to empty boxes. Styles with no fontSize are
  * left alone. English comes back unchanged. Styles whose name matches keepSize
@@ -121,7 +123,9 @@ export function fitTextStyles<T extends object>(sheet: T, locale: Locale, keepSi
     const size = style.fontSize;
     if (typeof size !== 'number' || keepSize?.test(key)) { out[key] = style; continue; }
     const scaled = Math.round(size * (size >= 22 ? fit.heading : fit.body) * 2) / 2;
-    const fontSize = Math.max(Math.min(size, 11), scaled);
+    // 12 px floor for reading text; only tab labels and badges may stay smaller.
+    const floor = SMALL_CHROME.test(key) ? Math.min(size, 11) : Math.min(size, 12);
+    const fontSize = Math.max(floor, scaled);
     const line = typeof style.lineHeight === 'number' ? style.lineHeight : undefined;
     const next: AnyStyle = { ...style, fontSize, lineHeight: Math.max(line ?? 0, Math.ceil(fontSize * fit.minLine)) };
     if (typeof style.letterSpacing === 'number') next.letterSpacing = 0;

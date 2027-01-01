@@ -3,6 +3,7 @@ import { Image, Platform, StyleSheet, Text, TextInput, type TextInputProps, View
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
+import { textStyle } from '../ui/typography';
 import { fresh } from '../onboarding/fresh-theme';
 
 const indiaFlag = require('../../assets/phone/india.png');
@@ -22,7 +23,7 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
   }), [error]);
   return (
     <View style={styles.group}>
-      <Text nativeID={fieldId + '-label'} style={[styles.label, { fontFamily: fonts.strong }]}>{label}</Text>
+      <Text nativeID={fieldId + '-label'} style={[styles.label, textStyle('label', locale)]}>{label}</Text>
       <Animated.View style={[styles.box, focusStyle, focused && styles.focused]}>
         {!!prefix && <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.prefixSlot}>
           <Image testID="phone-india-flag" source={indiaFlag} style={styles.flag} accessible={false} />
@@ -35,13 +36,13 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
           autoCapitalize="none" autoCorrect={false} selectTextOnFocus={false} underlineColorAndroid="transparent" />
       </Animated.View>
       <Text nativeID={fieldId + '-note'} accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion={error ? 'polite' : undefined}
-        style={[styles.note, { fontFamily: fonts.regular }, !!error && styles.error]}>{error ?? help}</Text>
+        style={[styles.note, textStyle('bodySmall', locale), !!error && styles.error]}>{error ?? help}</Text>
     </View>
   );
 });
 const styles = StyleSheet.create({
   group: { gap: space.sm },
-  label: { ...type.button, color: colors.text },
+  label: { color: colors.text },
   box: { minHeight: 54, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control,
     backgroundColor: fresh.surface, flexDirection: 'row', alignItems: 'stretch' },
   focused: { outlineColor: colors.focus, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 },
@@ -49,9 +50,10 @@ const styles = StyleSheet.create({
     backgroundColor: fresh.limeSoft, borderRightWidth: 1, borderRightColor: colors.border,
     borderTopLeftRadius: radius.control - 1, borderBottomLeftRadius: radius.control - 1 },
   flag: { width: 20, height: 13.33, borderRadius: 2 },
+  // eslint-disable-next-line no-restricted-syntax -- the +91 prefix is digits only
   prefix: { ...type.button, fontSize: 14, color: colors.primary },
   input: { ...type.body, color: colors.text, flex: 1, minHeight: 52, minWidth: 0, paddingHorizontal: space.md, paddingVertical: space.sm,
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', fontVariant: ['tabular-nums'] },
-  note: { ...type.caption, color: colors.secondary },
+  note: { color: colors.secondary },
   error: { color: errorColor },
 });

@@ -112,9 +112,10 @@ const styles = StyleSheet.create({
   counter: { position:'absolute', left:8, bottom:6, backgroundColor:'rgba(17,30,24,.76)', paddingHorizontal:7, paddingVertical:3,borderRadius:999 },
   counterText: { fontFamily:'NotoSans600', fontSize:11, lineHeight:15,color:'#fff' },
   controls: { position:'absolute', left:0,right:0,top:'50%',marginTop:-24,flexDirection:'row',justifyContent:'space-between' },
-  compactControls:{top:'50%',marginTop:-22},
+  compactControls:{top:'50%',marginTop:-24},
   hit: { width:48,height:48,alignItems:'center',justifyContent:'center' },
-  compactHit: { width:44,height:44 },
+  // 48 dp even on the small card gallery; the drawn arrow stays small.
+  compactHit: { width:48,height:48 },
   compactHitLeft: { alignItems:'flex-start', paddingLeft:4 },
   compactHitRight: { alignItems:'flex-end', paddingRight:4 },
   arrow: { width:40,height:40,borderRadius:20,backgroundColor:'rgba(255,255,255,.94)',alignItems:'center',justifyContent:'center' },

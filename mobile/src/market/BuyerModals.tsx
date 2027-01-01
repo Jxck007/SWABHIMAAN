@@ -5,6 +5,7 @@ import { marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from 
 import {localizeBuyerSystemText} from './system-copy';
 import { languageFonts } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
+import { colors } from '../ui/tokens';
 import { useEffect, useState, useRef } from 'react';
 import {
   KeyboardAvoidingView,
@@ -89,8 +90,8 @@ export function SearchFiltersSheet({
           <View style={styles.filterHandle} />
           <View style={styles.filterHeader}>
             <SheetText style={styles.filterTitle}>{t("Search & Filters", "தேடல் மற்றும் வடிகட்டிகள்", "खोज और फ़िल्टर")}</SheetText>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("Close", "மூடு", "बंद करें")} style={({pressed})=>[styles.filterCloseBtn,pressed&&{opacity:0.75}]} onPress={onClose}>
-              <SheetText style={styles.filterCloseText}>{t("Close", "மூடு", "बंद करें")}</SheetText>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Close", "மூடு", "बंद करें")} style={({pressed})=>[styles.closeButton,pressed&&{opacity:0.75}]} onPress={onClose}>
+              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
 
@@ -123,7 +124,7 @@ export function SearchFiltersSheet({
                     <Pressable key={unit} testID={`unit-filter-${unit}`} accessibilityRole="radio" accessibilityState={{selected: active, checked: active}} aria-checked={active}
                       style={({pressed})=>[styles.segmentItem, active && styles.segmentItemActive, pressed && !active && {opacity:0.75}]}
                       onPress={() => setDraft(prev => ({...prev, unit, minPrice: '', maxPrice: '', minQuantity: ''}))}>
-                      <SheetText style={[styles.segmentText, active && styles.segmentTextActive]}>{unit === 'all' ? t('All units','அனைத்து அலகுகள்','सभी इकाइयाँ') : unit === 'kg' ? t('kg','கிலோ','किलो') : t('Box','பெட்டி','बक्सा')}</SheetText>
+                      <SheetText style={[styles.segmentText, active && styles.segmentTextActive]}>{unit === 'all' ? t('All units','அனைத்தும்','सभी') : unit === 'kg' ? t('kg','கிலோ','किलो') : t('Box','பெட்டி','बक्सा')}</SheetText>
                     </Pressable>
                   );
                 })}
@@ -230,6 +231,9 @@ export function PlaceBidSheet({
   onDraftChange,
   onClose,
   onSubmit,
+  verifyLabel,
+  onVerify,
+  resumed = false,
 }: {
   lot: ProduceLot | null;
   draft?: { priceText: string; qtyText: string };
@@ -237,6 +241,11 @@ export function PlaceBidSheet({
   onDraftChange?: (lotId: string, next: { priceText: string; qtyText: string }) => void;
   onClose: () => void;
   onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
+  /** Set while the buyer still has to verify: the main button keeps the typed offer and starts verification. */
+  verifyLabel?: string;
+  onVerify?: (lot: ProduceLot) => void;
+  /** The offer was typed before verification and is back, ready to send. */
+  resumed?: boolean;
 }) {
   const {locale} = useOnboardingPreferences();
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
@@ -248,6 +257,7 @@ export function PlaceBidSheet({
 
   const unit = lot?.unit ?? 'kg';
   const unitStep = unit === 'box' ? 5 : 50;
+  const verifyFirst = Boolean(verifyLabel && onVerify);
 
   useEffect(() => {
     if (lot) {
@@ -336,6 +346,8 @@ export function PlaceBidSheet({
           {(!validation.ok && (priceText.length>0 || qtyText.length>0) || submitError) && (
             <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(submitError || (!validation.ok ? validation.error : ''),locale,unit==='box'?'box':'kg')}</SheetText>
           )}
+          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("We'll keep this offer while you verify your business. It will be here, ready to send.","வணிகத்தைச் சரிபார்க்கும் வரை இந்த விலையை வைத்திருப்போம். பிறகு அனுப்பத் தயாராக இருக்கும்.","व्यवसाय सत्यापित होने तक यह प्रस्ताव सहेजा रहेगा। फिर यह भेजने के लिए तैयार मिलेगा।")}</SheetText>}
+          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Your offer is saved. Review it and send.','உங்கள் விலை சேமிக்கப்பட்டது. பார்த்து அனுப்புங்கள்.','आपका प्रस्ताव सहेजा गया है। देखकर भेजें।')}</SheetText>}
           </ScrollView>
           <View style={styles.stickyTotal} accessibilityLiveRegion="polite">
             <View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText>
@@ -343,19 +355,21 @@ export function PlaceBidSheet({
             <SheetText testID="offer-total" style={styles.totalValue}>{total===null?'—':formatCurrency(total)}</SheetText>
           </View>
           <Pressable
-            testID={reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
+            testID={verifyFirst?"offer-verify-first":reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
             disabled={!canSubmit}
             onPress={() => {
               if (!validation.ok) {
                 setSubmitError(validation.error);
                 return;
               }
+              // Verification comes after typing: the draft is already saved by onDraftChange.
+              if (verifyFirst){onVerify?.(lot);return;}
               if (!reviewing){setReviewing(true);return;}
               onSubmit(lot, validation.price, validation.quantityKg);
             }}
             style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
           >
-            <SheetText style={styles.primaryBtnText}>{reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
+            <SheetText style={styles.primaryBtnText}>{verifyFirst?verifyLabel:reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -397,8 +411,8 @@ export function ReviewCounterofferSheet({
           <View style={[styles.handle,styles.tradeHandle]} />
           <View style={styles.sheetHeader}>
             <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("Price changed", "விலை மாறியது", "दर बदली")}</SheetText>
-            <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose}>
-              <SheetText style={styles.closeText}>{t("Close", "மூடு", "बंद करें")}</SheetText>
+            <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose} accessibilityLabel={t("Close", "மூடு", "बंद करें")}>
+              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
 
@@ -472,7 +486,7 @@ export function WithdrawBidDialog({
             <SheetText style={styles.sheetTitle}>{t('Withdraw bid?', 'ஏலத்தைத் திரும்பப் பெறவா?', 'बोली वापस लें?')}</SheetText>
             <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onCancel}
               accessibilityLabel={t('Close withdrawal', 'திரும்பப் பெறுவதை மூடு', 'वापसी बंद करें')}>
-              <SheetText style={styles.closeText}>{t('Close', 'மூடு', 'बंद करें')}</SheetText>
+              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
           <ScrollView style={styles.sheetBody} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.withdrawContent}>
@@ -595,22 +609,6 @@ const styles = StyleSheet.create({
     color: '#143624',
     flexShrink: 1,
   },
-  filterCloseBtn: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: '#EDF5CC',
-    borderWidth: 1,
-    borderColor: '#DCDDC5',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterCloseText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    lineHeight: 18,
-    color: '#164A31',
-  },
   filterBodyContent: {
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -637,7 +635,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChip: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
@@ -674,7 +672,7 @@ const styles = StyleSheet.create({
   },
   segmentItem: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
@@ -837,11 +835,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     color: harvestTheme.text,
   },
-  closeText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 14,
-    color: harvestTheme.primary,
-  },
   sheetBody: { flexGrow: 0, flexShrink: 1 },
   sheetBodyContent: { gap: 16, paddingBottom: 8 },
   fieldGroup: { gap: 6 },
@@ -990,6 +983,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: harvestTheme.text,
   },
+  offerNote: { fontFamily: 'NotoSans400', fontSize: 13, lineHeight: 20, color: harvestTheme.muted, backgroundColor: harvestTheme.softMint, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   errorText: {
     fontFamily: 'NotoSans600',
     fontSize: 13,
@@ -999,7 +993,8 @@ const styles = StyleSheet.create({
   flex1: { flex: 1, minWidth: 0 },
   primaryBtn: {
     borderRadius: 12,
-    backgroundColor: harvestTheme.primary,
+    // Same lime primary as every other main action.
+    backgroundColor: colors.action,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10, paddingVertical: 12, minHeight: 56,
@@ -1007,7 +1002,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontFamily: 'NotoSans600',
     fontSize: 15,
-    color: '#ffffff', textAlign: 'center',
+    color: colors.onAction, textAlign: 'center',
   },
   secondaryBtn: {
     minHeight: 48,

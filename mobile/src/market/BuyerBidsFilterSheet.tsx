@@ -17,7 +17,7 @@ import { LotPhoto } from './LotPhoto';
 import { marketGrowerCode, marketProduceName } from './presentation';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { useNarrow } from '../ui/useNarrow';
-import { colors, radius, space, type } from '../ui/tokens';
+import { colors, radius, size, space, type } from '../ui/tokens';
 
 export type BuyerBidsSortOption = 'priority' | 'rate_asc' | 'total_desc' | 'qty_desc' | 'ending_soon';
 export type BuyerOfferStage = 'all' | 'counteroffer' | 'awaiting' | 'accepted' | 'closed';
@@ -457,7 +457,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
+    minHeight: size.touch,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -601,7 +601,7 @@ const s = StyleSheet.create({
   checkMark: { color: colors.onPrimary, fontSize: 13, lineHeight: 16, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
-    minHeight: 40,
+    minHeight: size.touch,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,

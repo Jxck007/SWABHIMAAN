@@ -36,7 +36,7 @@ import { settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
 import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
 
-const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/security-mascot.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
+const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/aadhaar-shield.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
 
 type Panel = 'edit'|'business'|'membership'|'security'|'signout'|SettingsPanel;
 export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false}: {
@@ -169,7 +169,6 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
       onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
       <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
-        {art==='security'&&<Image source={tileArt.fields} accessible={false} aria-hidden resizeMode="cover" style={styles.tileFields}/>}
         <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
           resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
       </View>
