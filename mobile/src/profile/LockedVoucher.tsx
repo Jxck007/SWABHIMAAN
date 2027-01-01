@@ -70,7 +70,7 @@ const SPARKS = 34, EMBERS = 18;
 
 /** The fiery burst where the chains snap. Purely decorative; it takes no touches. */
 function Burst({ burst, cross }: { burst: Animated.Value; cross: Point }) {
-  const at = (size: number) => ({ left: cross.x - size / 2, top: cross.y - size / 2, width: size, height: size, borderRadius: size / 2 });
+  const at = (size: number) => ({ position: 'absolute' as const, left: cross.x - size / 2, top: cross.y - size / 2, width: size, height: size, borderRadius: size / 2 });
   return <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.burstLayer}>
     {/* Fire bloom in three layers, red outside to yellow inside, then a white-hot flash on top. */}
     {([[fire.red, 5.6, 0.5], [fire.flame, 4.4, 0.45], [fire.yellow, 3.2, 0.38]] as const).map(([color, scale, end], i) =>
