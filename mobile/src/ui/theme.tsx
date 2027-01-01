@@ -3,7 +3,7 @@ import { createContext, forwardRef, type PropsWithChildren, useContext, useEffec
 import { StyleSheet, Text, useColorScheme, useWindowDimensions, type TextProps, type ViewStyle, type TextStyle, type ImageStyle } from 'react-native';
 import type { Locale } from '../onboarding/copy';
 import { darkColors, lightColors, type ThemeColors } from './tokens';
-import { fitTextStyles, textSizeFactors, type TextSize } from './typography';
+import { fitTextStyles, textSizeFactors, textStyle, type TextSize } from './typography';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 const storageKey = 'swabhimaan.appearance.v1';
@@ -95,6 +95,15 @@ export function useTheme() {
 export function useTextScale() {
   const { fontScale } = useWindowDimensions(), { textSize } = useTheme();
   return textSize === 'system' ? fontScale : textSizeFactors[textSize];
+}
+
+/** textStyle() at the size chosen in Appearance, for ThemedText. AppText already does this itself. */
+export function useTextStyle() {
+  const factor = textSizeFactors[useTheme().textSize];
+  return (...args: Parameters<typeof textStyle>): TextStyle => {
+    const style = textStyle(...args);
+    return factor === 1 ? style : { ...style, fontSize: style.fontSize! * factor, lineHeight: style.lineHeight! * factor };
+  };
 }
 
 type NamedStyles<T> = { [Key in keyof T]: ViewStyle | TextStyle | ImageStyle };

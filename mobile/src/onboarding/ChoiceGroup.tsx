@@ -1,9 +1,9 @@
-import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
-import { ThemedText as Text, useThemedStyles } from '../ui/theme';
+import { type ThemeColors, radius, size, space } from '../ui/tokens';
+import { ThemedText as Text, useTextStyle, useThemedStyles } from '../ui/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
-import { languageFonts, type Locale } from './copy';
+import { type Locale } from './copy';
 import { ChoiceArtwork, type Artwork } from './ChoiceArtwork';
 import { fresh } from './fresh-theme';
 
@@ -12,6 +12,7 @@ export function ChoiceGroup<K extends string>({ label, options, selected, onSele
   label: string; options: readonly Choice<K>[]; selected: K | null; onSelect: (id: K) => void; freshTone?:boolean;
 }) {
   const styles = useThemedStyles(createStyles);
+  const textStyle = useTextStyle();
   const group = useRef<View>(null);
   const {height}=useWindowDimensions();
   const compactFresh=freshTone&&height<650;
@@ -37,7 +38,6 @@ export function ChoiceGroup<K extends string>({ label, options, selected, onSele
     <View ref={group} accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.choices,compactFresh&&styles.compactChoices]}>
       {options.map(option => {
         const checked = option.id === selected;
-        const word = option.locale === 'en' ? type.button.fontFamily : languageFonts(option.locale).strong;
         return (
           <Pressable key={option.id} accessibilityRole="radio" accessibilityLabel={option.label}
             accessibilityLanguage={option.locale} {...(Platform.OS === "web" ? { lang: option.locale } : {})} accessibilityState={{ checked }} aria-checked={checked}
@@ -50,7 +50,7 @@ export function ChoiceGroup<K extends string>({ label, options, selected, onSele
             style={({ pressed }) => [styles.choice,freshTone&&styles.freshChoice, option.artwork.kind === 'icon' && styles.trade, compactFresh&&(option.artwork.kind==='icon'?styles.compactTrade:styles.compactChoice), pressed && styles.pressed, focused === option.id && styles.focused]}>
             {checked && <Animated.View pointerEvents="none" aria-hidden testID="choice-selection" entering={fadeIn} exiting={fadeOut} style={[styles.selection,freshTone&&styles.freshSelection]} />}
             <ChoiceArtwork artwork={option.artwork} locale={option.locale} selected={checked} />
-            <Text style={[styles.label,freshTone&&styles.freshLabel, { fontFamily: word }]}>{option.label}</Text>
+            <Text style={[styles.label,freshTone&&styles.freshLabel, textStyle('label', option.locale)]}>{option.label}</Text>
             <View aria-hidden importantForAccessibility="no-hide-descendants" style={styles.checkSlot}>
               {checked && <Animated.View entering={fadeIn} exiting={fadeOut} layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)} style={[styles.checkChip,freshTone&&styles.freshCheck]}>
                 <View style={styles.checkMark} />
@@ -80,5 +80,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     transform: [{ translateY: -1 }, { rotate: '45deg' }] },
   pressed: { backgroundColor: colors.primarySoft },
   focused: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
-  label: { ...type.button, flexShrink: 1, color: colors.text },
+  label: { flexShrink: 1, color: colors.text },
 });

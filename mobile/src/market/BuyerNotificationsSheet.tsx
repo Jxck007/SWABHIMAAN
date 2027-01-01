@@ -2,10 +2,10 @@ import { type ThemeColors, radius, space } from '../ui/tokens';
 import { ThemedText as Text, useThemedStyles, useTheme, appearanceColor } from '../ui/theme';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
+import { StateMascot } from '../brand/StateMascot';
 import { useNarrow } from '../ui/useNarrow';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { localizeBuyerSystemText } from './system-copy';
-import { BellIcon } from './BuyerIcons';
 import { RowSkeleton } from '../ui/Skeleton';
 import { RollingLabel } from '../ui/RollingLabel';
 
@@ -94,9 +94,7 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
           </View>
         ) : notifications.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <View style={styles.emptyIcon} aria-hidden>
-              <BellIcon color={colors.primary} />
-            </View>
+            <StateMascot pose="phone" size={80} />
             <Text style={[strong, styles.emptyTitle]}>{c.empty}</Text>
             <Text style={[regular, styles.emptySub]}>{c.emptySub}</Text>
           </View>

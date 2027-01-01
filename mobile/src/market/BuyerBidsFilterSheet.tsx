@@ -1,4 +1,4 @@
-import { type ThemeColors, radius, space, type } from '../ui/tokens';
+import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
 import { useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -463,7 +463,7 @@ const createS = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
+    minHeight: size.touch,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -607,7 +607,7 @@ const createS = (colors: ThemeColors) => StyleSheet.create({
   checkMark: { color: colors.onPrimary, fontSize: 13, lineHeight: 16, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
-    minHeight: 40,
+    minHeight: size.touch,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,

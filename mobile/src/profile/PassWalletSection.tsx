@@ -1,4 +1,4 @@
-import { type ThemeColors, lightColors, radius, space, type } from '../ui/tokens';
+import { type ThemeColors, radius, space, type } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { entitlementCopy } from '../billing/entitlement-copy';
@@ -11,7 +11,7 @@ import { billingCopy } from '../billing/copy';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { Bone } from '../ui/Skeleton';
 import { SecondaryButton } from '../ui/SecondaryButton';
-import { ThemedText as Text, useTheme, useThemedStyles, useTextScale } from '../ui/theme';
+import { ThemedText as Text, useThemedStyles } from '../ui/theme';
 import { useNarrow } from '../ui/useNarrow';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import type { Benefits } from './benefits';
@@ -43,7 +43,7 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   const c=profileCopy[locale],ec=entitlementCopy[locale],f=languageFonts(locale,Platform.OS==='web');
   const narrow=useNarrow(),[contentWidth,setContentWidth]=useState(0);
   const reduced=useReducedMotion(),anim=useRef(new Animated.Value(1)).current,ready=!!account;
-  const s=useThemedStyles(createSheet, locale),{scheme}=useTheme();
+  const s=useThemedStyles(createSheet, locale);
   useEffect(()=>{
     // Once, when the account first arrives; balance changes do not replay it.
     if(reduced||!ready){anim.setValue(1);return;}
@@ -100,8 +100,6 @@ const createSheet=(colors: ThemeColors) => StyleSheet.create({
   text:{...type.body,fontSize:15,lineHeight:22,color:colors.text,flexShrink:1},
   // Size only: the family comes from the language (a Latin family here showed Tamil as empty boxes).
   caption:{fontSize:type.caption.fontSize,lineHeight:type.caption.lineHeight,color:colors.secondary},
-  // The emblem's green trunk needs its own light ground in the dark theme.
-  emblemPlate:{backgroundColor:lightColors.canvas,borderRadius:radius.control,padding:space.xs},
   pressed:{opacity:.85},
   coinRow:{minHeight:64,flexDirection:'row',alignItems:'center',gap:space.md,paddingVertical:space.sm,paddingLeft:space.md,paddingRight:space.sm,
     borderRadius:radius.panel,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface},

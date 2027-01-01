@@ -1,5 +1,5 @@
-import { type ThemeColors, type } from '../../src/ui/tokens';
-import { ThemedText as Text, useThemedStyles } from '../../src/ui/theme';
+import { type ThemeColors } from '../../src/ui/tokens';
+import { ThemedText as Text, useTextStyle, useThemedStyles } from '../../src/ui/theme';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, TextInput } from 'react-native';
@@ -10,20 +10,20 @@ import { displayNationalPhone, editPhoneField, normalizePhone, PHONE_PREFIX } fr
 import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
-import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
+import { onboardingCopy } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 
 export default function MobileAuthRoute() {
   const styles = useThemedStyles(createStyles);
+  const textStyle = useTextStyle();
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
   const { locale, activeMode } = useOnboardingPreferences();
   const { raw, setRaw, setVerification, setNext, marketReady } = useAuthDraft();
   const { pending, run } = useOperation<'send'>();
   const copy = publicAccessOnly ? { ...authCopy[locale], ...publicAccessCopy[locale] } : authCopy[locale];
-  const fonts = languageFonts(locale, Platform.OS === 'web');
   const [focused, setFocused] = useState(false);
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<'network' | 'rateLimited' | 'unavailable' | null>(null);
@@ -79,7 +79,7 @@ export default function MobileAuthRoute() {
       onBack={back} inputFocused={focused} pending={!!pending} footer={
         <OnboardingFooter>
           <PrimaryButton freshTone label={pending ? copy.sending : copy.send} loading={!!pending} accessibilityLanguage={locale}
-            labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !previewAuth} />
+            onPress={submit} disabled={!phone || !!pending || !previewAuth} />
         </OnboardingFooter>
       }>
       <FormField ref={input} fieldId="phone-number" locale={locale} focused={focused} label={copy.phone}
@@ -105,9 +105,11 @@ export default function MobileAuthRoute() {
         }}
         onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); if (raw.trim()) setTouched(true); }}
         onSubmitEditing={submit} />
-      {!publicAccessOnly && previewAuth && <Text testID="sample-access-note" style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.preview}</Text>}
-      {!previewAuth && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
+      {/* Say up front that offers need business verification, so it is not a surprise at the first offer. */}
+      <Text testID="offer-verification-note" style={[styles.notice, textStyle('bodySmall', locale)]}>{copy.offerNote}</Text>
+      {!publicAccessOnly && previewAuth && <Text testID="sample-access-note" style={[styles.notice, textStyle('bodySmall', locale)]}>{copy.preview}</Text>}
+      {!previewAuth && <Text style={[styles.notice, textStyle('bodySmall', locale)]}>{copy.unavailable}</Text>}
     </AuthLayout>
   );
 }
-const createStyles = (colors: ThemeColors) => StyleSheet.create({ notice: { ...type.caption, color: colors.secondary } });
+const createStyles = (colors: ThemeColors) => StyleSheet.create({ notice: { color: colors.secondary } });

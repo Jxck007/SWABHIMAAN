@@ -1,7 +1,7 @@
 import { type ThemeColors, radius, space, type } from '../ui/tokens';
 import { appearanceColor, ThemedText as Text, useTheme, useThemedStyles, useTextScale } from '../ui/theme';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ink } from '../cards/card-ink';
 import { CoinAmount, CoinWalletCard, coinBalance } from '../cards/CoinWalletCard';
 import { MembershipCard, membershipDetail, membershipName } from '../cards/MembershipCard';

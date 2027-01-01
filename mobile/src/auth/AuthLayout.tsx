@@ -1,14 +1,15 @@
-import { type ThemeColors, size, space, type } from '../ui/tokens';
-import { ThemedText as Text, useThemedStyles, useTextScale } from '../ui/theme';
+import { type ThemeColors, size, space } from '../ui/tokens';
+import { useThemedStyles, useTextScale } from '../ui/theme';
 import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect, useLocalSearchParams, usePathname } from 'expo-router';
-import { languageFonts, type Locale } from '../onboarding/copy';
+import { type Locale } from '../onboarding/copy';
+import { AppText } from '../ui/AppText';
 import { MascotDialogue } from '../onboarding/MascotDialogue';
 import { FreshChrome } from '../onboarding/FreshChrome';
-import { FreshHeroSlot,useFreshScene } from '../onboarding/FreshSceneHost';
+import { useFreshScene } from '../onboarding/FreshSceneHost';
 import { fresh } from '../onboarding/fresh-theme';
 import { FreshAuthPose } from '../onboarding/FreshScene';
 import { useFreshArrival } from '../onboarding/FreshArrival';
@@ -34,11 +35,10 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const [content, setContent] = useState(0);
   const lockOtpScroll = isOtp && !verified && height >= 520 && content <= viewport + 1;
   const showArtwork=!keyboardOpen&&fontScale<=1.35;
-  const {height:stageHeight,setQuiet}=useFreshScene();
-  const poseSize=Math.floor(stageHeight*.88);
+  const {setQuiet}=useFreshScene();
+  const pose=isOtp?(verified?'confirmed':'shield'):'phone';
   useFocusEffect(useCallback(()=>{setQuiet(!verified&&(inputFocused||pending||keyboardOpen));return()=>setQuiet(false)},[setQuiet,verified,inputFocused,pending,keyboardOpen]));
 
-  const fonts = languageFonts(locale, Platform.OS === 'web');
   const arrive=useFreshArrival(isOtp?4:3);
   const scroll = useRef<ScrollView>(null);
 
@@ -79,7 +79,6 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
         <View testID="auth-header-region">
           <FreshChrome locale={locale} backLabel={backLabel} onBack={verified ? undefined : onBack} flow={entry==='trade'?'onboarding':'returning'} completed={completed} compact={keyboardOpen}/>
         </View>
-        {showArtwork&&<FreshHeroSlot><FreshAuthPose pose={isOtp?(verified?'confirmed':'shield'):'phone'} size={poseSize} engaged={!verified&&inputFocused} pending={!verified&&pending}/></FreshHeroSlot>}
 
         <ScrollView
           ref={scroll}
@@ -96,16 +95,20 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
         >
           <View style={[styles.column, compact && styles.columnCompact]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
             <View style={[styles.bodyFlow,compact&&styles.bodyFlowCompact]}>
-            <View style={[styles.headingSlot, !keyboardOpen && { minHeight: 36 * fontScale }]}>
-              <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, !showArtwork && styles.headingOpaque, isOtp&&styles.otpHeading,{ fontFamily: fonts.strong }]}>
-                {title}
-              </Text>
+            {/* Same small mascot and speech bubble as the question steps; the pose changes, the size does not. */}
+            <View style={styles.guideColumn}>
+              <MascotDialogue freshTone textOnly={!showArtwork} locale={locale} text={helper} auth
+                event={isOtp ? 'otpArrival' : 'phoneGesture'} compact={keyboardOpen}
+                dense={compact} availableHeight={webHeight}
+                /* The sign-in poses fill 95% of their canvas and the other steps' mascot about 82%,
+                   so drawing them at 88% keeps the apple the same height on every step. */
+                art={artSize => <FreshAuthPose pose={pose} size={Math.round(artSize * 0.88)} engaged={!verified&&inputFocused} pending={!verified&&pending}/>} />
             </View>
 
-            <View style={[styles.guideColumn,isOtp&&styles.otpGuide]}>
-              <MascotDialogue freshTone textOnly locale={locale} text={helper} auth
-                event={isOtp ? 'otpArrival' : 'phoneGesture'} compact={keyboardOpen}
-                dense={compact} availableHeight={webHeight} />
+            <View style={styles.headingSlot}>
+              <AppText variant="headline" accessibilityRole="header" locale={locale} style={styles.heading}>
+                {title}
+              </AppText>
             </View>
 
             <Animated.View testID="fresh-auth-card" style={[styles.card, compact && styles.cardCompact, arrive]}>
@@ -160,15 +163,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   headingSlot: { justifyContent: 'center' },
   // Match the 24dp inset / 480dp max onboarding guide without squeezing the form card.
   guideColumn: { width: '100%', maxWidth: 448, alignSelf: 'center' },
-  otpGuide:{alignItems:'center'},otpHeading:{textAlign:'center'},
-  heading: {
-    ...type.headline,
-    fontSize:27,
-    lineHeight:34,
-    color: fresh.ink,
-    textAlign:'center',
-  },
-  headingOpaque: { color: colors.text },
+  heading: { color: colors.text },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 24,
@@ -176,7 +171,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     padding: space.base,
     gap: space.base,
-    shadowColor: '#142b22',
+    shadowColor: fresh.ink,
     shadowOpacity: 0.035,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },

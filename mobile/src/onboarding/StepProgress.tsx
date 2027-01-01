@@ -62,12 +62,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   freshStep:{backgroundColor:fresh.limeSoft},freshReached:{backgroundColor:fresh.forest},freshTrack:{backgroundColor:fresh.edge},freshLine:{backgroundColor:fresh.limePressed},
   compactRow:{gap:4},
   compactStep:{width:18,height:18,borderRadius:9},
+  // eslint-disable-next-line no-restricted-syntax -- step numbers inside progress dots
   compactIndex:{fontSize:9,lineHeight:12},
   compactActive:{backgroundColor:colors.primarySoft,borderWidth:1,borderColor:colors.primary},
   compactActiveIndex:{color:colors.primary},
   row: { flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'space-between' },
   step: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
   reached: { backgroundColor: colors.primary },
+  // eslint-disable-next-line no-restricted-syntax -- step numbers inside progress dots
   index: { ...type.caption, fontFamily: type.button.fontFamily, fontSize: 12, lineHeight: 16, color: colors.secondary },
   activeIndex: { color: colors.onPrimary },
   check: { borderColor: colors.onPrimary, borderBottomWidth: 1.7, borderRightWidth: 1.7, width: 5, height: 9, transform: [{ translateY: -1 }, { rotate: '45deg' }] },

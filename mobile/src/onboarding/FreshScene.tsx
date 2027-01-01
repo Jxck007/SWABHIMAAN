@@ -38,9 +38,15 @@ function useFieldPhase(active:boolean,reduced:boolean,duration:number,start=0){
 
 /** Original layered agricultural illustration; all moving layers are decorative.
  * Fixed character, fixed hills/field geometry. Only sky, light and wind move. */
+// Sun centre in the 960×500 artboard (see layers/harvest-base.svg).
+const SUN={x:760,y:138};
 export function HarvestLandscape({width,height,quiet=false}:{width:number;height:number;quiet?:boolean}){
  const reduced=useReducedMotion();
- const scale=Math.max(width/960,height/500),artWidth=960*scale,artHeight=500*scale;
+ // Cover the frame a little larger than needed, then slide the art so the sun sits in
+ // the top-right corner, away from the mascot's head in the middle of the scene.
+ const scale=Math.max(width/960,height/500)*1.18,artWidth=960*scale,artHeight=500*scale;
+ const clamp=(v:number,min:number)=>Math.min(0,Math.max(min,v));
+ const artLeft=clamp(width*.95-SUN.x*scale,width-artWidth),artTop=clamp(height*.14-SUN.y*scale,height-artHeight);
  const [foreground,setForeground]=useState(AppState.currentState==='active');
  useEffect(()=>{const subscription=AppState.addEventListener('change',state=>setForeground(state==='active'));return()=>subscription.remove();},[]);
  const active=foreground&&!quiet&&!reduced;
@@ -57,7 +63,7 @@ export function HarvestLandscape({width,height,quiet=false}:{width:number;height
  const left=useAnimatedStyle(()=>({transform:[{translateY:pivot},{rotate:`${-3.4*Math.sin(TAU*windPhase.value)}deg`},{translateY:-pivot}]}));
  const right=useAnimatedStyle(()=>({transform:[{translateY:pivot},{rotate:`${3.3*Math.sin(TAU*(windPhase.value-.40))}deg`},{translateY:-pivot},{scaleX:-1}]}));
  return <View testID="fresh-harvest-landscape" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants"
-   style={[styles.landscape,{width:artWidth,height:artHeight,left:(width-artWidth)/2,top:(height-artHeight)*.42}]}>
+   style={[styles.landscape,{width:artWidth,height:artHeight,left:artLeft,top:artTop}]}>
    <Image testID="fresh-farm-base" source={layers.base} resizeMode="contain" accessible={false} style={styles.image}/>
    <View testID="fresh-sun-glow" style={[styles.fill,{opacity:.74}]}><Image source={layers.glow} resizeMode="contain" accessible={false} style={styles.image}/></View>
    <Animated.View testID="fresh-cloud-drift" style={[styles.overscan,cloud]}><Image source={layers.clouds} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>

@@ -2,7 +2,7 @@ import type { Locale } from '../onboarding/copy';
 
 const en = {
   phoneTitle: 'Your mobile number', otpTitle: 'Verify your number',
-  phoneHelp: 'We’ll send a 6-digit code.', phoneNote: '10-digit Indian mobile number.',
+  phoneHelp: 'We’ll send a 6-digit code.', phoneNote: '10-digit Indian mobile number.', offerNote: 'Browsing the market is open to all. Sending an offer needs a quick business check.',
   otpHelp: 'Enter the code from your messages.', previewPhoneHelp: 'Enter your mobile number to continue.', previewOtpHelp: 'Enter the 6-digit access code.',
   phone: 'Mobile number', code: 'Verification code', country: 'India, plus 91',
   send: 'Send OTP', sending: 'Sending…', verify: 'Verify', verifying: 'Verifying…', verified: 'Verified',
@@ -23,8 +23,8 @@ const en = {
 export const authCopy: Record<Locale, typeof en> = {
   en,
   ta: {
-    phoneTitle: 'உங்கள் மொபைல் எண்', otpTitle: 'எண்ணைச் சரிபார்க்கவும்',
-    phoneHelp: '6 இலக்கக் குறியீடு அனுப்புவோம்.', phoneNote: '10 இலக்க இந்திய மொபைல் எண்.',
+    phoneTitle: 'மொபைல் எண்', otpTitle: 'எண் சரிபார்ப்பு',
+    phoneHelp: '6 இலக்கக் குறியீடு அனுப்புவோம்.', phoneNote: '10 இலக்க இந்திய மொபைல் எண்.', offerNote: 'சந்தையை உடனே பார்க்கலாம். விலை முன்வைக்க வணிகச் சரிபார்ப்பு தேவை.',
     otpHelp: 'SMS குறியீட்டை உள்ளிடுங்கள்.', previewPhoneHelp: 'மொபைல் எண்ணை உள்ளிடவும்.', previewOtpHelp: '6 இலக்கக் குறியீட்டை உள்ளிடவும்.',
     phone: 'மொபைல் எண்', code: 'சரிபார்ப்புக் குறியீடு', country: 'இந்தியா, +91',
     send: 'குறியீட்டை அனுப்பு', sending: 'அனுப்புகிறது…', verify: 'சரிபார்', verifying: 'சரிபார்க்கிறது…', verified: 'சரிபார்க்கப்பட்டது',
@@ -44,7 +44,7 @@ export const authCopy: Record<Locale, typeof en> = {
   },
   hi: {
     phoneTitle: 'आपका मोबाइल नंबर', otpTitle: 'नंबर की पुष्टि करें',
-    phoneHelp: 'हम 6 अंकों का कोड भेजेंगे।', phoneNote: '10 अंकों का भारतीय मोबाइल नंबर।',
+    phoneHelp: 'हम 6 अंकों का कोड भेजेंगे।', phoneNote: '10 अंकों का भारतीय मोबाइल नंबर।', offerNote: 'बाज़ार तुरंत देख सकते हैं। प्रस्ताव भेजने के लिए व्यवसाय सत्यापन ज़रूरी है।',
     otpHelp: 'SMS में आया कोड डालें।', previewPhoneHelp: 'आगे बढ़ने के लिए मोबाइल नंबर भरें।', previewOtpHelp: '6 अंकों का प्रवेश कोड डालें।',
     phone: 'मोबाइल नंबर', code: 'सत्यापन कोड', country: 'भारत, +91',
     send: 'कोड भेजें', sending: 'कोड भेज रहे हैं…', verify: 'पुष्टि करें', verifying: 'पुष्टि कर रहे हैं…', verified: 'सत्यापित',
@@ -72,7 +72,7 @@ export const nextStepCopy = {
 
 // The isolated web flow uses the familiar phone/OTP interface without sending SMS.
 const publicEn = {
-  phoneTitle:'Your mobile number', phoneHelp:'Enter your phone number.', phoneNote:'10-digit Indian mobile number.',
+  phoneTitle:'Your mobile number', phoneHelp:'Enter your phone number.', phoneNote:'10-digit Indian mobile number.', offerNote: 'Browsing the market is open to all. Sending an offer needs a quick business check.',
   phone:'Mobile number', send:'Continue', sending:'Checking…',
   invalidPhone:'Enter a valid 10-digit mobile number.',
   unavailable:'Mobile number not recognized.',
@@ -85,17 +85,17 @@ const publicEn = {
 export const publicAccessCopy: Record<Locale,typeof publicEn> = {
  en:publicEn,
  ta:{
-  phoneTitle:'உங்கள் மொபைல் எண்', phoneHelp:'உங்கள் மொபைல் எண்ணை உள்ளிடுங்கள்.', phoneNote:'10 இலக்க இந்திய மொபைல் எண்.',
+  phoneTitle:'மொபைல் எண்', phoneHelp:'உங்கள் மொபைல் எண்ணை உள்ளிடுங்கள்.', phoneNote:'10 இலக்க இந்திய மொபைல் எண்.', offerNote: 'சந்தையை உடனே பார்க்கலாம். விலை முன்வைக்க வணிகச் சரிபார்ப்பு தேவை.',
   phone:'மொபைல் எண்', send:'தொடரவும்', sending:'சரிபார்க்கிறது…',
   invalidPhone:'சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடுங்கள்.', unavailable:'மொபைல் எண் அங்கீகரிக்கப்படவில்லை.',
-  otpTitle:'OTP-ஐ சரிபார்க்கவும்', otpHelp:'6 இலக்க OTP-ஐ உள்ளிடுங்கள்.', code:'OTP',
+  otpTitle:'OTP சரிபார்ப்பு', otpHelp:'6 இலக்க OTP-ஐ உள்ளிடுங்கள்.', code:'OTP',
   verify:'OTP-ஐ சரிபார்', verifying:'சரிபார்க்கிறது…', verified:'சரிபார்க்கப்பட்டது',
   change:'எண்ணை மாற்று', backPhone:'மொபைல் எண்ணுக்குத் திரும்பு',
   resend:'புதிய OTP கோரவும்', resending:'கோருகிறது…', resendIn:'{seconds} விநாடிகளில் புதிய OTP கோரலாம்',
   otpUnavailable:'OTP-ஐ சரிபார்க்க முடியவில்லை. மீண்டும் முயலுங்கள்.',
  },
  hi:{
-  phoneTitle:'आपका मोबाइल नंबर', phoneHelp:'अपना मोबाइल नंबर डालें।', phoneNote:'10 अंकों का भारतीय मोबाइल नंबर।',
+  phoneTitle:'आपका मोबाइल नंबर', phoneHelp:'अपना मोबाइल नंबर डालें।', phoneNote:'10 अंकों का भारतीय मोबाइल नंबर।', offerNote: 'बाज़ार तुरंत देख सकते हैं। प्रस्ताव भेजने के लिए व्यवसाय सत्यापन ज़रूरी है।',
   phone:'मोबाइल नंबर', send:'जारी रखें', sending:'जाँच रहे हैं…',
   invalidPhone:'मान्य 10 अंकों का मोबाइल नंबर डालें।', unavailable:'मोबाइल नंबर पहचाना नहीं गया।',
   otpTitle:'OTP की पुष्टि करें', otpHelp:'6 अंकों वाला OTP डालें।', code:'OTP',
