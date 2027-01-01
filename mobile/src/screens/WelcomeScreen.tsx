@@ -36,7 +36,7 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   useEffect(() => setHydrated(true), []);
   const { height, fontScale } = hydrated && dimensions.width
     ? dimensions
-    : { width: 390, height: 844, fontScale: 1 };
+    : { height: 844, fontScale: 1 };
   // Only very short screens or very large system text step the heading down; narrow phones keep one size.
   const compact = height < 640 || fontScale > 1.25;
   // The square stage keeps motion space reserved without an extra backdrop.

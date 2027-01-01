@@ -107,7 +107,9 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
               <MascotDialogue freshTone textOnly={!showArtwork} locale={locale} text={helper} auth
                 event={isOtp ? 'otpArrival' : 'phoneGesture'} compact={keyboardOpen}
                 dense={compact} availableHeight={webHeight}
-                art={artSize => <FreshAuthPose pose={pose} size={artSize} engaged={!verified&&inputFocused} pending={!verified&&pending}/>} />
+                /* The sign-in poses fill 95% of their canvas and the other steps' mascot about 82%,
+                   so drawing them at 88% keeps the apple the same height on every step. */
+                art={artSize => <FreshAuthPose pose={pose} size={Math.round(artSize * 0.88)} engaged={!verified&&inputFocused} pending={!verified&&pending}/>} />
             </View>
 
             <View style={styles.headingSlot}>
