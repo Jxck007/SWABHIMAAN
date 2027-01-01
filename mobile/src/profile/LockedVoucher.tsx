@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BlurView } from 'expo-blur';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
-  cancelAnimation, Easing, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withSequence, withTiming,
+  cancelAnimation, Easing, interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { VoucherCard } from '../cards/VoucherCard';
@@ -21,6 +21,8 @@ const PIVOT = (SHACKLE_H - 3 + BODY_H) / 2;
 /** The whole unlock, start to finish. Each moment below is a fraction of it. */
 const UNLOCK_MS = 1700;
 const SNAP = 0.42;
+// The ready card is revealed slowly: the grey and blur lift over REVEAL_MS once the links start falling.
+const REVEAL_DELAY_MS = 850, REVEAL_MS = 1600;
 const SPARKS = 8;
 
 type Point = { x: number; y: number };
@@ -98,7 +100,7 @@ function Fleck({ i, t, cross }: { i: number; t: SharedValue<number>; cross: Poin
  *
  * With `breaking`, the unlock plays once on Reanimated: the lock gives a small shake, opens
  * with a tiny spark and drops; the links come loose one by one from the crossing and fall;
- * the grey lifts and a shine crosses the ready card. A tap skips to the end. With reduced
+ * the grey slowly lifts and a shine crosses the ready card. A tap skips to the end. With reduced
  * motion the chains, lock and grey just fade.
  */
 export function LockedVoucher({ locale, width, onVerify, breaking = false, onBroken }: {
@@ -108,19 +110,21 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
   // Wait until the system's motion setting is known, so the full unlock never starts as a fade by mistake.
   const motionPref = useMotionPreference(), reduced = motionPref !== false;
   const [cardHeight, setCardHeight] = useState(0);
-  const t = useSharedValue(0), swing = useSharedValue(0);
+  const t = useSharedValue(0), swing = useSharedValue(0), reveal = useSharedValue(0);
   const done = useRef(false);
   const finish = () => {
     if (done.current) return;
     done.current = true;
-    cancelAnimation(t); cancelAnimation(swing); t.value = 1; swing.value = 0;
+    cancelAnimation(t); cancelAnimation(swing); cancelAnimation(reveal); t.value = 1; reveal.value = 1; swing.value = 0;
     onBroken?.();
   };
   useEffect(() => {
     if (!breaking || cardHeight === 0 || done.current || motionPref === null) return;
     if (!reduced) swing.value = withSequence(...[0, -1, 1, -0.7, 0.7, 0].map((v, i) => withTiming(v, { duration: i === 0 ? 340 : 60 })));
-    t.value = withTiming(1, { duration: reduced ? 320 : UNLOCK_MS, easing: Easing.linear }, finished => { if (finished) runOnJS(finish)(); });
-    return () => { cancelAnimation(t); cancelAnimation(swing); };
+    t.value = withTiming(1, { duration: reduced ? 320 : UNLOCK_MS, easing: Easing.linear });
+    const lift = withTiming(1, { duration: reduced ? 320 : REVEAL_MS, easing: Easing.inOut(Easing.quad) }, finished => { if (finished) runOnJS(finish)(); });
+    reveal.value = reduced ? lift : withDelay(REVEAL_DELAY_MS, lift);
+    return () => { cancelAnimation(t); cancelAnimation(swing); cancelAnimation(reveal); };
   }, [breaking, cardHeight, reduced, motionPref]); // eslint-disable-line react-hooks/exhaustive-deps
   const tapLock = () => {
     if (breaking) { finish(); return; }
@@ -132,7 +136,7 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
   const strandB = ch ? linksAlong({ x: -14, y: ch * 0.9 }, cross, { x: w + 14, y: ch * 0.82 }) : [];
   const far = Math.max(1, ...[...strandA, ...strandB].map(l => Math.hypot(l.x - cross.x, l.y - cross.y)));
 
-  const veil = useAnimatedStyle(() => ({ opacity: breaking ? interpolate(t.value, reduced ? [0, 1] : [0.5, 0.75], [1, 0], 'clamp') : 1 }));
+  const veil = useAnimatedStyle(() => ({ opacity: breaking ? 1 - reveal.value : 1 }));
   const lock = useAnimatedStyle(() => {
     const d = breaking ? interpolate(t.value, reduced ? [0, 1] : [0.44, 0.72], [0, 1], 'clamp') : 0;
     return {
@@ -149,7 +153,7 @@ export function LockedVoucher({ locale, width, onVerify, breaking = false, onBro
   });
   const crossLink = useAnimatedStyle(() => ({ opacity: breaking ? interpolate(t.value, reduced ? [0, 1] : [SNAP, SNAP + 0.04], [1, 0], 'clamp') : 1 }));
   const shine = useAnimatedStyle(() => {
-    const p = interpolate(t.value, [0.7, 0.95], [0, 1], 'clamp');
+    const p = interpolate(reveal.value, [0.55, 1], [0, 1], 'clamp');
     return { opacity: reduced ? 0 : interpolate(p, [0, 0.15, 0.85, 1], [0, 0.85, 0.85, 0]), transform: [{ translateX: -90 + (w + 120) * p }, { rotate: '18deg' }] };
   });
 
