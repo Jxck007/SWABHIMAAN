@@ -62,9 +62,9 @@ try {
 
   // Plans: the yearly figures come from the two prices.
   await tap('hub-tab-plans'); await by('plan-yearly').waitFor();
-  assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true');
+  assert.equal(await by('plan-yearly').getAttribute('aria-checked'), 'true');
   assert.match(await text('plan-yearly'), /417/); assert.match(await text('plan-yearly'), /4,999/); assert.match(await text('plan-saving'), /989/);
-  await fits('plans'); await tap('plan-yearly');
+  await fits('plans'); assert.match(await text('plan-art-yearly'), /4,999/); await tap('plan-monthly'); assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true'); assert.match(await text('plan-art-monthly'), /499(?!9)/); assert.equal(await page.getByTestId('membership-card').filter({ visible: true }).count(), 0, 'no separate card above the plans'); await fits('plans monthly'); await tap('plan-yearly');
   // The note appears before paying, can be refused, and does not start the checks.
   await tap('billing-entry'); await by('billing-verify-note').waitFor(); await fits('verify note');
   await tap('billing-verify-note-cancel'); await by('billing-verify-note').waitFor({ state: 'hidden' }); assert.equal(await by('billing-review').count(), 0);
@@ -113,6 +113,10 @@ try {
   // A screen reader or keyboard can pay too.
   await by('billing-pay').focus(); await page.keyboard.press('Enter'); await celebrate('membership-gift-continue');
   await tap('hub-tab-overview'); await by('hub-overview').waitFor(); assert.match(await text('hub-wallet-card'), /101/); await fits('member');
-  await tap('hub-tab-history'); await by('finance-transaction').first().tap(); assert.match(await text('transaction-coins'), /499/); await fits('history');
+  await tap('hub-tab-plans'); await tap('plan-monthly'); assert.equal(await by('billing-entry').count(), 0); await by('hub-plan-locked').waitFor(); await fits('member');
+  await tap('plan-yearly'); await fits('switch'); await tap('billing-entry'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor(); assert.match(await text('billing-review'), /2027|2028/); await fits('upgrade checkout');
+  await slide(); await by('billing-pay-step').waitFor(); await tap('pay-step-upi-0'); await celebrate('membership-gift-continue');
+  await tap('hub-tab-plans'); await by('hub-plan-locked').waitFor(); assert.equal(await by('billing-entry').count(), 0); await fits('queued');
+  await tap('hub-tab-history'); await by('finance-transaction').last(); await by('finance-transaction').nth(1).tap(); assert.match(await text('transaction-coins'), /499/); await fits('history');
   assert.deepEqual(errors, []); console.log('PASS', locale, width);
 } catch (error) { await page.screenshot({ path: `/tmp/payment-flow-${locale}-${width}.png` }).catch(() => {}); throw error; } finally { await browser.close(); }
