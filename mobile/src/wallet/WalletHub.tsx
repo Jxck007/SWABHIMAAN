@@ -160,19 +160,15 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
     const config = getBillingConfig(), saving = yearlySaving(config);
     const rupees = (paise: number) => formatInr(paise, billingLocale[locale]);
     const until = date ?? billing.unknownRenewal;
-    const pill = (value: string, on = false) => <Text style={[s.pill, on && s.pillOn, strong]}>{value}</Text>;
-    // The card above always shows the plan that is selected below, with the days it would cover.
-    const own = decision.status !== 'none' && period === decision.period;
-    const span = (from: Date) => [day(from.toISOString()), day(membershipEnd(from, period).toISOString())] as const;
-    const dates = own ? null : decision.queued && period === 'yearly' ? h.paidRange(day(decision.queued.starts), day(decision.queued.expires))
-      : decision.canUpgrade && expires ? h.startsRange(...span(new Date(expires)))
-        : decision.active ? h.availableAfter(until) : h.buyToday(...span(new Date()));
-    const hero = <View testID="hub-plan-hero" style={s.group}>
-      <MembershipCard locale={locale} status={own ? decision.status : 'none'} expires={own ? expires : undefined} period={period} />
-      <View testID="hub-plan-dates" style={s.chips}>{dates ? pill(dates, true)
-        : decision.active ? <>{pill(h.activeUntil(until), true)}{pill(decision.queued ? h.yearlyFrom(day(decision.queued.starts)) : decision.canUpgrade ? h.upgradeOpen : h.renewLater)}</> : pill(h.renew)}</View>
-      {decision.status === 'none' && <View><Text accessibilityRole="header" aria-level={2} style={[s.heroTitle, strong]}>{h.heroTitle}</Text>{line(h.heroBody)}</View>}
-    </View>;
+    // Each plan's card says where the account stands on it, or the days it would cover.
+    const span = (from: Date, id: MembershipPeriod) => [day(from.toISOString()), day(membershipEnd(from, id).toISOString())] as const;
+    const card = (id: MembershipPeriod) => {
+      if (decision.status !== 'none' && id === decision.period) return { status: decision.status, expires };
+      return { status: 'none' as const, dates: decision.queued && id === 'yearly' ? h.paidRange(day(decision.queued.starts), day(decision.queued.expires))
+        : decision.canUpgrade && id === 'yearly' && expires ? h.startsRange(...span(new Date(expires), id))
+          : decision.active ? h.availableAfter(until) : h.buyToday(...span(new Date(), id)) };
+    };
+    const hero = decision.status === 'none' ? <View><Text accessibilityRole="header" aria-level={2} style={[s.heroTitle, strong]}>{h.heroTitle}</Text>{line(h.heroBody)}</View> : undefined;
     // Each plan has its own button. The selected one carries the main style and the ids the flows look for.
     const action = (id: MembershipPeriod) => {
       const cost = membershipPricePaise(config, id);
@@ -192,7 +188,7 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
       </View>;
     };
     return <View testID="hub-plans" style={s.root}>
-      <MembershipPlans locale={locale} config={config} period={period} onPeriod={setPeriod} hero={hero} action={action}
+      <MembershipPlans locale={locale} config={config} period={period} onPeriod={setPeriod} hero={hero} card={card} action={action}
         current={decision.status === 'none' ? undefined : decision.period} />
       <Text style={[s.caption, s.centered, regular]}>{demo}</Text>
       <Text style={[s.trust, regular]}>{h.trust}</Text>
@@ -283,8 +279,6 @@ const create = (colors: ThemeColors) => StyleSheet.create({
   value: { fontSize: 15, lineHeight: 23, color: colors.text, fontVariant: ['tabular-nums'] }, good: { color: colors.primary }, waiting: { color: colors.pendingText }, bad: { color: colors.danger },
   empty: { alignItems: 'center', paddingVertical: space.xl, gap: space.sm }, centered: { textAlign: 'center', alignSelf: 'center' },
   heroTitle: { fontSize: 17, lineHeight: 26, color: colors.text },
-  pill: { fontSize: 13, lineHeight: 20, color: colors.text, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xs, overflow: 'hidden' },
-  pillOn: { color: colors.onAction, backgroundColor: colors.action, borderColor: colors.action },
   trust: { ...type.caption, color: colors.secondary, textAlign: 'center' },
   receiptHead: { alignItems: 'center', gap: 2 },
   seal: { width: 56, height: 56, borderRadius: radius.pill, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
