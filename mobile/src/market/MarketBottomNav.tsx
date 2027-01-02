@@ -22,7 +22,7 @@ const GLIDE_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 type TabMeta = {
   id: MarketTabId;
   label: string;
-  icon: 'home' | 'store' | 'file-text';
+  icon: 'home' | 'store' | 'package' | 'file-text';
   testID?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -41,6 +41,7 @@ export function MarketBottomNav({
   activeCountLabel,
   locale,
   reduceMotion,
+  middleIcon = 'store',
 }: {
   activeTab: MarketTabId;
   onSelect: (tab: MarketTabId) => void;
@@ -54,13 +55,15 @@ export function MarketBottomNav({
   /** Tab labels use the language's own tab size; a long word wraps to a second line instead of shrinking. */
   locale: Locale;
   reduceMotion: boolean;
+  /** A grower's middle tab is Stock. */
+  middleIcon?: 'store' | 'package';
 }) {
   const { colors } = useTheme();
   const harvestTheme = getHarvestTheme(colors);
   const styles = useThemedStyles(createStyles);
   const tabs: TabMeta[] = [
     { id: 'dashboard', label: dashboardLabel, icon: 'home', accessibilityLabel: dashboardLabel },
-    { id: 'market', label: marketLabel, icon: 'store', accessibilityLabel: marketLabel },
+    { id: 'market', label: marketLabel, icon: middleIcon, accessibilityLabel: marketLabel },
     {
       id: 'bids',
       label: offersText,
@@ -126,7 +129,7 @@ function NavTabIcon({
   badge,
   reduceMotion,
 }: {
-  icon: 'home' | 'store' | 'file-text';
+  icon: 'home' | 'store' | 'package' | 'file-text';
   size: number;
   active: boolean;
   badge?: number;

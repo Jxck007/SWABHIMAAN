@@ -198,7 +198,7 @@ export function BuyerMarketplaceView({
       {/* Place Bid Bottom Sheet */}
       {selectedListing && (
         <div
-          className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
           onClick={() => setSelectedListing(null)}
         >
           <section

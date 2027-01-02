@@ -76,11 +76,11 @@ export function BottomNav({
             })}
             value={buyerTab}
             onChange={(val) => onSelectBuyerTab(val as BuyerTab)}
-            trackColor="#FFFEF7"
-            thumbColor="#EDF5CC"
-            thumbBorderColor="rgba(22, 74, 49, 0.10)"
-            textColor="#4D6250"
-            activeTextColor="#164A31"
+            trackColor="var(--color-surface-container-lowest)"
+            thumbColor="var(--color-secondary-container)"
+            thumbBorderColor="var(--color-outline-variant)"
+            textColor="var(--color-on-surface-variant)"
+            activeTextColor="var(--color-primary)"
             size="md"
             radius={26}
             inset={6}
@@ -145,11 +145,11 @@ export function BottomNav({
           })}
           value={sellerTab}
           onChange={(val) => onSelectSellerTab(val as SellerTab)}
-          trackColor="#FFFEF7"
-          thumbColor="#EDF5CC"
-          thumbBorderColor="rgba(22, 74, 49, 0.10)"
-          textColor="#4D6250"
-          activeTextColor="#164A31"
+          trackColor="var(--color-surface-container-lowest)"
+          thumbColor="var(--color-secondary-container)"
+          thumbBorderColor="var(--color-outline-variant)"
+          textColor="var(--color-on-surface-variant)"
+          activeTextColor="var(--color-primary)"
           size="md"
           radius={26}
           inset={6}

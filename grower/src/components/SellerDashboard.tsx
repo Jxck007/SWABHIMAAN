@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import {
   Clock,
@@ -83,7 +84,7 @@ export function SellerDashboard({
   const minutes=first?.expiresAtMs?Math.max(0,Math.floor((first.expiresAtMs-nowMs)/60_000)):0;
   const timeLeft=minutes?`${Math.floor(minutes/60)}h ${minutes%60}m ${t('left','மீதி','शेष')}`:'';
   return (
-    <div className="space-y-7" data-testid="seller-dashboard">
+    <div className="space-y-7 [html[data-shell]_&]:pt-2" data-testid="seller-dashboard">
       {first ? <section aria-labelledby="grower-work-heading" className="space-y-3" data-testid="seller-today-work">
         <h1 id="grower-work-heading" data-testid="seller-new-offers-count" className="font-display text-[22px] leading-[29px] font-bold text-on-surface">{pendingBidsCount===1
           ?t('A buyer sent you an offer','ஒரு வாங்குபவர் விலை கூறியுள்ளார்','एक खरीदार ने बोली भेजी है')
@@ -92,7 +93,7 @@ export function SellerDashboard({
           <div className="relative w-full aspect-[1.58] max-h-[340px] overflow-hidden bg-secondary-container flex flex-col justify-end">
             {photoOf(first)&&<ProduceImage src={photoOf(first)!} alt="" className="absolute inset-x-0 -top-[12%] w-full h-[145%] max-w-none object-cover"/>}
             {timeLeft&&<span className="absolute top-3 left-3 rounded-full bg-surface-container-lowest px-2.5 py-1 flex items-center gap-1.5 text-[12px] leading-[18px] font-semibold text-on-surface"><Clock size={14} aria-hidden="true" className="text-primary"/>{timeLeft}</span>}
-            <div className="relative px-3.5 py-2.5 bg-[#0D3124]/78 text-white">
+            <div className="relative px-3.5 py-2.5 bg-photo-shade/78 text-white">
               <h2 className="font-display font-bold text-[18px] leading-[25px] text-white break-words">{first.produceName}</h2>
               <p className="text-[13px] leading-[19px]">{formatQty(first.requestedQtyKg,first.unit)}, {formatINR(first.offeredPricePerKg*first.requestedQtyKg)} {t('in total','மொத்தம்','कुल')}</p>
             </div>
@@ -131,7 +132,7 @@ export function SellerDashboard({
           return <div key={item.unit} className="space-y-2" data-testid={`seller-stock-${item.unit}`}>
             <div data-testid="seller-stock-segmented" aria-hidden="true" className="h-2.5 rounded-full overflow-hidden flex bg-surface-container-high">
               <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready),borderRight:item.ready&&item.reserved?'3px solid var(--color-background)':'none'}} className="h-full flex-none bg-primary"/>
-              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-[#F4B84A]"/>
+              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-mango"/>
             </div>
             {total===0?<p className="text-[13px] text-on-surface-variant">{c.noStock}</p>:<div className="flex justify-between gap-3">
               <p><strong data-testid="seller-stock-ready-value" className="block font-display text-[16px] leading-[22px] tabular-nums">{formatQty(item.ready,item.unit)}</strong><span className="text-[12px] leading-[18px] text-on-surface-variant">{t('Ready to sell','விற்பனைக்குத் தயார்','बेचने को तैयार')}</span></p>
@@ -177,9 +178,9 @@ export function SellerDashboard({
       {selectedDeal && (() => {
         const matchedLot = ownListings.find((l) => l.id === selectedDeal.listingId);
         const hasPhone = /^\d{10,15}$/.test((selectedDeal.buyerPhone ?? "").replace(/\D/g,""));
-        return (
+        return createPortal(
           <div
-            className="fixed inset-0 z-50 bg-inverse-surface/65 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
+            className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
             onClick={() => setSelectedDeal(null)}
           >
             <section
@@ -248,7 +249,7 @@ export function SellerDashboard({
                       <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
                       <span className="truncate">{selectedDeal.buyerLocation}</span>
                     </span>
-                    <span className="w-7 h-7 rounded-lg bg-emerald-100 group-hover:bg-emerald-200 text-primary flex items-center justify-center shrink-0 transition-colors">
+                    <span className="w-7 h-7 rounded-lg bg-secondary-container group-hover:bg-surface-container-high text-primary flex items-center justify-center shrink-0 transition-colors">
                       <MapPin className="w-3.5 h-3.5" />
                     </span>
                   </a>
@@ -316,7 +317,8 @@ export function SellerDashboard({
               </div>
               )}
             </section>
-          </div>
+          </div>,
+          document.body,
         );
       })()}
     </div>

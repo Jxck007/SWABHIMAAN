@@ -5,7 +5,8 @@ import { useLocalBackHistory } from '../navigation/useLocalBackHistory';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { SavedBusiness } from '../market/journey';
-import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
+import type { Workspace } from '../market/role-business';
+import { languageFonts, type Locale } from '../onboarding/copy';
 import { profileCopy } from '../profile/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { OnboardingFooter } from '../ui/OnboardingFooter';
@@ -20,6 +21,8 @@ import { BusinessMap, initialCamera, type Camera } from './BusinessMap';
 import { offlineMap, offlineInitialCamera } from './BusinessMap-offline';
 import { mapAccessEnabled } from './map-access';
 import { setupCopy } from './copy';
+import { roleBusinessCopy } from './role-business-copy';
+import { KindChoice, ShareDetails } from './RoleDetails';
 import { SetupField } from './SetupField';
 import { SetupLayout } from './SetupLayout';
 
@@ -27,15 +30,19 @@ import { SetupLayout } from './SetupLayout';
 const gstFormat = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
 const normalizeGst = (value: string) => value.toUpperCase().replace(/\s/g, '');
 
-export function BusinessDetailsEditor({locale,initial,profile=false,verification,onSave,onClose,onBackStateChange}:{
-  locale:Locale;role:TradingRole;initial?:SavedBusiness;profile?:boolean;
+export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=false,verification,onSave,onClose,onBackStateChange}:{
+  locale:Locale;workspace:Workspace;initial?:SavedBusiness;
+  /** Offered only when the account trades in both roles: whether the other role uses the same details. */
+  shared?:boolean;profile?:boolean;
   verification?:{pending:boolean;error:Exclude<VerificationResult,'approved'>|null};
-  onSave:(value:SavedBusiness)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
+  onSave:(value:SavedBusiness,share?:boolean)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
   const styles = useThemedStyles(createStyles);
   const [name, setName] = useState(initial?.name ?? '');
   const [market, setMarket] = useState(initial?.market ?? '');
   const [gst, setGst] = useState(initial?.gst ?? '');
+  const [kind, setKind] = useState(initial?.kind);
+  const [share, setShare] = useState(shared);
   const [saved, setSaved] = useState(initial?.location ?? null);
   const [camera, setCamera] = useState<Camera>(saved?.pin ?? (offlineMap?offlineInitialCamera:initialCamera));
   type Draft = { mode:'manual'|'map'|'edit'; address:BusinessAddress; original:BusinessAddress; pin:Camera|null };
@@ -51,7 +58,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
   const third = useRef<TextInput>(null);
 
   const copy = setupCopy[locale];
-  const details = businessCopy[locale];
+  const details = { ...businessCopy[locale], ...roleBusinessCopy[locale][workspace] };
   const font = languageFonts(locale, Platform.OS === 'web');
   const locked=verification?.pending??false;
   const verificationError=verification?.error;
@@ -132,7 +139,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
       return;
     }
     Keyboard.dismiss();
-    onSave({name:name.trim(),market:market.trim(),gst:normalizeGst(gst),location:saved});
+    onSave({name:name.trim(),market:market.trim(),gst:normalizeGst(gst),location:saved,...(kind?{kind}:{})},share);
   }
 
   function moveMap(value: Camera) {
@@ -144,7 +151,7 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
   const primary=<PrimaryButton label={profile?profileCopy[locale].save:locked?copy.checking:profileCopy[locale].verifyBusiness}
       onPress={submit} disabled={locked} loading={locked}
       labelFontFamily={font.strong} accessibilityLanguage={locale} />;
-  const dirty=name!==(initial?.name??'') || market!==(initial?.market??'') || gst!==(initial?.gst??'') || saved!== (initial?.location??null);
+  const dirty=name!==(initial?.name??'') || market!==(initial?.market??'') || gst!==(initial?.gst??'') || saved!== (initial?.location??null) || kind!==initial?.kind || share!==shared;
   const dismissOverlay=()=>{
     if(overlay==='map'){closeMap();return true;}
     if(overlay==='address'){setOverlay(null);restoreFocus(origin.current);return true;}
@@ -180,15 +187,17 @@ export function BusinessDetailsEditor({locale,initial,profile=false,verification
         {touched.location && !locationValid && <Text testID="business-location-error" accessibilityRole="alert"
           accessibilityLiveRegion="polite" style={[styles.error, bodyFont]}>{mapAccessEnabled?details.required:details.requiredManual}</Text>}
       </View>
+      <KindChoice locale={locale} workspace={workspace} value={kind} onChange={setKind} disabled={locked}/>
+      {share!==undefined&&<ShareDetails locale={locale} workspace={workspace} checked={share} onChange={setShare} disabled={locked}/>}
     </View>;
   return <>
-  {profile ? (overlayOpen ? null : <AppBottomSheet locale={locale} title={copy.businessTitle}
+  {profile ? (overlayOpen ? null : <AppBottomSheet locale={locale} title={details.title}
       closeLabel={profileCopy[locale].cancel} lockPassiveDismiss={dirty} onClose={()=>{Keyboard.dismiss();onClose();}} footer={primary}>
       {form}
     </AppBottomSheet>) :
   <View style={{flex:1}} aria-hidden={overlayOpen} accessibilityElementsHidden={overlayOpen}
     importantForAccessibility={overlayOpen?'no-hide-descendants':'auto'} pointerEvents={overlayOpen?'none':'auto'}>
-    <SetupLayout locale={locale} step={1} showProgress={false} title={copy.businessTitle} backLabel={copy.backMarket}
+    <SetupLayout locale={locale} step={1} showProgress={false} title={details.title} backLabel={copy.backMarket}
       onBack={()=>{Keyboard.dismiss();onClose();}} inputFocused={focused} revealEnd={revealEnd} footer={<OnboardingFooter>{!!verificationError&&<Text testID="business-verification-error" accessibilityRole="alert"
         accessibilityLiveRegion="polite" style={[styles.error,bodyFont]}>{errors[locale][verificationError]}</Text>}{primary}</OnboardingFooter>}>
       {form}

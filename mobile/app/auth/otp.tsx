@@ -28,7 +28,7 @@ export default function OtpRoute() {
 
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
-  const { locale, activeMode } = useOnboardingPreferences();
+  const { locale } = useOnboardingPreferences();
   const copy = publicAccessOnly ? { ...authCopy[locale], ...publicAccessCopy[locale], unavailable:publicAccessCopy[locale].otpUnavailable } : authCopy[locale];
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const { verification, setVerification, next, setNext, marketReady, openMarket } = useAuthDraft();
@@ -150,7 +150,6 @@ export default function OtpRoute() {
         countdown={seconds > 0 && pending !== 'resend'} loading={pending==='resend'} disabled={seconds > 0 || !!pending} />
     : undefined;
   if (marketReady) {
-    if (activeMode === 'grower') return <Redirect href="/grower" />;
     const fixture = reviewVariant(process.env.EXPO_PUBLIC_SWABHIMAAN_BENEFITS_FIXTURE);
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }

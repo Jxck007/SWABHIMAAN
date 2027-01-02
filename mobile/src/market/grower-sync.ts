@@ -24,13 +24,16 @@ export function getGrowerOrigin(): string {
     return '';
   }
 }
-export function resolveGrowerEntryUrl(locale: string): string {
+export function resolveGrowerEntryUrl(locale: string, theme: 'light' | 'dark' = 'light'): string {
   try {
     const base = typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
       ? window.location.origin
       : undefined;
     const url = new URL(GROWER_URL, base);
     url.searchParams.set('locale', locale);
+    url.searchParams.set('theme', theme);
+    // The app draws the header, the search and the bottom bar around this page.
+    url.searchParams.set('shell', '1');
     return url.toString();
   } catch {
     return GROWER_URL;

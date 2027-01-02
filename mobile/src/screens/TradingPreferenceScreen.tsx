@@ -16,6 +16,7 @@ export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => 
   const changed = revision > 0;
   const copy = onboardingCopy[locale];
   const options=tradingOptions(locale);
+  // The mascot waits for a tap; the list already shows the saved or default choice, so Continue works at once.
   const selectedRole = roleChosen ? role : null;
   const event = changed ? 'choiceCommit' : 'tradeIntroMount';
   return (
@@ -28,8 +29,7 @@ export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => 
       revision={revision}
       backLabel={copy.backLanguage}
       onBack={onBack}
-      onContinue={onContinue}
-      disabled={!roleChosen}
+      onContinue={() => { if (!roleChosen) setRole(role); onContinue(); }}
       hero={
         <RoleMascotStage
           size={Math.floor(stage * 0.74)}
@@ -40,7 +40,7 @@ export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => 
         />
       }
     >
-      <ChoiceGroup freshTone label={copy.trading} options={options} selected={selectedRole} onSelect={choice => { if (!roleChosen || choice !== role) { setRole(choice); setRevision(n => n + 1); } }} />
+      <ChoiceGroup freshTone label={copy.trading} options={options} selected={role} onSelect={choice => { if (!roleChosen || choice !== role) { setRole(choice); setRevision(n => n + 1); } }} />
     </OnboardingStep>
   );
 }

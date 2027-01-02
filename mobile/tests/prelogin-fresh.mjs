@@ -64,7 +64,7 @@ try{
   await by('otp-code').fill('024681');
   // Actual provider's asynchronous verification controls success. Never fabricate a code or delay.
   await by('action-loading-indicator').waitFor();await by('otp-success').waitFor();await by('fresh-pose-confirmed').waitFor();await capture('confirmed');await shot('confirmed');
-  await page.waitForURL(url=>url.pathname===(locale==='ta'?'/grower':'/market'));await (locale==='ta'?by('grower-profile'):by('market-profile')).waitFor();
+  await page.waitForURL(url=>url.pathname==='/market');await by('market-profile').waitFor();
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   sceneResults.push({locale,width,height,stages});results.push({locale,width,height,passed:true});console.log('PASS complete prelogin, actual rejection and confirmation, keyboard, reduced motion',locale,width);await context.close();
  }

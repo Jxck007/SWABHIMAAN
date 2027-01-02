@@ -30,7 +30,7 @@ try {
    await button('Get Started').waitFor({timeout:60000});await button('Get Started').click();await button('Continue').click();
    await page.getByRole('radio',{name:role,exact:true}).click();await button('Continue').click();
    await by('phone-number').fill(phone);await button('Send OTP').click();await by('otp-code').fill('024681');
-   const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');await profile.waitFor();
+   const profile=by('market-profile');await profile.waitFor();
    await profile.click();await by('profile-verification-status').click();
    await by('business-review-notice').waitFor();await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').click();

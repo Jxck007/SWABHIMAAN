@@ -68,8 +68,8 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
         <Bone width="100%" height={Math.max(160,contentWidth/1.6)} round={radius.panel}/><Bone width="100%" height={88} round={radius.panel} order={1}/>
       </View>:
       <Animated.View style={[s.root,{opacity:anim}]}>
-        {decision.way==='verify'
-          // Greyed, blurred and chained. The lock's toast links to the same combined Verify as the account card.
+        {decision.pass==='none'&&decision.way==='verify'
+          // Greyed, blurred and chained, until the account has earned its one pass. A second role never locks it again. The lock's toast links to the same combined Verify as the account card.
           ?<LockedVoucher locale={locale} width={contentWidth} onVerify={onVerify}/>
           :voucherHeld&&unchain
           // The first time the voucher is free, its chains break here once.

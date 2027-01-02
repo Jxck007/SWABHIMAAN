@@ -18,6 +18,9 @@ import { useMarketJourney } from '../market/state';
 import { languageFonts, languages, onboardingCopy } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
 import { rewardCopy } from '../rewards/reward-copy';
+import { otherWorkspace } from '../market/role-business';
+import { roleStatusLabel } from '../setup/role-business-copy';
+import { RoleChecks } from './RoleChecks';
 import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewEnabled } from '../setup/identity-verification';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
@@ -52,7 +55,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const routeFocused=useIsFocused();
   const identityNavigation=useRef(false);
   useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
-  const {locale,role,setLocale,setRole}=useOnboardingPreferences();
+  const {locale,role,activeMode,setLocale,setRole}=useOnboardingPreferences();
   const styles=useThemedStyles(createBaseStyles, locale);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
@@ -172,6 +175,8 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const verifyLabel=checksDone===1?k.continueVerify:c.verifyShort;
   const verificationCaption=allVerified?(sampleChecks?c.sampleChecks:c.verifyBoth)
     :checksDone===1?k.step(new Intl.NumberFormat(billingLocale[locale]).format(1))+' · '+k.left(hasBusinessVerification?c.aadhaarShort:c.businessShort):c.verifyBoth;
+  // With both roles the card says whose check it is talking about.
+  const verificationOf=role==='both'?onboardingCopy[locale].roleLabels[activeMode]+': ':'';
   const verifyNext=()=>{
     if(allVerified)open('security','profile-verification-status','details');
     else if(hasBusinessVerification)verifyIdentity();
@@ -231,10 +236,10 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         </Pressable>
         <View aria-hidden style={styles.statusDivider}/>
         <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={(allVerified?'':verifyLabel+', ')+verificationValue+', '+verificationCaption} onPress={verifyNext}
+          accessibilityLabel={(allVerified?'':verifyLabel+', ')+verificationOf+verificationValue+', '+verificationCaption} onPress={verifyNext}
           style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
           <View style={styles.statusText}>
-            <Text style={[styles.statusValue,strong,locale==='ta'&&styles.statusValueLong]}>{verificationValue}</Text>
+            <Text style={[styles.statusValue,strong,locale==='ta'&&styles.statusValueLong]}>{verificationOf+verificationValue}</Text>
             <Text style={[styles.statusCaption,regular]}>{verificationCaption}</Text>
           </View>
           {allVerified
@@ -242,14 +247,15 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
             :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{verifyLabel}</Text></View>}
         </Pressable>
       </View>
+      {role==='both'&&<RoleChecks locale={locale} businesses={journey.businesses} active={activeMode}/>}
     </View>
     {/* Two ways into the account drawers. They show status only: Verify stays on the card above. */}
     <Enter step={0} style={styles.tiles}>
       <View testID="profile-business-summary" style={styles.tileSlot}>
-        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+(hasBusinessVerification?c.verifiedShort:c.notVerified):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
+        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+roleStatusLabel(locale,journey.businessStatus):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
       </View>
       <View style={styles.tileSlot}>
-        {tile('profile-security',h.identityTile,(identityConfirmed?c.verifiedShort:c.notVerified)+' · '+c.mobileNumber,'security',()=>open('security','profile-security','all'))}
+        {tile('profile-security',h.identityTile,(!identityConfirmed?c.notVerified:identityReviewEnabled?roleStatusLabel(locale,'verified'):c.verifiedShort)+' · '+c.mobileNumber,'security',()=>open('security','profile-security','all'))}
       </View>
     </Enter>
     <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
@@ -289,8 +295,9 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     </View>
     {panel==='edit'&&<EditProfileSheet locale={locale} photoFirst={photoFirst} accountName={actualName} accountPhoto={journey.accountPhoto}
       onSave={(name,photo)=>dispatch({type:'editAccount',name,photo})} onClose={close}/>}
-    {panel==='business' && <BusinessDetailsEditor locale={locale} role={role} initial={businesses} profile onBackStateChange={updateBusinessBack} onClose={leaveBusiness}
-      onSave={profile=>{dispatch({type:'saveBusiness',profile});returnToAccount('profile-business-action');}}/>}
+    {panel==='business' && <BusinessDetailsEditor locale={locale} workspace={activeMode} initial={businesses}
+      shared={role==='both'&&(journey.sharedBusiness||journey.businesses[otherWorkspace(activeMode)].status!=='verified')?journey.sharedBusiness===true:undefined} profile onBackStateChange={updateBusinessBack} onClose={leaveBusiness}
+      onSave={(profile,share)=>{dispatch({type:'saveBusiness',profile,share});returnToAccount('profile-business-action');}}/>}
     {!billing && panel==='membership' && <MembershipWalletSheet locale={locale} target={walletTarget} scope={role}
       account={account} decision={decision} pass={journey.reward} passUsedAt={journey.rewardUsedAt} sample={sampleBenefits} error={error}
       onPricing={()=>setBilling('pricing')} onRecharge={()=>setBilling('recharge')}

@@ -15,7 +15,8 @@ import { CounterofferSheet } from './components/modals/CounterofferSheet';
 import { RejectBidDialog } from './components/modals/RejectBidDialog';
 import { UpdateStockSheet } from './components/modals/UpdateStockSheet';
 import { VerificationGateDialog } from './components/modals/VerificationGateDialog';
-import { useAgriStore } from './hooks/useAgriStore';
+import { postToHost, useAgriStore } from './hooks/useAgriStore';
+import { inShell, useHostShell } from './hooks/useHostShell';
 import { parseDashboardLocale, type DashboardLocale } from './dashboard-copy';
 import type { BidRecord, BuyerTab, ProduceListing, SellerTab } from './types';
 
@@ -152,6 +153,7 @@ export default function App() {
       return false;
     }
   });
+  const [layerOpen,setLayerOpen]=useState(false);
   const [subscribed] = useState(false);
   const [subscribePromptOpen, setSubscribePromptOpen] = useState(false);
 
@@ -195,6 +197,11 @@ export default function App() {
     setWorkspaceCompact(false);
   }, [sellerTab, buyerTab, store.state.role]);
 
+  const openTab=(tab:SellerTab)=>{if(tab==='bids')setBidListingFilter(null);setSellerTab(tab);};
+  const host=useHostShell({tab:sellerTab,bids:store.pendingIncomingCount,unread:store.unreadNotificationCount,layer:layerOpen,onTab:openTab,onNotifications:()=>setNotificationsOpen(true),scroller:mainRef});
+  // Inside the app there is one pass for the whole account, and only the app knows whether it is still there.
+  const contactsBlocked=inShell?host.way==='none':freeBidUsed&&!subscribed;
+
   const handleOpenBids = (listingId?: string) => {
     setBidListingFilter(listingId ?? null);
     setSellerTab('bids');
@@ -237,6 +244,7 @@ export default function App() {
     const report=()=>{
       const dialogs=[...document.querySelectorAll<HTMLElement>('[aria-modal="true"],dialog[open]')].filter(el=>el.getClientRects().length>0);
       const next=currentTabDepth+dialogs.length;
+      setLayerOpen(dialogs.length>0);
       if(lastDepth!==next){lastDepth=next;postBackDepth(next);}
     };
     const observer=new MutationObserver(report);
@@ -269,8 +277,8 @@ export default function App() {
 
   return (
     <GrowerLocaleContext.Provider value={{locale,changeLocale}}>
-    <div className="grower-app-shell bg-background text-on-surface flex flex-col">
-      <TopBar
+    <div className={`grower-app-shell ${inShell?'':'bg-background'} text-on-surface flex flex-col`}>
+      {!inShell&&<TopBar
         locale={locale}
         farmName={headerName}
         location={headerLocation}
@@ -287,10 +295,10 @@ export default function App() {
           setSellerTab(tab);
         }}
         onSelectBuyerTab={setBuyerTab}
-      />
+      />}
 
-      <main ref={mainRef} data-testid="grower-scroll-content" onScroll={event=>{const y=event.currentTarget.scrollTop;setWorkspaceCompact(old=>old?y>8:y>=48);}} className="grower-scroll-content w-full">
-      {bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-3 pt-2 pb-3.5 rounded-b-3xl bg-primary" data-testid="grower-workspace-switch-inset">
+      <main ref={mainRef} data-testid="grower-scroll-content" onScroll={event=>{const y=event.currentTarget.scrollTop;setWorkspaceCompact(old=>old?y>8:y>=48);host.onScroll(y);}} style={host.style} className="grower-scroll-content w-full">
+      {!inShell&&bothWorkspaces&&store.state.role==='seller'&&<div className="shrink-0 px-3 pt-2 pb-3.5 rounded-b-3xl bg-primary" data-testid="grower-workspace-switch-inset">
         <div role="radiogroup" aria-label={t('Trading workspace','வர்த்தகப் பகுதி','व्यापार का क्षेत्र')} data-testid="trading-mode-switch" className="mx-auto flex w-full max-w-[480px] gap-1 rounded-2xl border border-[#DCE3DB] bg-white p-0.5">
           <button type="button" data-testid="trading-mode-buyer" role="radio" aria-checked="false" tabIndex={-1} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 text-primary text-[16px] leading-6 font-display font-bold" onClick={selectBuyerWorkspace}>{t('Buyer','வாங்குபவர்','खरीदार')}</button>
           <button type="button" data-testid="trading-mode-grower" role="radio" aria-checked="true" tabIndex={0} className="min-h-12 min-w-0 flex-1 rounded-xl m-px px-1 py-2 bg-[#E5F0E8] text-primary text-[16px] leading-6 font-display font-bold" onKeyDown={event=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)){event.preventDefault();selectBuyerWorkspace();}}}>{t('Grower','விவசாயி','उत्पादक')}</button>
@@ -324,6 +332,7 @@ export default function App() {
 
             {sellerTab === 'stock' && (
               <MyStockView
+                query={host.query}
                 listings={store.ownListings}
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
@@ -351,14 +360,14 @@ export default function App() {
                 listings={store.ownListings}
                 onClearListingFilter={() => setBidListingFilter(null)}
                 onRequestAccept={(bid) => requireVerified(() => {
-                  if (freeBidUsed && !subscribed) {
+                  if (contactsBlocked) {
                     setSubscribePromptOpen(true);
                     return;
                   }
                   setAcceptDialogBid(bid);
                 })}
                 onRequestCounter={(bid) => requireVerified(() => {
-                  if (freeBidUsed && !subscribed) {
+                  if (contactsBlocked) {
                     setSubscribePromptOpen(true);
                     return;
                   }
@@ -440,7 +449,7 @@ export default function App() {
         </div>
       </main>
 
-      <BottomNav
+      {!inShell&&<BottomNav
         locale={locale}
         role={store.state.role}
         sellerTab={sellerTab}
@@ -452,7 +461,7 @@ export default function App() {
           setSellerTab(tab);
         }}
         onSelectBuyerTab={setBuyerTab}
-      />
+      />}
 
       {/* Interactive Bottom Sheets & Confirmation Dialogs */}
       <VerificationGateDialog
@@ -508,7 +517,7 @@ export default function App() {
         onConfirm={(bidId) => {
           const order = store.acceptBid(bidId);
           if (order) {
-            markFreeBidUsed();
+            if(inShell)postToHost({type:'agriconnect:contact-opened',id:bidId});else markFreeBidUsed();
             showToast(t("Deal accepted — contact unlocked", "ஒப்பந்தம் ஏற்கப்பட்டது. தொடர்பு திறக்கப்பட்டது.", "सौदा स्वीकार हुआ। संपर्क खुल गया।"));
           } else {
             showToast(t("Unable to accept bid — lot stock or expiry changed", "ஏலத்தை ஏற்க முடியவில்லை. இருப்பு அல்லது காலக்கெடு மாறியது.", "बोली स्वीकार नहीं हुई। स्टॉक या समय बदल गया।"));
@@ -529,7 +538,7 @@ export default function App() {
 
       {subscribePromptOpen && (
         <div
-          className="fixed inset-0 z-50 bg-on-surface/55 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
           onClick={() => setSubscribePromptOpen(false)}
         >
           <div
@@ -549,6 +558,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setSubscribePromptOpen(false);
+                  if(inShell){postToHost({type:'open-profile'});return;}
                   if (store.state.role === 'seller') setSellerTab('account');
                   else setBuyerTab('account');
                 }}

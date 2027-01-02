@@ -21,7 +21,7 @@ export default function MobileAuthRoute() {
 
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
-  const { locale, activeMode } = useOnboardingPreferences();
+  const { locale } = useOnboardingPreferences();
   const { raw, setRaw, setVerification, setNext, marketReady } = useAuthDraft();
   const { pending, run } = useOperation<'send'>();
   const copy = publicAccessOnly ? { ...authCopy[locale], ...publicAccessCopy[locale] } : authCopy[locale];
@@ -74,7 +74,7 @@ export default function MobileAuthRoute() {
       } catch { if (!signal.aborted) setFailure('network'); }
     });
   }
-  if (marketReady) return <Redirect href={activeMode === 'grower' ? '/grower' : '/market'} />;
+  if (marketReady) return <Redirect href="/market" />;
   return (
     <AuthLayout locale={locale} title={copy.phoneTitle} helper={publicAccessOnly ? copy.phoneHelp : previewAuth ? copy.previewPhoneHelp : copy.phoneHelp}
       backLabel={entry === 'trade' ? copy.backTrade : onboardingCopy[locale].backWelcome}
