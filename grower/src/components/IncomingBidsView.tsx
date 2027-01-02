@@ -176,7 +176,7 @@ function IncomingBidsFilterSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
       onClick={onClose}
     >
       <section
@@ -468,9 +468,9 @@ function BidDetailsModal({
     setActiveIdx(clamped);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-inverse-surface/65 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4 animate-fade-in"
       onClick={onClose}
     >
       <section
@@ -492,7 +492,7 @@ function BidDetailsModal({
                 {bid.bidCode} · {displayTime(bid.timestamp,locale)}
               </p>
               {countdown && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pending-surface border border-pending/30 text-pending text-[11px] font-semibold tabular-nums">
                   <Clock className="w-3 h-3" />
                   <span>{countdown}</span>
                 </span>
@@ -534,7 +534,7 @@ function BidDetailsModal({
               </div>
               {photos.length > 1 && (
                 <>
-                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-inverse-surface/75 text-white text-[11px] font-semibold tabular-nums">
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-photo-label/75 text-white text-[11px] font-semibold tabular-nums">
                     {activeIdx + 1} / {photos.length}
                   </span>
                   {activeIdx > 0 && (
@@ -542,7 +542,7 @@ function BidDetailsModal({
                       type="button"
                       aria-label={t("Previous photo", "முந்தைய படம்", "पिछली फ़ोटो")}
                       onClick={() => scrollTo(activeIdx - 1)}
-                      className="absolute left-2 top-1/2 -translate-y-1/2 w-12 h-12 shrink-0 rounded-full bg-white/95 text-on-surface flex items-center justify-center shadow-sm"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-12 h-12 shrink-0 rounded-full bg-white/95 text-photo-label flex items-center justify-center shadow-sm"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -552,7 +552,7 @@ function BidDetailsModal({
                       type="button"
                       aria-label={t("Next photo", "அடுத்த படம்", "अगली फ़ोटो")}
                       onClick={() => scrollTo(activeIdx + 1)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-12 h-12 shrink-0 rounded-full bg-white/95 text-on-surface flex items-center justify-center shadow-sm"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-12 h-12 shrink-0 rounded-full bg-white/95 text-photo-label flex items-center justify-center shadow-sm"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -610,7 +610,7 @@ function BidDetailsModal({
                     <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
                     <span className="truncate">{bid.buyerLocation}</span>
                   </span>
-                  <span className="w-8 h-8 rounded-lg bg-emerald-100 group-hover:bg-emerald-200 text-primary flex items-center justify-center shrink-0 transition-colors">
+                  <span className="w-8 h-8 rounded-lg bg-secondary-container group-hover:bg-surface-container-high text-primary flex items-center justify-center shrink-0 transition-colors">
                     <MapPin className="w-4 h-4" />
                   </span>
                 </a>
@@ -758,7 +758,8 @@ function BidDetailsModal({
           </div>
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

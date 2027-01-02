@@ -5,6 +5,7 @@ import { afterConfirmed } from '../src/market/verification-flow.ts';
 
 const profile = { name: 'Example Name', market: 'Example Market', gst: '', location: { address: { line: 'Demo road', city: 'Chennai', state: 'Tamil Nadu', postcode: '600001' }, pin: null } };
 const run = (state, ...actions) => actions.reduce(updateJourney, state);
+const verified = state => state.businesses.buyer.status === 'verified';
 const entered = run(initialJourney, { type: 'marketEntered' });
 
 test('a single check always celebrates itself, whatever else is unfinished', () => {
@@ -22,7 +23,7 @@ test('a combined run celebrates only when both are confirmed, in either order', 
 test('the flow comes from the button, and never approves anything', () => {
   const single = run(entered, { type: 'beginProfileVerification', flow: 'business' });
   assert.equal(single.verificationFlow, 'business');
-  assert.equal(single.businessVerified, false);
+  assert.equal(verified(single), false);
   assert.equal(run(entered, { type: 'beginProfileVerification' }).verificationFlow, 'combined');
   assert.equal(run(entered, { type: 'pick', lot: 'tomato' }, { type: 'begin' }).verificationFlow, 'combined');
   const identity = run(entered, { type: 'beginIdentityVerification', flow: 'aadhaar' });
@@ -31,12 +32,12 @@ test('the flow comes from the button, and never approves anything', () => {
 });
 test('leaving or failing the second step keeps the first result and can resume', () => {
   const first = run(entered, { type: 'beginProfileVerification', flow: 'combined' }, { type: 'businessVerified', profile });
-  assert.equal(first.businessVerified, true);
+  assert.equal(verified(first), true);
   const failed = run(first, { type: 'cancel' }, { type: 'aadhaarIdentityVerification', confirmed: false });
-  assert.equal(failed.businessVerified, true);
+  assert.equal(verified(failed), true);
   assert.equal(failed.aadhaarIdentityConfirmed, false);
   const resumed = run(failed, { type: 'beginIdentityVerification', flow: 'combined' }, { type: 'aadhaarIdentityVerification', confirmed: true });
-  assert.equal(resumed.businessVerified && resumed.aadhaarIdentityConfirmed, true);
+  assert.equal(verified(resumed) && resumed.aadhaarIdentityConfirmed, true);
   assert.equal(run(resumed, { type: 'beginIdentityVerification', flow: 'aadhaar' }), resumed, 'a confirmed check is not started again');
 });
 test('a duplicate approval changes nothing', () => {

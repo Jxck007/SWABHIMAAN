@@ -10,6 +10,7 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { BusinessDetailsEditor } from '../../src/setup/BusinessDetailsEditor';
 import { businessVerification, sampleBusinessCheck, type VerificationResult } from '../../src/setup/business-verification';
 import { verificationFlowCopy } from '../../src/setup/verification-flow-copy';
+import { otherWorkspace } from '../../src/market/role-business';
 import { afterConfirmed } from '../../src/market/verification-flow';
 import { identityReviewCopy } from '../../src/setup/identity-review-copy';
 import { profileCopy } from '../../src/profile/copy';
@@ -28,7 +29,8 @@ export default function BusinessPreview() {
   const [continuing,setContinuing]=useState(false);
   const leave=useRef(()=>{});
 
-  const home = activeMode === 'grower' ? '/grower' : '/market';
+  const home = '/market';
+  const other=journey.businesses[otherWorkspace(activeMode)];
   leave.current=()=>router.dismissTo(home);
   // The approval is already saved here; the check only stays long enough to be seen.
   useEffect(()=>{
@@ -43,23 +45,25 @@ export default function BusinessPreview() {
   if(answer!=='success' && !continuing && ((!journey.lot && !journey.verificationFromProfile) || journey.businessVerified || journey.step!=='business'))
     return <Redirect href={home} />;
 
-  function verify(profile:SavedBusiness){
+  function verify(profile:SavedBusiness,share?:boolean){
     setError(null);setAnswer(null);
+    dispatch({type:'businessSubmitted',profile});
     void run('verify',async signal=>{
       const result=await businessVerification.verify(profile,signal);
       if(signal.aborted)return;
-      if(result!=='approved'){setError(result);setAnswer('error');return;}
+      if(result!=='approved'){dispatch({type:'businessNotApproved',result});setError(result);setAnswer('error');return;}
       const following=afterConfirmed(journey.verificationFlow,'business',{business:true,aadhaar:journey.aadhaarIdentityConfirmed===true});
       if(following==='celebrate')setAnswer('success');
       else setContinuing(true);
-      dispatch({type:'businessVerified',profile});
+      dispatch({type:'businessVerified',profile,share});
       if(following!=='celebrate')router.replace('/setup/aadhaar');
     });
   }
 
   const copy=identityReviewCopy[locale], flowCopy=verificationFlowCopy(locale);
   const successLabel=journey.verificationFlow==='combined'?flowCopy.both:sampleBusinessCheck?copy.businessSample:profileCopy[locale].businessVerified;
-  return <View style={styles.screen}><BusinessDetailsEditor locale={locale} role={role} initial={journey.businessProfile}
+  return <View style={styles.screen}><BusinessDetailsEditor locale={locale} workspace={activeMode} initial={journey.businessProfile}
+    shared={role==='both'&&(journey.sharedBusiness||other.status!=='verified')?journey.sharedBusiness===true:undefined}
     verification={{pending:!!pending||continuing||answer==='success',error}}
     onClose={()=>{dispatch({type:'cancel'});router.dismissTo(home);}} onSave={verify} />
     <VerifyOverlay state={pending||continuing?'checking':answer} size={144} fullScreen language={locale} fontFamily={languageFonts(locale,Platform.OS==='web').strong} onErrorShown={hideAnswer}

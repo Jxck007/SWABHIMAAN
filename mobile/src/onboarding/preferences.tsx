@@ -6,7 +6,7 @@ import { resolveTradingMode, type TradingMode } from './trading-mode';
 
 export const preferencesKey = 'swabhimaan.onboarding.preferences.v1';
 type Preferences = { locale: Locale; role: TradingRole; activeMode: TradingMode };
-const defaults: Preferences = { locale: 'en', role: 'buyer', activeMode: 'buyer' };
+const defaults: Preferences = { locale: 'en', role: 'grower', activeMode: 'grower' };
 
 function decode(value: string | null): Preferences {
   try {
@@ -72,7 +72,7 @@ export function OnboardingPreferences({ children }: PropsWithChildren) {
       setRole(role) {
         setRoleChosen(true);
         touched.current.role = true;
-        draft.current = { ...draft.current, role, activeMode: resolveTradingMode(role, role===draft.current.role ? draft.current.activeMode : 'buyer') };
+        draft.current = { ...draft.current, role, activeMode: resolveTradingMode(role, role===draft.current.role ? draft.current.activeMode : 'grower') };
         setPreferences(draft.current);
         if (loaded.current) persist(draft.current);
       },

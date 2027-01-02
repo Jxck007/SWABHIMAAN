@@ -1,9 +1,10 @@
 import { type ThemeColors, radius, size, space, type } from '../ui/tokens';
 import { ThemedText as Text, useThemedStyles } from '../ui/theme';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { languageFonts, onboardingCopy, type Locale } from './copy';
 import type { TradingMode } from './trading-mode';
 import { RoleBadge } from '../ui/RoleBadge';
+import { useReducedMotion } from '../ui/useReducedMotion';
 import { useEffect, useRef, useState } from 'react';
 
 const labels: Record<Locale,string> = {
@@ -18,6 +19,14 @@ export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:L
   const fonts=languageFonts(locale), c=onboardingCopy[locale].roleLabels;
   const [focused, setFocused] = useState<TradingMode|null>(null);
   const group=useRef<View>(null);
+  // Only the mark of the chosen side moves; the switch itself stays where it is.
+  const reduced=useReducedMotion(),side=useRef(new Animated.Value(mode==='grower'?1:0)).current;
+  useEffect(()=>{
+    const to=mode==='grower'?1:0;
+    if(reduced){side.setValue(to);return;}
+    const glide=Animated.timing(side,{toValue:to,duration:220,easing:Easing.bezier(.22,1,.36,1),useNativeDriver:false});
+    glide.start();return()=>glide.stop();
+  },[mode,reduced,side]);
   useEffect(()=>{
     if(Platform.OS!=='web')return;
     const element=group.current as unknown as HTMLElement|null;
@@ -43,13 +52,16 @@ export function TradingModeSwitch({locale,mode,onChange,compact=false}:{locale:L
   },[mode,onChange]);
   return <View style={[styles.outer,compact&&styles.outerCompact]}>
     <View ref={group} accessibilityRole="radiogroup" accessibilityLabel={labels[locale]} testID="trading-mode-switch" style={styles.group}>
+      <Animated.View aria-hidden pointerEvents="none" style={[styles.track,{left:side.interpolate({inputRange:[0,1],outputRange:['0%','50%']})}]}>
+        <View style={[styles.mark,compact&&styles.markCompact]}/>
+      </Animated.View>
       {(['buyer','grower'] as const).map((item)=><Pressable
         key={item} testID={`trading-mode-${item}`} accessibilityRole="radio" accessibilityLanguage={locale}
         accessibilityState={{checked:item===mode}} aria-checked={item===mode} accessibilityLabel={c[item]} {...(Platform.OS==='web'?{lang:locale}:{})}
         tabIndex={item===mode?0:-1} onPress={()=>{if(item!==mode)onChange(item);}}
         onFocus={event=>setFocused(Platform.OS!=='web'||(event.target as unknown as HTMLElement)?.matches?.(':focus-visible')?item:null)}
         onBlur={()=>setFocused(null)}
-        style={({pressed})=>[styles.segment,item===mode&&(compact?styles.compactSelected:styles.selected),focused===item&&styles.focused,pressed&&styles.pressed]}>
+        style={({pressed})=>[styles.segment,focused===item&&styles.focused,pressed&&styles.pressed]}>
         <RoleBadge role={item} size={24} active={item === mode} />
         <Text style={[styles.label,{fontFamily:fonts.strong},item===mode&&(compact?styles.compactSelectedLabel:styles.selectedLabel)]}>{c[item]}</Text>
       </Pressable>)}
@@ -61,9 +73,10 @@ const createStyles=(colors: ThemeColors) => StyleSheet.create({
   group:{flexDirection:'row',alignSelf:'center',width:'100%',maxWidth:size.contentMax,borderWidth:1,borderColor:colors.border,borderRadius:radius.panel,padding:space.xs/2,backgroundColor:colors.surface,gap:space.xs},
   segment:{flex:1,minHeight:size.touch,margin:1,borderRadius:radius.control,flexDirection:'row',gap:space.xs+2,justifyContent:'center',alignItems:'center',paddingVertical:space.sm,paddingHorizontal:space.sm},
   outerCompact:{backgroundColor:'transparent',paddingHorizontal:0,paddingVertical:0},
-  compactSelected:{backgroundColor:colors.primarySoft},
+track:{position:'absolute',top:0,bottom:0,width:'50%',padding:space.xs/2+1},
+  mark:{flex:1,borderRadius:radius.control,backgroundColor:colors.primary},
+  markCompact:{backgroundColor:colors.primarySoft},
   compactSelectedLabel:{color:colors.primary},
-  selected:{backgroundColor:colors.primary},
   label:{...type.button,color:colors.primary,textAlign:'center',flexShrink:1},
   selectedLabel:{color:colors.onPrimary},
   focused:{outlineColor:colors.focus,outlineWidth:2,outlineOffset:1,outlineStyle:'solid'},

@@ -66,7 +66,7 @@ const PARENT_ORIGIN = (() => {
   }
 })();
 
-function isTrustedHostEvent(event: MessageEvent): boolean {
+export function isTrustedHostEvent(event: MessageEvent): boolean {
   if (typeof window === 'undefined') return false;
   if (window.parent !== window) {
     return event.source === window.parent && PARENT_ORIGIN !== '*' && event.origin === PARENT_ORIGIN;
@@ -81,7 +81,7 @@ function isTrustedHostEvent(event: MessageEvent): boolean {
   return event.source === window;
 }
 
-function postToHost(payload: Record<string, unknown>) {
+export function postToHost(payload: Record<string, unknown>) {
   if (typeof window === 'undefined') return;
   if (window.parent !== window && PARENT_ORIGIN !== '*') {
     window.parent.postMessage(payload, PARENT_ORIGIN);

@@ -64,12 +64,12 @@ export function ProducePhotoPicker({photos,onChange,onBusy,requiredError=false}:
          onClick={()=>{if(index!==0)makeCover(index);}}
          className="relative block w-full h-full rounded-xl overflow-hidden border-2 border-outline-variant aria-pressed:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-80 disabled:opacity-60">
          <ProduceImage src={src} alt={`${c.photo} ${index+1}`} fit="contain" className="w-full h-full"/>
-         {index===0&&<span data-testid="produce-photo-cover" className="absolute bottom-1 left-1 right-1 w-fit max-w-[calc(100%-0.5rem)] rounded-md bg-on-surface/85 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-white break-words">{c.cover}</span>}
+         {index===0&&<span data-testid="produce-photo-cover" className="absolute bottom-1 left-1 right-1 w-fit max-w-[calc(100%-0.5rem)] rounded-md bg-photo-label/85 px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-white break-words">{c.cover}</span>}
        </button>
        <button type="button" disabled={busy} aria-label={`${c.remove} ${index+1}`}
          onClick={()=>{restorePhotoFocus.current=true;onChange(prev=>prev.filter((_,i)=>i!==index));setError(null);}}
          className="absolute z-10 top-0 right-0 w-12 h-12 flex items-start justify-end p-1.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:opacity-70 disabled:opacity-50">
-         <span className="grid place-items-center w-6 h-6 rounded-full bg-on-surface/90 text-white shadow-sm"><X size={14} strokeWidth={2.5} aria-hidden="true"/></span>
+         <span className="grid place-items-center w-6 h-6 rounded-full bg-photo-label/90 text-white shadow-sm"><X size={14} strokeWidth={2.5} aria-hidden="true"/></span>
        </button>
      </div>)}
      {!cropQueue.length&&photos.length<MAX_PRODUCE_PHOTOS&&<button ref={addControl} type="button" disabled={!canAdd} onClick={choose} aria-label={c.choose} aria-describedby={requiredError&&photos.length===0&&!error?"produce-photo-required":undefined} data-testid="produce-photo-add"

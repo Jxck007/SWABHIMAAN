@@ -97,7 +97,7 @@ try {
       // Return to host profile and switch locale from the actual language settings.
       const next=locale==='ta'?'hi':'ta';
       if(role==='buyer') await page.getByTestId('market-profile').click();
-      else await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();
+      else await by('market-profile').click();
       await page.getByTestId('profile-language').filter({visible:true}).click();
       await page.getByRole('radio',{name:locales[next].lang,exact:true}).click();
       await btn(locale==='en'?'Apply':locale==='ta'?'பயன்படுத்து':'लागू करें').click();

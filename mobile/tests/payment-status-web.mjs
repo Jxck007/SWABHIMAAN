@@ -10,6 +10,8 @@ if (evidence) await mkdir(evidence, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader'] });
 const context = await browser.newContext({ viewport: { width, height: width === 320 ? 640 : 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion, colorScheme });
 await context.route('**/*', route => new URL(route.request().url()).origin === new URL(base).origin ? route.continue() : route.abort());
+// A saved Buyer: without one, a new install opens the Grower side.
+await context.addInitScript(() => { if (window !== top || !location.protocol.startsWith('http')) return; const key = 'swabhimaan.onboarding.preferences.v1'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ locale: 'en', role: 'buyer', activeMode: 'buyer' })); });
 const page = await context.newPage(), errors = []; page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
 const by = id => page.getByTestId(id).filter({ visible: true }), tap = id => by(id).tap();
 const shot = async name => { if (evidence) await page.screenshot({ path: `${evidence}/${locale}-${width}-${colorScheme}${still ? '-still' : ''}-${name}.png` }); };

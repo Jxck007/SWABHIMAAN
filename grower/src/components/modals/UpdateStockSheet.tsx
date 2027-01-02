@@ -49,7 +49,7 @@ export function UpdateStockSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
+      className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
       onClick={onClose}
     >
       <section
@@ -105,9 +105,9 @@ export function UpdateStockSheet({
 
           {/* Live Bid Lock / Queue Notice */}
           {hasActiveBids && (
-            <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <p className="text-[12px] text-amber-900 font-semibold leading-snug">
+            <div className="flex items-start gap-2.5 bg-pending-surface border border-pending/30 rounded-xl p-3">
+              <Lock className="w-4 h-4 text-pending shrink-0 mt-0.5" />
+              <p className="text-[12px] text-pending font-semibold leading-snug">
                 {t("Live bid active — stock & rate cannot change while a bid is live. Your update will be queued and applied automatically once the active bid closes.", "ஏலம் நடக்கிறது. மாற்றம் ஏலம் முடிந்ததும் அமலாகும்.", "बोली चल रही है। बदलाव बोली बंद होने पर लागू होगा।")}
               </p>
             </div>

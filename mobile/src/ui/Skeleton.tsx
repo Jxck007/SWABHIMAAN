@@ -30,10 +30,10 @@ export function RowSkeleton({ order = 0 }: { order?: number }) {
 }
 
 /** The grower dashboard's own layout: header, summary card, two tiles, then produce rows. */
-export function DashboardSkeleton() {
+export function DashboardSkeleton({ header = true }: { header?: boolean }) {
   const styles = useThemedStyles(createStyles);
   return <View style={styles.dashboard}>
-    <View style={styles.header}><Bone width={40} height={40} round={20} /><Bone width="42%" height={18} /><View style={styles.push} /><Bone width={40} height={40} round={18} /></View>
+    {header && <View style={styles.header}><Bone width={40} height={40} round={20} /><Bone width="42%" height={18} /><View style={styles.push} /><Bone width={40} height={40} round={18} /></View>}
     <Bone height={148} round={radius.panel} order={1} />
     <View style={styles.tiles}><Bone height={92} round={radius.panel} order={2} style={styles.tile} /><Bone height={92} round={radius.panel} order={2} style={styles.tile} /></View>
     <Bone width="46%" height={18} order={3} />

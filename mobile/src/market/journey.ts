@@ -2,16 +2,21 @@ import type { BusinessAddress } from '../setup/address';
 import type { Camera } from '../setup/BusinessMap-provider';
 import { isSessionAvatar } from '../profile/profile-photo.ts';
 import type { VerificationFlow } from './verification-flow';
-export type SavedBusiness = { name: string; market: string; gst: string; location: { address: BusinessAddress; pin: Camera | null } };
+import { otherWorkspace, sameEvidence, sharedDetails, startedStatus, type BusinessKind, type RoleBusiness, type Workspace } from './role-business.ts';
+export type SavedBusiness = { name: string; market: string; gst: string; location: { address: BusinessAddress; pin: Camera | null };
+  /** Optional and never shared: what kind of buyer or grower this is. */
+  kind?: BusinessKind };
 export type LotId = 'tomato' | 'banana' | 'onion';
 type Bid = { lot: LotId; amount: number };
 export type Journey = {
   lot: LotId | null;
-  businessProfile?: SavedBusiness;
+  /** One account, two separate business records. Identity below belongs to the account. */
+  businesses: Record<Workspace, RoleBusiness>;
+  /** Both roles use one set of business details because the person ticked the box. */
+  sharedBusiness?: boolean;
   accountName?: string;
   accountPhoto?: string;
   step: 'browse' | 'business';
-  businessVerified: boolean;
   registrationRewardEligible?: boolean;
   registrationRewardGranted?: boolean;
   marketEntered?: boolean;
@@ -35,8 +40,13 @@ export type Journey = {
   /** Accepted bids whose contact was opened, and what paid for it. */
   openedContacts?: Record<string, 'membership' | 'ticket' | 'coins'>;
 };
-export type JourneyAction =
-  | { type: 'saveBusiness'; profile: SavedBusiness }
+/** Actions about a business carry the workspace they belong to. The journey provider fills it in. */
+export type JourneyAction = JourneyEvent & { workspace?: Workspace };
+type JourneyEvent =
+  | { type: 'saveBusiness'; profile: SavedBusiness; share?: boolean }
+  | { type: 'businessSubmitted'; profile: SavedBusiness }
+  | { type: 'businessNotApproved'; result: 'not-confirmed' | 'unavailable' }
+  | { type: 'restoreRedeemedPass'; at?: string }
   | { type: 'editAccount'; name: string; photo?: string | null }
   | { type: 'reset' }
   | { type: 'pick'; lot: LotId | null }
@@ -46,7 +56,7 @@ export type JourneyAction =
   | { type: 'rememberOfferIntent'; lotId: string }
   | { type: 'clearOfferIntent' }
   | { type: 'cancel' }
-  | { type: 'businessVerified'; profile: SavedBusiness }
+  | { type: 'businessVerified'; profile: SavedBusiness; share?: boolean }
   | { type: 'registrationRewardEligible' }
   | { type: 'marketEntered' }
   | { type: 'aadhaarIdentityVerification'; confirmed: boolean }
@@ -62,27 +72,47 @@ export type JourneyAction =
   | { type: 'subscribe' };
 
 export const initialJourney: Journey = {
-  step: 'browse', businessVerified: false, reward: 'none', showReward: false, rewardUnread: false,
+  step: 'browse', businesses: { buyer: { status: 'notStarted' }, grower: { status: 'notStarted' } }, reward: 'none', showReward: false, rewardUnread: false,
   bids: {}, lot: null, unlockedLot: null,
 };
 const isValidBid = (amount: number) => Number.isSafeInteger(amount) && amount >= 1 && amount <= 999999;
-// The voucher is awarded only once in an authenticated journey after both checks.
+/** What one workspace sees: the shared account plus its own business record. */
+export type WorkspaceJourney = Journey & { businessVerified: boolean; businessProfile?: SavedBusiness; businessStatus: RoleBusiness['status'] };
+export function forWorkspace(state: Journey, workspace: Workspace): WorkspaceJourney {
+  const own = state.businesses[workspace];
+  return { ...state, businessVerified: own.status === 'verified', businessProfile: own.profile, businessStatus: own.status };
+}
+const withBusiness = (state: Journey, workspace: Workspace, next: RoleBusiness): Journey =>
+  ({ ...state, businesses: { ...state.businesses, [workspace]: next } });
+
+/** Keep the other role's copy in step while the box is ticked. Its own approval falls only if the details it was based on changed. */
+function share(state: Journey, workspace: Workspace, profile: SavedBusiness, wanted: boolean | undefined): Journey {
+  if (wanted === undefined) {
+    return state.sharedBusiness && !sameEvidence(profile, state.businesses[otherWorkspace(workspace)].profile)
+      ? { ...state, sharedBusiness: false } : state;
+  }
+  if (!wanted) return { ...state, sharedBusiness: false };
+  const other = otherWorkspace(workspace), old = state.businesses[other];
+  const next = { ...sharedDetails(profile), kind: old.profile?.kind };
+  const status = sameEvidence(next, old.profile) ? startedStatus(old.status) : old.status === 'verified' ? 'reverify' : startedStatus(old.status);
+  return { ...withBusiness(state, other, { profile: next, status }), sharedBusiness: true };
+}
+
+// One pass per account: granted once, after identity and the first verified role, whichever role that is.
 function grantRegistrationReward(state: Journey): Journey {
   if (!state.marketEntered || !state.registrationRewardEligible || state.registrationRewardGranted ||
-      !state.aadhaarIdentityConfirmed || !state.businessVerified || state.step !== 'browse') return state;
+      !state.aadhaarIdentityConfirmed || !Object.values(state.businesses).some(item => item.status === 'verified') || state.step !== 'browse') return state;
   return { ...state, registrationRewardGranted: true, reward: 'available', showReward: true, rewardUnread: true, showRewardPresentation: false };
 }
 export function updateJourney(state: Journey, action: JourneyAction): Journey {
+  const workspace = action.workspace ?? 'buyer', own = state.businesses[workspace], verified = own.status === 'verified';
   switch (action.type) {
     case 'saveBusiness': {
       // A material edit must not carry forward approval for the old business.
-      const old=state.businessProfile;
-      const next=action.profile;
-      const before=old?.location.address, after=next.location.address;
-      const unchanged=!!old&&old.name===next.name&&old.market===next.market&&old.gst===next.gst&&!!before&&
-        (Array.from(new Set([...Object.keys(before),...Object.keys(after)])) as (keyof BusinessAddress)[]).every(key=>(before[key]??'')===(after[key]??''))&&
-        old.location.pin?.x===next.location.pin?.x&&old.location.pin?.y===next.location.pin?.y;
-      return { ...state, businessProfile: next, businessVerified:state.businessVerified&&unchanged, showReward: unchanged&&state.showReward };
+      const unchanged = sameEvidence(action.profile, own.profile);
+      const status = verified && !unchanged ? 'reverify' : startedStatus(own.status);
+      const next = withBusiness(state, workspace, { profile: action.profile, status });
+      return { ...share(next, workspace, action.profile, action.share), showReward: unchanged && state.showReward };
     }
     case 'editAccount': {
       const photo = action.photo === null ? undefined : isSessionAvatar(action.photo) ? action.photo : state.accountPhoto;
@@ -90,41 +120,49 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     }
     case 'reset': return initialJourney;
     case 'pick': return state.step === 'browse' && !state.showReward ? { ...state, lot: action.lot } : state;
-    case 'begin': return state.lot && !state.businessVerified && state.step === 'browse' ? { ...state, step: 'business', verificationFromProfile:false, verificationFlow:'combined' } : state;
-    case 'beginProfileVerification': return !state.businessVerified && state.step==='browse' ? { ...state, step:'business', verificationFromProfile:true,verificationFlow:action.flow??'combined',pendingOfferLotId:undefined } : state;
+    case 'begin': return state.lot && !verified && state.step === 'browse' ? { ...withBusiness(state, workspace, { ...own, status: startedStatus(own.status) }), step: 'business', verificationFromProfile:false, verificationFlow:'combined' } : state;
+    case 'beginProfileVerification': return !verified && state.step==='browse' ? { ...withBusiness(state, workspace, { ...own, status: startedStatus(own.status) }), step:'business', verificationFromProfile:true,verificationFlow:action.flow??'combined',pendingOfferLotId:undefined } : state;
     case 'beginIdentityVerification': return !state.aadhaarIdentityConfirmed && state.step==='browse' ? { ...state, verificationFlow:action.flow } : state;
     case 'rememberOfferIntent': return action.lotId && state.step==='browse' ? {...state,pendingOfferLotId:action.lotId}:state;
     case 'clearOfferIntent': return state.pendingOfferLotId?{...state,pendingOfferLotId:undefined}:state;
-    case 'cancel': return state.step === 'browse' ? state : { ...state, step: 'browse', verificationFromProfile:false,pendingOfferLotId:undefined };
+    case 'businessSubmitted': return state.step === 'business' && !verified
+      ? withBusiness(state, workspace, { profile: action.profile, status: 'pending' }) : state;
+    case 'businessNotApproved': return own.status === 'pending'
+      ? withBusiness(state, workspace, { ...own, status: action.result === 'not-confirmed' ? 'actionRequired' : 'incomplete' }) : state;
+    // Leaving stops the check on this phone, so nothing is pending any more.
+    case 'cancel': return state.step === 'browse' ? state : { ...(own.status === 'pending' ? withBusiness(state, workspace, { ...own, status: 'incomplete' }) : state), step: 'browse', verificationFromProfile:false,pendingOfferLotId:undefined };
     case 'businessVerified': {
-      if (state.step !== 'business' || !action.profile || state.businessVerified) return state;
-      return grantRegistrationReward({...state,step:'browse',verificationFromProfile:false,businessProfile:action.profile,businessVerified:true});
+      if (state.step !== 'business' || !action.profile || verified) return state;
+      const next = withBusiness(state, workspace, { profile: action.profile, status: 'verified' });
+      return grantRegistrationReward({...share(next, workspace, action.profile, action.share),step:'browse',verificationFromProfile:false});
     }
     case 'registrationRewardEligible': return grantRegistrationReward({...state, registrationRewardEligible: true });
     case 'marketEntered': return state.marketEntered ? state : grantRegistrationReward({...state, marketEntered: true });
     case 'aadhaarIdentityVerification': return state.marketEntered
       ? grantRegistrationReward({...state,aadhaarIdentityConfirmed:action.confirmed,showReward:action.confirmed&&state.showReward}) : state;
+    // This account already spent its one pass, in an earlier sign-in on this phone.
+    case 'restoreRedeemedPass': return state.reward === 'used' ? state : { ...state, registrationRewardGranted: true, reward: 'used', rewardUsedAt: action.at, showReward: false, rewardUnread: false };
     case 'dismissReward': return { ...state, showReward: false };
     case 'initialRewardPresentation':
       return state; // Legacy action: no pre-setup reward presentation.
     case 'replayRewardPresentation':
-      return state.marketEntered && state.step === 'browse' && state.businessVerified &&
+      return state.marketEntered && state.step === 'browse' && verified &&
         state.aadhaarIdentityConfirmed === true && !state.showReward
         ? { ...state, rewardPresentationSeen: true, showRewardPresentation: true } : state;
     case 'dismissRewardPresentation':
       return state.showRewardPresentation ? { ...state, showRewardPresentation: false } : state;
     case 'readReward': return state.rewardUnread ? { ...state, rewardUnread: false } : state;
-    case 'bid': return state.businessVerified && state.step === 'browse' && !state.showReward && state.lot && !state.bids[state.lot]
+    case 'bid': return verified && state.step === 'browse' && !state.showReward && state.lot && !state.bids[state.lot]
         && isValidBid(action.amount) ? { ...state, bids: { ...state.bids, [state.lot]: { lot: state.lot, amount: action.amount } } } : state;
-    case 'subscriptionContact': return state.businessVerified && !state.showReward && state.lot && state.bids[state.lot]
+    case 'subscriptionContact': return verified && !state.showReward && state.lot && state.bids[state.lot]
       ? { ...state, subscriptionContacts: { ...state.subscriptionContacts, [state.lot]: true } } : state;
-    case 'redeem': return state.reward === 'available' && state.businessVerified &&
+    case 'redeem': return state.reward === 'available' && verified &&
       state.lot && state.bids[state.lot]
       ? { ...state, reward: 'used', rewardUnread: false, unlockedLot: state.lot } : state;
     case 'openContact': {
       // One contact is paid for once, and one ticket opens exactly one contact.
       if (!action.bidId || state.openedContacts?.[action.bidId]) return state;
-      if (action.with === 'ticket' && (state.reward !== 'available' || !state.businessVerified)) return state;
+      if (action.with === 'ticket' && (state.reward !== 'available' || !verified)) return state;
       const opened: Journey = { ...state, openedContacts: { ...state.openedContacts, [action.bidId]: action.with } };
       return action.with === 'ticket' ? { ...opened, reward: 'used', rewardUnread: false, rewardUsedAt: action.at } : opened;
     }

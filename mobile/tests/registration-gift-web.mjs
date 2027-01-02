@@ -15,7 +15,7 @@ try {
    await page.getByRole('radio',{name:role,exact:true}).tap();await button('Continue').tap();
    assert.equal(await by('first-bid-reward').count(),0);
    await by('phone-number').fill(phone);await button('Send OTP').tap();await by('otp-code').fill('024681');await by('otp-verified-status').waitFor();assert.equal(await by('first-bid-reward').count(),0);
-   const profile=role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');
+   const profile=by('market-profile');
    await profile.waitFor({timeout:45000});assert.equal(await by('first-bid-reward').count(),0);
    await profile.tap();
    // Verify has one home, on the Profile card. The other sheets only show details.
