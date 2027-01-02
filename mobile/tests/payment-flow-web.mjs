@@ -113,6 +113,10 @@ try {
   // A screen reader or keyboard can pay too.
   await by('billing-pay').focus(); await page.keyboard.press('Enter'); await celebrate('membership-gift-continue');
   await tap('hub-tab-overview'); await by('hub-overview').waitFor(); assert.match(await text('hub-wallet-card'), /101/); await fits('member');
-  await tap('hub-tab-history'); await by('finance-transaction').first().tap(); assert.match(await text('transaction-coins'), /499/); await fits('history');
+  await tap('hub-tab-plans'); await tap('plan-monthly'); assert.equal(await by('billing-entry').count(), 0); await by('hub-plan-locked').waitFor(); await fits('member');
+  await tap('plan-yearly'); await fits('switch'); await tap('billing-entry'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor(); assert.match(await text('billing-review'), /2027|2028/); await fits('upgrade checkout');
+  await slide(); await by('billing-pay-step').waitFor(); await tap('pay-step-upi-0'); await celebrate('membership-gift-continue');
+  await tap('hub-tab-plans'); await by('hub-plan-locked').waitFor(); assert.equal(await by('billing-entry').count(), 0); await fits('queued');
+  await tap('hub-tab-history'); await by('finance-transaction').last(); await by('finance-transaction').nth(1).tap(); assert.match(await text('transaction-coins'), /499/); await fits('history');
   assert.deepEqual(errors, []); console.log('PASS', locale, width);
 } catch (error) { await page.screenshot({ path: `/tmp/payment-flow-${locale}-${width}.png` }).catch(() => {}); throw error; } finally { await browser.close(); }

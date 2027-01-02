@@ -42,7 +42,7 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
   const [period, setPeriod] = useState<MembershipPeriod>(decision.status === 'none' ? 'yearly' : decision.period);
   const colors = useTheme().colors, narrow = useNarrow(), k = checkoutCopy[locale];
   useEffect(() => { onSheetChange(!!sheet); return () => onSheetChange(false); }, [sheet, onSheetChange]);
-  const expires = account?.membership.expires, date = membershipDate(locale, expires);
+  const expires = decision.expires, date = membershipDate(locale, expires);
   const walletOn = !!account?.wallet.enabled || decision.walletPaise != null;
   const day = (value: string) => Number.isFinite(Date.parse(value))
     ? new Intl.DateTimeFormat(billingLocale[locale], { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value)) : billing.unknownRenewal;
@@ -76,6 +76,7 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
       <Text style={[s.title, strong]}>{passTitle}</Text>
       {decision.status !== 'none' && line(membershipDetail(locale, decision.status, expires, decision.period) ?? billing.unknownRenewal)}
       {decision.status !== 'none' && line(h.autoRenewOff, 'hub-auto-renew')}
+      {decision.queued && line(h.yearlyFrom(day(decision.queued.starts)), 'hub-queued')}
       {link(decision.status === 'none' ? h.seePlans : h.manage, () => onTab('plans'), 'hub-manage')}
     </View>
     <View testID="hub-vouchers" style={s.card}>
@@ -168,15 +169,19 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
       </View>
       : <View testID="hub-plan-hero" style={s.group}>
         <MembershipCard locale={locale} status={decision.status} expires={expires} period={decision.period} />
-        <View style={s.chips}>{decision.active ? <>{pill(h.activeUntil(until), true)}{pill(decision.period === 'monthly' ? h.switchLater : h.renewLater)}</> : pill(h.renew)}</View>
+        <View style={s.chips}>{decision.active ? <>{pill(h.activeUntil(until), true)}{pill(decision.queued ? h.yearlyFrom(day(decision.queued.starts)) : decision.canUpgrade ? h.upgradeOpen : h.renewLater)}</> : pill(h.renew)}</View>
       </View>;
     return <View testID="hub-plans" style={s.root}>
       <MembershipPlans locale={locale} config={config} period={period} onPeriod={setPeriod} hero={hero}
         current={decision.status === 'none' ? undefined : decision.period} />
       <View style={s.group}>
-        {decision.active ? <View testID="hub-plan-locked" style={s.group}>
+        {decision.canUpgrade && period === 'yearly' && price != null ? <>
+          <PrimaryButton testID="billing-entry" label={h.switchYearly(saving && saving.savedPaise > 0 ? rupees(saving.savedPaise) : '')}
+            onPress={() => onPlans('yearly')} accessibilityLanguage={locale} labelFontFamily={f.strong} />
+          <Text testID="hub-cta-note" style={[s.caption, s.centered, regular]}>{h.startsNote(rupees(price), until)}</Text>
+        </> : decision.active ? <View testID="hub-plan-locked" style={s.group}>
           <PrimaryButton label={h.currentUntil(until)} disabled onPress={() => {}} accessibilityLanguage={locale} labelFontFamily={f.strong} />
-          <Text style={[s.caption, s.centered, regular]}>{period === decision.period ? h.later(until) : h.switchNote(planName)}</Text>
+          <Text style={[s.caption, s.centered, regular]}>{decision.queued ? h.queued(day(decision.queued.starts), day(decision.queued.expires)) : decision.canUpgrade ? h.pickYearly : period === decision.period ? h.later(until) : h.switchNote(planName)}</Text>
         </View> : price != null && <>
           <PrimaryButton testID="billing-entry" label={(decision.status === 'none' ? h.getPlan : h.renewPlan)(planName, rupees(price))}
             onPress={() => onPlans(period)} accessibilityLanguage={locale} labelFontFamily={f.strong} />
@@ -191,7 +196,7 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
   const receiptRows = (t: Transaction): [string, string][] => {
     const until = t.expires ? day(t.expires) : '';
     const paidBy = !t.amountPaise && t.coinsUsedPaise ? h.byCoins : methodName(t) || (t.kind === 'contact' ? (t.amountPaise ? h.byCoins : h.byMembership) : sample ? h.demoMethod : '');
-    const rows: [string, string][] = [[h.item, nameOf(t)], until ? [h.validity, day(t.at) + ' – ' + until] : [h.date, day(t.at)],
+    const rows: [string, string][] = [[h.item, nameOf(t)], until ? [h.validity, day(t.starts ?? t.at) + ' – ' + until] : [h.date, day(t.at)],
       [h.method, paidBy], [k.coinsUsed, t.coinsUsedPaise ? coins(t.coinsUsedPaise) : ''], [h.status, statusWord(t)], [h.reference, t.reference ?? '']];
     return rows.filter(([, v]) => !!v);
   };

@@ -11,7 +11,7 @@ import { billingCopy, billingLocale } from './copy';
 import { PaymentStatus } from './PaymentStatus';
 import { confirmationHold, paymentView } from './payment-view';
 import { WalletCoin } from './WalletCoin';
-import { MembershipCard, membershipName } from '../cards/MembershipCard';
+import { MembershipCard, membershipName,membershipDate} from '../cards/MembershipCard';
 import { AnimatedSwitch } from '../ui/AnimatedSwitch';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { checkoutCopy } from './checkout-copy';
@@ -23,6 +23,7 @@ import { SheetDialog } from './SheetDialog';
 import { applyReviewPayment, getReviewLedger, subscribeReviewLedger, type BillingScope } from './review-ledger';
 import { reviewBillingCopy } from './review-copy';
 import { MembershipReveal } from './MembershipReveal';
+import { hubCopy } from '../wallet/hub-copy';
 import { WalletCelebration } from './WalletCelebration';
 import { entitlements, type PassState } from './entitlements';
 import { entitlementCopy } from './entitlement-copy';
@@ -124,7 +125,9 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
   const hasTrackedPayment=payment.status!=='ready';
   const entitlementNow=useEntitlementNow(ledger.membership?.expires);
   const shared=entitlements({now:entitlementNow,verified:true,membership:ledger.membership,pass,wallet});
-  const membershipActive=activeMonthly||shared.active;
+  // A running Monthly plan can still buy Yearly, which starts when it ends.
+  const upgrading=shared.canUpgrade&&period==='yearly';
+  const membershipActive=(activeMonthly||shared.active)&&!upgrading;
   const availableWalletPaise=dev?Math.max(0,ledger.walletPaise):wallet.state==='confirmed'?Math.max(0,wallet.balancePaise):0;
   const planPrice=membershipPricePaise(config,period);
   const walletApplicable=config.coinsTowardMembership&&kind==='monthly'&&!membershipActive&&planPrice!=null&&availableWalletPaise>0;
@@ -286,7 +289,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
   // Paid memberships and coins are revealed on their own blurred screen, not in the drawer:
   // the sheet slides away first, then the envelope or the piggy bank takes over.
   if(celebrates&&membershipGift&&sheetGone)return <MembershipReveal locale={locale} onContinue={collectReward}
-    expires={ledger.membership?.expires} period={ledger.membership?.period}/>;
+    expires={ledger.membership?.queued?.expires??ledger.membership?.expires} period={ledger.membership?.queued?.period??ledger.membership?.period}/>;
   if(celebrates&&walletCredit!=null&&sheetGone)return <WalletCelebration locale={locale} amount={coinsForPaise(walletCredit)} onContinue={collectReward}
     balance={dev?coins(ledger.walletPaise):outcome?.walletBalancePaise!=null?coins(outcome.walletBalancePaise):undefined}
     reference={payment.attempt?.quote.source==='server'&&outcome?.reference?`${c.reference}: ${outcome.reference}`:undefined}/>;
@@ -362,7 +365,8 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
         <View style={[s.panel,s.product]}>
           {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" width={large||narrow?52:76}/></View>}
           <View style={s.grow}><Text style={[s.heading,strong]}>{kind==='wallet'?k.addCoins:membershipName(locale,period)}</Text>
-            <Text style={[s.secondary,regular]}>{kind==='wallet'?k.willAdd(coins(quote.basePaise)):period==='yearly'?k.oneYear:k.oneMonth}</Text></View>
+            <Text style={[s.secondary,regular]}>{kind==='wallet'?k.willAdd(coins(quote.basePaise)):period==='yearly'?k.oneYear:k.oneMonth}</Text>
+            </View>
           <Text style={[s.price,narrow&&s.priceNarrow,strong]}>{money(quote.totalPaise)}</Text>
         </View>
         {!verified&&<View testID="billing-verify-line" style={s.note}><MarketLineIcon name="info" size={20} color={colors.primary}/><Text style={[s.secondary,s.grow,regular]}>{k.verifyShort}</Text></View>}
@@ -386,7 +390,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
           {line(k.toPay,money(toPay),true)}
         </View>
         {kind==='wallet'&&balancePaise!=null&&<View style={s.panel}>{line(k.balanceAfter,coins(balancePaise+quote.basePaise),false,true)}</View>}
-        {kind==='monthly'&&<Text style={[s.secondary,regular]}>{k.activates}{quote.renewal==='automatic'?' '+c.automatic+'.':quote.renewal==='oneTime'?' '+k.noRenewal:''}</Text>}
+        {kind==='monthly'&&<Text style={[s.secondary,regular]}>{upgrading?hubCopy[locale].yearlyFrom(membershipDate(locale,shared.expires)??'')+'.':k.activates}{quote.renewal==='automatic'?' '+c.automatic+'.':quote.renewal==='oneTime'?' '+k.noRenewal:''}</Text>}
         {kind==='monthly'&&savedLine&&<Text testID="membership-saved-benefits" style={[s.secondary,regular]}>{savedLine}</Text>}
         {quote.validity&&line(c.validityLabel,quote.validity)}
       </>}
