@@ -3,7 +3,7 @@ import type { Locale } from '../onboarding/copy';
 const en={
   title:'Settings', businessOwner:'Full name', manage:'Manage', subscriptionSubtitle:'Plan and payment history', walletSubtitle:'Balance and transactions', accountSubtitle:'Mobile number and business details',
   search:'Search settings', clearSearch:'Clear search', noResults:'No settings found.',
-  saved:'Saved', saveFailed:'Couldn’t save this change. Try again.', updatesOn:'{on} of {all} updates on', permissionsSummary:'Location and photos', apply:'Apply', optionalUpdates:'Optional updates', essentialNotices:'Account and security notices',
+  saved:'Saved', saveFailed:'Couldn’t save this change. Try again.', updatesOn:'{on} of {all} updates on', permissionsSummary:'Location and photos', apply:'Apply', registeredAs:'Registered as', requestChange:'Request change', changeNote:'You can’t change this in the app. Ask support to change it; you may need to verify again.', optionalUpdates:'Optional updates', essentialNotices:'Account and security notices',
   essentialHelp:'These notices are separate and can’t be turned off here.',
   location:'Location', photos:'Photos',photoFilePicker:'Only selected images', notificationPermission:'Device notifications', notUsed:'Not used by this version',
   granted:'Allowed', denied:'Not allowed', prompt:'Not requested', unknown:'Status unavailable',
@@ -17,7 +17,7 @@ export const settingsCopy:Record<Locale,typeof en>={
   ta:{
     title:'அமைப்புகள்', businessOwner:'முழுப் பெயர்', manage:'நிர்வகி', subscriptionSubtitle:'திட்டம் மற்றும் கட்டண வரலாறு', walletSubtitle:'இருப்புத் தொகை மற்றும் பரிவர்த்தனைகள்', accountSubtitle:'கைப்பேசி எண் மற்றும் வணிக விவரங்கள்',
     search:'அமைப்புகளைத் தேடு', clearSearch:'தேடலை அழி', noResults:'அமைப்புகள் எதுவும் கிடைக்கவில்லை.',
-    saved:'சேமிக்கப்பட்டது', saveFailed:'இந்த மாற்றத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.', updatesOn:'{all}-இல் {on} அறிவிப்புகள் இயக்கத்தில்', permissionsSummary:'இருப்பிடம் மற்றும் படங்கள்', apply:'பயன்படுத்து',optionalUpdates:'விருப்ப அறிவிப்புகள்',essentialNotices:'கணக்கு மற்றும் பாதுகாப்பு அறிவிப்புகள்',
+    saved:'சேமிக்கப்பட்டது', saveFailed:'இந்த மாற்றத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.', updatesOn:'{all}-இல் {on} அறிவிப்புகள் இயக்கத்தில்', permissionsSummary:'இருப்பிடம் மற்றும் படங்கள்', apply:'பயன்படுத்து', registeredAs:'பதிவு செய்தது', requestChange:'மாற்றக் கோரு', changeNote:'இதைச் செயலியில் மாற்ற முடியாது. மாற்ற ஆதரவுக் குழுவிடம் கேளுங்கள்; மீண்டும் சரிபார்க்க வேண்டியிருக்கலாம்.',optionalUpdates:'விருப்ப அறிவிப்புகள்',essentialNotices:'கணக்கு மற்றும் பாதுகாப்பு அறிவிப்புகள்',
     essentialHelp:'இந்த அறிவிப்புகள் தனியானவை. இங்கே அவற்றை நிறுத்த முடியாது.',
     location:'இருப்பிடம்',photos:'படங்கள்',photoFilePicker:'தேர்ந்தெடுத்த படங்கள் மட்டும்',notificationPermission:'சாதன அறிவிப்புகள்',notUsed:'இந்தப் பதிப்பில் பயன்படுத்தப்படவில்லை',
     granted:'அனுமதி உள்ளது',denied:'அனுமதி இல்லை',prompt:'அனுமதி கேட்கப்படவில்லை',unknown:'நிலை தெரியவில்லை',
@@ -28,7 +28,7 @@ export const settingsCopy:Record<Locale,typeof en>={
   hi:{
     title:'सेटिंग्स', businessOwner:'पूरा नाम', manage:'प्रबंधन', subscriptionSubtitle:'प्लान और भुगतान का इतिहास', walletSubtitle:'शेष राशि और लेनदेन', accountSubtitle:'मोबाइल नंबर और व्यवसाय का विवरण',
     search:'सेटिंग खोजें', clearSearch:'खोज साफ़ करें', noResults:'कोई सेटिंग नहीं मिली।',
-    saved:'सहेजा गया', saveFailed:'यह बदलाव सहेजा नहीं जा सका। फिर कोशिश करें।', updatesOn:'{all} में से {on} सूचनाएँ चालू', permissionsSummary:'लोकेशन और फ़ोटो', apply:'लागू करें',optionalUpdates:'वैकल्पिक सूचनाएँ',essentialNotices:'खाता और सुरक्षा सूचनाएँ',
+    saved:'सहेजा गया', saveFailed:'यह बदलाव सहेजा नहीं जा सका। फिर कोशिश करें।', updatesOn:'{all} में से {on} सूचनाएँ चालू', permissionsSummary:'लोकेशन और फ़ोटो', apply:'लागू करें', registeredAs:'पंजीकृत रूप', requestChange:'बदलाव का अनुरोध', changeNote:'इसे ऐप में नहीं बदला जा सकता। बदलने के लिए सहायता टीम से कहें; दोबारा सत्यापन लग सकता है।',optionalUpdates:'वैकल्पिक सूचनाएँ',essentialNotices:'खाता और सुरक्षा सूचनाएँ',
     essentialHelp:'ये सूचनाएँ अलग हैं। इन्हें यहाँ बंद नहीं किया जा सकता।',
     location:'लोकेशन',photos:'फ़ोटो',photoFilePicker:'केवल चुने गए चित्र',notificationPermission:'डिवाइस सूचनाएँ',notUsed:'इस संस्करण में उपयोग नहीं होता',
     granted:'अनुमति है',denied:'अनुमति नहीं है',prompt:'अनुमति नहीं माँगी गई',unknown:'स्थिति उपलब्ध नहीं है',

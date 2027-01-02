@@ -172,7 +172,7 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
               router.push('/setup/business');
             }}
             onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBack}
-            onPreviewReward={checked ? () => dispatch({ type: 'replayRewardPresentation' }) : undefined}
+            onPreviewReward={__DEV__ && checked ? () => dispatch({ type: 'replayRewardPresentation' }) : undefined}
             onHubChange={setHubTitle} onUseVoucher={() => { setShowProfile(false); actions().tab('market'); }} />
         </View>
       </ScrollView>

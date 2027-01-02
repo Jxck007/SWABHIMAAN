@@ -1,3 +1,5 @@
+import { onboardingCopy } from '../onboarding/copy';
+import { PrimaryButton } from '../ui/PrimaryButton';
 import { type ThemeColors, motion, radius, space, type } from '../ui/tokens';
 import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import Constants from 'expo-constants';
@@ -6,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { ChoiceGroup } from '../onboarding/ChoiceGroup';
-import { languageOptions, tradingOptions } from '../onboarding/choice-options';
+import { languageOptions } from '../onboarding/choice-options';
 import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { AnimatedSwitch } from '../ui/AnimatedSwitch';
@@ -76,15 +78,15 @@ function PrefIcon({ kind }: { kind: keyof ReturnType<typeof prefIcons> }) {
   return <View style={[styles.prefIcon,{backgroundColor:bg}]}><MarketLineIcon name={icon} size={18} color={fg}/></View>;
 }
 
-export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,preferences,onPreference,preferenceError,onClose}:{
-  panel:SettingsPanel; locale:Locale; role:TradingRole; onSelectLanguage:(value:Locale)=>void; onSelectMode:(value:TradingRole)=>void;
+export function SettingsSheets({panel,locale,role,onSelectLanguage,preferences,onPreference,preferenceError,onClose,note,onRequestChange}:{
+  panel:SettingsPanel; locale:Locale; role:TradingRole; onSelectLanguage:(value:Locale)=>void; note?:string; onRequestChange?:()=>void;
   preferences:Record<NotificationKey,boolean>; onPreference:(key:NotificationKey,value:boolean)=>void; preferenceError:boolean; onClose:()=>void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const c=profileCopy[locale],s=settingsCopy[locale],meta=notifMeta[locale],font=languageFonts(locale,Platform.OS==='web');
   const strong={fontFamily:font.strong},regular={fontFamily:font.regular},button={labelFontFamily:font.strong,accessibilityLanguage:locale};
-  const [draftLocale,setDraftLocale]=useState(locale),[draftRole,setDraftRole]=useState(role);
+  const [draftLocale,setDraftLocale]=useState(locale);
   const [loc,setLoc]=useState<LocationStatus>('unknown');
   const [error,setError]=useState(false);
   const [saved,setSaved]=useState(false),[leaving,setLeaving]=useState(false);
@@ -145,12 +147,15 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
       <View style={styles.contactText}><Text style={[styles.label,strong]}>{label}</Text><Text style={[styles.linkText,regular]}>{value}</Text></View>
     </Pressable>;
   const footer=panel==='language'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftLocale!==locale,()=>onSelectLanguage(draftLocale))}/>:
-    panel==='mode'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftRole!==role,()=>onSelectMode(draftRole))}/>:undefined;
+    panel==='mode'&&onRequestChange?<PrimaryButton {...button} testID="request-trading-change" label={s.requestChange} onPress={onRequestChange}/>:undefined;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} slide closeRequested={leaving} footer={footer}>
     <View testID={'profile-panel-'+panel} accessibilityLanguage={locale} style={styles.content}>
       {panel==='appearance'&&<AppearanceSettings locale={locale}/>}
       {panel==='language'&&<ChoiceGroup label={title} options={languageOptions} selected={draftLocale} onSelect={setDraftLocale}/>}
-      {panel==='mode'&&<ChoiceGroup label={title} options={tradingOptions(locale)} selected={draftRole} onSelect={setDraftRole}/>}
+      {panel==='mode'&&<>
+        <View testID="trading-preference-current" style={styles.group}>{line(s.registeredAs,onboardingCopy[locale].roleLabels[role],true)}</View>
+        <Text style={[styles.detail,regular]}>{s.changeNote}</Text>
+      </>}
       {panel==='notifications'&&<>
         <View style={styles.essentialCard}>
           <PrefIcon kind="security" />
@@ -208,6 +213,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
             questionText:[styles.label,styles.faqText,strong],answerText:[styles.detail,styles.faqAnswer,regular]}}/>)}
       </View>}
       {panel==='contact'&&<>
+        {!!note&&<Text testID="help-contact-note" style={[styles.detail,regular]}>{note}</Text>}
         {support.email||support.phone||support.whatsapp?<View style={styles.group} testID="help-contact">
           {support.phone&&contactRow('help-contact-phone','phone',h.call,support.phone,'tel:'+support.phone.replace(/[^+0-9]/g,''))}
           {support.whatsapp&&contactRow('help-contact-whatsapp','reply',h.whatsapp,support.whatsapp,'https://wa.me/'+support.whatsapp.replace(/[^0-9]/g,''))}

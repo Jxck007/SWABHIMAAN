@@ -21,6 +21,8 @@ export type Journey = {
   registrationRewardGranted?: boolean;
   marketEntered?: boolean;
   aadhaarIdentityConfirmed?: boolean;
+  /** DigiLocker has not answered yet. Never counts as confirmed. */
+  identityPending?: boolean;
   verificationFromProfile?: boolean;
   /** The run the person started. Navigation only; it never counts as an approval. */
   verificationFlow?: VerificationFlow;
@@ -60,6 +62,7 @@ type JourneyEvent =
   | { type: 'registrationRewardEligible' }
   | { type: 'marketEntered' }
   | { type: 'aadhaarIdentityVerification'; confirmed: boolean }
+  | { type: 'identityPending'; pending: boolean }
   | { type: 'dismissReward' }
   | { type: 'initialRewardPresentation' }
   | { type: 'replayRewardPresentation' }
@@ -139,7 +142,8 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'registrationRewardEligible': return grantRegistrationReward({...state, registrationRewardEligible: true });
     case 'marketEntered': return state.marketEntered ? state : grantRegistrationReward({...state, marketEntered: true });
     case 'aadhaarIdentityVerification': return state.marketEntered
-      ? grantRegistrationReward({...state,aadhaarIdentityConfirmed:action.confirmed,showReward:action.confirmed&&state.showReward}) : state;
+      ? grantRegistrationReward({...state,identityPending:false,aadhaarIdentityConfirmed:action.confirmed,showReward:action.confirmed&&state.showReward}) : state;
+    case 'identityPending': return { ...state, identityPending: action.pending && !state.aadhaarIdentityConfirmed };
     // This account already spent its one pass, in an earlier sign-in on this phone.
     case 'restoreRedeemedPass': return state.reward === 'used' ? state : { ...state, registrationRewardGranted: true, reward: 'used', rewardUsedAt: action.at, showReward: false, rewardUnread: false };
     case 'dismissReward': return { ...state, showReward: false };
