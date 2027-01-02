@@ -48,12 +48,17 @@ async function run(locale, width, height) {
   await card.waitFor(); await shot('market');
   // Card offer: the quick drawer.
   await by("lot-offer-lot-apples").first().click(); await by('buyer-offer-sheet').waitFor(); await shot('drawer'); await fits('Drawer');
+  await by('offer-rate').fill('20'); await by('offer-quantity').fill('100'); await by('offer-submit').click(); await by('offer-review').waitFor(); await shot('drawer-summary'); await fits('Drawer summary');
   await page.keyboard.press('Escape'); await by('buyer-offer-sheet').waitFor({ state: 'hidden' });
   await card.click({ position: { x: 24, y: 40 } }); await by('lot-preview-sheet').waitFor(); await page.waitForTimeout(400);
   // Lot page offer: in the page, no drawer.
   await by('lot-preview-offer').first().click(); const full = by('lot-preview-full'); await full.getByTestId('lot-inline-offer').waitFor(); await page.waitForTimeout(900);
   assert.equal(await by('buyer-offer-sheet').count(), 0);
-  await full.getByTestId('offer-rate').fill('90'); await full.getByTestId('offer-quantity').fill('100'); await shot('inline'); await fits('Inline');
+  await full.getByTestId('offer-rate').fill('90'); await full.getByTestId('offer-quantity').fill('100'); await full.getByTestId('top-offer-1').waitFor(); await shot('inline'); await fits('Inline');
+  assert.equal(await full.getByTestId('buyer-lot-preview-attributes').count(), 0, 'no lot details while offering');
+  await full.getByTestId('offer-submit').click(); await full.getByTestId('offer-review').waitFor(); await shot('summary'); await fits('Summary');
+  assert.match(await full.getByTestId('offer-place').textContent(), /\S/);
+  assert.equal(await full.getByTestId('offer-quantity').count(), 0); await full.getByTestId('offer-edit-review').click();
   assert.match(await full.getByTestId('offer-total').textContent(), /9,000/);
   await full.getByTestId('lot-offer-cancel').click(); await full.getByTestId('lot-inline-offer').waitFor({ state: 'hidden' });
   await full.getByTestId('lot-preview-offer').click(); await full.getByTestId('offer-rate').waitFor();
@@ -62,15 +67,14 @@ async function run(locale, width, height) {
   // Saved state is filled, and shared with the card.
   await full.getByTestId('lot-preview-save').click(); await full.getByTestId('bookmark-filled').waitFor();
   // Pull to open the photos, push up to close them.
-  await full.getByTestId('lot-grower-verification').scrollIntoViewIfNeeded(); await shot('details'); await fits('Details');
-  await full.getByTestId('lot-preview-save').evaluate(() => {});
+  await full.getByTestId('lot-similar').scrollIntoViewIfNeeded(); await shot('details'); await fits('Details');
   await page.evaluate(() => { for (const el of document.querySelectorAll('[data-testid="lot-preview-full"] *')) if (el.scrollTop > 0) el.scrollTop = 0; }); await page.waitForTimeout(300);
-  const photos = full.getByTestId('lot-photos'), h = async () => (await photos.boundingBox()).height, rest = await h(); await shot('page');
-  await drag(photos, 0, 140); assert((await h()) > rest + 60, 'pull opens the photos'); assert((await full.getByTestId('buyer-lot-preview-gallery').boundingBox()).height > rest + 60, 'the gallery itself grows'); await shot('photos-open');
-  await drag(photos, 0, -90); assert(Math.abs((await h()) - rest) < 2, 'push closes the photos');
-  await full.getByTestId('lot-photos-expand').click(); await page.waitForTimeout(500); assert((await h()) > rest + 60);
-  await full.getByTestId('lot-photos-expand').click(); await page.waitForTimeout(500);
-  await full.getByTestId('lot-preview-down').click(); await full.waitFor({ state: 'hidden' });
+  await shot('page');
+  // A pull at the top goes back to the swipe carousel; a short one springs back.
+  const photos = full.getByTestId('buyer-lot-preview-gallery');
+  await drag(photos, 0, 40); assert.equal(await full.count(), 1, 'a short pull stays');
+  await drag(full.getByTestId('buyer-lot-preview-attributes'), 0, 180); await full.waitFor({ state: 'hidden' }); await by('lot-preview-pager').waitFor(); await shot('carousel');
+  await by('lot-preview-grow').and(page.locator('[aria-label]')).first().waitFor();
   await page.keyboard.press('Escape'); await by('lot-preview-sheet').waitFor({ state: 'hidden' });
   await card.getByTestId('bookmark-filled').or(page.getByTestId('bookmark-filled').filter({ visible: true }).first()).first().waitFor();
   await shot('market-saved');

@@ -88,6 +88,7 @@ import { languageFonts } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
+import type { TopOffer } from '../../src/market/top-offers';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { SavedLots } from '../../src/market/SavedLots';
 import { ToastHost } from '../../src/ui/AppToast';
@@ -303,6 +304,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   const [bidsHydrated, setBidsHydrated] = useState(false);
   const [notificationsHydrated, setNotificationsHydrated] = useState(false);
   const [syncedLots, setSyncedLots] = useState<ProduceLot[]>([]);
+  const [topOffers, setTopOffers] = useState<Record<string, TopOffer[]>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsClosing, setNotificationsClosing] = useState(false);
@@ -498,6 +500,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
       if (!active || !snap) return;
       void saveGrowerListings(snap.listings);
       setSyncedLots(snap.listings.map(mapSyncedListingToLot));
+      setTopOffers(snap.topOffers);
       if (snap.bids.length > 0) {
         void saveGrowerBidStatuses(snap.bids);
         applyGrowerStatuses(snap.bids, 'server');
@@ -596,7 +599,10 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     if (!rewardRouteFocused) verificationNavigationRef.current=false;
   },[rewardRouteFocused]);
 
-  const allLots = useMemo(() => [...syncedLots, ...initialProduceLots], [syncedLots]);
+  const allLots = useMemo(() => {
+    const own = new Set(bids.map(bid => bid.id));
+    return [...syncedLots.map(lot => ({ ...lot, topOffers: (topOffers[lot.syncedListingId!] ?? []).map(offer => ({ ...offer, mine: own.has(offer.id) })) })), ...initialProduceLots];
+  }, [syncedLots, topOffers, bids]);
   useEffect(() => {
     // Verification may remount this route and Expo may still be reconciling
     // its local history when the earned gift presentation exits. Re-resolve
