@@ -73,15 +73,19 @@ export function HarvestLandscape({width,height,quiet=false}:{width:number;height
  </View>;
 }
 
-/** Dark mode: an evening tint over the daylight painting, and its lower half melts into the canvas. */
+/** Dark mode: an evening tint over the daylight painting, whose top and lower half melt into the canvas.
+ * One stretched alpha ramp, because stacked strips showed as thin lines. */
 function Dusk(){
  const {colors}=useTheme();
  return <View testID="fresh-dusk" pointerEvents="none" style={StyleSheet.absoluteFill}>
    <View style={[StyleSheet.absoluteFill,{backgroundColor:colors.canvas,opacity:.34}]}/>
-   <View style={styles.fade}>{FADE.map(step=><View key={step} style={{flex:1,backgroundColor:colors.canvas,opacity:step}}/>)}</View>
+   <Image source={duskFade} fadeDuration={0} resizeMode="stretch" accessible={false} style={styles.fade}/>
+   <Image source={duskFadeTop} fadeDuration={0} resizeMode="stretch" accessible={false} style={styles.fadeTop}/>
  </View>;
 }
-const FADE=Array.from({length:32},(_,index)=>Math.pow((index+1)/32,1.6));
+// The ramps carry the dark canvas colour themselves: tinting a stretched image leaves seams on some renderers.
+const duskFade=require('../../assets/onboarding-fresh/layers/dusk-fade.png');
+const duskFadeTop=require('../../assets/onboarding-fresh/layers/dusk-fade-top.png');
 
 /** Approved composite pose artwork has no separate limbs. Use a tiny rooted
  * sway, not bouncing, resizing, or an imagined facial rig. */
@@ -109,7 +113,7 @@ const styles=StyleSheet.create({
  landscape:{position:'absolute',overflow:'hidden'},
  poseStage:{position:'relative',width:'100%',alignItems:'center',justifyContent:'flex-end',overflow:'hidden',borderRadius:24,backgroundColor:'transparent'},
  cropSlice:{position:'absolute',top:0,bottom:0,width:'33.333333%',overflow:'hidden'},cropPanel:{position:'absolute',top:0,bottom:0,width:'300%'},
- fade:{position:'absolute',left:0,right:0,bottom:0,height:'52%'},
+ fade:{position:'absolute',left:0,bottom:-1,width:'100%',height:'52%'},fadeTop:{position:'absolute',left:0,top:-1,width:'100%',height:'30%'},
  fill:{...StyleSheet.absoluteFillObject},overscan:{position:'absolute',left:'-4%',top:0,bottom:0,width:'108%'},
  plants:{position:'absolute',bottom:-3,width:'23%',height:'57%'},plantsLeft:{left:-5},plantsRight:{right:-3,width:'21%',height:'51%'},
  anchorBottom:{marginTop:'auto'},
