@@ -8,6 +8,7 @@ export type SavedBusiness = { name: string; market: string; gst: string; locatio
   kind?: BusinessKind };
 export type LotId = 'tomato' | 'banana' | 'onion';
 type Bid = { lot: LotId; amount: number };
+export type OfferSurface = 'page' | 'sheet';
 export type Journey = {
   lot: LotId | null;
   /** One account, two separate business records. Identity below belongs to the account. */
@@ -28,6 +29,8 @@ export type Journey = {
   verificationFlow?: VerificationFlow;
   /** Non-sensitive navigation intent; never grants eligibility or submits a bid. */
   pendingOfferLotId?: string;
+  /** Where that offer was being typed: the full lot page, or the quick drawer. */
+  pendingOfferFrom?: OfferSurface;
   reward: 'none' | 'available' | 'used';
   rewardUsedAt?: string;
   showReward: boolean;
@@ -49,13 +52,14 @@ type JourneyEvent =
   | { type: 'businessSubmitted'; profile: SavedBusiness }
   | { type: 'businessNotApproved'; result: 'not-confirmed' | 'unavailable' }
   | { type: 'restoreRedeemedPass'; at?: string }
+  | { type: 'restoreGrantedPass' }
   | { type: 'editAccount'; name: string; photo?: string | null }
   | { type: 'reset' }
   | { type: 'pick'; lot: LotId | null }
   | { type: 'begin' }
   | { type: 'beginProfileVerification'; flow?: Exclude<VerificationFlow, 'aadhaar'> }
   | { type: 'beginIdentityVerification'; flow: Exclude<VerificationFlow, 'business'> }
-  | { type: 'rememberOfferIntent'; lotId: string }
+  | { type: 'rememberOfferIntent'; lotId: string; from?: OfferSurface }
   | { type: 'clearOfferIntent' }
   | { type: 'cancel' }
   /** `other` is the second role's details when both were checked together. */
@@ -127,8 +131,8 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'begin': return state.lot && !verified && state.step === 'browse' ? { ...withBusiness(state, workspace, { ...own, status: startedStatus(own.status) }), step: 'business', verificationFromProfile:false, verificationFlow:'combined' } : state;
     case 'beginProfileVerification': return !verified && state.step==='browse' ? { ...withBusiness(state, workspace, { ...own, status: startedStatus(own.status) }), step:'business', verificationFromProfile:true,verificationFlow:action.flow??'combined',pendingOfferLotId:undefined } : state;
     case 'beginIdentityVerification': return !state.aadhaarIdentityConfirmed && state.step==='browse' ? { ...state, verificationFlow:action.flow } : state;
-    case 'rememberOfferIntent': return action.lotId && state.step==='browse' ? {...state,pendingOfferLotId:action.lotId}:state;
-    case 'clearOfferIntent': return state.pendingOfferLotId?{...state,pendingOfferLotId:undefined}:state;
+    case 'rememberOfferIntent': return action.lotId && state.step==='browse' ? {...state,pendingOfferLotId:action.lotId,pendingOfferFrom:action.from??'sheet'}:state;
+    case 'clearOfferIntent': return state.pendingOfferLotId?{...state,pendingOfferLotId:undefined,pendingOfferFrom:undefined}:state;
     case 'businessSubmitted': return state.step === 'business' && !verified
       ? withBusiness(state, workspace, { profile: action.profile, status: 'pending' }) : state;
     case 'businessNotApproved': return own.status === 'pending'
@@ -150,6 +154,8 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'identityPending': return { ...state, identityPending: action.pending && !state.aadhaarIdentityConfirmed };
     // This account already spent its one pass, in an earlier sign-in on this phone.
     case 'restoreRedeemedPass': return state.reward === 'used' ? state : { ...state, registrationRewardGranted: true, reward: 'used', rewardUsedAt: action.at, showReward: false, rewardUnread: false };
+    // Granted in an earlier run on this phone: the pass is back, without a second gift.
+    case 'restoreGrantedPass': return state.registrationRewardGranted ? state : { ...state, registrationRewardGranted: true, reward: 'available', showReward: false };
     case 'dismissReward': return { ...state, showReward: false };
     case 'initialRewardPresentation':
       return state; // Legacy action: no pre-setup reward presentation.

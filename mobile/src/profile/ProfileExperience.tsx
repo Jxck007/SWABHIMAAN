@@ -146,7 +146,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const header=(text:string)=> <Text accessibilityRole="header" aria-level={2} style={[styles.heading,strong]}>{text}</Text>;
   const updatesOn=Object.values(prefs).filter(Boolean).length;
   const identityConfirmed=journey.aadhaarIdentityConfirmed===true;
-  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'beginIdentityVerification',flow:'combined'});router.push('/setup/aadhaar');};
+  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'clearOfferIntent'});dispatch({type:'beginIdentityVerification',flow:'combined'});router.push('/setup/aadhaar');};
   const hasBusinessVerification=journey.businessVerified;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];

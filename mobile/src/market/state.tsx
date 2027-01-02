@@ -2,7 +2,7 @@ import { createContext, type Dispatch, type PropsWithChildren, useCallback, useC
 import { previewAuth } from '../auth/service';
 import { useAuthDraft } from '../auth/state';
 import { useOnboardingPreferences } from '../onboarding/preferences';
-import { redeemedPassAt, rememberRedeemedPass, watchRedeemedPass } from '../rewards/redeemed-pass';
+import { grantedPass, redeemedPassAt, rememberGrantedPass, rememberRedeemedPass, watchRedeemedPass } from '../rewards/redeemed-pass';
 import type { Workspace } from './role-business';
 import { forWorkspace, initialJourney, updateJourney, type Journey, type JourneyAction } from './journey';
 
@@ -12,11 +12,15 @@ export function MarketJourneyProvider({ children }: PropsWithChildren) {
   const [account, dispatch] = useReducer(updateJourney, initialJourney);
   const { marketReady, phoneHint } = useAuthDraft();
   const sampleAccount = previewAuth && marketReady ? phoneHint : '';
-  const { reward, rewardUsedAt } = account;
+  const { reward, rewardUsedAt, registrationRewardGranted } = account;
   useEffect(() => {
     if (!sampleAccount) return;
     let live = true;
-    const restore = () => void redeemedPassAt(sampleAccount).then(at => { if (live && at) dispatch({ type: 'restoreRedeemedPass', at }); });
+    const restore = () => void Promise.all([redeemedPassAt(sampleAccount), grantedPass(sampleAccount)]).then(([at, granted]) => {
+      if (!live) return;
+      if (at) dispatch({ type: 'restoreRedeemedPass', at });
+      else if (granted) dispatch({ type: 'restoreGrantedPass' });
+    });
     restore();
     const stop = watchRedeemedPass(restore);
     return () => { live = false; stop(); };
@@ -24,6 +28,9 @@ export function MarketJourneyProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (sampleAccount && reward === 'used') void rememberRedeemedPass(sampleAccount, rewardUsedAt ?? new Date().toISOString());
   }, [sampleAccount, reward, rewardUsedAt]);
+  useEffect(() => {
+    if (sampleAccount && registrationRewardGranted) void rememberGrantedPass(sampleAccount);
+  }, [sampleAccount, registrationRewardGranted]);
   const value = useMemo(() => ({ account, dispatch }), [account]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

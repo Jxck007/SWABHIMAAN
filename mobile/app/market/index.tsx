@@ -286,6 +286,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   }, []);
   useEffect(() => { if (offerDraftsLoaded()) saveOfferDrafts(draftsByLot); }, [draftsByLot]);
   const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
+  const returnFull = useRef(true);
   const verificationNavigationRef = useRef(false);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
@@ -613,8 +614,14 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     const lot=allLots.find(item=>item.id===journey.pendingOfferLotId&&item.availableKg>0);
     const timer=setTimeout(()=>{
       pendingVerificationLotRef.current=null;
+      const from=journey.pendingOfferFrom;
       dispatch({type:'clearOfferIntent'});setGateLot(null);
-      if(lot){setActiveTab('market');setResumedOfferLotId(lot.id);requestPlaceBid(lot);}
+      if(!lot)return;
+      setResumedOfferLotId(lot.id);
+      // Back to where the offer was typed, with its draft. Nothing is sent.
+      if(from!=='page'){requestPlaceBid(lot);return;}
+      setPreviewAmong(among=>among.some(item=>item.id===lot.id)?among:[lot]);
+      setPreviewFull(returnFull.current);setPreviewLot(lot);
     },250);
     return ()=>clearTimeout(timer);
   // requestPlaceBid reads the current render's buyer/entitlement guards.
@@ -738,7 +745,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     },
     onSubmit: (lot: ProduceLot, price: number, quantity: number) => { closePreview(); handlePlaceBid(lot, price, quantity); },
     verifyLabel: offerVerifyLabel,
-    onVerify: (lot: ProduceLot) => { closePreview(); startBusinessVerification(lot); },
+    onVerify: (lot: ProduceLot) => { returnFull.current = previewFull; closePreview(); startBusinessVerification(lot, 'page'); },
   };
 
   const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
@@ -765,11 +772,11 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     setGateLot(null);
   }
 
-  function startBusinessVerification(target: ProduceLot | null = gateLot) {
+  function startBusinessVerification(target: ProduceLot | null = gateLot, from: 'page' | 'sheet' = 'sheet') {
     if (!target || verificationNavigationRef.current) return;
     verificationNavigationRef.current=true;
     pendingVerificationLotRef.current = target;
-    dispatch({type:'rememberOfferIntent',lotId:target.id});
+    dispatch({type:'rememberOfferIntent',lotId:target.id,from});
     if (journey.businessVerified) {
       dispatch({ type: 'beginIdentityVerification', flow: 'combined' });
       router.push('/setup/aadhaar');
