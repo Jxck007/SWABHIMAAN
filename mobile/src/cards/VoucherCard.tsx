@@ -11,8 +11,10 @@ export const VOUCHER_RATIO = plateRatio('voucher');
 export const VOUCHER_PERFORATION = 400.5 / 536;
 
 /** One free contact as a paper ticket. `still` keeps the printed size for scenes that move it. */
-export function VoucherCard({ locale, state, width, compact = false, still = false, testID = 'voucher-card' }: {
+export function VoucherCard({ locale, state, width, compact = false, still = false, testID = 'voucher-card', back, minHeight, onHeight }: {
   locale: Locale; state: VoucherState | 'locked'; width?: number; compact?: boolean; still?: boolean; testID?: string;
+  /** The other side of the same ticket: same paper and stub, with the terms printed on it. */
+  back?: { title: string; terms: string }; minHeight?: number; onHeight?: (height: number) => void;
 }) {
   const c = entitlementCopy[locale], f = languageFonts(locale), latin = locale === 'en';
   // A locked voucher is greyed out like a used one; only its words differ.
@@ -22,9 +24,14 @@ export function VoucherCard({ locale, state, width, compact = false, still = fal
     const scale = still || compact ? 1 : 1.5, tint = used ? ink.grey : ink.green;
     const head = w * (latin ? 0.082 : locale === 'hi' ? 0.07 : 0.058);
     const label = Math.max(compact ? 0 : 11, w * (latin ? 0.036 : 0.04)), small = Math.max(compact ? 0 : 12, w * 0.044);
-    return <CardPlate testID={testID} name={used ? 'voucher-muted' : 'voucher'} width={w}>
+    return <CardPlate testID={testID} name={used ? 'voucher-muted' : 'voucher'} width={w} minHeight={minHeight} onHeight={onHeight}>
       <View style={styles.row}>
         <View style={[styles.body, { width: w * VOUCHER_PERFORATION, paddingLeft: w * 0.065, paddingRight: w * 0.05, paddingVertical: w * 0.045, gap: w * 0.008 }]}>
+          {back ? <>
+            <Text maxFontSizeMultiplier={scale} style={[styles.center, { fontFamily: f.strong, fontSize: head, lineHeight: head * (latin ? 1.25 : 1.45), color: tint }]}>{back.title}</Text>
+            <Text testID="voucher-card-terms" maxFontSizeMultiplier={scale} style={[styles.center, { fontFamily: f.regular, fontSize: small, lineHeight: small * 1.5, color: used ? ink.grey : ink.brown }]}>{back.terms}</Text>
+            <Text maxFontSizeMultiplier={scale} style={[styles.center, { fontFamily: f.strong, fontSize: label, lineHeight: label * 1.6, color: tint }]}>{status}</Text>
+          </> : <>
           <View style={used && styles.faded}><Emblem height={w * (compact ? 0.17 : latin ? 0.135 : 0.11)}/></View>
           {!compact && <Text maxFontSizeMultiplier={scale} style={[styles.center, { fontFamily: f.strong, fontSize: label, lineHeight: label * 1.5, letterSpacing: latin ? label * 0.12 : 0, color: tint }]}>
             {latin ? c.voucher.toUpperCase() : c.voucher}</Text>}
@@ -34,6 +41,7 @@ export function VoucherCard({ locale, state, width, compact = false, still = fal
             <Text testID="voucher-card-state" maxFontSizeMultiplier={scale} style={[styles.center, styles.shrink, { fontFamily: f.regular, fontSize: small, lineHeight: small * 1.5, color: used ? ink.grey : ink.brown }]}>{status}</Text>
             <View style={[styles.rule, { width: w * 0.07 }]}/>
           </View>}
+          </>}
         </View>
         <View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.stub, { paddingRight: w * 0.022, gap: w * 0.02 }]}>
           <View style={used && styles.faded}><Emblem gold height={w * 0.13}/></View>
