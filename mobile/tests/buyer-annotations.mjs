@@ -64,9 +64,9 @@ try{
  }
  await p.setViewportSize({width:539,height:591});await btn('Browse market').click();
  await exerciseGallery('lot-gallery-lot-onions');assert.equal(await by('lot-preview-sheet').count(),0,'Swipe must not open listing');
- await shot('market');await by('lot-card-lot-onions').click();await exerciseGallery('buyer-lot-preview-gallery');await shot('lot-preview');
- await by('lot-preview-details').click();await exerciseGallery('buyer-lot-detail-gallery');
- const facts=by('buyer-lot-attributes');await facts.scrollIntoViewIfNeeded();
+ await shot('market');await by('lot-card-lot-onions').click({position:{x:24,y:40}});await exerciseGallery('buyer-lot-preview-gallery');await shot('lot-preview');
+ await by('lot-preview-grow').click();await exerciseGallery('buyer-lot-detail-gallery');
+ const facts=by('buyer-lot-preview-attributes');await facts.scrollIntoViewIfNeeded();
  assert.match(await facts.innerText(),/Grade\s+Not specified/);assert.doesNotMatch(await facts.innerText(),/Harvest date|Origin|Quality/);
  await shot('lot-details');
  await p.keyboard.press('Escape');await by('lot-preview-sheet').waitFor();

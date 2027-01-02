@@ -24,8 +24,8 @@ try{
   await p.goto(host,{waitUntil:'domcontentloaded'});await btn('Get Started').click();await p.getByRole('radio',{name:'English'}).click();await btn('Continue').click();await p.getByRole('radio',{name:role,exact:true}).click();await btn('Continue').click();
   await by('phone-number').fill('9000000005');await btn('Continue').click();await by('otp-code').fill('024681');
   if(role==='Buyer'){
-   await by('dashboard-browse').waitFor();await btn('Browse market').click();await by('lot-card-lot-onions').click();await by('lot-preview-sheet').waitFor();
-   await by('lot-preview-details').click();await by('buyer-lot-detail-gallery').waitFor();await back();await by('lot-preview-sheet').waitFor();
+   await by('dashboard-browse').waitFor();await btn('Browse market').click();await by('lot-card-lot-onions').click({position:{x:24,y:40}});await by('lot-preview-sheet').waitFor();
+   await by('lot-preview-grow').click();await by('buyer-lot-detail-gallery').waitFor();await back();await by('lot-preview-sheet').waitFor();
    await back();await by('lot-card-lot-onions').waitFor();await by('lot-preview-sheet').waitFor({state:'hidden'});
    await back();await by('dashboard-browse').waitFor();await assertSignedIn();
    await by('market-profile').click();await by('profile-security').click();await by('account-security-sheet').waitFor();

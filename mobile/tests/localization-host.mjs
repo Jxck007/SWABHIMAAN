@@ -85,7 +85,7 @@ try {
         await page.getByRole('button', { name: copy.home, exact: true }).last().click();
         await dashboard.waitFor();
       } else {
-        const stockLink = view.getByTestId('seller-stock-link');
+        const stockLink = view.getByTestId('seller-stock-card').first();
         await stockLink.focus();
         assert(await stockLink.evaluate(el => el === document.activeElement));
         await page.keyboard.press('Enter');

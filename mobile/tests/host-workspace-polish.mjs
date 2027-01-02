@@ -58,7 +58,7 @@ try{
    }
    await frame.getByTestId('seller-dashboard').waitFor();const inGrower=frame.getByTestId('trading-mode-grower');await inGrower.waitFor();assert.equal(await inGrower.getAttribute('aria-checked'),'true');assert.equal(await inGrower.getAttribute('tabindex'),'0');checks.push('Keyboard arrow switches workspace; one radio tab stop');
    await by('grower-load-state').waitFor({state:'hidden'});await shot('workspace');
-   await frame.getByTestId('seller-stock-link').click();await frame.getByRole('heading',{name:c.stock,exact:true}).waitFor();
+   await frame.getByTestId('seller-stock-card').first().click();await frame.getByRole('heading',{name:c.stock,exact:true}).waitFor();
    const heading=frame.getByRole('heading',{name:c.stock,exact:true});
    await heading.evaluate(el=>{el.ownerDocument.defaultView.__v31WorkspaceMarker='keep';});
    await frame.getByTestId('grower-embedded-profile').click();

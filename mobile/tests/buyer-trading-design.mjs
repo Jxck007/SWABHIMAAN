@@ -36,13 +36,13 @@ try{
  for(const [w,h] of [[320,568],[360,800],[390,844],[539,591]]){
    await p.setViewportSize({width:w,height:h});
    assert.equal(await by('market-category-row').count(),0);await dims('market-filter-button');await by('market-filter-button').click();await by('market-filter-sheet').waitFor();await by('filter-category-fruits').click();assert.equal(await by('filter-category-fruits').getAttribute('aria-checked'),'true');await by('apply-unit-filters').click();
-   assert.equal(await by('lot-card-lot-onions').count(),0);await by('lot-card-lot-apples').waitFor();await by('market-filter-active').waitFor();
-   await by('market-filter-button').click();await by('filter-reset').click();await by('lot-card-lot-onions').waitFor();assert.equal(await by('market-filter-active').count(),0);
+   assert.equal(await by('lot-card-lot-onions').count(),0);await by('lot-card-lot-apples').waitFor();assert.equal(await by('market-tab-Fruits').getAttribute('aria-selected'),'true');
+   await by('market-filter-button').click();await by('filter-reset').click();await by('lot-card-lot-onions').waitFor();assert.equal(await by('market-tab-All').getAttribute('aria-selected'),'true');
    assert(await fit());await dims('lot-save-lot-onions');await shot('market-'+w);
  }
  await by('lot-save-lot-onions').click();assert.match(await by('lot-save-lot-onions').getAttribute('aria-label'),/Remove saved lot/);
  await by('market-open-saved').click();await by('saved-item-lot-onions').waitFor();assert.doesNotMatch(await p.locator('body').innerText(),/checkout|buy now/i);await shot('saved');
- await by('saved-view-lot-onions').click();await by('lot-preview-details').click();await by('buyer-lot-attributes').waitFor();assert.match(await by('buyer-lot-attributes').innerText(),/Grade/);await shot('details');
+ await by('saved-view-lot-onions').click();await by('lot-preview-grow').click();const facts=by('lot-preview-full').getByTestId('buyer-lot-preview-attributes');await facts.waitFor();assert.match(await facts.innerText(),/Minimum/);await shot('details');
  await p.goBack();await by('lot-preview-sheet').waitFor();await p.goBack();await by('saved-item-lot-onions').waitFor();
  await by('saved-offer-lot-onions').click();await by('market-verification-gate').waitFor();assert.equal(await by('buyer-offer-sheet').count(),0);
  await p.keyboard.press('Escape');await by('market-verification-gate').waitFor({state:'hidden'});await by('saved-item-lot-onions').waitFor();
