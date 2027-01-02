@@ -3,7 +3,7 @@ import { useThemedStyles } from './theme';
 import { type PropsWithChildren, type ReactNode, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { fresh } from '../onboarding/fresh-theme';
+import { freshOf } from '../onboarding/fresh-theme';
 
 export function OnboardingLayout({ children, footer, webHeight, compactKeyboard = false, dockFooter = false, revealEnd = 0, previewChrome, headerChrome, heroChrome, freshTone=false }: PropsWithChildren<{
   footer: ReactNode; webHeight?: number; compactKeyboard?: boolean; dockFooter?: boolean; revealEnd?: number; previewChrome?: ReactNode; headerChrome?: ReactNode; heroChrome?:ReactNode; freshTone?:boolean;
@@ -48,7 +48,9 @@ export function OnboardingLayout({ children, footer, webHeight, compactKeyboard 
     </SafeAreaView>
   );
 }
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const fresh = freshOf(colors);
+  return StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   freshSafe:{backgroundColor:'transparent'},freshOpaque:{backgroundColor:fresh.cream},freshHeader:{width:'100%',backgroundColor:fresh.cream},freshFooter:{backgroundColor:fresh.cream,borderTopColor:'transparent',paddingTop:space.md,paddingBottom:space.lg},
   flex: { flex: 1, minHeight: 0 },
@@ -62,3 +64,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopWidth: 1, borderTopColor: colors.border },
   footer: { marginTop: 'auto', paddingTop: space.xl, paddingBottom: space.xl },
 });
+};

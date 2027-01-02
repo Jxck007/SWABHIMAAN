@@ -5,9 +5,8 @@ export const CARD_WIDTH = 0.68;
 export const CARD_HEIGHT = CARD_WIDTH * 581 / 1070;
 /** Seconds after the lid lets go. The box stays put until the voucher is nearly settled. */
 export const CARD_REVEAL = {
-  lift: 0.22, clear: 0.86, retireStart: 1.34, retireEnd: 2.02, settle: 2.05,
+  lift: 0.22, clear: 0.86, retireStart: 1.34, retireEnd: 2.02, settle: 2.05, scale: 1.9,
 } as const;
-const SCALE_FINAL = 1.9;
 type CardSurfaces = { front?: THREE.Texture; back?: THREE.Texture; aspect?: number };
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 export const reviewEase = (v: number) => { const x=unit(v); return x*x*(3-2*x); };
@@ -27,7 +26,7 @@ export function sampleRevealCard(afterLid: number) {
   const grown=settleSpring((afterLid-CARD_REVEAL.lift)/(CARD_REVEAL.settle-CARD_REVEAL.lift));
   return {
     visible:afterLid>=CARD_REVEAL.lift*0.5, y:lerp(lerp(-0.2,0.95,lift),0.46,over(CARD_REVEAL.clear)), z:lerp(0.02,1.3,over(CARD_REVEAL.clear-0.12)),
-    scale:SCALE_FINAL*lerp(0.3,1,grown), align:reviewEase((afterLid-0.4)/1.1),
+    scale:CARD_REVEAL.scale*lerp(0.3,1,grown), align:reviewEase((afterLid-0.4)/1.1),
     glow:reviewEase((afterLid-CARD_REVEAL.clear+0.1)/0.5),
     retire:reviewEase((afterLid-CARD_REVEAL.retireStart)/(CARD_REVEAL.retireEnd-CARD_REVEAL.retireStart))
   };

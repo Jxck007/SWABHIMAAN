@@ -11,7 +11,7 @@ import { OnboardingPreferences, useOnboardingPreferences } from '../src/onboardi
 import { MarketJourneyProvider } from '../src/market/state';
 import { AuthDraftProvider, useAuthDraft } from '../src/auth/state';
 import { StepProgressProvider } from '../src/onboarding/StepProgress';
-import { AppearanceProvider, LightScope, useTheme } from '../src/ui/theme';
+import { AppearanceProvider, useTheme } from '../src/ui/theme';
 import { LaunchGate } from '../src/launch/LaunchGate';
 import { useReducedMotion } from '../src/ui/useReducedMotion';
 import { FreshSceneHost } from '../src/onboarding/FreshSceneHost';
@@ -29,11 +29,6 @@ const fonts = {
 };
 
 function AppRoutes({reduced}:{reduced:boolean}){
-  const {marketReady}=useAuthDraft();
-  return <LightScope enabled={!marketReady}><Routes reduced={reduced}/></LightScope>;
-}
-
-function Routes({reduced}:{reduced:boolean}){
   const {marketReady,authReady}=useAuthDraft();
   const {preferencesReady}=useOnboardingPreferences();
   const { scheme, colors } = useTheme();
