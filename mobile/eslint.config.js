@@ -17,6 +17,26 @@ module.exports = defineConfig([
   { ignores: ['dist/**', 'dashboard-test-dist/**', '.expo/**'] },
   {
     files: onTypeScale,
+    // Put back to how they looked before the type scale, on Jack's word (2 Jan 2027).
+    ignores: [
+      'app/auth/mobile.tsx',
+      'app/auth/otp.tsx',
+      'src/auth/AuthLayout.tsx',
+      'src/auth/CodeSlots.tsx',
+      'src/auth/FormField.tsx',
+      'src/auth/copy.ts',
+      'src/onboarding/ChoiceArtwork.tsx',
+      'src/onboarding/ChoiceGroup.tsx',
+      'src/onboarding/FreshScene.tsx',
+      'src/onboarding/FreshSceneHost.tsx',
+      'src/onboarding/MascotDialogue.tsx',
+      'src/onboarding/OnboardingHeader.tsx',
+      'src/onboarding/OnboardingShell.tsx',
+      'src/onboarding/OnboardingStep.tsx',
+      'src/onboarding/fresh-theme.ts',
+      'src/screens/TradingPreferenceScreen.tsx',
+      'src/screens/WelcomeScreen.tsx',
+    ],
     rules: {
       'no-restricted-syntax': ['error',
         { selector: "Property[key.name='fontSize'] > Literal[raw=/^[0-9.]+$/]", message: 'Use AppText or textStyle(variant, locale) from src/ui/typography instead of a raw fontSize.' },

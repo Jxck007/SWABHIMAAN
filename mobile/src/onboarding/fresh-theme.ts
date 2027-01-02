@@ -14,6 +14,5 @@ export const fresh = {
   edge: colors.border,
   fieldEdge: colors.controlBorder,
   focus: colors.focus,
-  // eslint-disable-next-line no-restricted-syntax -- token alias file
   white: '#FFFFFF',
 } as const;

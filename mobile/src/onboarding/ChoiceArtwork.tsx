@@ -21,6 +21,5 @@ const styles = StyleSheet.create({
   tradeSlot: { width: 48, height: 48 },
   badge: { backgroundColor: colors.primarySoft, borderRadius: radius.control - 4 },
   badgeOn: { backgroundColor: colors.surface },
-  // eslint-disable-next-line no-restricted-syntax -- a single script letter drawn as artwork, not reading text
   letter: { fontSize: 17, lineHeight: 22, color: colors.primary, textAlign: 'center' },
 });
