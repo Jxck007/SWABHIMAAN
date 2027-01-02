@@ -4,7 +4,7 @@ import type { ThemeColors } from '../ui/tokens';
 import type { ProduceCategory } from './category';
 import type { TopOffer } from './top-offers';
 export type { ProduceCategory } from './category';
-export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
+export type SortOption = 'relevance' | 'price_asc' | 'price_desc' | 'stock_desc';
 export type TradeUnit = 'kg' | 'box';
 export type BuyerTab = 'dashboard' | 'market' | 'saved' | 'bids';
 export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';

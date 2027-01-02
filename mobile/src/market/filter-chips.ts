@@ -5,7 +5,7 @@ import { marketUnitLabel } from './presentation';
 export type FilterChip = { key: string; label: string; onRemove: () => void };
 
 /** One removable chip for each filter in force. Category and crop show in the Market itself. */
-export function filterChips(filters: FilterState, locale: Locale, change: (next: FilterState) => void): FilterChip[] {
+export function filterChips<T extends FilterState>(filters: T, locale: Locale, change: (next: T) => void): FilterChip[] {
   const t = (en: string, ta: string, hi: string) => locale === 'ta' ? ta : locale === 'hi' ? hi : en;
   const chips: FilterChip[] = [];
   const add = (key: string, label: string, next: Partial<FilterState>) => chips.push({ key, label, onRemove: () => change({ ...filters, ...next }) });

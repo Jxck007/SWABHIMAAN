@@ -5,7 +5,7 @@
 import { filterLotsByUnit } from './bid-domain';
 import type { FilterState, ProduceLot } from './buyer-data';
 import type { ProduceCategory } from './category';
-import { cropOf, varietyOf } from './crops';
+import { cropOf, inSeason, varietyOf } from './crops';
 
 export type LotQuery = FilterState & { crop: string | null };
 export type FacetName = 'category' | 'crop' | 'unit' | 'variety' | 'grade' | 'price' | 'quantity' | 'verified' | 'rating';
@@ -21,7 +21,7 @@ export const matchesKind = (lot: ProduceLot, query: LotQuery) => ofVariety(lot, 
 export function matchingLots(lots: readonly ProduceLot[], query: LotQuery, ignore?: FacetName): ProduceLot[] {
   const unit = ignore === 'unit' ? 'all' : query.unit;
   const found = filterLotsByUnit(lots, {
-    unit, sortBy: query.sortBy,
+    unit, sortBy: query.sortBy === 'relevance' ? 'price_asc' : query.sortBy,
     minPrice: ignore === 'price' ? '' : query.minPrice,
     maxPrice: ignore === 'price' ? '' : query.maxPrice,
     minQuantity: ignore === 'quantity' ? '' : query.minQuantity,
@@ -64,7 +64,7 @@ export function lotFacets(lots: readonly ProduceLot[], query: LotQuery) {
     varieties,
     grades,
     verified: matchingLots(lots, query, 'verified').filter(lot => lot.sellerVerified === true).length,
-    ratings: [4.5, 4].map(value => ({ value, count: rated.filter(lot => (lot.sellerRating?.score ?? 0) >= value).length })).filter(option => option.count > 0 || query.minRating === option.value),
+    ratings: [4.5, 4, 3].map(value => ({ value, count: rated.filter(lot => (lot.sellerRating?.score ?? 0) >= value).length })).filter(option => option.count > 0 || query.minRating === option.value),
   };
 }
 
@@ -86,10 +86,12 @@ export function priceScale(lots: readonly ProduceLot[], query: LotQuery, bins = 
 export const MIN_HISTOGRAM_LOTS = 12;
 
 /** Cursor paging over the sorted result. The cursor is the last lot's ID; ties are broken by ID. */
-export function queryLots(lots: readonly ProduceLot[], query: LotQuery, cursor?: string | null, limit = 40) {
-  const value = (lot: ProduceLot) => query.sortBy === 'stock_desc' ? -lot.availableKg : query.sortBy === 'price_desc' ? -lot.askingRate : lot.askingRate;
+export function queryLots(lots: readonly ProduceLot[], query: LotQuery, cursor?: string | null, limit = 40, month = new Date().getMonth()) {
+  // Relevance: crops in season first, then the better rated grower, then the lower price.
+  const relevance = (lot: ProduceLot) => (inSeason(cropOf(lot), month) ? 0 : 10) + (5 - (lot.sellerRating?.score ?? 0));
+  const value = (lot: ProduceLot) => query.sortBy === 'relevance' ? relevance(lot) : query.sortBy === 'stock_desc' ? -lot.availableKg : query.sortBy === 'price_desc' ? -lot.askingRate : lot.askingRate;
   const sorted = matchingLots(lots, query).sort((a, b) =>
-    Number((a.unit ?? 'kg') !== 'kg') - Number((b.unit ?? 'kg') !== 'kg') || value(a) - value(b) || a.id.localeCompare(b.id));
+    Number((a.unit ?? 'kg') !== 'kg') - Number((b.unit ?? 'kg') !== 'kg') || value(a) - value(b) || a.askingRate - b.askingRate || a.id.localeCompare(b.id));
   const start = cursor ? sorted.findIndex(lot => lot.id === cursor) + 1 : 0;
   const items = cursor && start === 0 ? [] : sorted.slice(start, start + limit);
   return { items, total: sorted.length, nextCursor: start + items.length < sorted.length && items.length ? items[items.length - 1].id : null };

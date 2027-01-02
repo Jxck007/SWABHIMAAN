@@ -91,7 +91,6 @@ import { useIsFocused } from '@react-navigation/native';
 import type { TopOffer } from '../../src/market/top-offers';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { SavedLots } from '../../src/market/SavedLots';
-import { ToastHost } from '../../src/ui/AppToast';
 import { SearchFiltersSheet } from '../../src/market/SearchFiltersSheet';
 import { matchesKind, queryLots } from '../../src/market/lot-query';
 import { filterChips } from '../../src/market/filter-chips';
@@ -296,7 +295,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
-  const sortLabel=({price_asc:t('Price: low to high','விலை: குறை முதல் அதிகம்','दर: कम से अधिक'),price_desc:t('Price: high to low','விலை: அதிகம் முதல் குறை','दर: अधिक से कम'),stock_desc:t('Highest stock','அதிக இருப்பு','अधिकतम स्टॉक')})[filters.sortBy];
+  const sortLabel=({relevance:t('Relevance','பொருத்தம்','प्रासंगिकता'),price_asc:t('Price: low to high','விலை: குறை முதல் அதிகம்','दर: कम से अधिक'),price_desc:t('Price: high to low','விலை: அதிகம் முதல் குறை','दर: अधिक से कम'),stock_desc:t('Highest stock','அதிக இருப்பு','अधिकतम स्टॉक')})[filters.sortBy];
   const [bidFilter, setBidFilter] = useState<BidFilterTab>('All');
   const [bidsSheetFilter, setBidsSheetFilter] = useState<BuyerBidsFilterState>(DEFAULT_BUYER_BIDS_FILTER);
   const [bidsFilterOpen, setBidsFilterOpen] = useState(false);
@@ -1082,6 +1081,9 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                 chips={filterChips(filters, locale, setFilters)} onAdjust={() => setFiltersVisible(true)}
                 query={searchQuery} onQuery={setSearchQuery} sortLabel={sortLabel} filtersActive={filtersActive} onReset={() => { setFilters(defaultFilters); setMarketCrop(null); }}
                 saved={saved} onOpen={openPreview} onOffer={requestPlaceBid} />
+              : activeTab === 'saved' ? <SavedLots locale={locale} saved={saved} lots={allLots} bids={bids} contentStyle={[styles.mainScrollContent,{paddingTop:topInset}]}
+                onOpenLot={openPreview} onOpenBid={bid => bid.status === 'accepted' ? setSelectedDeal(bid) : setSelectedBidDetail(bid)}
+                onOffer={requestPlaceBid} onExplore={category => openMarket(category)} />
               : <ScrollView
                 ref={mainScroll}
                 testID="buyer-scroll-content"
@@ -1118,9 +1120,6 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                       onDeals={() => { setBidFilter('Accepted'); setActiveTab('bids'); }} onMarket={() => openMarket()} onCrop={(crop, category) => openMarket(category, crop)} />
                   )}
 
-                  {activeTab === 'saved' && <SavedLots locale={locale} saved={saved} lots={allLots} bids={bids}
-                    onOpenLot={openPreview} onOpenBid={bid => bid.status === 'accepted' ? setSelectedDeal(bid) : setSelectedBidDetail(bid)}
-                    onOffer={requestPlaceBid} onExplore={category => openMarket(category)} />}
                   {activeTab === 'bids' && (
                     <>
                       <View style={styles.rowBetween}>
@@ -1298,7 +1297,6 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
           )}
         </View>
 
-      {activeTab === 'saved' && <ToastHost locale={locale} />}
       <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
         onClose={closePreview} offer={pageOffer} saved={saved}
         onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category, varieties: [], grades: [] })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />

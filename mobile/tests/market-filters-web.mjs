@@ -54,7 +54,7 @@ async function run(locale, width, height, dark = false) {
   // One crop: its attributes and counts, then chips, and the filters stay after a lot is opened.
   await by('market-filter-button').click(); await by('market-filter-sheet').waitFor(); await fits('Filters'); await shot('filters');
   assert.equal(await page.getByTestId(/^filter-variety-/).count(), 0, 'No varieties before a crop is chosen');
-  await by('unit-filter-kg').click(); await by('price-thumb-max').focus();
+  await by('filter-tab-unit').click(); await by('unit-filter-kg').click(); await by('filter-tab-price').click(); await by('price-thumb-max').focus();
   const top = Number(await by('price-thumb-max').getAttribute('aria-valuenow'));
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
   assert.equal(Number(await by('price-thumb-max').getAttribute('aria-valuenow')), top - 3);
@@ -64,10 +64,10 @@ async function run(locale, width, height, dark = false) {
   await shot('filters-price');
   await by('filter-reset').click(); await by('market-filter-sheet').waitFor({ state: 'hidden' }); assert.equal(await cards(), all);
 
-  await by('market-filter-button').click(); await by('filter-crop-apple').click(); await shot('filters-crop');
-  await by('filter-sort-price_desc').click(); const grade = page.getByTestId(/^filter-grade-/).first();
+  await by('market-filter-button').click(); await by('filter-tab-crop').click(); await by('filter-crop-apple').click(); await by('filter-tab-variety').click(); await page.getByTestId(/^filter-variety-/).first().waitFor(); await shot('filters-crop');
+  await by('filter-tab-rating').click(); await shot('filters-rating'); await by('filter-tab-sort').click(); await shot('filters-sort'); await by('filter-sort-relevance').click(); await by('filter-tab-grade').click(); const grade = page.getByTestId(/^filter-grade-/).first();
   if (await grade.count()) await grade.click();
-  await by('unit-filter-kg').click(); await by('filter-min-price').fill('999999');
+  await by('filter-tab-unit').click(); await by('unit-filter-kg').click(); await by('filter-tab-price').click(); await by('filter-min-price').fill('999999');
   await by('apply-unit-filters').click(); await by('market-empty').waitFor(); await by('market-filter-chips').waitFor(); await fits('No results'); await shot('no-results');
   await by('market-adjust-filters').click(); await by('market-filter-sheet').waitFor(); await page.keyboard.press('Escape');
   if (await by('market-filter-sheet').count()) await page.getByTestId('market-filter-sheet').getByRole('button').first().click();
@@ -89,15 +89,16 @@ async function run(locale, width, height, dark = false) {
 
   const opener = page.getByTestId(/^saved-open-/).first(), where = await opener.boundingBox();
   await page.mouse.move(where.x + 100, where.y + 20); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up();
-  await by('saved-selection').waitFor();
+  await by('saved-selection').waitFor(); assert.equal(await page.getByTestId('saved-select').count(), 0);
   await by('saved-select-all').click(); await fits('Selection'); await shot('saved-selection');
   await by('saved-remove-selected').click(); await by('saved-confirm').waitFor(); await fits('Confirm'); await shot('saved-confirm');
   await by('saved-confirm-remove').click(); await by('saved-empty').waitFor(); await shot('saved-undo');
   await by('saved-undo-action').click(); await page.getByTestId(/^saved-item-/).nth(2).waitFor(); assert.equal(await rows(), 3);
   // "Don't ask again" only silences this dialog.
-  await by('saved-select').click(); await by('saved-select-all').click(); await by('saved-remove-selected').click(); await by('saved-dont-ask').click(); await by('saved-confirm-remove').click();
+  const tickAll = async () => { const at = await page.getByTestId(/^saved-open-/).first().boundingBox(); await page.mouse.move(at.x + 100, at.y + 20); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); await by('saved-select-all').click(); await by('saved-remove-selected').click(); };
+  await tickAll(); await by('saved-dont-ask').click(); await by('saved-confirm-remove').click();
   await by('saved-undo-action').click(); await page.getByTestId(/^saved-item-/).nth(2).waitFor();
-  await by('saved-select').click(); await by('saved-select-all').click(); await by('saved-remove-selected').click(); await by('saved-empty').waitFor();
+  await tickAll(); await by('saved-empty').waitFor();
   assert.equal(await page.getByTestId('saved-confirm').count(), 0);
   await by('saved-undo-action').click(); await page.getByTestId(/^saved-item-/).nth(2).waitFor();
 
