@@ -36,7 +36,7 @@ export function AcceptBidDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-on-surface/55 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
       onClick={onClose}
     >
       <div

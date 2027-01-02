@@ -55,7 +55,7 @@ try{
    await btn('Continue').tap();
   }
   await auth();
-  const profile=config.role==='Buyer'?by('market-profile'):page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile');
+  const profile=by('market-profile');
   const preview=by('reward-preview');
   await profile.waitFor({timeout:45000});
   assert.equal(await preview.count(),0,'No post-OTP presentation');

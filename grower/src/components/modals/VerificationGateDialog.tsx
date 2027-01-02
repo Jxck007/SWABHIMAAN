@@ -40,7 +40,7 @@ export function VerificationGateDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-inverse-surface/50 backdrop-blur-[2px] flex items-center justify-center p-5 animate-fade-in"
+      className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-center justify-center p-5 animate-fade-in"
       onClick={onClose}
     >
       <div

@@ -2,8 +2,8 @@ import type { AnimationItem } from 'lottie-web';
 import { useEffect, useRef } from 'react';
 import type { LottieFile } from './coin-lottie';
 
-/** Plays once and rests on the last frame, or goes straight to it. */
-export function LottieScene({ source, atEnd }: { source: LottieFile; atEnd: boolean }) {
+/** Plays once and rests on the last frame, or goes straight to it. `loop` keeps playing. */
+export function LottieScene({ source, atEnd, loop = false }: { source: LottieFile; atEnd: boolean; loop?: boolean }) {
   const host = useRef<HTMLDivElement>(null), player = useRef<AnimationItem | undefined>(undefined), end = useRef(atEnd);
   useEffect(() => {
     end.current = atEnd;
@@ -15,10 +15,10 @@ export function LottieScene({ source, atEnd }: { source: LottieFile; atEnd: bool
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const lottie = require('lottie-web') as typeof import('lottie-web').default;
     // Lottie changes the data it is given, so it gets its own copy.
-    const item = lottie.loadAnimation({ container: host.current, renderer: 'svg', animationData: structuredClone(source), autoplay: false, loop: false });
+    const item = lottie.loadAnimation({ container: host.current, renderer: 'svg', animationData: structuredClone(source), autoplay: false, loop });
     player.current = item;
     if (end.current) item.goToAndStop(source.op - 1, true); else item.play();
     return () => { item.destroy(); player.current = undefined; };
-  }, [source]);
+  }, [loop, source]);
   return <div ref={host} data-testid="lottie-scene" style={{ position: 'absolute', inset: 0 }}/>;
 }

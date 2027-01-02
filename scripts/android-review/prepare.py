@@ -13,6 +13,7 @@ for plugin in expo.get('plugins',[]):
   plugin[1].update(image='./assets/mascot-fallback.png',imageWidth=180)
 p.write_text(json.dumps(d,indent=2)+'\n')
 edit('mobile/src/auth/service.ts',"__DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'","process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'")
+edit('mobile/src/auth/service.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PROVIDER","String('')")
 edit('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
 # Only this isolated review-package build admits synthetic verification.
 # Replace only the isolated review copy, never the live verification service.
@@ -23,6 +24,7 @@ prefix='export const businessReviewEnabled = '
 if data.count(prefix) != 1 or data.count('export const businessVerification: BusinessVerificationService = {') != 1:
  raise RuntimeError('Review transform mismatch: business verification service')
 p.write_text(data.split(prefix,1)[0]+'''export const businessReviewEnabled = process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+export const sampleBusinessCheck = true;
 
 export const businessVerification: BusinessVerificationService = {
   async verify(_profile, signal) {
@@ -59,17 +61,16 @@ for name in ['grower/src/data/seedData.ts','mobile/src/market/buyer-data.ts']:
  p=root/name; data=p.read_text(); data=re.sub(r"((?:\bphone|\bemail|\bsellerPhone|\bbuyerPhone|\bcontactPhone)\s*:\s*)['\"][^'\"]*['\"]",r"\1''",data); p.write_text(data)
 # Native review WebView has no remote network surface. Browser preview path remains untouched.
 # The synthetic document has its own exact trusted origin, not the production host.
-edit('mobile/app/grower/index.tsx','const nativeGrowerOrigin = GROWER_ORIGIN;',"const nativeGrowerOrigin = 'https://swabhimaan-review.invalid';")
-edit('mobile/app/grower/index.tsx',"import { WebView } from 'react-native-webview';","import { WebView } from 'react-native-webview';\nimport { reviewGrowerHtml } from '../../src/review/grower-html';")
+edit('mobile/src/workspace/GrowerFrame.tsx','const nativeGrowerOrigin = GROWER_ORIGIN;',"const nativeGrowerOrigin = 'https://swabhimaan-review.invalid';")
+edit('mobile/src/workspace/GrowerFrame.tsx',"import { WebView } from 'react-native-webview';","import { WebView } from 'react-native-webview';\nimport { reviewGrowerHtml } from '../../src/review/grower-html';")
 # react-native-webview forwards non-whitelisted navigations to Linking.openURL.
 # Route every request through the strict callback instead; wildcard dispatch is
 # NOT a navigation allowlist. The only allowed document is inlined at this URL.
-edit('mobile/app/grower/index.tsx',"""source={{ uri: frameSource.current }}
-              onShouldStartLoadWithRequest={request=>{
-                try{return new URL(request.url).origin===nativeGrowerOrigin;}catch{return false;}
-              }}""","""source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' }}
+# Its query carries the same language, theme and shell flags as the real page.
+edit('mobile/src/workspace/GrowerFrame.tsx',"""source={{ uri: source.current }} style={[styles.webView, { opacity: shown ? 1 : 0 }]}
+        onShouldStartLoadWithRequest={request => { try { return new URL(request.url).origin === nativeGrowerOrigin; } catch { return false; } }}""","""source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' + source.current.slice(source.current.indexOf('?')) }} style={[styles.webView, { opacity: shown ? 1 : 0 }]}
               originWhitelist={['*']}
-              onShouldStartLoadWithRequest={({url}) => url === 'about:blank' || url === 'https://swabhimaan-review.invalid/'}
+              onShouldStartLoadWithRequest={({url}) => url === 'about:blank' || url.split('?')[0] === 'https://swabhimaan-review.invalid/'}
               allowFileAccess={false}
               allowFileAccessFromFileURLs={false}
               allowUniversalAccessFromFileURLs={false}

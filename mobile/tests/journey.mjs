@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { initialJourney, updateJourney as step } from '../src/market/journey.ts';
+import { forWorkspace, initialJourney, updateJourney } from '../src/market/journey.ts';
 
-let model = initialJourney;
+// The Buyer's view of the account: this suite follows one role from start to finish.
+const step = (state, action) => forWorkspace(updateJourney(state, action), 'buyer');
+let model = forWorkspace(initialJourney, 'buyer');
 const send = (type, other = {}) => { model = step(model,{ type, ...other }); };
 send('businessVerified');
 assert.equal(model.businessVerified,false);
@@ -79,7 +81,7 @@ first = step(first,{type:'dismissReward'});
 first = step(first,{type:'marketEntered'});
 first = step(first,{type:'aadhaarIdentityVerification',confirmed:true});
 assert.equal(first.showReward,false,'Re-entry never replays the gift');
-assert.deepEqual(step(first,{type:'reset'}),initialJourney);
+assert.deepEqual(step(first,{type:'reset'}),forWorkspace(initialJourney,'buyer'));
 console.log('PASS post-login dual verification reward gate, both orders, repeat/re-entry, reset, bid validation and one voucher');
 
 // Resuming a verified offer is navigation intent only. It cannot itself award
@@ -92,5 +94,5 @@ pendingIntent=step(pendingIntent,{type:'begin'});
 assert.equal(pendingIntent.pendingOfferLotId,'lot-onions');
 assert.equal(step(pendingIntent,{type:'cancel'}).pendingOfferLotId,undefined);
 assert.equal(step(pendingIntent,{type:'clearOfferIntent'}).pendingOfferLotId,undefined);
-assert.deepEqual(step(pendingIntent,{type:'reset'}),initialJourney);
+assert.deepEqual(step(pendingIntent,{type:'reset'}),forWorkspace(initialJourney,'buyer'));
 console.log('PASS pending offer navigation intent clears on cancellation/reset, no entitlement or bid mutation');

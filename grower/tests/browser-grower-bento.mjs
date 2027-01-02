@@ -15,22 +15,22 @@ try{
   const external=[],writes=[];
   await ctx.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());if(req.method()!=='GET'){writes.push(req.url());return r.abort();}if(u.origin!==origin){external.push(req.url());return r.abort();}const path=resolve(root,'.'+decodeURIComponent(u.pathname));if(path!==root&&!path.startsWith(root+sep))return r.abort();for(const f of [path,resolve(path,'index.html')])if(await stat(f).then(x=>x.isFile(),()=>false))return r.fulfill({path:f,contentType:types[extname(f)]??'application/octet-stream'});return r.fulfill({status:404});});
   await ctx.addInitScript(()=>{
-   const lot=(id,unit,qty,reserved)=>({id,lotCode:id,name:'Fixture '+id,category:'Fruit',grade:'Grade A',pricePerUnit:70,unit,availableStockKg:qty,reservedStockKg:reserved,status:'active',imageUrl:'',sellerName:'Farm',sellerLocation:'Chennai',sellerPhone:'',isOwnFarm:true,listedForBids:true,harvestDate:'2026-12-25'});
+   const lot=(id,unit,qty)=>({id,lotCode:id,name:'Fixture '+id,category:'Fruit',grade:'Grade A',pricePerUnit:70,unit,availableStockKg:qty,status:'active',imageUrl:'',sellerName:'Farm',sellerLocation:'Chennai',sellerPhone:'',isOwnFarm:true,listedForBids:true,harvestDate:'2026-12-25'});
    const bid=(id,lot,unit,status,qty)=>({id,bidCode:id,listingId:lot,produceName:'Fixture '+lot,grade:'Grade A',buyerName:'Buyer',buyerLocation:'Chennai',buyerPhone:'',buyerVerified:false,sellerName:'Farm',sellerLocation:'Chennai',sellerPhone:'',timestamp:'Just now',requestedQtyKg:qty,unit,offeredPricePerKg:50,listedPricePerKg:70,status,originRole:'incoming',expiresAtMs:Date.now()+600000});
-   localStorage.setItem('agriconnect_state_v1',JSON.stringify({role:'seller',listings:[lot('kg-lot','kg',100,25),lot('box-lot','box',5,2),lot('empty-lot','kg',0,0)],bids:[bid('pending-1','kg-lot','kg','pending',15),bid('pending-2','kg-lot','kg','pending',10),bid('counter','box-lot','box','countered',2)],orders:[]}));
+   localStorage.setItem('agriconnect_state_v1',JSON.stringify({role:'seller',listings:[lot('kg-lot','kg',100),lot('box-lot','box',5),lot('empty-lot','kg',0)],bids:[bid('pending-1','kg-lot','kg','pending',15),bid('pending-2','kg-lot','kg','pending',10),bid('counter','box-lot','box','countered',2)],orders:[]}));
   });
   const p=await ctx.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(origin+'/?locale='+locale);const by=id=>p.getByTestId(id);
   await by('seller-dashboard').waitFor();
   assert.equal(await by('seller-stock-card').count(),3);
   assert(!/Chennai|Buyer$/m.test(await by('seller-dashboard').innerText()),'The buyer stays private');
   assert.match(await by('seller-new-offers-count').innerText(),/^2/);
-  const verifyStock=async(unit,word,total,available,reserved)=>{
+  const verifyStock=async(unit,word,total,offered)=>{
     const graph=by('seller-stock-'+unit);
-    for(const [key,value] of [['ready',available],['reserved',reserved]]){const segment=graph.getByTestId('seller-stock-'+key+'-bar');assert.equal((await graph.getByTestId('seller-stock-'+key+'-value').innerText()).trim(),`${value} ${word}`);const ratio=await segment.evaluate(e=>e.getBoundingClientRect().width/e.parentElement.getBoundingClientRect().width);assert(Math.abs(ratio-value/total)<.012);}
+    for(const [key,value,share] of [['ready',total,total-offered],['offered',offered,offered]]){const segment=graph.getByTestId('seller-stock-'+key+'-bar');assert.equal((await graph.getByTestId('seller-stock-'+key+'-value').innerText()).trim(),`${value} ${word}`);const ratio=await segment.evaluate(e=>e.getBoundingClientRect().width/e.parentElement.getBoundingClientRect().width);assert(Math.abs(ratio-share/total)<.012);}
     assert.equal(await graph.getByTestId('seller-stock-segmented').count(),1);
   };
-  await verifyStock('kg',c.kg,100,75,25);
-  await verifyStock('box',c.box,5,3,2);
+  await verifyStock('kg',c.kg,100,25);
+  await verifyStock('box',c.box,5,2);
   for(const id of ['seller-stock-card','seller-bids-link','seller-add-produce']){const b=await by(id).first().boundingBox();assert(b&&b.height>=48);}
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert(await by('grower-scroll-content').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No clipped text or horizontal inner scroll');

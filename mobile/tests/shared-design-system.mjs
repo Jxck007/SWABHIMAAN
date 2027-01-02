@@ -18,6 +18,6 @@ assert.match(css,/@font-face[^}]+Noto Sans Devanagari/);
 for(const mode of ['buyer','grower','invalid',null,undefined]){
   assert.equal(resolveTradingMode('buyer',mode),'buyer');
   assert.equal(resolveTradingMode('grower',mode),'grower');
-  assert.equal(resolveTradingMode('both',mode),mode==='grower'?'grower':'buyer');
+  assert.equal(resolveTradingMode('both',mode),mode==='buyer'?'buyer':'grower');
 }
 console.log('PASS Harvest Ledger token consistency, offline script fonts, touch sizes and both-role migration invariants');

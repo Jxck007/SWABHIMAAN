@@ -3,7 +3,7 @@ import { useGrowerLocale } from '../../locale';
 import { useEffect, useState } from 'react';
 import { Lock, Minus, Package, Plus, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../../data/seedData';
-import { getReadyStock, validateExactStockQuantity, validateWholeRate } from '../../domain/bidDomain';
+import { validateExactStockQuantity, validateWholeRate } from '../../domain/bidDomain';
 import type { ProduceListing } from '../../types';
 
 interface UpdateStockSheetProps {
@@ -37,7 +37,7 @@ export function UpdateStockSheet({
   const dialogRef = useDialogScope(Boolean(listing), onClose);
   if (!listing) return null;
 
-  const minAllowed = listing.reservedStockKg;
+  const minAllowed = 0;
   const parsedStock = validateExactStockQuantity(value, minAllowed);
   const parsedRate = validateWholeRate(rate);
   const applyValue = (next: number) => setValue(String(Math.min(Number.MAX_SAFE_INTEGER, Math.max(minAllowed, next))));
@@ -49,7 +49,7 @@ export function UpdateStockSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-inverse-surface/55 backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
+      className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
       onClick={onClose}
     >
       <section
@@ -100,23 +100,15 @@ export function UpdateStockSheet({
                 </strong>
               </span>
             </div>
-            <p className="text-[12px] text-on-surface-variant">{t("Ready", "விற்கத் தயார்", "तैयार")}: {formatNumberIN(getReadyStock(listing.availableStockKg, listing.reservedStockKg))} {unit(listing.unit)} · {t("Reserved", "ஒதுக்கியது", "आरक्षित")}: {formatNumberIN(listing.reservedStockKg)} {unit(listing.unit)}</p>
+            <p className="text-[12px] text-on-surface-variant">{t("Ready", "விற்கத் தயார்", "तैयार")}: {formatNumberIN(listing.availableStockKg)} {unit(listing.unit)}</p>
           </div>
 
           {/* Live Bid Lock / Queue Notice */}
           {hasActiveBids && (
-            <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <p className="text-[12px] text-amber-900 font-semibold leading-snug">
+            <div className="flex items-start gap-2.5 bg-pending-surface border border-pending/30 rounded-xl p-3">
+              <Lock className="w-4 h-4 text-pending shrink-0 mt-0.5" />
+              <p className="text-[12px] text-pending font-semibold leading-snug">
                 {t("Live bid active — stock & rate cannot change while a bid is live. Your update will be queued and applied automatically once the active bid closes.", "ஏலம் நடக்கிறது. மாற்றம் ஏலம் முடிந்ததும் அமலாகும்.", "बोली चल रही है। बदलाव बोली बंद होने पर लागू होगा।")}
-              </p>
-            </div>
-          )}
-          {!hasActiveBids && minAllowed > 0 && (
-            <div className="flex items-start gap-2.5 bg-secondary-container/45 border border-secondary-fixed-dim rounded-xl p-3">
-              <Lock className="w-4 h-4 text-on-secondary-fixed-variant shrink-0 mt-0.5" />
-              <p className="text-[12px] text-on-secondary-fixed-variant font-semibold leading-snug">
-                {formatNumberIN(minAllowed)} {unit(listing.unit)} {t("reserved in active bids. Existing buyer offers stay at their bid qty & price.", "ஏலத்தில் ஒதுக்கப்பட்டுள்ளது. தற்போதைய ஏலத்தின் அளவும் விலையும் மாறாது.", "बोली में आरक्षित है। मौजूदा बोली की मात्रा और दर नहीं बदलेगी।")}
               </p>
             </div>
           )}

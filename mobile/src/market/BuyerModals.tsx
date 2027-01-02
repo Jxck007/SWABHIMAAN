@@ -1,6 +1,11 @@
 import type { ThemeColors } from '../ui/tokens';
 import { ThemedText, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { MarketLineIcon } from './MarketLineIcon';
+import { TopOffers } from './TopOffers';
+import { offerPlace } from './top-offers';
+import { Figures, LockLine, shortTimeLeft, StatusLine } from './TradeBlocks';
+import { LotPhoto } from './LotPhoto';
+import { marketGrowerCode } from './presentation';
 import { LotGallery } from './LotGallery';
 import { categoryLabel, marketCopy } from './copy';
 import { marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from './presentation';
@@ -49,212 +54,19 @@ function SheetInput({ style, ...props }: TextInputProps) {
   return <TextInput {...props} style={[style, locale !== 'en' && { fontFamily: languageFonts(locale).regular }]} />;
 }
 
-const defaultCategories: ProduceCategory[] = ['All', 'Fruits', 'Vegetables', 'Grains'];
-const sortOptions: { id: SortOption; label: string }[] = [
-  { id: 'price_asc', label: 'Price: Low to High' },
-  { id: 'price_desc', label: 'Price: High to Low' },
-  { id: 'stock_desc', label: 'Highest Stock' },
-];
 
-export function SearchFiltersSheet({
-  visible,
-  initial,
-  availableCategories=defaultCategories,
-  reduceMotion = false,
-  onClose,
-  onApply,
-}: {
-  visible: boolean;
-  initial: FilterState;
-  availableCategories?:ProduceCategory[];
-  reduceMotion?: boolean;
-  onClose: () => void;
-  onApply: (next: FilterState) => void;
-}) {
-  const { colors } = useTheme();
-  const harvestTheme = getHarvestTheme(colors);
-  const styles = useThemedStyles(createStyles);
-  const {locale} = useOnboardingPreferences();
-  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
-  const [draft, setDraft] = useState<FilterState>(initial);
-  const validFilters = validateUnitFilters(draft);
-  useEffect(() => {
-    if (visible) setDraft(initial);
-  }, [visible, initial]);
-
-  return (
-    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable style={styles.dismissArea} onPress={onClose} />
-        <View testID="market-filter-sheet" style={styles.filterSheet} accessibilityViewIsModal>
-          <View style={styles.filterHandle} />
-          <View style={styles.filterHeader}>
-            <SheetText style={styles.filterTitle}>{t("Search & Filters", "தேடல் மற்றும் வடிகட்டிகள்", "खोज और फ़िल्टर")}</SheetText>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("Close", "மூடு", "बंद करें")} style={({pressed})=>[styles.closeButton,pressed&&{opacity:0.75}]} onPress={onClose}>
-              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
-            </Pressable>
-          </View>
-
-          <ScrollView style={styles.sheetBody} contentContainerStyle={styles.filterBodyContent} keyboardShouldPersistTaps="handled">
-            <View style={styles.filterCard}>
-              <SheetText style={styles.filterSectionLabel}>{t("Category", "வகை", "श्रेणी")}</SheetText>
-              <View style={styles.filterChipRow} accessibilityRole="radiogroup" accessibilityLabel={t("Category","வகை","श्रेणी")}>
-                {availableCategories.map((cat) => {
-                  const active = draft.category === cat;
-                  return (
-                    <Pressable
-                      key={cat} testID={`filter-category-${cat.toLowerCase()}`}
-                      accessibilityRole="radio" accessibilityState={{ checked: active }} aria-checked={active}
-                      onPress={() => setDraft((prev) => ({ ...prev, category: cat }))}
-                      style={({pressed})=>[styles.filterChip, active && styles.filterChipActive, pressed && !active && styles.filterChipPressed]}
-                    >
-                      <SheetText style={[styles.filterChipText, active && styles.filterChipTextActive]}>{categoryLabel(cat,locale)}</SheetText>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View style={styles.filterCard}>
-              <SheetText style={styles.filterSectionLabel}>{t('Unit', 'அலகு', 'इकाई')}</SheetText>
-              <View style={styles.segmentTrack} accessibilityRole="radiogroup" accessibilityLabel={t('Unit', 'அலகு', 'इकाई')}>
-                {(['all', 'kg', 'box'] as const).map(unit => {
-                  const active = draft.unit === unit;
-                  return (
-                    <Pressable key={unit} testID={`unit-filter-${unit}`} accessibilityRole="radio" accessibilityState={{selected: active, checked: active}} aria-checked={active}
-                      style={({pressed})=>[styles.segmentItem, active && styles.segmentItemActive, pressed && !active && {opacity:0.75}]}
-                      onPress={() => setDraft(prev => ({...prev, unit, minPrice: '', maxPrice: '', minQuantity: ''}))}>
-                      <SheetText style={[styles.segmentText, active && styles.segmentTextActive]}>{unit === 'all' ? t('All units','அனைத்தும்','सभी') : unit === 'kg' ? t('kg','கிலோ','किलो') : t('Box','பெட்டி','बक्सा')}</SheetText>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              {draft.unit === 'all' && <SheetText style={styles.filterHint}>{t('Choose a unit to filter by price or quantity. Results are sorted within each unit.', 'விலை அல்லது அளவை வடிகட்ட அலகைத் தேர்ந்தெடுக்கவும்.', 'दर या मात्रा फ़िल्टर करने के लिए इकाई चुनें।')}</SheetText>}
-              {draft.unit !== 'all' && <View style={styles.filterInputsWrap}>
-                <View style={styles.filterInputGroup}>
-                  <SheetText style={styles.filterInputLabel}>{t("Price range", "விலை வரம்பு", "दर की सीमा")} (₹/{marketUnitLabel(draft.unit, locale)})</SheetText>
-                  <View style={styles.rowGap}>
-                    <SheetInput
-                      style={[styles.filterInput, styles.flexInput]}
-                      placeholder={t("₹ min", "₹ குறைந்த", "₹ न्यून")}
-                      placeholderTextColor={harvestTheme.muted}
-                      keyboardType="numeric"
-                      value={draft.minPrice}
-                      testID="filter-min-price" accessibilityLabel={t('Minimum price','குறைந்த விலை','न्यूनतम दर')}
-                      onChangeText={(v) => setDraft((prev) => ({ ...prev, minPrice: v }))}
-                    />
-                    <SheetText style={styles.dash}>–</SheetText>
-                    <SheetInput
-                      style={[styles.filterInput, styles.flexInput]}
-                      placeholder={t("₹ max", "₹ அதிக", "₹ अधिक")}
-                      placeholderTextColor={harvestTheme.muted}
-                      keyboardType="numeric"
-                      value={draft.maxPrice}
-                      testID="filter-max-price" accessibilityLabel={t('Maximum price','அதிக விலை','अधिकतम दर')}
-                      onChangeText={(v) => setDraft((prev) => ({ ...prev, maxPrice: v }))}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.filterInputGroup}>
-                  <SheetText style={styles.filterInputLabel}>{t("Minimum quantity", "குறைந்த அளவு", "न्यूनतम मात्रा")} ({marketUnitLabel(draft.unit, locale)})</SheetText>
-                  <SheetInput
-                    style={styles.filterInput}
-                    placeholder={t("Enter quantity", "அளவை உள்ளிடு", "मात्रा भरें")}
-                    placeholderTextColor={harvestTheme.muted}
-                    keyboardType="numeric"
-                    value={draft.minQuantity}
-                    testID="filter-min-qty" accessibilityLabel={t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}
-                    onChangeText={(v) => setDraft((prev) => ({ ...prev, minQuantity: v }))}
-                  />
-                </View>
-              </View>}
-              {!validFilters && <SheetText accessibilityLiveRegion="polite" style={styles.errorText}>{t('Enter whole numbers and a valid price range.', 'முழு எண்களையும் சரியான விலை வரம்பையும் உள்ளிடவும்.', 'पूरी संख्या और सही दर सीमा भरें।')}</SheetText>}
-            </View>
-
-            <View style={styles.filterCard}>
-              <SheetText style={styles.filterSectionLabel}>{t("Sort By", "வரிசைப்படுத்து", "क्रम चुनें")}</SheetText>
-              <View style={styles.sortList} accessibilityRole="radiogroup" accessibilityLabel={t("Sort By", "வரிசைப்படுத்து", "क्रम चुनें")}>
-                {sortOptions.map((opt, idx) => {
-                  const active = draft.sortBy === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      accessibilityRole="radio" accessibilityState={{ selected: active, checked: active }} aria-checked={active}
-                      onPress={() => setDraft((prev) => ({ ...prev, sortBy: opt.id }))}
-                      style={({pressed})=>[styles.sortRow, idx > 0 && styles.sortRowBorder, active && styles.sortRowActive, pressed && !active && styles.filterChipPressed]}
-                    >
-                      <SheetText style={[styles.sortRowText, active && styles.sortRowTextActive]}>{({price_asc:t('Price: Low to High','விலை: குறை முதல் அதிகம்','दर: कम से अधिक'),price_desc:t('Price: High to Low','விலை: அதிகம் முதல் குறை','दर: अधिक से कम'),stock_desc:t('Highest Stock','அதிக இருப்பு','अधिकतम स्टॉक')})[opt.id]}</SheetText>
-                      <View aria-hidden style={[styles.radioOuter, active && styles.radioOuterActive]}>
-                        {active && <View style={styles.radioInner} />}
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          </ScrollView>
-
-          <View style={styles.filterFooter}>
-            <Pressable
-              testID="filter-reset" accessibilityRole="button" style={({pressed})=>[styles.filterResetBtn, styles.flex1, pressed && styles.filterChipPressed]}
-              onPress={() => {
-                setDraft(defaultFilters);
-                onApply(defaultFilters);
-                onClose();
-              }}
-            >
-              <SheetText style={styles.filterResetText}>{t("Reset", "மீட்டமை", "रीसेट करें")}</SheetText>
-            </Pressable>
-            <Pressable
-              testID="apply-unit-filters" accessibilityRole="button" accessibilityLabel={t("Apply Filters", "வடிகட்டிகளைப் பயன்படுத்து", "फ़िल्टर लागू करें")} accessibilityState={{ disabled: !validFilters }} disabled={!validFilters}
-              style={({pressed})=>[styles.filterApplyBtn, styles.flex1, pressed && validFilters && styles.filterApplyPressed, !validFilters && styles.btnDisabled]}
-              onPress={() => {
-                if (!validFilters) return;
-                onApply(draft);
-                onClose();
-              }}
-            >
-              <SheetText style={styles.filterApplyText}>{t("Apply Filters", "பயன்படுத்து", "फ़िल्टर लागू करें")}</SheetText>
-            </Pressable>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
-export function PlaceBidSheet({
-  lot,
-  draft,
-  reduceMotion = false,
-  onDraftChange,
-  onClose,
-  onSubmit,
-  verifyLabel,
-  onVerify,
-  resumed = false,
-}: {
-  lot: ProduceLot | null;
-  draft?: { priceText: string; qtyText: string };
-  reduceMotion?: boolean;
-  onDraftChange?: (lotId: string, next: { priceText: string; qtyText: string }) => void;
-  onClose: () => void;
+export type OfferDraftText = { priceText: string; qtyText: string };
+export type OfferFormOptions = {
+  draft?: OfferDraftText;
+  onDraftChange?: (lotId: string, next: OfferDraftText) => void;
   onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
   /** Set while the buyer still has to verify: the main button keeps the typed offer and starts verification. */
   verifyLabel?: string;
   onVerify?: (lot: ProduceLot) => void;
-  /** The offer was typed before verification and is back, ready to send. */
-  resumed?: boolean;
-}) {
-  const { colors } = useTheme();
-  const harvestTheme = getHarvestTheme(colors);
-  const styles = useThemedStyles(createStyles);
-  const {locale} = useOnboardingPreferences();
-  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+};
+
+/** The one place an offer is typed, checked and sent. The drawer and the lot page both use it. */
+export function useOfferForm(lot: ProduceLot | null, { draft, onDraftChange, onSubmit, verifyLabel, onVerify }: OfferFormOptions) {
   const [priceText, setPriceText] = useState('');
   const [qtyText, setQtyText] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -267,13 +79,8 @@ export function PlaceBidSheet({
 
   useEffect(() => {
     if (lot) {
-      if (draft) {
-        setPriceText(draft.priceText);
-        setQtyText(draft.qtyText);
-      } else {
-        setPriceText('');
-        setQtyText('');
-      }
+      setPriceText(draft?.priceText ?? '');
+      setQtyText(draft?.qtyText ?? '');
       setSubmitError(null);
     }
   }, [lot, draft, unitStep, unit]);
@@ -282,30 +89,136 @@ export function PlaceBidSheet({
     if(reviewLot.current!==(lot?.id??null)){setReviewing(false);reviewLot.current=lot?.id??null;}
   },[lot?.id]);
 
-  if (!lot) return null;
-
-  const minQty = getMinimumLotQuantity(lot.availableKg, unitStep);
+  const minQty = lot ? getMinimumLotQuantity(lot.availableKg, unitStep) : 0;
   const validation = validateBidSubmission({
-    availableKg: lot.availableKg,
+    availableKg: lot?.availableKg ?? 0,
     quantityRaw: qtyText,
     rateRaw: priceText,
     step: unitStep,
     isOwnListing: false,
   });
-  const total = validation.ok ? validation.price * validation.quantityKg : null;
+  const change = (next: OfferDraftText) => {
+    if (!lot) return;
+    setPriceText(next.priceText); setQtyText(next.qtyText);
+    onDraftChange?.(lot.id, next);
+    setSubmitError(null); setReviewing(false);
+  };
+  const error = (!validation.ok && (priceText.length>0 || qtyText.length>0)) || submitError
+    ? submitError || (!validation.ok ? validation.error : '') : '';
+
+  return {
+    unit, unitStep, minQty, priceText, qtyText, validation, reviewing, verifyFirst, verifyLabel, error,
+    total: validation.ok ? validation.price * validation.quantityKg : null,
+    updatePrice: (next: string) => change({ priceText: next, qtyText }),
+    updateQty: (next: string) => change({ priceText, qtyText: next }),
+    edit: () => setReviewing(false),
+    press: () => {
+      if (!lot) return;
+      if (!validation.ok) { setSubmitError(validation.error); return; }
+      // The price summary comes first. Verification follows it; the draft is already saved by onDraftChange.
+      if (!reviewing){setReviewing(true);return;}
+      if (verifyFirst){onVerify?.(lot);return;}
+      onSubmit(lot, validation.price, validation.quantityKg);
+    },
+  };
+}
+export type OfferForm = ReturnType<typeof useOfferForm>;
+
+/** How far the typed price sits from the seller's, in words. */
+const priceApart = (gap: number, t: (en: string, ta: string, hi: string) => string) => gap === 0 ? t('Same price', 'அதே விலை', 'वही दर')
+  : gap < 0 ? t(`${formatCurrency(-gap)} less`, `${formatCurrency(-gap)} குறைவு`, `${formatCurrency(-gap)} कम`)
+  : t(`${formatCurrency(gap)} more`, `${formatCurrency(gap)} அதிகம்`, `${formatCurrency(gap)} ज़्यादा`);
+
+/** Terms, the two fields (or the review) and any message. */
+export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; form: OfferForm; resumed?: boolean }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+  const { unit, unitStep, minQty, priceText, qtyText, validation, reviewing, verifyFirst, error } = form;
+  return <>
+          {!reviewing && <TopOffers lot={lot} locale={locale} compact onBeat={rate => form.updatePrice(String(rate))} />}
+          {!reviewing && <View style={styles.offerTerms}>
+            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Price','விலை','दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
+            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum','குறைந்தது','न्यूनतम')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
+          </View>}
+          {reviewing && validation.ok ? <View style={styles.offerTerms} testID="offer-review">
+            <SheetText style={styles.offerName}>{t('Your offer','உங்கள் விலை','आपकी बोली')}</SheetText>
+            {([[t('Your price','உங்கள் விலை','आपकी दर'), marketPrice(validation.price,unit,locale)],
+              [t('Seller price','விற்பவர் விலை','विक्रेता की दर'), marketPrice(lot.askingRate,unit,locale)],
+              [t('Difference','வித்தியாசம்','अंतर'), priceApart(validation.price - lot.askingRate, t)],
+              [t('Quantity','அளவு','मात्रा'), marketQuantity(validation.quantityKg,unit,locale)]] as const).map(([label,value],row) =>
+              <View key={label} style={styles.rowBetweenInline}><SheetText style={styles.label}>{label}</SheetText><SheetText style={row===0?styles.offerName:styles.availHint}>{value}</SheetText></View>)}
+            {!!lot.topOffers?.length && <SheetText testID="offer-place" style={styles.offerNote}>{(place => place === 1
+              ? t('You’d be #1', 'உங்களுக்கு #1 இடம்', 'आप #1 पर')
+              : t(`You’d be #${place}`, `உங்களுக்கு #${place} இடம்`, `आप #${place} पर`))(offerPlace(lot.topOffers, validation.price))}</SheetText>}
+            <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={form.edit} testID="offer-edit-review"><SheetText style={styles.secondaryBtnText}>{t('Edit offer','விலையைத் திருத்து','प्रस्ताव बदलें')}</SheetText></Pressable>
+          </View>:<View style={styles.offerFields}>
+            <View style={[styles.fieldGroup,styles.flex1]}>
+              <SheetText style={styles.label}>{t('Your rate','உங்கள் விலை','आपकी दर')} (₹/{marketUnitLabel(unit,locale)})</SheetText>
+              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer price per ${unit} in rupees`,`ஒரு ${marketUnitLabel(unit,locale)} விலை ரூபாயில்`,`प्रति ${marketUnitLabel(unit,locale)} दर रुपये में`)} value={priceText} testID="offer-rate" onChangeText={form.updatePrice} placeholder={String(Math.round(lot.askingRate))} placeholderTextColor={harvestTheme.muted}/>
+            </View>
+            <View style={[styles.fieldGroup,styles.flex1]}>
+              <SheetText style={styles.label}>{t('Quantity','அளவு','मात्रा')} ({marketUnitLabel(unit,locale)})</SheetText>
+              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer quantity in ${unit}`,`${marketUnitLabel(unit,locale)} அளவு`,`${marketUnitLabel(unit,locale)} में मात्रा`)} value={qtyText} testID="offer-quantity" onChangeText={form.updateQty} placeholder={String(minQty||unitStep)} placeholderTextColor={harvestTheme.muted}/>
+            </View>
+          </View>}
+          {!!error && (
+            <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(error,locale,unit==='box'?'box':'kg')}</SheetText>
+          )}
+          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("Offer saved. Verify to send.","விலை சேமிக்கப்பட்டது. அனுப்ப சரிபார்க்கவும்.","प्रस्ताव सहेजा गया। भेजने के लिए सत्यापित करें।")}</SheetText>}
+          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Offer saved. Send it.','விலை சேமிக்கப்பட்டது. அனுப்புங்கள்.','प्रस्ताव सहेजा गया। भेजें।')}</SheetText>}
+  </>;
+}
+
+/** Running total and the one button: review, then send (or verify first). */
+export function OfferFooter({ form }: { form: OfferForm }) {
+  const styles = useThemedStyles(createStyles);
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+  const { unit, validation, total, reviewing, verifyFirst, verifyLabel } = form;
+  const sendsToVerify = verifyFirst && reviewing;
   const canSubmit = validation.ok;
+  return <>
+          <View style={styles.stickyTotal} accessibilityLiveRegion="polite">
+            <View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText>
+            {validation.ok&&<SheetText style={styles.availHint}>{marketQuantity(validation.quantityKg,unit,locale)} × {formatCurrency(validation.price)}</SheetText>}</View>
+            <SheetText testID="offer-total" style={styles.totalValue}>{total===null?'—':formatCurrency(total)}</SheetText>
+          </View>
+          <Pressable
+            testID={sendsToVerify?"offer-verify-first":reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
+            disabled={!canSubmit}
+            onPress={form.press}
+            style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
+          >
+            <SheetText style={styles.primaryBtnText}>{sendsToVerify?verifyLabel:reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
+          </Pressable>
+  </>;
+}
 
-  const updatePrice = (nextPrice: string) => {
-    setPriceText(nextPrice);
-    onDraftChange?.(lot.id, { priceText: nextPrice, qtyText });
-    setSubmitError(null);setReviewing(false);
-  };
+export function PlaceBidSheet({
+  lot,
+  reduceMotion = false,
+  onClose,
+  resumed = false,
+  ...options
+}: OfferFormOptions & {
+  lot: ProduceLot | null;
+  reduceMotion?: boolean;
+  onClose: () => void;
+  /** The offer was typed before verification and is back, ready to send. */
+  resumed?: boolean;
+}) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+  const form = useOfferForm(lot, options);
+  const { unit } = form;
 
-  const updateQty = (nextQty: string) => {
-    setQtyText(nextQty);
-    onDraftChange?.(lot.id, { priceText, qtyText: nextQty });
-    setSubmitError(null);setReviewing(false);
-  };
+  if (!lot) return null;
 
   return (
     <Modal visible={Boolean(lot)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
@@ -331,52 +244,9 @@ export function PlaceBidSheet({
             <View style={styles.flex1}><SheetText style={styles.offerName}>{marketProduceName(lot.id,lot.title,locale)}</SheetText>
               <SheetText style={styles.availHint}>{marketQuantity(lot.availableKg,unit,locale)} {t('available','கிடைக்கும்','उपलब्ध')}</SheetText></View>
           </View>
-          <View style={styles.offerTerms}>
-            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Asking rate','கேட்கும் விலை','माँगी दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
-            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
-          </View>
-          {reviewing ? <View style={styles.offerTerms} testID="offer-review">
-            <SheetText style={styles.offerName}>{t('Review your offer','உங்கள் விலையைப் பரிசீலிக்கவும்','अपने प्रस्ताव की समीक्षा करें')}</SheetText>
-            <SheetText style={styles.label}>{marketPrice(validation.ok?validation.price:0,unit,locale)} · {marketQuantity(validation.ok?validation.quantityKg:0,unit,locale)}</SheetText>
-            <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={()=>setReviewing(false)} testID="offer-edit-review"><SheetText style={styles.secondaryBtnText}>{t('Edit offer','விலையைத் திருத்து','प्रस्ताव बदलें')}</SheetText></Pressable>
-          </View>:<View style={styles.offerFields}>
-            <View style={[styles.fieldGroup,styles.flex1]}>
-              <SheetText style={styles.label}>{t('Your rate','உங்கள் விலை','आपकी दर')} (₹/{marketUnitLabel(unit,locale)})</SheetText>
-              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer price per ${unit} in rupees`,`ஒரு ${marketUnitLabel(unit,locale)} விலை ரூபாயில்`,`प्रति ${marketUnitLabel(unit,locale)} दर रुपये में`)} value={priceText} testID="offer-rate" onChangeText={updatePrice} placeholder={String(Math.round(lot.askingRate))} placeholderTextColor={harvestTheme.muted}/>
-            </View>
-            <View style={[styles.fieldGroup,styles.flex1]}>
-              <SheetText style={styles.label}>{t('Quantity','அளவு','मात्रा')} ({marketUnitLabel(unit,locale)})</SheetText>
-              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer quantity in ${unit}`,`${marketUnitLabel(unit,locale)} அளவு`,`${marketUnitLabel(unit,locale)} में मात्रा`)} value={qtyText} testID="offer-quantity" onChangeText={updateQty} placeholder={String(minQty||unitStep)} placeholderTextColor={harvestTheme.muted}/>
-            </View>
-          </View>}
-          {(!validation.ok && (priceText.length>0 || qtyText.length>0) || submitError) && (
-            <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(submitError || (!validation.ok ? validation.error : ''),locale,unit==='box'?'box':'kg')}</SheetText>
-          )}
-          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("We'll keep this offer while you verify your business. It will be here, ready to send.","வணிகத்தைச் சரிபார்க்கும் வரை இந்த விலையை வைத்திருப்போம். பிறகு அனுப்பத் தயாராக இருக்கும்.","व्यवसाय सत्यापित होने तक यह प्रस्ताव सहेजा रहेगा। फिर यह भेजने के लिए तैयार मिलेगा।")}</SheetText>}
-          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Your offer is saved. Review it and send.','உங்கள் விலை சேமிக்கப்பட்டது. பார்த்து அனுப்புங்கள்.','आपका प्रस्ताव सहेजा गया है। देखकर भेजें।')}</SheetText>}
+          <OfferFields lot={lot} form={form} resumed={resumed} />
           </ScrollView>
-          <View style={styles.stickyTotal} accessibilityLiveRegion="polite">
-            <View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText>
-            {validation.ok&&<SheetText style={styles.availHint}>{marketQuantity(validation.quantityKg,unit,locale)} × {formatCurrency(validation.price)}</SheetText>}</View>
-            <SheetText testID="offer-total" style={styles.totalValue}>{total===null?'—':formatCurrency(total)}</SheetText>
-          </View>
-          <Pressable
-            testID={verifyFirst?"offer-verify-first":reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
-            disabled={!canSubmit}
-            onPress={() => {
-              if (!validation.ok) {
-                setSubmitError(validation.error);
-                return;
-              }
-              // Verification comes after typing: the draft is already saved by onDraftChange.
-              if (verifyFirst){onVerify?.(lot);return;}
-              if (!reviewing){setReviewing(true);return;}
-              onSubmit(lot, validation.price, validation.quantityKg);
-            }}
-            style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
-          >
-            <SheetText style={styles.primaryBtnText}>{verifyFirst?verifyLabel:reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
-          </Pressable>
+          <OfferFooter form={form} />
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -385,6 +255,7 @@ export function PlaceBidSheet({
 
 export function ReviewCounterofferSheet({
   bid,
+  lot,
   nowMs = Date.now(),
   hasVoucher = false,
   reduceMotion = false,
@@ -393,6 +264,7 @@ export function ReviewCounterofferSheet({
   onDecline,
 }: {
   bid: BuyerBid | null;
+  lot?: ProduceLot;
   nowMs?:number;
   hasVoucher?: boolean;
   reduceMotion?: boolean;
@@ -408,9 +280,6 @@ export function ReviewCounterofferSheet({
   const unit = bid.unit ?? 'kg';
   const newTotal = bid.counterPrice * bid.quantityKg;
   const expired = isBidExpired(bid.expiresAtMs,nowMs);
-  const remainingMinutes=bid.expiresAtMs===undefined?null:Math.max(0,Math.ceil((bid.expiresAtMs-nowMs)/60000));
-  const expiry=remainingMinutes===null?null:expired?t('Expired','காலாவதியானது','समाप्त'):t('Time left','மீதமுள்ள நேரம்','शेष समय')+' '+Math.floor(remainingMinutes/60)+'h '+remainingMinutes%60+'m';
-
   return (
     <Modal visible={Boolean(bid)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -418,33 +287,31 @@ export function ReviewCounterofferSheet({
         <View style={[styles.sheet,styles.tradeSheet]} accessibilityViewIsModal testID="buyer-counter-sheet">
           <View style={[styles.handle,styles.tradeHandle]} />
           <View style={styles.sheetHeader}>
-            <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("Price changed", "விலை மாறியது", "दर बदली")}</SheetText>
+            <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("New price", "புதிய விலை", "नई दर")}</SheetText>
             <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose} accessibilityLabel={t("Close", "மூடு", "बंद करें")}>
               <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
 
           <ScrollView style={styles.offerScroll} contentContainerStyle={styles.sheetBodyContent}>
-          <View style={styles.counterSummary}>
-            <SheetText style={styles.counterStatus}>{expired?t('Expired','காலாவதியானது','समाप्त'):t("Your response needed","உங்கள் பதில் தேவை","आपका जवाब चाहिए")}</SheetText>
-            <SheetText style={styles.sheetTitle}>{marketProduceName(bid.lotId,bid.title,locale)}</SheetText>
-            <SheetText style={styles.availHint}>{marketQuantity(bid.quantityKg,unit,locale)}{expiry?' · '+expiry:''}</SheetText>
+          <View style={styles.tradeHead}>
+            <LotPhoto source={bid.image} style={styles.tradePhoto} label="" missingLabel="" />
+            <SheetText style={[styles.sheetTitle,styles.flex1]}>{marketProduceName(bid.lotId,bid.title,locale)}</SheetText>
           </View>
-          <View style={[styles.compareCard,styles.compareCardHighlight]}>
-            <SheetText style={styles.compareLabel}>{t("Grower counter", "விவசாயி எதிர் விலை", "उत्पादक की नई दर")}</SheetText>
-            <SheetText style={styles.counterRate}>{marketPrice(bid.counterPrice,unit,locale)}</SheetText>
-            <SheetText style={styles.compareLabel}>{t("Your offer", "உங்கள் விலை", "आपकी पेशकश")} · {marketPrice(bid.offerPrice,unit,locale)}</SheetText>
-          </View>
+          <StatusLine locale={locale} color={colors.pendingText} label={expired?t('Expired','காலாவதியானது','समाप्त'):t('Reply needed','பதில் தேவை','जवाब दें')} time={expired?null:shortTimeLeft(bid.expiresAtMs,nowMs)} />
+          <Figures locale={locale} cells={[[t('Yours','உங்களது','आपकी'), marketPrice(bid.offerPrice,unit,locale)], [t('Grower','விவசாயி','उत्पादक'), marketPrice(bid.counterPrice,unit,locale)], [t('Quantity','அளவு','मात्रा'), marketQuantity(bid.quantityKg,unit,locale)]]}
+            totalLabel={t("Total", "மொத்தம்", "कुल")} total={formatCurrency(newTotal)} totalTestID="counter-total" />
+          {lot && <TopOffers lot={lot} locale={locale} />}
+          <LockLine locale={locale} code={marketGrowerCode(bid.growerCode,locale)} />
           {hasVoucher && (
             <View style={styles.voucherHint}>
               <SheetText style={styles.voucherHintText}>
-                {t("Voucher remains available until contact access is confirmed.", "தொடர்பு அணுகல் உறுதிப்படுத்தும் வரை வவுச்சர் கிடைக்கும்.", "संपर्क की पुष्टि तक कूपन उपलब्ध रहेगा।")}
+                {t("Voucher kept until contact opens", "தொடர்பு வரை வவுச்சர் இருக்கும்", "संपर्क तक कूपन रहेगा")}
               </SheetText>
             </View>
           )}
 
           </ScrollView>
-          <View style={styles.stickyTotal}><View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText><SheetText style={styles.availHint}>{marketQuantity(bid.quantityKg,unit,locale)} × {formatCurrency(bid.counterPrice)}</SheetText></View><SheetText testID="counter-total" style={styles.totalValue}>{formatCurrency(newTotal)}</SheetText></View>
           <View style={styles.sheetFooterRow}>
             <Pressable accessibilityRole="button" style={[styles.secondaryBtn, styles.flex1]} onPress={() => onDecline(bid)}>
               <SheetText style={styles.secondaryBtnText}>{t("Decline", "நிராகரி", "अस्वीकारें")}</SheetText>
@@ -536,6 +403,8 @@ export function WithdrawBidDialog({
 const createStyles = (colors: ThemeColors) => {
   const harvestTheme = getHarvestTheme(colors);
   return StyleSheet.create({
+  tradeHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tradePhoto: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden' },
   backdrop: {
     flex: 1,
     backgroundColor: appearanceColor(colors, 'rgba(17, 30, 24, 0.45)', 'scrim'),
@@ -575,265 +444,6 @@ const createStyles = (colors: ThemeColors) => {
     backgroundColor: colors.controlBorder,
     opacity: 0.55,
     alignSelf: 'center',
-  },
-  filterSheet: {
-    width: '100%',
-    maxWidth: 480,
-    backgroundColor: colors.canvas,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.border,
-    paddingTop: 10,
-    paddingBottom: 0,
-    maxHeight: '90%',
-    shadowColor: '#143624',
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 24,
-    elevation: 16,
-    overflow: 'hidden',
-  },
-  filterHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: colors.controlBorder,
-    opacity: 0.5,
-    alignSelf: 'center',
-    marginBottom: 8,
-  },
-  filterHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.canvas,
-  },
-  filterTitle: {
-    fontFamily: 'Manrope700',
-    fontSize: 20,
-    lineHeight: 26,
-    color: colors.text,
-    flexShrink: 1,
-  },
-  filterBodyContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
-  },
-  filterCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 10,
-  },
-  filterSectionLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    lineHeight: 18,
-    letterSpacing: 0.2,
-    color: colors.secondary,
-  },
-  filterChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  filterChip: {
-    minHeight: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: colors.canvas,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  filterChipPressed: {
-    backgroundColor: colors.primarySoft,
-  },
-  filterChipText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.text,
-  },
-  filterChipTextActive: {
-    color: colors.onPrimary,
-  },
-  segmentTrack: {
-    flexDirection: 'row',
-    backgroundColor: appearanceColor(colors, '#F4EEDB', 'primarySoft'),
-    borderRadius: 14,
-    padding: 4,
-    gap: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  segmentItem: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  segmentItemActive: {
-    backgroundColor: colors.primary,
-  },
-  segmentText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.secondary,
-    textAlign: 'center',
-  },
-  segmentTextActive: {
-    color: colors.onPrimary,
-  },
-  filterHint: {
-    fontFamily: 'NotoSans400',
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: colors.secondary,
-  },
-  filterInputsWrap: {
-    gap: 10,
-    paddingTop: 4,
-  },
-  filterInputGroup: {
-    gap: 6,
-  },
-  filterInputLabel: {
-    fontFamily: 'NotoSans600',
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.text,
-  },
-  filterInput: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.controlBorder,
-    backgroundColor: colors.canvas,
-    paddingHorizontal: 12,
-    fontFamily: 'NotoSans400',
-    fontSize: 15,
-    color: colors.text,
-  },
-  sortList: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.canvas,
-    overflow: 'hidden',
-  },
-  sortRow: {
-    minHeight: 50,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  sortRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  sortRowActive: {
-    backgroundColor: colors.primarySoft,
-  },
-  sortRowText: {
-    fontFamily: 'NotoSans400',
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.text,
-    flex: 1,
-  },
-  sortRowTextActive: {
-    fontFamily: 'NotoSans600',
-    color: colors.primary,
-  },
-  radioOuter: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: colors.controlBorder,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOuterActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
-  },
-  radioInner: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: appearanceColor(colors, colors.action, 'onPrimary'),
-  },
-  filterFooter: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'stretch',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 20,
-    backgroundColor: colors.canvas,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  filterResetBtn: {
-    minHeight: 52,
-    borderRadius: 24,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.controlBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  filterResetText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 15,
-    color: colors.text,
-    textAlign: 'center',
-  },
-  filterApplyBtn: {
-    minHeight: 52,
-    borderRadius: 24,
-    backgroundColor: colors.action,
-    borderWidth: 1.5,
-    borderColor: colors.action,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  filterApplyPressed: {
-    backgroundColor: colors.actionPressed,
-    borderColor: colors.actionPressed,
-  },
-  filterApplyText: {
-    fontFamily: 'NotoSans600',
-    fontSize: 15,
-    color: colors.onAction,
-    textAlign: 'center',
   },
   closeButton: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, flexShrink: 0 },
   offerScroll: { flexGrow: 0, flexShrink: 1 },

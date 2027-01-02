@@ -3,6 +3,7 @@ import type { Locale } from '../onboarding/copy';
 const en = {
   phoneTitle: 'Your mobile number', otpTitle: 'Verify your number',
   phoneHelp: 'We’ll send a 6-digit code.', phoneNote: '10-digit Indian mobile number.',
+  whatsappHelp: 'Enter the 6-digit code we sent on WhatsApp.',
   otpHelp: 'Enter the code from your messages.', previewPhoneHelp: 'Enter your mobile number to continue.', previewOtpHelp: 'Enter the 6-digit access code.',
   phone: 'Mobile number', code: 'Verification code', country: 'India, plus 91',
   send: 'Send OTP', sending: 'Sending…', verify: 'Verify', verifying: 'Verifying…', verified: 'Verified',
@@ -25,6 +26,7 @@ export const authCopy: Record<Locale, typeof en> = {
   ta: {
     phoneTitle: 'உங்கள் மொபைல் எண்', otpTitle: 'எண்ணைச் சரிபார்க்கவும்',
     phoneHelp: '6 இலக்கக் குறியீடு அனுப்புவோம்.', phoneNote: '10 இலக்க இந்திய மொபைல் எண்.',
+    whatsappHelp: 'WhatsApp வழியாக அனுப்பிய 6 இலக்கக் குறியீட்டை உள்ளிடுங்கள்.',
     otpHelp: 'SMS குறியீட்டை உள்ளிடுங்கள்.', previewPhoneHelp: 'மொபைல் எண்ணை உள்ளிடவும்.', previewOtpHelp: '6 இலக்கக் குறியீட்டை உள்ளிடவும்.',
     phone: 'மொபைல் எண்', code: 'சரிபார்ப்புக் குறியீடு', country: 'இந்தியா, +91',
     send: 'குறியீட்டை அனுப்பு', sending: 'அனுப்புகிறது…', verify: 'சரிபார்', verifying: 'சரிபார்க்கிறது…', verified: 'சரிபார்க்கப்பட்டது',
@@ -45,6 +47,7 @@ export const authCopy: Record<Locale, typeof en> = {
   hi: {
     phoneTitle: 'आपका मोबाइल नंबर', otpTitle: 'नंबर की पुष्टि करें',
     phoneHelp: 'हम 6 अंकों का कोड भेजेंगे।', phoneNote: '10 अंकों का भारतीय मोबाइल नंबर।',
+    whatsappHelp: 'WhatsApp पर भेजा गया 6 अंकों का कोड डालें।',
     otpHelp: 'SMS में आया कोड डालें।', previewPhoneHelp: 'आगे बढ़ने के लिए मोबाइल नंबर भरें।', previewOtpHelp: '6 अंकों का प्रवेश कोड डालें।',
     phone: 'मोबाइल नंबर', code: 'सत्यापन कोड', country: 'भारत, +91',
     send: 'कोड भेजें', sending: 'कोड भेज रहे हैं…', verify: 'पुष्टि करें', verifying: 'पुष्टि कर रहे हैं…', verified: 'सत्यापित',

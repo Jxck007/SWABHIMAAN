@@ -20,7 +20,7 @@ import {
   getWhatsAppUrl,
 } from '../data/seedData';
 import type { BidRecord, ProduceListing } from '../types';
-import { getMinimumBidQuantity, getReadyStock, getUnitStep, validateBidQuantity, validateWholeRate } from '../domain/bidDomain';
+import { getMinimumBidQuantity, getUnitStep, validateBidQuantity, validateWholeRate } from '../domain/bidDomain';
 import { useDialogScope } from '../hooks/useDialogScope';
 import { ProduceImage } from './ProduceImage';
 
@@ -41,7 +41,7 @@ export function BuyerMarketplaceView({
   const [rateRaw, setRateRaw] = useState('');
   const dialogRef = useDialogScope(Boolean(selectedListing), () => setSelectedListing(null));
   const liveListing = selectedListing ? listings.find(item => item.id === selectedListing.id) : undefined;
-  const ready = liveListing ? getReadyStock(liveListing.availableStockKg, liveListing.reservedStockKg) : 0;
+  const ready = liveListing?.availableStockKg ?? 0;
   const minQty = getMinimumBidQuantity(ready, selectedListing?.unit ?? 'kg');
   const qty = validateBidQuantity(qtyRaw, ready, selectedListing?.unit ?? 'kg');
   const parsedRate = validateWholeRate(rateRaw);
@@ -67,7 +67,7 @@ export function BuyerMarketplaceView({
 
   const openBidSheet = (item: ProduceListing) => {
     setSelectedListing(item);
-    const stock = getReadyStock(item.availableStockKg, item.reservedStockKg);
+    const stock = item.availableStockKg;
     setQtyRaw(String(getMinimumBidQuantity(stock, item.unit)));
     setRateRaw(String(Math.max(1, Math.round(item.pricePerUnit * 0.95))));
   };
@@ -165,7 +165,7 @@ export function BuyerMarketplaceView({
                   {t("Available Lot", "கிடைக்கும் சரக்கு", "उपलब्ध खेप")}
                 </p>
                 <p className="font-display text-[22px] font-bold text-on-surface mt-0.5 tabular-nums leading-tight">
-                  {formatNumberIN(getReadyStock(item.availableStockKg,item.reservedStockKg))}
+                  {formatNumberIN(item.availableStockKg)}
                   <span className="text-[12px] font-normal text-on-surface-variant ml-1">
                     {unit(item.unit)}
                   </span>
@@ -178,13 +178,13 @@ export function BuyerMarketplaceView({
                 {t("Total Value", "மொத்த மதிப்பு", "कुल मूल्य")}
               </span>
               <span className="font-display text-[17px] font-bold text-primary tabular-nums">
-                {formatINR(item.pricePerUnit * getReadyStock(item.availableStockKg,item.reservedStockKg))}
+                {formatINR(item.pricePerUnit * item.availableStockKg)}
               </span>
             </div>
 
             <button
               type="button"
-              disabled={item.isOwnFarm || getReadyStock(item.availableStockKg, item.reservedStockKg) <= 0}
+              disabled={item.isOwnFarm || item.availableStockKg <= 0}
               onClick={() => openBidSheet(item)}
               className="btn-primary-depress w-full min-h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
             >
@@ -198,7 +198,7 @@ export function BuyerMarketplaceView({
       {/* Place Bid Bottom Sheet */}
       {selectedListing && (
         <div
-          className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
+          className="fixed inset-0 z-50 bg-scrim backdrop-blur-[2px] flex items-end md:items-center justify-center animate-fade-in"
           onClick={() => setSelectedListing(null)}
         >
           <section

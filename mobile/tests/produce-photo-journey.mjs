@@ -33,7 +33,7 @@ try{
  await btn('Get Started').click();await page.getByRole('radio',{name:'English',exact:true}).click();await btn('Continue').click();
  await page.getByRole('radio',{name:'Grower',exact:true}).click();await btn('Continue').click();
  await by('phone-number').fill('9000000005');await page.getByRole('button',{name:/^(Send OTP|Continue)$/}).filter({visible:true}).click();await by('otp-code').fill('024681');
- await by('grower-profile').waitFor();
+ await by('market-profile').waitFor();
  }
  const frame=growerOnly?page:page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
  const frameBtn=name=>frame.getByRole('button',{name,exact:true}).filter({visible:true});
@@ -100,7 +100,7 @@ try{
  if(!growerOnly){
  // Display the same local data through the existing authenticated host bridge
  // by switching from Grower to Buyer in the same app/session.
- await page.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]').getByTestId('grower-embedded-profile').click();await by('profile-mode').click();
+ await by('market-profile').click();await by('profile-mode').click();
  await page.getByRole('radio',{name:'Buyer',exact:true}).click();await btn('Apply').click();
  await by('market-profile').waitFor({timeout:45000});await btn('Market').click();
  const search=page.getByRole('textbox',{name:'Search produce or grower ID'});await search.fill('Review Apple Lot');

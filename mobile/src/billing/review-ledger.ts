@@ -1,4 +1,4 @@
-import { membershipStatus } from './entitlements.ts';
+import { currentMembership, membershipStatus } from './entitlements.ts';
 import { contactCoinPackPaise, contactCoins, coinsForPaise, isDevelopmentBillingAvailable, membershipEnd, payablePaise, type PaymentSnapshot } from './domain.ts';
 import type { Benefits, Transaction } from '../profile/benefits';
 
@@ -85,24 +85,30 @@ export function applyReviewPayment(
       !Number.isSafeInteger(coinsForPaise(q.basePaise)) ||
       !Number.isSafeInteger(current.walletPaise + q.basePaise))
   ) return false;
-  if (q.kind === 'monthly' && membershipStatus(current.membership, now.getTime()) === 'active') return false;
+  const running = currentMembership(current.membership, now.getTime());
+  const upgrade = membershipStatus(running, now.getTime()) === 'active';
+  // A running plan can only be followed: Yearly, bought while Monthly runs, once.
+  if (q.kind === 'monthly' && upgrade && (q.period !== 'yearly' || (running?.period ?? 'monthly') !== 'monthly' || running?.queued)) return false;
 
   orders.add(outcome.orderId);
   const at = now.toISOString();
   if (q.kind === 'wallet') {
-    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'recharge', amountPaise: q.basePaise, status: 'successful', at };
+    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'recharge', amountPaise: q.basePaise, status: 'successful', at, reference: outcome.orderId, ...(attempt.method ? { method: attempt.method } : {}) };
     setScope(scope, { ...current, walletPaise: current.walletPaise + q.basePaise, transactions: [entry, ...current.transactions] });
   } else {
     // The demo cannot hold coins while a payment is pending, so it never goes below zero.
     const applied = Math.min(q.walletAppliedPaise ?? 0, current.walletPaise), period = q.period ?? 'monthly';
+    const starts = upgrade ? new Date(running!.expires!) : now, expires = membershipEnd(starts, period).toISOString();
     const entry: Transaction = {
-      id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: payablePaise(q), status: 'successful', at, period,
+      id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: payablePaise(q), status: 'successful', at, period, reference: outcome.orderId,
+      expires, ...(upgrade ? { starts: starts.toISOString() } : {}), ...(attempt.method ? { method: attempt.method } : {}),
       ...(applied > 0 ? { coinsUsedPaise: applied } : {}),
     };
     setScope(scope, {
       ...current,
       walletPaise: current.walletPaise - applied,
-      membership: { status: 'active', starts: at, purchased: at, expires: membershipEnd(now, period).toISOString(), period },
+      membership: upgrade ? { ...running!, queued: { period, starts: starts.toISOString(), expires } }
+        : { status: 'active', starts: at, purchased: at, expires, period },
       transactions: [entry, ...current.transactions],
     });
   }

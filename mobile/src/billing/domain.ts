@@ -410,7 +410,7 @@ export function createPaymentController(adapter: PaymentAdapter | null, persiste
 
 export type DevelopmentScenario =
   | 'successful' | 'failed' | 'cancelled' | 'pending' | 'expired' | 'unknown'
-  | 'refunded' | 'closedThenSuccessful' | 'priceChanged' | 'offline' | 'activationPending' | 'creditPending';
+  | 'refunded' | 'closedThenSuccessful' | 'priceChanged' | 'offline' | 'activationPending' | 'creditPending' | 'interrupted';
 
 /** Never use this adapter to mutate the app's wallet, ledger, or membership. */
 export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario | (()=>DevelopmentScenario) = 'successful'): PaymentAdapter | null {
@@ -440,11 +440,11 @@ export function createDevelopmentPaymentAdapter(scenario: DevelopmentScenario | 
       if (!order?.orderId || scenario === 'unknown' || scenario === 'priceChanged' || scenario === 'offline') return null;
       const check = (checks.get(order.key) ?? 0) + 1;
       checks.set(order.key, check);
-      if (scenario === 'closedThenSuccessful' && check === 1) return null;
+      if ((scenario === 'closedThenSuccessful' || scenario === 'interrupted') && check === 1) return null;
       const updatingBenefits = scenario === 'activationPending' || scenario === 'creditPending';
       // Allow demo "pending" to show pending on submit and confirm on "Check status".
       const resolvedPending = scenario === 'pending' && check >= 2;
-      const status = updatingBenefits ? 'processing' : scenario === 'closedThenSuccessful' || resolvedPending ? 'successful' : scenario;
+      const status = updatingBenefits ? 'processing' : scenario === 'closedThenSuccessful' || scenario === 'interrupted' || resolvedPending ? 'successful' : scenario;
       const noPayment = status === 'failed' || status === 'expired' || status === 'cancelled';
       const revision = resolvedPending ? 2 : 1;
       return {

@@ -35,7 +35,7 @@ for (const width of [272, 312, 340]) {
 }
 
 const act = (state, action) => updateJourney(state, action);
-const ready = { ...initialJourney, businessVerified: true, aadhaarIdentityConfirmed: true, reward: 'available', rewardUnread: true };
+const ready = { ...initialJourney, businesses: { ...initialJourney.businesses, buyer: { status: 'verified' } }, aadhaarIdentityConfirmed: true, reward: 'available', rewardUnread: true };
 const opened = act(ready, { type: 'openContact', bidId: 'bid-4', with: 'ticket' });
 assert.deepEqual(opened.openedContacts, { 'bid-4': 'ticket' });
 assert.equal(opened.reward, 'used');

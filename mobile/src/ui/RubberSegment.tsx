@@ -1,7 +1,9 @@
 import type { ThemeColors } from './tokens';
 import { useThemedStyles } from './theme';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import * as Haptics from 'expo-haptics';
 import {
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -9,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   ReduceMotion,
   useAnimatedStyle,
@@ -58,6 +61,9 @@ function itemValue(item: RubberSegmentItem): string {
   return typeof item === 'string' ? item : item.value;
 }
 
+/** A light tick as the pill reaches another tab, on phones that have one. */
+const tick = () => { void Haptics.selectionAsync().catch(() => {}); };
+
 const sizeHeights = { sm: 44, md: 56, lg: 64 } as const;
 
 export function RubberSegment({
@@ -100,14 +106,12 @@ export function RubberSegment({
   const rightEdge = useSharedValue(0);
   const scaleY = useSharedValue(1);
   const visible = useSharedValue(0);
-  const prevIndex = useRef(activeIndex);
-  const dragState = useRef<{
-    active: boolean;
-    startX: number;
-    startLeft: number;
-    moved: boolean;
-    hoverIndex: number;
-  }>({ active: false, startX: 0, startLeft: 0, moved: false, hoverIndex: activeIndex });
+  /** Set while a finger or mouse holds the pill; `hover` is the slot under it. */
+  const drag = useRef<{ startX: number; startLeft: number; hover: number; moved: boolean } | null>(null);
+  const touchedSlot = useRef(-1);
+  const swallowPress = useRef(false);
+  // The slot under the pill during a drag. Only its look changes; the section opens on release.
+  const [hovered, setHovered] = useState<number | null>(null);
 
   const outerH = sizeHeights[size];
   const innerRadius = Math.max(4, radius - inset);
@@ -160,7 +164,6 @@ export function RubberSegment({
     if (slotW <= 0) return;
     const isInitial = visible.value === 0;
     animateToIndex(activeIndex, isInitial);
-    prevIndex.current = activeIndex;
   }, [activeIndex, animateToIndex, slotW, visible]);
 
   const selectIndex = useCallback(
@@ -188,50 +191,73 @@ export function RubberSegment({
     };
   });
 
-  const webDragProps: Record<string, unknown> =
-    Platform.OS === 'web' && draggable
-      ? {
-          onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-            if (slotW <= 0) return;
-            dragState.current = {
-              active: true,
-              startX: e.clientX,
-              startLeft: leftEdge.value,
-              moved: false,
-              hoverIndex: activeIndex,
-            };
-          },
-          onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-            const d = dragState.current;
-            if (!d.active || slotW <= 0) return;
-            const dx = e.clientX - d.startX;
-            if (!d.moved && Math.abs(dx) < 6) return;
-            d.moved = true;
-            const maxL = (count - 1) * slotW + 1;
-            let rawL = d.startLeft + dx;
-            // Subtle rubber resistance past track ends
-            if (rawL < 1) rawL = 1 + (rawL - 1) * 0.22;
-            if (rawL > maxL) rawL = maxL + (rawL - maxL) * 0.22;
-            leftEdge.value = rawL;
-            rightEdge.value = rawL + slotW - 2;
-            d.hoverIndex = Math.max(0, Math.min(count - 1, Math.round((rawL - 1) / slotW)));
-          },
-          onPointerUp: () => {
-            const d = dragState.current;
-            if (!d.active) return;
-            d.active = false;
-            if (d.moved) {
-              selectIndex(d.hoverIndex);
-            }
-          },
-          onPointerCancel: () => {
-            const d = dragState.current;
-            if (!d.active) return;
-            d.active = false;
-            animateToIndex(activeIndex, false);
-          },
-        }
-      : {};
+  const grab = (x: number) => {
+    if (!draggable || slotW <= 0 || visible.value === 0) return;
+    drag.current = { startX: x, startLeft: leftEdge.value, hover: activeIndex, moved: false };
+  };
+  const follow = (x: number) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved) {
+      d.moved = true;
+      cancelAnimation(leftEdge);
+      cancelAnimation(rightEdge);
+      d.startLeft = leftEdge.value;
+      setHovered(activeIndex);
+    }
+    // The pill stays inside the bar.
+    const left = Math.min((count - 1) * slotW + 1, Math.max(1, d.startLeft + x - d.startX));
+    leftEdge.value = left;
+    rightEdge.value = left + slotW - 2;
+    const hover = Math.min(count - 1, Math.max(0, Math.round((left - 1) / slotW)));
+    if (hover !== d.hover) {
+      d.hover = hover;
+      setHovered(hover);
+      tick();
+    }
+  };
+  const drop = (cancelled = false) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.moved) return;
+    setHovered(null);
+    // A mouse sends a click right after the release; it must not count as a tap on a tab.
+    swallowPress.current = true;
+    setTimeout(() => { swallowPress.current = false; }, 50);
+    if (cancelled) animateToIndex(activeIndex);
+    else selectIndex(d.hover);
+  };
+  // The responder is made once, so it reads the current handlers instead of the first ones.
+  const live = useRef({ grab, follow, drop });
+  live.current = { grab, follow, drop };
+  const activeRef = useRef(activeIndex);
+  activeRef.current = activeIndex;
+  const [pan] = useState(() => PanResponder.create({
+    // Taps stay with the tabs. Only a sideways move that began on the pill takes the touch over.
+    onMoveShouldSetPanResponderCapture: (_, g) => touchedSlot.current === activeRef.current && g.numberActiveTouches === 1 && Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderGrant: () => live.current.grab(0),
+    onPanResponderMove: (_, g) => live.current.follow(g.dx),
+    onPanResponderRelease: () => live.current.drop(),
+    onPanResponderTerminate: () => live.current.drop(true),
+  }));
+
+  const dragProps: object = !draggable ? {} : Platform.OS !== 'web' ? pan.panHandlers : {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+      if (x >= leftEdge.value && x <= rightEdge.value) grab(e.clientX);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const d = drag.current;
+      if (!d || (!d.moved && Math.abs(e.clientX - d.startX) < 6)) return;
+      if (!d.moved) e.currentTarget.setPointerCapture?.(e.pointerId);
+      follow(e.clientX);
+    },
+    onPointerUp: () => drop(),
+    onPointerCancel: () => drop(true),
+  };
+  // On web a sideways drag on the pill must not turn into a page scroll, which would cancel it.
+  const webTouch = Platform.OS === 'web' && draggable ? ({ touchAction: 'pan-y', userSelect: 'none' } as object) : null;
 
   return (
     <View
@@ -249,9 +275,9 @@ export function RubberSegment({
       ]}
     >
       <View
-        style={styles.inner}
+        style={[styles.inner, webTouch]}
         onLayout={e => setInnerW(e.nativeEvent.layout.width)}
-        {...(Platform.OS === 'web' ? (webDragProps as object) : {})}
+        {...dragProps}
       >
         <Animated.View
           pointerEvents="none"
@@ -272,6 +298,7 @@ export function RubberSegment({
         {items.map((item, idx) => {
           const val = itemValue(item);
           const isActive = idx === activeIndex;
+          const lit = idx === (hovered ?? activeIndex);
           const isObj = typeof item !== 'string';
           return (
             <Pressable
@@ -281,7 +308,8 @@ export function RubberSegment({
               accessibilityLabel={isObj ? item.accessibilityLabel : item}
               accessibilityHint={isObj ? item.accessibilityHint : undefined}
               accessibilityState={{ selected: isActive }}
-              onPress={() => selectIndex(idx)}
+              onTouchStart={() => { touchedSlot.current = idx; }}
+              onPress={() => { if (!swallowPress.current) selectIndex(idx); }}
               style={({ pressed }) => [
                 styles.slot,
                 equalSlots && styles.equalSlot,
@@ -290,11 +318,11 @@ export function RubberSegment({
               ]}
             >
               {isObj && item.render ? (
-                item.render(isActive)
+                item.render(lit)
               ) : (
                 <Text
                   numberOfLines={2}
-                  style={[styles.label, { color: isActive ? activeTextColor : textColor }]}
+                  style={[styles.label, { color: lit ? activeTextColor : textColor }]}
                 >
                   {isObj ? item.label ?? item.value : item}
                 </Text>

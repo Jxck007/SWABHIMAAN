@@ -48,22 +48,21 @@ try{
    await btn(c.next).click();
    assert.equal(await page.evaluate(()=>document.documentElement.lang),c.lang);
    await by('phone-number').fill('9000000005');await btn(c.send).click();await by('otp-code').fill('024681');await dismissReviewPresentation(page);
-   await by('dashboard-deal-summary').waitFor();checks.push('Default and selected locale persist through login and HTML language matches');
+   await by('trading-mode-buyer').click();await by('dashboard-deal-summary').waitFor();checks.push('Default and selected locale persist through login and HTML language matches');
    const buyer=by('trading-mode-buyer'),grower=by('trading-mode-grower');assert.equal(await buyer.getAttribute('aria-checked'),'true');
    assert.equal(await buyer.getAttribute('tabindex'),'0');assert.equal(await grower.getAttribute('tabindex'),'-1');
-   await buyer.focus();await page.keyboard.press('ArrowRight');await by('grower-dashboard').waitFor();
+   await buyer.focus();await page.keyboard.press('ArrowRight');
    if(blockGrower){
     await by('grower-retry').waitFor({timeout:15000});const r=await by('grower-retry').boundingBox();assert(r&&r.height>=48);
     await shot('offline-retry');blockGrower=false;await by('grower-retry').click();checks.push('Unreachable Grower workspace has bounded recovery and retry');
    }
-   await frame.getByTestId('seller-dashboard').waitFor();const inGrower=frame.getByTestId('trading-mode-grower');await inGrower.waitFor();assert.equal(await inGrower.getAttribute('aria-checked'),'true');assert.equal(await inGrower.getAttribute('tabindex'),'0');checks.push('Keyboard arrow switches workspace; one radio tab stop');
+   await frame.getByTestId('seller-dashboard').waitFor();assert.equal(await grower.getAttribute('aria-checked'),'true');assert.equal(await grower.getAttribute('tabindex'),'0');checks.push('Keyboard arrow switches workspace; one radio tab stop');
    await by('grower-load-state').waitFor({state:'hidden'});await shot('workspace');
    await frame.getByTestId('seller-stock-card').first().click();await frame.getByRole('heading',{name:c.stock,exact:true}).waitFor();
    const heading=frame.getByRole('heading',{name:c.stock,exact:true});
    await heading.evaluate(el=>{el.ownerDocument.defaultView.__v31WorkspaceMarker='keep';});
-   await frame.getByTestId('grower-embedded-profile').click();
-   await by('profile-experience').waitFor();assert.equal(await page.getByTestId('grower-profile').count(),1,'Anchor stays mounted but non-interactive');
-   assert.equal(await page.getByTestId('grower-profile').getAttribute('aria-hidden'),'true');
+   await by('market-profile').click();
+   await by('profile-experience').waitFor();
    await by('profile-language').click();await page.getByRole('radio',{name:c.newLang,exact:true}).click();await btn(c.apply).click();
    await by('app-bottom-sheet').waitFor({state:'hidden'});await by('onboarding-back').click();
    const newHeading=frame.getByRole('heading',{name:c.newStock,exact:true});await newHeading.waitFor();

@@ -219,3 +219,21 @@ test('full price charged, or coins not debited, is not success', async () => {
   await c.resume(); assert.equal(c.getSnapshot().status, 'unknown');
   await c.resume(); assert.equal(c.getSnapshot().status, 'successful');
 });
+
+test('only a final, retry-safe outcome is called failed or cancelled', async () => {
+  const { paymentView } = await import('../src/billing/payment-view.ts');
+  const view = (status, retrySafe = false, more = {}) => paymentView({ status, retrySafe, ...more });
+  assert.equal(view('failed', true), 'failed'); assert.equal(view('failed'), 'pending');
+  assert.equal(view('cancelled', true), 'cancelled'); assert.equal(view('cancelled'), 'pending');
+  assert.equal(view('expired', true), 'cancelled'); assert.equal(view('expired'), 'pending');
+  assert.equal(view('unknown'), 'unknown'); assert.equal(view('refunded'), 'refunded'); assert.equal(view('successful'), 'successful');
+  assert.equal(view('processing'), 'processing'); assert.equal(view('processing', false, { outcome: {} }), 'pending', 'paid, credit not confirmed yet');
+  assert.equal(paymentView({ status: 'ready', retrySafe: true }, true), 'processing'); assert.equal(paymentView({ status: 'ready', retrySafe: true, issue: 'offline' }, true), 'notice');
+});
+
+test('an interrupted demo payment is unknown until it is checked', async () => {
+  const c = createPaymentController(createDevelopmentPaymentAdapter('interrupted'));
+  await c.start(developmentWalletQuote(10_000), 'interrupted');
+  assert.equal(c.getSnapshot().status, 'unknown'); assert.equal(c.getSnapshot().retrySafe, false);
+  await c.resume(); assert.equal(c.getSnapshot().status, 'successful');
+});

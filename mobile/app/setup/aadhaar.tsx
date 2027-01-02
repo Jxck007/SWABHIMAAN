@@ -29,13 +29,13 @@ import { verifyHold, VerifyOverlay, type VerifyState } from '../../src/ui/Verify
 export default function AadhaarVerificationRoute() {
   const styles = useThemedStyles(createStyles);
   const { marketReady } = useAuthDraft();
-  const { locale, activeMode } = useOnboardingPreferences();
+  const { locale } = useOnboardingPreferences();
   const { journey, dispatch } = useMarketJourney();
   const router = useRouter();
   const { pending, run } = useOperation<'verify'>();
   const [result, setResult] = useState<IdentityResult | null>(null);
   const copy = identityReviewCopy[locale], setup = setupCopy[locale], fonts = languageFonts(locale, Platform.OS === 'web');
-  const home = activeMode === 'grower' ? '/grower' : '/market';
+  const home = '/market';
   const close = () => router.dismissTo(home);
   const t = aadhaarCopy[locale];
   const [summary, setSummary] = useState<string | null>(null);

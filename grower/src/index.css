@@ -74,11 +74,38 @@
   --color-focus: #24558A;
   --color-pending: #684B0B;
   --color-pending-surface: #F8EDD3;
+  --color-scrim: rgb(20 54 36 / 0.5);
+  /* Labels drawn on a photo keep the same colours in both appearances. */
+  --color-photo-label: #143624;
+  --color-photo-shade: #0D3124;
 
   /* Typography */
   --font-display: "Manrope", system-ui, -apple-system, sans-serif;
   --font-body: "Noto Sans", system-ui, -apple-system, sans-serif;
 }
+
+/* The app's dark colours (mobile/src/ui/tokens.ts, darkColors). Lime, mango and the photo labels stay. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #BDD3A3; --color-primary-container: #BDD3A3; --color-primary-fixed: #272D22; --color-primary-fixed-dim: #34382F;
+  --color-on-primary: #16200F; --color-on-primary-container: #16200F; --color-on-primary-fixed: #F1EDE2; --color-on-primary-fixed-variant: #BDD3A3;
+  --color-secondary: #B4B8AB; --color-secondary-container: #272D22; --color-secondary-fixed: #272D22; --color-secondary-fixed-dim: #34382F;
+  --color-on-secondary: #16200F; --color-on-secondary-container: #BDD3A3; --color-on-secondary-fixed: #F1EDE2; --color-on-secondary-fixed-variant: #BDD3A3;
+  --color-tertiary: #B4B8AB; --color-tertiary-container: #B4B8AB; --color-tertiary-fixed: #272D22; --color-tertiary-fixed-dim: #34382F;
+  --color-on-tertiary: #16200F; --color-on-tertiary-container: #16200F; --color-on-tertiary-fixed: #F1EDE2; --color-on-tertiary-fixed-variant: #B4B8AB;
+  --color-background: #0E0F0D; --color-surface: #0E0F0D; --color-surface-bright: #181A17; --color-surface-dim: #2A2D27;
+  --color-surface-container-lowest: #181A17; --color-surface-container-low: #1D1F1B; --color-surface-container: #22251F;
+  --color-surface-container-high: #2A2D27; --color-surface-container-highest: #34382F; --color-surface-variant: #272D22; --color-surface-tint: #BDD3A3;
+  --color-on-background: #F1EDE2; --color-on-surface: #F1EDE2; --color-on-surface-variant: #B4B8AB;
+  --color-outline: #747D6B; --color-outline-variant: #2A2D27;
+  --color-inverse-surface: #F1EDE2; --color-inverse-on-surface: #0E0F0D; --color-inverse-primary: #164A31;
+  --color-error: #F2A093; --color-error-container: #36221F; --color-on-error: #2A0F0B; --color-on-error-container: #F2A093;
+  --color-focus: #9CC3F5; --color-pending: #E9C888; --color-pending-surface: #2A2418; --color-scrim: rgb(0 0 0 / 0.6);
+}
+html[data-theme="light"] { color-scheme: light; }
+
+/* Inside the app's shell this page is clear, so a dialog's shade also falls on the app's own header and bottom bar. */
+html[data-shell], html[data-shell] body { background-color: transparent; }
 
 @layer base {
   html {
@@ -132,7 +159,7 @@
     overscroll-behavior-y: contain;
   }
   /* Keyboard focus in a sheet must not scroll the obscured stock pane. */
-  .grower-app-shell:has([aria-modal="true"], dialog[open]) .grower-scroll-content {
+  body:has([aria-modal="true"], dialog[open]) .grower-scroll-content {
     overflow-y: hidden;
   }
 
@@ -306,13 +333,13 @@
 /* Matches shared Expo AppBottomSheet: 62% height, 650px cap, bottom anchored,
    Market Fresh × Harvest Pop surface, independent scroll, short motion and safe area. */
 .notification-sheet {
-  --notice-canvas: #fff9ea;
-  --notice-surface: #fffef7;
-  --notice-ink: #143624;
-  --notice-muted: #4d6250;
-  --notice-primary: #164a31;
-  --notice-soft: #edf5cc;
-  --notice-border: #dcddc5;
+  --notice-canvas: var(--color-background);
+  --notice-surface: var(--color-surface-container-lowest);
+  --notice-ink: var(--color-on-surface);
+  --notice-muted: var(--color-on-surface-variant);
+  --notice-primary: var(--color-primary);
+  --notice-soft: var(--color-secondary-container);
+  --notice-border: var(--color-outline-variant);
   position: fixed;
   inset: auto 0 0;
   margin: 0 auto;
@@ -330,11 +357,11 @@
 }
 .notification-sheet[open] { display: flex; flex-direction: column; animation: notification-enter 260ms cubic-bezier(.16,1,.3,1) both; }
 .notification-sheet[data-closing] { animation: notification-exit 240ms cubic-bezier(.16,1,.3,1) both; }
-.notification-sheet::backdrop { background: #14362466; animation: fadeInBackdrop 260ms ease-out both; }
+.notification-sheet::backdrop { background: var(--color-scrim); animation: fadeInBackdrop 260ms ease-out both; }
 .notification-sheet[data-closing]::backdrop { animation: notification-shade-out 240ms ease-out both; }
 html:has(.notification-sheet[open]) { overflow: hidden; }
 .notification-grab-area { height: 21px; flex: 0 0 21px; display: flex; align-items: center; justify-content: center; touch-action: none; }
-.notification-grab-area span { width: 36px; height: 4px; border-radius: 4px; background: #849a74; }
+.notification-grab-area span { width: 36px; height: 4px; border-radius: 4px; background: var(--color-outline); }
 .notification-header { display: flex; align-items: center; gap: 16px; padding: 0 20px 4px; flex: 0 0 auto; }
 .notification-header h3 { flex: 1; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 700; overflow-wrap: anywhere; }
 .notification-close { width: 44px; height: 44px; flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--notice-primary); }
@@ -342,18 +369,18 @@ html:has(.notification-sheet[open]) { overflow: hidden; }
 .notification-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding-bottom: 10px; border-bottom: 1px solid var(--notice-border); flex-shrink: 0; }
 .notification-count-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--notice-soft); color: var(--notice-primary); font-size: 12px; line-height: 16px; font-weight: 700; }
 .notification-count-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--notice-primary); }
-.notification-mark-read { min-height: 40px; min-width: 48px; max-width: 100%; padding: 0 10px; border-radius: 10px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--notice-primary); flex-shrink: 0; }
+.notification-mark-read { min-height: 48px; min-width: 48px; max-width: 100%; padding: 0 10px; border-radius: 10px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--notice-primary); flex-shrink: 0; }
 .notification-close:active, .notification-mark-read:active { background: var(--notice-soft); }
-.notification-close:focus-visible, .notification-mark-read:focus-visible { outline: 2px solid #24558a; outline-offset: 1px; }
+.notification-close:focus-visible, .notification-mark-read:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .notification-cards { display: flex; flex-direction: column; gap: 10px; }
 .notification-item { flex-shrink: 0; background: var(--notice-surface); border: 1px solid var(--notice-border); border-radius: 16px; padding: 14px; display: flex; flex-direction: row; align-items: flex-start; gap: 12px; overflow-wrap: anywhere; }
-.notification-unread { background: #f3f8de; border-color: rgba(22, 74, 49, 0.22); }
+.notification-unread { background: color-mix(in srgb, var(--notice-soft) 60%, var(--notice-surface)); border-color: color-mix(in srgb, var(--notice-primary) 22%, transparent); }
 .notification-icon { width: 36px; height: 36px; border-radius: 999px; flex: 0 0 36px; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
-.notification-icon--counter { background: #f8edd3; color: #684b0b; }
-.notification-icon--accepted { background: #dcf0d9; color: #164a31; }
-.notification-icon--rejected { background: #f8e9e6; color: #9d2f26; }
-.notification-icon--expired { background: #eceee4; color: #4d6250; }
-.notification-icon--general { background: #edf5cc; color: #164a31; }
+.notification-icon--counter { background: var(--color-pending-surface); color: var(--color-pending); }
+.notification-icon--accepted { background: var(--notice-soft); color: var(--notice-primary); }
+.notification-icon--rejected { background: var(--color-error-container); color: var(--color-error); }
+.notification-icon--expired { background: var(--color-surface-container); color: var(--notice-muted); }
+.notification-icon--general { background: var(--notice-soft); color: var(--notice-primary); }
 .notification-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .notification-top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .notification-top-row h4 { flex: 1; min-width: 0; font-size: 15px; line-height: 21px; font-weight: 700; display: flex; align-items: center; gap: 6px; color: var(--notice-ink); }

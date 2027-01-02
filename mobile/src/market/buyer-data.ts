@@ -2,8 +2,9 @@ import type { ImageSourcePropType } from 'react-native';
 import type { ThemeColors } from '../ui/tokens';
 
 import type { ProduceCategory } from './category';
+import type { TopOffer } from './top-offers';
 export type { ProduceCategory } from './category';
-export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
+export type SortOption = 'relevance' | 'price_asc' | 'price_desc' | 'stock_desc';
 export type TradeUnit = 'kg' | 'box';
 export type BuyerTab = 'dashboard' | 'market' | 'saved' | 'bids';
 export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';
@@ -31,6 +32,10 @@ export interface ProduceLot {
   variety?: string;
   harvestDate?: string;
   quality?: string;
+  /** Not collected by the grower form yet; shown only when a listing carries them. */
+  packaging?: string;
+  fulfilment?: string;
+  listedUpdatedAt?: string;
   askingRate: number;
   availableKg: number;
   unit?: TradeUnit;
@@ -42,6 +47,9 @@ export interface ProduceLot {
   images?: (ImageSourcePropType | { uri: string })[];
   sellerContact?: SellerContact;
   syncedListingId?: string;
+  /** Highest offers from other buyers; undefined when the app cannot know. */
+  topOffers?: TopOffer[];
+  topOffersSample?: boolean;
 }
 
 export interface BuyerBid {
@@ -62,6 +70,7 @@ export interface BuyerBid {
   contactConfirmed?: boolean;
   sellerVerified?: boolean;
   confirmationSource?: 'local' | 'bridge' | 'server';
+  closedForStock?: boolean;
   pendingOperation?: 'submission' | 'accept' | 'decline' | 'withdraw';
   updatedAt: string;
   withdrawalReason?: string;
@@ -75,6 +84,12 @@ export interface FilterState {
   maxPrice: string;
   minQuantity: string;
   sortBy: SortOption;
+  /** Variety and grade belong to the one crop that is open. */
+  varieties: string[];
+  grades: string[];
+  verifiedOnly: boolean;
+  /** 0 means any rating. */
+  minRating: number;
 }
 
 export const defaultFilters: FilterState = {
@@ -84,6 +99,10 @@ export const defaultFilters: FilterState = {
   maxPrice: '',
   minQuantity: '',
   sortBy: 'price_asc',
+  varieties: [],
+  grades: [],
+  verifiedOnly: false,
+  minRating: 0,
 };
 
 export const getHarvestTheme = (colors: ThemeColors) => ({
@@ -127,7 +146,11 @@ export function formatWeight(qty: number, unit: TradeUnit = 'kg'): string {
   return `${Math.round(qty).toLocaleString('en-IN')} ${label}`;
 }
 
-export const initialProduceLots: ProduceLot[] = [
+/** Made-up offers for the bundled demo lots only, always labelled as sample. */
+const withSampleOffers = (lot: ProduceLot): ProduceLot => ({ ...lot, topOffersSample: true, topOffers: [[1, 4, 4.6], [2, 8, 4.4], [4, 2, 4.1]].map(([below, steps, score], i) => ({
+  id: `sample-${lot.id}-${i}`, rate: Math.max(1, lot.askingRate - below!), quantityKg: Math.min(lot.availableKg, steps! * (lot.unit === 'box' ? 5 : 50)), rating: { score: score!, deals: 0 } })) });
+
+const sampleLots: ProduceLot[] = [
   {
     id: 'lot-tomatoes',
     title: 'Fresh Nashik Tomatoes',
@@ -200,6 +223,7 @@ export const initialProduceLots: ProduceLot[] = [
     image: require('../../assets/market/basmati_paddy.jpg'),
   },
 ];
+export const initialProduceLots: ProduceLot[] = sampleLots.map(withSampleOffers);
 
 export const initialBuyerBids: BuyerBid[] = [
   {

@@ -93,7 +93,7 @@ export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDe
           {subscribed&&<span aria-hidden className="w-1.5 h-1.5 rounded-full bg-action"/>}
           {subscribed?t('Active','செயலில்','सक्रिय'):t('Not active','செயலில் இல்லை','सक्रिय नहीं')}
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold bg-inverse-surface/50 border border-on-primary/20 text-primary-fixed tabular-nums">
+        <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold bg-scrim border border-on-primary/20 text-primary-fixed tabular-nums">
           {t('Wallet','பணப்பை','वॉलेट')}
         </span>
       </div>
@@ -119,7 +119,7 @@ export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDe
 
     <button type="button" data-testid="grower-profile-signout" className={`w-full min-h-14 px-4 py-3 rounded-xl bg-surface-container-lowest border border-error text-error font-semibold text-[15px] hover:bg-error-container active:scale-[0.99] transition-[background-color,transform] duration-150 ${focus}`} onClick={()=>open('signout')}>{title.signout}</button>
 
-    {panel&&<div className="fixed inset-0 z-50 bg-inverse-surface/45 flex items-end justify-center animate-fade-in" onClick={close}>
+    {panel&&<div className="fixed inset-0 z-50 bg-scrim flex items-end justify-center animate-fade-in" onClick={close}>
       <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby="account-panel-title" onClick={e=>e.stopPropagation()} className="bg-background w-full max-w-xl rounded-t-2xl border border-outline-variant max-h-[90dvh] overflow-y-auto p-5 space-y-3 shadow-xl animate-sheet-up">
         <div className="flex justify-between items-center gap-3"><h3 id="account-panel-title" className="font-display text-xl font-bold break-words min-w-0">{title[panel]}</h3><button data-dialog-close="true" type="button" aria-label={t('Close','மூடு','बंद करें')} className={icon} onClick={close}><X aria-hidden size={20}/></button></div>
         {panel==='edit'&&<div className="space-y-3">
@@ -142,7 +142,7 @@ export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDe
         {panel==='language'&&<div className="space-y-2" role="group" aria-label={title.language}>{(Object.keys(choices) as Array<keyof typeof choices>).map(lang=><button key={lang} type="button" aria-pressed={draftLanguage===lang} className={`${secondary} text-left ${draftLanguage===lang?'bg-primary-fixed border-primary':''}`} onClick={()=>setDraftLanguage(lang)}>{choices[lang]}</button>)}<button data-testid="grower-profile-apply" type="button" className={action} disabled={draftLanguage===locale} onClick={()=>{changeLocale(draftLanguage);close();}}>{t('Apply','பயன்படுத்து','लागू करें')}</button></div>}
         {panel==='mode'&&<div role="group" aria-label={title.mode} className="space-y-2">{(['seller','buyer'] as UserRole[]).map(mode=><button key={mode} type="button" aria-pressed={draftMode===mode} className={`${secondary} flex items-center gap-3 text-left ${draftMode===mode?'bg-primary-fixed border-primary':''}`} onClick={()=>setDraftMode(mode)}><RoleBadge role={mode==='buyer'?'buyer':'grower'} size={36} active={draftMode===mode}/><span>{roleLabel(mode)}</span></button>)}<button data-testid="grower-profile-apply" type="button" className={action} disabled={draftMode===role} onClick={()=>{if(draftMode==='buyer'&&window.parent!==window&&document.referrer){try{window.parent.postMessage({type:'switch-role',role:'buyer'},new URL(document.referrer).origin);}catch{onToggleRole(draftMode);}}else onToggleRole(draftMode);close();}}>{t('Apply','பயன்படுத்து','लागू करें')}</button></div>}
         {panel==='notifications'&&<div className="space-y-3">
-          <div className="flex items-start gap-3 p-3.5 rounded-2xl border border-primary/15 bg-[#f5f9e8]">
+          <div className="flex items-start gap-3 p-3.5 rounded-2xl border border-primary/15 bg-secondary-container">
             <span aria-hidden="true" className="w-[34px] h-[34px] rounded-full shrink-0 bg-secondary-container text-primary flex items-center justify-center"><Shield size={16} strokeWidth={2.2}/></span>
             <div className="flex-1 min-w-0 space-y-1">
               <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -156,9 +156,9 @@ export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDe
           <section className="rounded-2xl border border-outline-variant bg-surface-container-lowest px-3.5 pt-3 pb-1">
             <h4 className="text-[13px] font-semibold text-on-surface-variant mb-1">{t('Optional updates','விருப்ப அறிவிப்புகள்','वैकल्पिक सूचनाएँ')}</h4>
             {([
-              { key:'trading' as const, title:t('Trading updates','வர்த்தக அறிவிப்புகள்','व्यापार अपडेट'), desc:t('New bids, counteroffers, and market activity','புதிய ஏலங்கள், எதிர் விலைகள் மற்றும் சந்தை நகர்வுகள்','नई बोलियाँ, नई दरें और बाज़ार गतिविधि'), icon:<ArrowLeftRight size={15} strokeWidth={2.2}/>, cls:'bg-[#f8edd3] text-[#684b0b]' },
-              { key:'deals' as const, title:t('Deal updates','ஒப்பந்த அறிவிப்புகள்','सौदे के अपडेट'), desc:t('Accepted deals and status changes','ஏற்றுக்கொண்ட ஒப்பந்தங்கள் மற்றும் நிலை மாற்றங்கள்','स्वीकार किए गए सौदे और स्थिति बदलाव'), icon:<Check size={16} strokeWidth={2.5}/>, cls:'bg-[#dcf0d9] text-primary' },
-              { key:'renewals' as const, title:t('Subscription reminders','சந்தா நினைவூட்டல்கள்','सदस्यता की याद'), desc:t('Membership expiry and renewal alerts','உறுப்பினர் திட்டக் காலாவதி நினைவூட்டல்கள்','सदस्यता समाप्ति और नवीनीकरण की याद'), icon:<Clock size={15} strokeWidth={2.2}/>, cls:'bg-[#eef1e6] text-[#354f3b]' },
+              { key:'trading' as const, title:t('Trading updates','வர்த்தக அறிவிப்புகள்','व्यापार अपडेट'), desc:t('New bids, counteroffers, and market activity','புதிய ஏலங்கள், எதிர் விலைகள் மற்றும் சந்தை நகர்வுகள்','नई बोलियाँ, नई दरें और बाज़ार गतिविधि'), icon:<ArrowLeftRight size={15} strokeWidth={2.2}/>, cls:'bg-pending-surface text-pending' },
+              { key:'deals' as const, title:t('Deal updates','ஒப்பந்த அறிவிப்புகள்','सौदे के अपडेट'), desc:t('Accepted deals and status changes','ஏற்றுக்கொண்ட ஒப்பந்தங்கள் மற்றும் நிலை மாற்றங்கள்','स्वीकार किए गए सौदे और स्थिति बदलाव'), icon:<Check size={16} strokeWidth={2.5}/>, cls:'bg-secondary-container text-primary' },
+              { key:'renewals' as const, title:t('Subscription reminders','சந்தா நினைவூட்டல்கள்','सदस्यता की याद'), desc:t('Membership expiry and renewal alerts','உறுப்பினர் திட்டக் காலாவதி நினைவூட்டல்கள்','सदस्यता समाप्ति और नवीनीकरण की याद'), icon:<Clock size={15} strokeWidth={2.2}/>, cls:'bg-surface-container text-on-surface-variant' },
             ]).map((row, idx, list) => (
               <div key={row.key} className={`flex items-center gap-3 min-h-[64px] py-3 ${idx < list.length - 1 ? 'border-b border-outline-variant' : ''}`}>
                 <span aria-hidden="true" className={`w-[34px] h-[34px] rounded-full shrink-0 flex items-center justify-center ${row.cls}`}>{row.icon}</span>
@@ -172,7 +172,7 @@ export function AccountView({profile,role,onToggleRole,onUpdateProfile,onResetDe
                   aria-checked={prefs[row.key]}
                   aria-label={row.title}
                   onClick={() => updatePref(row.key, !prefs[row.key])}
-                  className={`relative shrink-0 w-[46px] h-[26px] rounded-full p-[3px] transition-colors duration-200 flex items-center ${focus} ${prefs[row.key] ? 'bg-primary' : 'bg-[#cfd2b4]'}`}
+                  className={`relative shrink-0 w-[46px] h-[26px] rounded-full p-[3px] transition-colors duration-200 flex items-center ${focus} ${prefs[row.key] ? 'bg-primary' : 'bg-surface-container-highest'}`}
                 >
                   <span aria-hidden="true" className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${prefs[row.key] ? 'translate-x-5' : 'translate-x-0'}`} />
                 </button>
