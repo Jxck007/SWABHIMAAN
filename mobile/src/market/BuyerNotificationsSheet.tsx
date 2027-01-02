@@ -1,6 +1,9 @@
 import { type ThemeColors, radius, space } from '../ui/tokens';
 import { ThemedText as Text, useThemedStyles, useTheme, appearanceColor } from '../ui/theme';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { SwipeRow } from '../ui/SwipeRow';
+import type { BuyerNotification, NotificationProblem } from './notifications';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { StateMascot } from '../brand/StateMascot';
 import { useNarrow } from '../ui/useNarrow';
@@ -10,9 +13,9 @@ import { RowSkeleton } from '../ui/Skeleton';
 import { RollingLabel } from '../ui/RollingLabel';
 
 const copy = {
-  en: { title: 'Notifications', close: 'Close', markRead: 'Mark all as read', caughtUp: 'All caught up', empty: 'No notifications yet', emptySub: 'Updates on your offers and deals will show here.', unread: 'Unread', unreadCount: (n: number) => `${n} unread` },
-  ta: { title: 'அறிவிப்புகள்', close: 'மூடு', markRead: 'அனைத்தையும் படித்ததாகக் குறி', caughtUp: 'அனைத்தும் படிக்கப்பட்டன', empty: 'இன்னும் அறிவிப்புகள் இல்லை', emptySub: 'உங்கள் ஏலம் மற்றும் ஒப்பந்த புதுப்பிப்புகள் இங்கே வரும்.', unread: 'படிக்காதது', unreadCount: (n: number) => `${n} படிக்காதது` },
-  hi: { title: 'सूचनाएँ', close: 'बंद करें', markRead: 'सभी को पढ़ा हुआ चिह्नित करें', caughtUp: 'सभी सूचनाएँ पढ़ लीं', empty: 'अभी कोई सूचना नहीं', emptySub: 'आपकी बोलियों और सौदों के अपडेट यहाँ दिखेंगे।', unread: 'अपठित', unreadCount: (n: number) => `${n} अपठित` },
+  en: { title: 'Notifications', close: 'Close', markRead: 'Mark all as read', caughtUp: 'All caught up', empty: 'No notifications yet', emptySub: 'Updates on your offers and deals will show here.', unread: 'Unread', unreadCount: (n: number) => `${n} unread`, edit: 'Edit', done: 'Done', remove: 'Delete', removed: 'Notification deleted', undo: 'Undo', unavailable: 'This update is no longer available.', offline: 'Couldn’t load this update. Check your connection and try again.', forbidden: 'This account can’t open this update.' },
+  ta: { title: 'அறிவிப்புகள்', close: 'மூடு', markRead: 'அனைத்தையும் படித்ததாகக் குறி', caughtUp: 'அனைத்தும் படிக்கப்பட்டன', empty: 'இன்னும் அறிவிப்புகள் இல்லை', emptySub: 'உங்கள் ஏலம் மற்றும் ஒப்பந்த புதுப்பிப்புகள் இங்கே வரும்.', unread: 'படிக்காதது', unreadCount: (n: number) => `${n} படிக்காதது`, edit: 'திருத்து', done: 'முடிந்தது', remove: 'நீக்கு', removed: 'அறிவிப்பு நீக்கப்பட்டது', undo: 'மீட்டெடு', unavailable: 'இந்தப் புதுப்பிப்பு இனி கிடைக்காது.', offline: 'இந்தப் புதுப்பிப்பை ஏற்ற முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.', forbidden: 'இந்தக் கணக்கால் இதைத் திறக்க முடியாது.' },
+  hi: { title: 'सूचनाएँ', close: 'बंद करें', markRead: 'सभी को पढ़ा हुआ चिह्नित करें', caughtUp: 'सभी सूचनाएँ पढ़ लीं', empty: 'अभी कोई सूचना नहीं', emptySub: 'आपकी बोलियों और सौदों के अपडेट यहाँ दिखेंगे।', unread: 'अपठित', unreadCount: (n: number) => `${n} अपठित`, edit: 'बदलें', done: 'हो गया', remove: 'हटाएँ', removed: 'सूचना हटा दी गई', undo: 'वापस लाएँ', unavailable: 'यह अपडेट अब उपलब्ध नहीं है।', offline: 'यह अपडेट लोड नहीं हुआ। कनेक्शन जाँचकर फिर कोशिश करें।', forbidden: 'यह खाता इस अपडेट को नहीं खोल सकता।' },
 } as const;
 
 type NoticeKind = 'counter' | 'accepted' | 'rejected' | 'expired' | 'general';
@@ -52,16 +55,33 @@ function ScriptDetail({text,locale}:{text:string;locale:Locale}) {
   return <Text style={[styles.detail,{fontFamily:font.regular}]}>{runs.map((run,index)=><Text key={index} style={{fontFamily:/[\u0B80-\u0BFF\u0900-\u097F]/u.test(run)?font.regular:'NotoSans400'}}>{run}</Text>)}</Text>;
 }
 
-export function BuyerNotificationsSheet({ locale, notifications, loading, closing, onClose, onClosed, onMarkRead }: {
+export function BuyerNotificationsSheet({ locale, notifications, loading, closing, onClose, onClosed, onMarkRead, onOpen, onDelete, onRestore }: {
   /** Saved notifications are still being read from the device. */
   loading: boolean;
   locale: Locale;
-  notifications: { id: string; title: string; detail: string; time: string; read: boolean }[];
+  notifications: BuyerNotification[];
   closing: boolean;
   onClose: () => void;
   onClosed: () => void;
   onMarkRead: () => void;
+  /** Marks it read and goes there; returns why it can't. */
+  onOpen: (item: BuyerNotification) => NotificationProblem | null;
+  onDelete: (item: BuyerNotification) => void;
+  onRestore: (item: BuyerNotification, index: number) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [problem, setProblem] = useState<NotificationProblem | null>(null);
+  const [removed, setRemoved] = useState<{ item: BuyerNotification; index: number } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), 8000);
+    return () => clearTimeout(timer);
+  }, [removed]);
+  const remove = (item: BuyerNotification) => {
+    setProblem(null);
+    setRemoved({ item, index: notifications.findIndex(entry => entry.id === item.id) });
+    onDelete(item);
+  };
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const narrow = useNarrow();
@@ -74,7 +94,16 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
 
   return (
     <AppBottomSheet locale={locale} title={c.title} closeLabel={c.close} onClose={onClose} stableRatio={0.62}
-      billingMotion={{ closing, onClosed, contentKey: 'notifications' }}>
+      billingMotion={{ closing, onClosed, contentKey: 'notifications' }}
+      footer={problem || removed ? <View style={styles.messages} accessibilityLiveRegion="polite">
+        {problem && <Text testID="notification-problem" accessibilityRole="alert" style={[strong, styles.problem]}>{c[problem]}</Text>}
+        {removed && <View style={styles.undoRow}>
+          <Text style={[regular, styles.undoText]}>{c.removed}</Text>
+          <Pressable testID="notification-undo" accessibilityRole="button" style={styles.markRead} onPress={() => { onRestore(removed.item, removed.index); setRemoved(null); }}>
+            <Text style={[strong, styles.markReadText]}>{c.undo}</Text>
+          </Pressable>
+        </View>}
+      </View> : undefined}>
       <View testID="buyer-notification-list" style={styles.list}>
         {!loading && notifications.length > 0 && (
           <View style={styles.toolbar}>
@@ -86,6 +115,10 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
               style={({ pressed }) => [styles.markRead, pressed && styles.pressed]}>
               <Text style={[strong, styles.markReadText]}>{c.markRead}</Text>
             </Pressable>}
+            <Pressable testID="notification-edit" accessibilityRole="button" accessibilityState={{ selected: editing }} onPress={() => setEditing(value => !value)}
+              style={({ pressed }) => [styles.markRead, pressed && styles.pressed]}>
+              <Text style={[strong, styles.markReadText]}>{editing ? c.done : c.edit}</Text>
+            </Pressable>
           </View>
         )}
         {loading ? (
@@ -104,8 +137,12 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
               const kind = classifyNotice(item.title);
               const badge = badges[kind];
               return (
-                <View testID={item.read ? 'notification-read' : 'notification-unread'} key={item.id}
-                  style={[styles.item, narrow && styles.itemNarrow, !item.read && styles.unread]}>
+                <SwipeRow key={item.id} deleteLabel={c.remove} fontFamily={fonts.strong} onDelete={() => remove(item)}>
+                <View style={styles.rowBack}>
+                <Pressable testID={item.read ? 'notification-read' : 'notification-unread'} accessibilityRole="button"
+                  accessibilityActions={[{ name: 'delete', label: c.remove }]} onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'delete') remove(item); }}
+                  onPress={() => setProblem(onOpen(item))}
+                  style={({ pressed }) => [styles.item, narrow && styles.itemNarrow, !item.read && styles.unread, pressed && styles.rowPressed]}>
                   <View style={[styles.iconBadge, narrow && styles.iconNarrow, { backgroundColor: badge.bg }]} aria-hidden importantForAccessibility="no-hide-descendants">
                     <Text style={[styles.iconGlyph, { color: badge.fg }]}>{badge.glyph}</Text>
                   </View>
@@ -126,7 +163,13 @@ export function BuyerNotificationsSheet({ locale, notifications, loading, closin
                       <Text style={styles.srOnly}>{c.unread}</Text>
                     )}
                   </View>
+                </Pressable>
+                {editing && <Pressable testID="notification-delete" accessibilityRole="button" accessibilityLabel={`${c.remove}: ${localizeBuyerSystemText(item.title, locale)}`}
+                  onPress={() => remove(item)} style={styles.deleteButton}>
+                  <Text aria-hidden style={styles.deleteGlyph}>×</Text>
+                </Pressable>}
                 </View>
+                </SwipeRow>
               );
             })}
           </View>
@@ -173,7 +216,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pressed: { backgroundColor: colors.primarySoft },
   markReadText: { color: colors.primary, fontSize: 14, lineHeight: 20, textAlign: 'right' },
   cards: { gap: 10, paddingTop: 2 },
+  messages: { gap: space.xs },
+  problem: { color: colors.danger, fontSize: 14, lineHeight: 20 },
+  undoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  undoText: { color: colors.text, fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  rowBack: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.canvas },
+  rowPressed: { opacity: .8 },
+  deleteButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  deleteGlyph: { color: colors.danger, fontSize: 26, lineHeight: 30 },
   item: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
