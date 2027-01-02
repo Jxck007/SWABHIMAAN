@@ -58,7 +58,8 @@ type JourneyEvent =
   | { type: 'rememberOfferIntent'; lotId: string }
   | { type: 'clearOfferIntent' }
   | { type: 'cancel' }
-  | { type: 'businessVerified'; profile: SavedBusiness; share?: boolean }
+  /** `other` is the second role's details when both were checked together. */
+  | { type: 'businessVerified'; profile: SavedBusiness; share?: boolean; other?: SavedBusiness }
   | { type: 'registrationRewardEligible' }
   | { type: 'marketEntered' }
   | { type: 'aadhaarIdentityVerification'; confirmed: boolean }
@@ -137,7 +138,10 @@ export function updateJourney(state: Journey, action: JourneyAction): Journey {
     case 'businessVerified': {
       if (state.step !== 'business' || !action.profile || verified) return state;
       const next = withBusiness(state, workspace, { profile: action.profile, status: 'verified' });
-      return grantRegistrationReward({...share(next, workspace, action.profile, action.share),step:'browse',verificationFromProfile:false});
+      const both = action.other
+        ? { ...withBusiness(next, otherWorkspace(workspace), { profile: action.other, status: 'verified' }), sharedBusiness: action.share === true }
+        : share(next, workspace, action.profile, action.share);
+      return grantRegistrationReward({...both,step:'browse',verificationFromProfile:false});
     }
     case 'registrationRewardEligible': return grantRegistrationReward({...state, registrationRewardEligible: true });
     case 'marketEntered': return state.marketEntered ? state : grantRegistrationReward({...state, marketEntered: true });
