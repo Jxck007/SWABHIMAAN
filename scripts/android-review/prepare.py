@@ -23,6 +23,7 @@ prefix='export const businessReviewEnabled = '
 if data.count(prefix) != 1 or data.count('export const businessVerification: BusinessVerificationService = {') != 1:
  raise RuntimeError('Review transform mismatch: business verification service')
 p.write_text(data.split(prefix,1)[0]+'''export const businessReviewEnabled = process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+export const sampleBusinessCheck = true;
 
 export const businessVerification: BusinessVerificationService = {
   async verify(_profile, signal) {
