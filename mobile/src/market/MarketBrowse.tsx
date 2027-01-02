@@ -5,11 +5,13 @@ import { useTextScale, useTheme, useThemedStyles } from '../ui/theme';
 import { radius, type ThemeColors } from '../ui/tokens';
 import type { ProduceLot } from './buyer-data';
 import type { ProduceCategory } from './category';
+import type { FilterChip } from './filter-chips';
 import { categoryLabel, marketCopy } from './copy';
 import { cropName, cropOf, cropsInMarket, groupByVariety, lotMatches, type CropEntry } from './crops';
 import { LotPhoto } from './LotPhoto';
 import { MarketLineIcon } from './MarketLineIcon';
 import { MarketLotCard } from './MarketLotCard';
+import { StateMascot } from '../brand/StateMascot';
 import { marketProduceName } from './presentation';
 
 export type MarketBrowseProps = {
@@ -19,7 +21,7 @@ export type MarketBrowseProps = {
   category: ProduceCategory; onCategory: (category: ProduceCategory) => void;
   crop: string | null; onCrop: (crop: string | null) => void;
   query: string; onQuery: (query: string) => void;
-  sortLabel: string; filtersActive: boolean; onReset: () => void;
+  sortLabel: string; filtersActive: boolean; onReset: () => void; chips: FilterChip[]; onAdjust: () => void;
   saved: { ids: string[]; ready: boolean; toggle: (id: string) => void; storageError?: unknown };
   onOpen: (lot: ProduceLot, among: ProduceLot[]) => void; onOffer: (lot: ProduceLot) => void;
   /** Room for the shell's search, which lies over the top. */ topInset: number;
@@ -28,7 +30,7 @@ export type MarketBrowseProps = {
 const rows = (lots: ProduceLot[], columns: number) => Array.from({ length: Math.ceil(lots.length / columns) }, (_, i) => lots.slice(i * columns, (i + 1) * columns));
 
 /** The Market: crops in the side rail, lots in columns grouped by variety. */
-export function MarketBrowse({ locale, lots, category, onCategory, crop, onCrop, query, onQuery, sortLabel, filtersActive, onReset, saved, onOpen, onOffer, topInset }: MarketBrowseProps) {
+export function MarketBrowse({ locale, lots, category, onCategory, crop, onCrop, query, onQuery, sortLabel, filtersActive, onReset, chips, onAdjust, saved, onOpen, onOffer, topInset }: MarketBrowseProps) {
   const styles = useThemedStyles(createStyles, locale), { colors, textSize } = useTheme(), { width } = useWindowDimensions();
   const copy = marketCopy[locale], fonts = languageFonts(locale, Platform.OS === 'web'), scale = textSize === 'system', bigText = useTextScale() > 1.3;
   const strong = { fontFamily: fonts.strong }, regular = { fontFamily: fonts.regular };
@@ -76,6 +78,12 @@ export function MarketBrowse({ locale, lots, category, onCategory, crop, onCrop,
       </Text>
       <Text allowFontScaling={scale} style={[styles.small, regular]}>{sortLabel}</Text>
     </View>
+    {chips.length > 0 && <View testID="market-filter-chips" style={styles.chips}>
+      {chips.map(chip => <Pressable key={chip.key} testID={`market-chip-${chip.key}`} accessibilityRole="button" style={styles.chip} onPress={chip.onRemove}
+        accessibilityLabel={t(`Remove filter ${chip.label}`, `${chip.label} வடிகட்டியை நீக்கு`, `${chip.label} फ़िल्टर हटाएँ`)}>
+        <Text allowFontScaling={scale} style={[styles.chipText, strong]}>{chip.label}</Text><MarketLineIcon name="close" size={14} color={colors.primary} />
+      </Pressable>)}
+    </View>}
     {Boolean(saved.storageError) && <Text allowFontScaling={scale} accessibilityLiveRegion="polite" style={[styles.small, regular]}>{t('Could not save changes', 'சேமிக்க முடியவில்லை', 'सहेज नहीं सके')}</Text>}
   </>;
 
@@ -99,10 +107,14 @@ export function MarketBrowse({ locale, lots, category, onCategory, crop, onCrop,
             saved={saved.ids.includes(lot.id)} saveReady={saved.ready} onSave={() => saved.toggle(lot.id)} />)}
           {Array.from({ length: columns - row.length }, (_, i) => <View key={i} style={styles.flex} />)}
         </View>}
-        ListEmptyComponent={<View style={styles.empty}>
-          <Text allowFontScaling={scale} style={[styles.varietyName, strong]}>{copy.noProduce}</Text>
+        ListEmptyComponent={<View testID="market-empty" style={styles.empty}>
+          <StateMascot pose="basket" size={76} />
+          <Text allowFontScaling={scale} style={[styles.varietyName, styles.center, strong]}>{filtersActive && !searching ? t('No lots match your filters.', 'உங்கள் வடிகட்டிகளுக்கு எந்தச் சரக்கும் பொருந்தவில்லை.', 'आपके फ़िल्टर से कोई खेप नहीं मिली।') : copy.noProduce}</Text>
           {searching && <Text allowFontScaling={scale} style={[styles.small, styles.center, regular]}>{t('Try a crop name in English, Tamil or Hindi, a variety, or a lot ID.', 'ஆங்கிலம், தமிழ் அல்லது இந்தியில் பயிர் பெயர், வகை அல்லது லாட் ஐடியை முயலுங்கள்.', 'अंग्रेज़ी, तमिल या हिंदी में फ़सल का नाम, किस्म या लॉट आईडी आज़माएँ।')}</Text>}
-          <Pressable accessibilityRole="button" style={styles.reset} onPress={() => { onQuery(''); onCrop(null); onReset(); }}><Text allowFontScaling={scale} style={[styles.resetText, strong]}>{copy.resetFilters}</Text></Pressable>
+          {filtersActive && !searching ? <>
+            <Pressable testID="market-adjust-filters" accessibilityRole="button" style={[styles.reset, styles.adjust]} onPress={onAdjust}><Text allowFontScaling={scale} style={[styles.resetText, styles.adjustText, strong]}>{t('Adjust filters', 'வடிகட்டிகளை மாற்று', 'फ़िल्टर बदलें')}</Text></Pressable>
+            <Pressable testID="market-clear-filters" accessibilityRole="button" style={styles.reset} onPress={onReset}><Text allowFontScaling={scale} style={[styles.resetText, strong]}>{t('Clear filters', 'வடிகட்டிகளை அழி', 'फ़िल्टर हटाएँ')}</Text></Pressable>
+          </> : <Pressable accessibilityRole="button" style={styles.reset} onPress={() => { onQuery(''); onReset(); }}><Text allowFontScaling={scale} style={[styles.resetText, strong]}>{copy.resetFilters}</Text></Pressable>}
         </View>} />
     </View>
   </View>;
@@ -135,6 +147,11 @@ const createStyles = (colors: ThemeColors) => ({
   foundName: { fontSize: 13, lineHeight: 18, color: colors.text } as const,
   empty: { alignItems: 'center', gap: 8, paddingVertical: 32, paddingHorizontal: 12 } as const,
   center: { textAlign: 'center' } as const,
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 } as const,
+  chip: { minHeight: 48, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.primarySoft } as const,
+  chipText: { fontSize: 12, lineHeight: 18, color: colors.primary, flexShrink: 1 } as const,
+  adjust: { backgroundColor: colors.action, borderColor: colors.action } as const,
+  adjustText: { color: colors.onAction } as const,
   reset: { minHeight: 48, justifyContent: 'center', borderRadius: radius.control, paddingHorizontal: 20, borderWidth: 1, borderColor: colors.controlBorder } as const,
   resetText: { fontSize: 14, lineHeight: 20, color: colors.primary } as const,
 });

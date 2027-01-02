@@ -4,7 +4,7 @@ import type { ThemeColors } from '../ui/tokens';
 import type { ProduceCategory } from './category';
 import type { TopOffer } from './top-offers';
 export type { ProduceCategory } from './category';
-export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
+export type SortOption = 'relevance' | 'price_asc' | 'price_desc' | 'stock_desc';
 export type TradeUnit = 'kg' | 'box';
 export type BuyerTab = 'dashboard' | 'market' | 'saved' | 'bids';
 export type BidFilterTab = 'All' | 'Active' | 'Accepted' | 'Withdrawn';
@@ -84,6 +84,12 @@ export interface FilterState {
   maxPrice: string;
   minQuantity: string;
   sortBy: SortOption;
+  /** Variety and grade belong to the one crop that is open. */
+  varieties: string[];
+  grades: string[];
+  verifiedOnly: boolean;
+  /** 0 means any rating. */
+  minRating: number;
 }
 
 export const defaultFilters: FilterState = {
@@ -93,6 +99,10 @@ export const defaultFilters: FilterState = {
   maxPrice: '',
   minQuantity: '',
   sortBy: 'price_asc',
+  varieties: [],
+  grades: [],
+  verifiedOnly: false,
+  minRating: 0,
 };
 
 export const getHarvestTheme = (colors: ThemeColors) => ({
