@@ -31,7 +31,7 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
   const focused=useIsFocused(),stage=useFreshScene().height;
   return <OnboardingLayout freshTone footer={footer} webHeight={webHeight} compactKeyboard={compact}
     headerChrome={<FreshChrome locale={locale} backLabel={backLabel} onBack={onBack} flow={flow} completed={completed} compact={compact}/>}
-    heroChrome={!compact&&<FreshHeroSlot>{hero ?? <MascotGuide size={Math.floor(stage*.78)} source={focused?anchoredMascot:undefined} event={event} eventRevision={revision}/>}</FreshHeroSlot>}>
+    heroChrome={!compact&&<FreshHeroSlot>{hero ?? <MascotGuide size={Math.floor(stage*.86)} source={focused?anchoredMascot:undefined} event={event} eventRevision={revision}/>}</FreshHeroSlot>}>
     <View style={[styles.content, (compact || short) && styles.compact, compact && styles.keyboardContent]} {...(Platform.OS === 'web' ? { lang: locale } : {})}>
       <View style={[styles.headingSlot, !compact && !short && { minHeight: 36 * fontScale }]}>
         <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.heading, short && styles.headingCompact, { fontFamily: fonts.strong }]}>{title}</Text>

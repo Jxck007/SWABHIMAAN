@@ -32,7 +32,7 @@ export function TradingPreferenceScreen({ onBack, onContinue }: { onBack: () => 
       disabled={!roleChosen}
       hero={
         <RoleMascotStage
-          size={Math.floor(stage * 0.78)}
+          size={Math.floor(stage * 0.74)}
           role={selectedRole}
           source={anchoredMascot}
           event={event}

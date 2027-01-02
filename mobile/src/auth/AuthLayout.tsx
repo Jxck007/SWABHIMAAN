@@ -42,7 +42,7 @@ export function AuthLayout({ children, locale, title, helper, backLabel, onBack,
   const lockOtpScroll = isOtp && !verified && height >= 520 && content <= viewport + 1;
   const showArtwork=!keyboardOpen&&fontScale<=1.35;
   const {height:stageHeight,setQuiet}=useFreshScene();
-  const poseSize=Math.floor(stageHeight*.88);
+  const poseSize=Math.floor(stageHeight*.755);
   useFocusEffect(useCallback(()=>{setQuiet(!verified&&(inputFocused||pending||keyboardOpen));return()=>setQuiet(false)},[setQuiet,verified,inputFocused,pending,keyboardOpen]));
 
   const fonts = languageFonts(locale, Platform.OS === 'web');
