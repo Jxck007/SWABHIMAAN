@@ -3,31 +3,30 @@ import * as THREE from 'three';
 export const CARD_WIDTH = 0.68;
 /** Same proportions as the ticket plate in assets/cards/voucher.webp. */
 export const CARD_HEIGHT = CARD_WIDTH * 581 / 1070;
-/** Seconds after the lid lets go. The box stays put until the voucher is nearly settled. */
 export const CARD_REVEAL = {
-  lift: 0.22, clear: 0.86, retireStart: 1.34, retireEnd: 2.02, settle: 2.05, scale: 1.9,
+  lift: 0.27, clear: 1.02, retireStart: 0.99, retireEnd: 2.32, settle: 2.60,
 } as const;
 type CardSurfaces = { front?: THREE.Texture; back?: THREE.Texture; aspect?: number };
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 export const reviewEase = (v: number) => { const x=unit(v); return x*x*(3-2*x); };
 const lerp = (a: number,b: number,t: number) => a+(b-a)*t;
 
-/** Damped spring from 0 to 1 that overshoots once by about 7%, so the voucher's scale goes 0.3, 1.05, 1.0. */
-export function settleSpring(v: number) {
-  const u=unit(v), zeta=0.645, omega=7.6, damped=omega*Math.sqrt(1-zeta*zeta);
-  const at=(t:number)=>1-Math.exp(-zeta*omega*t)*(Math.cos(damped*t)+zeta*omega/damped*Math.sin(damped*t));
-  return at(u)/at(1);
+// Constant-speed centre section with soft acceleration at the two ends.
+export function gentleTravel(t:number) {
+  const u=unit(t), edge=.20;
+  if(u<edge)return u*u/(2*edge*(1-edge));
+  if(u>1-edge)return 1-(1-u)**2/(2*edge*(1-edge));
+  return (u-edge/2)/(1-edge);
 }
 
 export function sampleRevealCard(afterLid: number) {
   const lift=reviewEase((afterLid-CARD_REVEAL.lift)/(CARD_REVEAL.clear-CARD_REVEAL.lift));
-  // Nothing comes forward until the voucher is above the rim, so the front wall covers it on the way out.
-  const over=(from:number)=>reviewEase((afterLid-from)/(CARD_REVEAL.settle-0.15-from));
-  const grown=settleSpring((afterLid-CARD_REVEAL.lift)/(CARD_REVEAL.settle-CARD_REVEAL.lift));
+  const forward=gentleTravel((afterLid-0.53)/(CARD_REVEAL.settle-0.53));
+  const growth=gentleTravel((afterLid-0.86)/(CARD_REVEAL.settle-0.86));
+  const lower=reviewEase((afterLid-1.10)/(CARD_REVEAL.settle-1.10));
   return {
-    visible:afterLid>=CARD_REVEAL.lift*0.5, y:lerp(lerp(-0.2,0.95,lift),0.46,over(CARD_REVEAL.clear)), z:lerp(0.02,1.3,over(CARD_REVEAL.clear-0.12)),
-    scale:CARD_REVEAL.scale*lerp(0.3,1,grown), align:reviewEase((afterLid-0.4)/1.1),
-    glow:reviewEase((afterLid-CARD_REVEAL.clear+0.1)/0.5),
+    visible:afterLid>=0, y:lerp(lerp(-0.25,0.95,lift),0.39,lower), z:lerp(0.02,0.84,forward),
+    scale:lerp(0.80,2.08,growth), align:gentleTravel((afterLid-0.48)/(CARD_REVEAL.settle-0.48)),
     retire:reviewEase((afterLid-CARD_REVEAL.retireStart)/(CARD_REVEAL.retireEnd-CARD_REVEAL.retireStart))
   };
 }
@@ -69,30 +68,18 @@ export function createRevealCard(parent: THREE.Group, surfaces: CardSurfaces = {
   const mesh=new THREE.Mesh(geometry,[front,edge,back]);
   mesh.visible=false;
   parent.add(mesh);
-  const light=new THREE.Mesh(new THREE.PlaneGeometry(CARD_WIDTH*1.8,CARD_WIDTH*1.8),new THREE.ShaderMaterial({
-    uniforms:{uOpacity:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:'uniform float uOpacity;varying vec2 vUv;void main(){float r=length(vUv-0.5)*2.0;float a=pow(max(0.0,1.0-r),2.0)*uOpacity;gl_FragColor=vec4(1.0,0.8,0.42,a);}',
-  }));
-  light.visible=false;
-  parent.add(light);
   const faceCamera=new THREE.Quaternion(), initialTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.23,0.30,-0.09));
   function render(afterLid:number, rootYaw:number, cameraOrientation:THREE.Quaternion) {
     const p=sampleRevealCard(afterLid);
     mesh.visible=p.visible;
-    light.visible=p.visible&&p.glow>0;
     if(!p.visible)return;
     // Move toward the camera without drifting sideways as the gift root is turned.
     mesh.position.set(-Math.sin(rootYaw)*p.z,p.y,Math.cos(rootYaw)*p.z);
     mesh.scale.setScalar(p.scale);
     parent.getWorldQuaternion(faceCamera).invert().multiply(cameraOrientation);
     mesh.quaternion.slerpQuaternions(initialTilt,faceCamera,p.align);
-    light.position.set(mesh.position.x+Math.sin(rootYaw)*0.08,p.y,mesh.position.z-Math.cos(rootYaw)*0.08);
-    light.quaternion.copy(mesh.quaternion);
-    light.scale.setScalar(p.scale*0.6);
-    light.material.uniforms.uOpacity.value=0.55*p.glow;
   }
-  function reset(){mesh.visible=false;light.visible=false;mesh.scale.setScalar(1);}
-  function dispose(){light.removeFromParent();light.geometry.dispose();light.material.dispose();mesh.removeFromParent();geometry.dispose();edge.dispose();front.dispose();if(back!==front)back.dispose();owned?.dispose();}
+  function reset(){mesh.visible=false;mesh.scale.setScalar(1);}
+  function dispose(){mesh.removeFromParent();geometry.dispose();edge.dispose();front.dispose();if(back!==front)back.dispose();owned?.dispose();}
   return {mesh,render,reset,dispose};
 }

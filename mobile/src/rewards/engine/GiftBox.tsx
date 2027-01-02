@@ -220,14 +220,17 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         const tx=target.left+target.width/2, ty=target.top+target.height/2;
         const boxTop=height/2-size/2, rim=boxTop+size*0.45, above=boxTop+size*0.2;
         const cy = seconds<CARD_REVEAL.clear
-          ? rim+size*0.08+(above-rim-size*0.08)*(p.y+0.2)/1.15
-          : ty+(above-ty)*Math.min(1,Math.max(0,(p.y-0.46)/0.49));
-        const scale=p.scale/CARD_REVEAL.scale;
+          ? rim+size*0.08+(above-rim-size*0.08)*(p.y+0.25)/1.2
+          : ty+(above-ty)*Math.min(1,Math.max(0,(p.y-0.39)/0.56));
+        // 2.08 is the voucher's final size on the shared timeline (revealCard.ts).
+        const scale=p.scale/2.08;
         content.style.transformOrigin=`${tx}px ${ty}px`;
         content.style.transform=`translate(${(width/2-tx).toFixed(1)}px,${(cy-ty).toFixed(1)}px) scale(${scale.toFixed(4)})`;
         content.style.clipPath=seconds<CARD_REVEAL.clear
           ? `inset(0 0 ${Math.max(0,height-(ty+(rim-cy)/scale)).toFixed(1)}px 0)` : 'none';
-        content.style.opacity=p.visible?'1':'0';
+        // Until more than a sliver shows above the rim, draw nothing.
+        const sliver=seconds<CARD_REVEAL.clear&&cy-target.height*scale/2>rim-6;
+        content.style.opacity=seconds>=CARD_REVEAL.lift&&!sliver?'1':'0';
       };
 
       const placeCardUI = (animate=false) => {

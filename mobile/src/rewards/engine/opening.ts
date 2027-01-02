@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sampleIdleShake } from './entrance';
-import { CARD_REVEAL, createRevealCard, reviewEase, sampleRevealCard, settleSpring } from './revealCard';
+import { CARD_REVEAL, createRevealCard, reviewEase, sampleRevealCard } from './revealCard';
 import {
   BOX,
   BODY_TOP,
@@ -58,12 +58,6 @@ export const createOpening = (gift: any, options: { neutralCard?: boolean; cardF
       material.needsUpdate=true;
     }
     material.opacity=alpha;
-    const cover=gift.lidPaper;
-    if(cover.transparent!==translucent) {
-      cover.transparent=translucent;
-      cover.needsUpdate=true;
-    }
-    cover.opacity=alpha;
   };
   const extras: any = [];
   let plan: any = null;
@@ -163,13 +157,12 @@ export const createOpening = (gift: any, options: { neutralCard?: boolean; cardF
       const settle = 1 - smooth(tp / 0.14);
       gift.gift.position.x = 0.055 * Math.sin(TIMES.pop * 64) * settle;
       gift.shadow.position.x = gift.gift.position.x * 0.6;
-      // The lid pops up and tips back behind the opening, then leaves with the box.
-      const lift = reviewEase(tp / 0.24);
-      const tilt = settleSpring((tp - 0.04) / 0.6);
-      const { retire } = sampleRevealCard(tp);
-      lid.position.set(0.16 * tilt, LID_CENTER + 0.2 * lift + 0.22 * tilt, -0.62 * tilt);
-      lid.rotation.set(-1.15 * tilt, 0, -0.16 * tilt);
-      lid.scale.setScalar(1 - retire * 0.14);
+      const lift = reviewEase(tp / 0.29);
+      const drift = reviewEase((tp - 0.06) / 0.48);
+      const retire = reviewEase((tp - 0.62) / 0.60);
+      lid.position.set(1.26 * drift, LID_CENTER + 0.58 * lift - 0.04 * drift, -0.47 * drift);
+      lid.rotation.set(0.14 * drift, -0.09 * drift, -0.29 * drift);
+      lid.scale.setScalar(Math.max(0.0001, 1 - retire));
       lid.visible = retire < 1;
     }
     const glow = popped ? 0 : smooth(charge) * (gift.theme === 'light' ? 0.05 : 0.04);
@@ -225,12 +218,12 @@ export const createOpening = (gift: any, options: { neutralCard?: boolean; cardF
     const tp = t - TIMES.pop;
     const { retire } = sampleRevealCard(tp);
     if (tp >= 0) {
-      // The base stays anchored while the voucher comes out; it eases down and away as the voucher settles.
-      body.scale.setScalar(1 - retire * 0.14);
+      // Let the full box linger behind the rising card, then lower and fade it.
+      body.scale.setScalar(1 - retire * 0.18);
       body.visible = retire < 1;
       body.castShadow = retire < 0.75;
       syncPaper(1 - reviewEase((retire - 0.17) / 0.83));
-      gift.gift.position.y -= retire * 0.24;
+      gift.gift.position.y -= retire * 0.38;
     }
     // A continuous camera-axis approach overlaps the box's background exit.
     card?.render(tp,root.rotation.y,camera.quaternion);
