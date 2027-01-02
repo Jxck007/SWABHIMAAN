@@ -33,7 +33,6 @@ async function run(locale, width, height) {
     assert.deepEqual(bad, [], `${place} at ${width} in ${locale}`);
   };
   // No village, city, phone or name before a deal: only the rating.
-  const secret = async place => assert(!/Grower #|Nashik,|Maharashtra|Himachal|Ratnagiri|\+91/.test(await page.locator('body').innerText()), `${place} shows who the grower is`);
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' }); await button('Get Started').click();
   await page.getByRole('radio', { name: w.language, exact: true }).click(); await button(w.next).click();

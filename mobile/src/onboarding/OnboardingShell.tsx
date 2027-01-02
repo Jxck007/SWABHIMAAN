@@ -1,3 +1,5 @@
+import { useThemedStyles } from '../ui/theme';
+import type { ThemeColors } from '../ui/tokens';
 import { type PropsWithChildren, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -5,7 +7,7 @@ import type { MascotEvent } from '../brand/mascot-types';
 import { useFreshArrival } from './FreshArrival';
 import { OnboardingLayout } from '../ui/OnboardingLayout';
 import { space, type } from '../ui/tokens';
-import { fresh } from './fresh-theme';
+import { freshOf } from './fresh-theme';
 import { languageFonts, type Locale } from './copy';
 import { MascotDialogue } from './MascotDialogue';
 import { onboardingDialogueSamples } from './dialogueCopy';
@@ -24,6 +26,8 @@ export type ShellProps = PropsWithChildren<{
 
 export function OnboardingShell({ children, locale, title, dialogue, backLabel, onBack, footer,
   flow = 'onboarding', completed, event, revision, webHeight, compact = false, auth = false, hero }: ShellProps) {
+  const styles = useThemedStyles(createStyles);
+
   const { fontScale, height } = useWindowDimensions();
   const short = height < 650;
   const fonts = languageFonts(locale);
@@ -42,7 +46,9 @@ export function OnboardingShell({ children, locale, title, dialogue, backLabel, 
     </View>
   </OnboardingLayout>;
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const fresh = freshOf(colors);
+  return StyleSheet.create({
   content: { paddingTop: space.lg, gap: space.base },
   compact: { paddingTop: space.xs, gap: space.xs },
   keyboardContent: { paddingBottom: space.sm },
@@ -52,3 +58,4 @@ const styles = StyleSheet.create({
   controls: { gap: space.base },
   controlsCompact: { gap: space.sm },
 });
+};

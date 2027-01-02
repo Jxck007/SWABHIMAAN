@@ -1,4 +1,4 @@
-// Appearance: theme and text size apply at once, survive a reload, reset, and stay readable. Sign-in keeps its light scene.
+// Appearance: theme and text size apply at once, survive a reload, reset, and stay readable. Sign-in follows the phone too.
 // REVIEW_MOBILE_DIST is an `expo export --dev` made with the approved fixtures (see android-review-release.yml).
 import assert from 'node:assert/strict';
 import { launch, origin, signIn } from './review-app-helper.mjs';
@@ -70,7 +70,7 @@ async function readable() {
   await app.ctx.close();
 }
 
-async function signInStaysLight() {
+async function signInFollowsSystem() {
   const app = await signIn(browser, { context: saved('not json') }); // Damaged data falls back to the defaults.
   assert.equal(await canvas(app.page), light);
   await app.ctx.close();
@@ -80,13 +80,13 @@ async function signInStaysLight() {
   await page.goto(origin);
   const button = page.getByRole('button', { name: 'Sign In', exact: true }).filter({ visible: true });
   await button.waitFor();
-  assert.notEqual(await button.evaluate(node => getComputedStyle(node).backgroundColor), dark);
+  assert.equal(await canvas(page), dark, 'sign-in follows a dark phone');
   await ctx.close();
 }
 
 try {
-  await Promise.all([choices(), preview(), readable(), signInStaysLight()]);
-  console.log('Appearance: choices, reset, system, readable fields and light sign-in passed');
+  await Promise.all([choices(), preview(), readable(), signInFollowsSystem()]);
+  console.log('Appearance: choices, reset, system, readable fields and dark sign-in passed');
 } finally {
   await browser.close();
 }

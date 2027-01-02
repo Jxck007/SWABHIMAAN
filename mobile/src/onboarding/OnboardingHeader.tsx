@@ -1,8 +1,9 @@
+import { useThemedStyles } from '../ui/theme';
+import type { ThemeColors } from '../ui/tokens';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BrandWordmark } from '../brand/BrandWordmark';
-import { radius, type ThemeColors } from '../ui/tokens';
-import { useThemedStyles } from '../ui/theme';
+import { radius } from '../ui/tokens';
 import { languageFonts, type Locale } from './copy';
 
 export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=true,title }: {

@@ -1,3 +1,5 @@
+import { useThemedStyles } from '../ui/theme';
+import type { ThemeColors } from '../ui/tokens';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePathname } from 'expo-router';
 import { type PropsWithChildren, useCallback, useEffect, useState } from 'react';
@@ -6,20 +8,21 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LaunchContent } from './LaunchContent';
 import { languageFonts } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
-import { colors, space, type } from '../ui/tokens';
+import { space, type } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
 import { LaunchVisibility } from './visibility';
 import { LaunchPlayer } from './LaunchPlayer';
 
 export const launchSeenKey = 'swabhimaan.launch.seen.v2';
 const startupBudget = 240;
-const launchCanvas = colors.canvas;
 const handoffMs = 110;
 const playbackBudget = { first: 5400, returning: 2700 };
 const skipCopy = { en: 'Skip intro', ta: 'அறிமுகத்தைத் தவிர்க்கவும்', hi: 'परिचय छोड़ें' };
 type InstallState = 'checking' | 'first' | 'returning' | 'unknown';
 
 export function LaunchGate({ children }: PropsWithChildren) {
+  const styles = useThemedStyles(createStyles);
+
   const pathname = usePathname();
   const preference = useMotionPreference();
   const { locale, preferencesReady } = useOnboardingPreferences();
@@ -89,11 +92,13 @@ export function LaunchGate({ children }: PropsWithChildren) {
     </SafeAreaView>}
   </View>;
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  return StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: launchCanvas, alignItems: 'center', justifyContent: 'center' },
-  skip: { position: 'absolute', right: space.md, paddingHorizontal: space.base, minHeight: 48, borderRadius: 24, backgroundColor: launchCanvas,
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center' },
+  skip: { position: 'absolute', right: space.md, paddingHorizontal: space.base, minHeight: 48, borderRadius: 24, backgroundColor: colors.canvas,
     alignItems: 'center', justifyContent: 'center' },
-  handoff: { ...StyleSheet.absoluteFillObject, zIndex: 1, backgroundColor: launchCanvas },
+  handoff: { ...StyleSheet.absoluteFillObject, zIndex: 1, backgroundColor: colors.canvas },
   skipText: { ...type.caption, color: colors.primary },
 });
+};
