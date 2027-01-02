@@ -1,10 +1,8 @@
-import { type ThemeColors, radius, space } from '../../src/ui/tokens';
-import { ThemedText as Text, useTextStyle, useThemedStyles } from '../../src/ui/theme';
 import { useMarketJourney } from '../../src/market/state';
 import { reviewVariant } from '../../src/profile/benefits';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AuthLayout } from '../../src/auth/AuthLayout';
 import { CodeSlots } from '../../src/auth/CodeSlots';
 import { authCopy, publicAccessCopy } from '../../src/auth/copy';
@@ -12,22 +10,23 @@ import { completeOtp, enteredWholeCode, maskPhone } from '../../src/auth/format'
 import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
-import { type Locale } from '../../src/onboarding/copy';
+import { languageFonts } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
 import { LoadingMotion } from '../../src/ui/LoadingMotion';
 import { VerifyOverlay, VerifyStatus } from '../../src/ui/VerifyStatus';
+import { colors, radius, space, type } from '../../src/ui/tokens';
+import { fresh } from '../../src/onboarding/fresh-theme';
 
 type Failure = 'incorrect' | 'expired' | 'network' | 'rateLimited' | 'unavailable';
 
 export default function OtpRoute() {
-  const styles = useThemedStyles(createStyles);
-  const textStyle = useTextStyle();
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
   const { locale, activeMode } = useOnboardingPreferences();
   const copy = publicAccessOnly ? { ...authCopy[locale], ...publicAccessCopy[locale], unavailable:publicAccessCopy[locale].otpUnavailable } : authCopy[locale];
+  const fonts = languageFonts(locale, Platform.OS === 'web');
   const { verification, setVerification, next, setNext, marketReady, openMarket } = useAuthDraft();
   const { dispatch } = useMarketJourney();
   const { pending, run } = useOperation<'verify' | 'resend'>();
@@ -143,7 +142,7 @@ export default function OtpRoute() {
   const resendLabel = pending === 'resend' ? copy.resending : seconds > 0 ?
     copy.resendIn.replace('{seconds}', String(seconds)) : copy.resend;
   const resendAction = verification && !verified
-    ? <TextAction label={resendLabel} locale={locale} onPress={resend}
+    ? <TextAction label={resendLabel} font={fonts.strong} onPress={resend}
         countdown={seconds > 0 && pending !== 'resend'} loading={pending==='resend'} disabled={seconds > 0 || !!pending} />
     : undefined;
   if (marketReady) {
@@ -155,7 +154,7 @@ export default function OtpRoute() {
     <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?{en:'Your number is verified.',ta:'உங்கள் எண் சரிபார்க்கப்பட்டது.',hi:'आपका नंबर सत्यापित है।'}[locale]:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
       inputFocused={focused} pending={pending==='verify'} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
         <PrimaryButton freshTone label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
-          accessibilityLanguage={locale}
+          accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
           onPress={() => verify()}
           disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
       </OnboardingFooter> : undefined}>
@@ -163,16 +162,16 @@ export default function OtpRoute() {
         <View testID="otp-success" style={styles.verifiedCard}>
           <VerifyStatus testID="otp-success-tick" state="success" size={120} />
           <Text testID="otp-verified-status" accessibilityRole="text" accessibilityLiveRegion="polite"
-            style={[styles.verifiedTitle, textStyle('title', locale)]}>{copy.verified}</Text>
+            style={[styles.verifiedTitle, { fontFamily: fonts.strong }]}>{copy.verified}</Text>
           <View style={styles.verifiedMeta}>
-            <Text nativeID="otp-destination" testID="otp-destination" style={[styles.verifiedNumber, textStyle('bodySmall', locale, 'medium')]}>{maskPhone(verification.phone)}</Text>
+            <Text nativeID="otp-destination" testID="otp-destination" style={[styles.verifiedNumber, { fontFamily: fonts.strong }]}>{maskPhone(verification.phone)}</Text>
           </View>
-          <Text style={[styles.verifiedHint, textStyle('bodySmall', locale)]}>{confirmation.helper}</Text>
+          <Text style={[styles.verifiedHint, { fontFamily: fonts.regular }]}>{confirmation.helper}</Text>
         </View>
       ) : <>
         <View style={styles.meta}>
-          <Text nativeID="otp-destination" testID="otp-destination" numberOfLines={1} style={[styles.number, textStyle('bodySmall', locale, 'medium')]}>{maskPhone(verification.phone)}</Text>
-          <TextAction label={copy.change} locale={locale} onPress={change} disabled={!!pending} />
+          <Text nativeID="otp-destination" testID="otp-destination" style={styles.number}>{maskPhone(verification.phone)}</Text>
+          <TextAction label={copy.change} font={fonts.strong} onPress={change} disabled={!!pending} />
         </View>
         <CodeSlots ref={input} fieldId="otp-code" label={copy.code} locale={locale} focused={focused}
           rejected={error === 'incorrect' && !crossShown} verified={false}
@@ -185,20 +184,16 @@ export default function OtpRoute() {
             if (enteredWholeCode(otp, value)) verify(value); }}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={() => verify()} />
         <VerifyOverlay state={pending === 'verify' ? 'checking' : crossShown ? 'error' : null}
-          label={pending === 'verify' ? copy.verifying : undefined} fontFamily={textStyle('label', locale, 'strong').fontFamily as string} language={locale} onErrorShown={hideCross} />
-      </> : <TextAction label={copy.backPhone} locale={locale} onPress={change} />}
+          label={pending === 'verify' ? copy.verifying : undefined} fontFamily={fonts.strong} language={locale} onErrorShown={hideCross} />
+      </> : <TextAction label={copy.backPhone} font={fonts.strong} onPress={change} />}
     </AuthLayout>
   );
 }
 
-function TextAction({ label, locale, onPress, disabled = false, countdown = false, loading = false }: { label: string; locale: Locale; onPress: () => void; disabled?: boolean; countdown?: boolean; loading?: boolean }) {
-  const styles = useThemedStyles(createStyles);
-  const textStyle = useTextStyle();
+function TextAction({ label, font, onPress, disabled = false, countdown = false, loading = false }: { label: string; font: string; onPress: () => void; disabled?: boolean; countdown?: boolean; loading?: boolean }) {
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  // Links use the same small size as every other note on the step, in the language's own font.
-  const font = textStyle('bodySmall', locale, 'medium');
   if (countdown) return <View style={styles.action}>
-    <Text accessibilityRole="timer" style={[styles.actionText, font, styles.disabled]}>{label}</Text>
+    <Text accessibilityRole="timer" style={[styles.actionText, { fontFamily: font }, styles.disabled]}>{label}</Text>
   </View>;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, busy:loading }} disabled={disabled} onPress={onPress}
     onFocus={event => {
@@ -207,19 +202,19 @@ function TextAction({ label, locale, onPress, disabled = false, countdown = fals
     }} onBlur={() => setKeyboardFocus(false)}
     style={[styles.action, !disabled && keyboardFocus && styles.focus]}>
     {loading && <LoadingMotion />}
-    <Text style={[styles.actionText, font, disabled && styles.disabled]}>{label}</Text>
+    <Text style={[styles.actionText, { fontFamily: font }, disabled && styles.disabled]}>{label}</Text>
   </Pressable>;
 }
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   meta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'nowrap',
-    columnGap: space.sm,
-    backgroundColor: colors.primarySoft,
+    flexWrap: 'wrap',
+    columnGap: space.xs,
+    backgroundColor: fresh.limeSoft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: fresh.edge,
     borderRadius: radius.control,
     paddingHorizontal: space.md,
     paddingVertical: 0,
@@ -233,13 +228,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: space.sm,
   },
   verifiedTitle: {
-    color: colors.primary,
+    ...type.headline,
+    fontSize: 22,
+    lineHeight: 28,
+    color: fresh.forest,
     textAlign: 'center',
   },
   verifiedMeta: {
-    backgroundColor: colors.primarySoft,
+    backgroundColor: fresh.limeSoft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: fresh.edge,
     borderRadius: radius.pill,
     paddingHorizontal: space.base,
     paddingVertical: 6,
@@ -248,18 +246,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   verifiedNumber: {
-    color: colors.text,
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: fresh.ink,
     fontVariant: ['tabular-nums'],
   },
   verifiedHint: {
-    color: colors.secondary,
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: fresh.muted,
     textAlign: 'center',
     marginTop: 2,
   },
-  // The masked number stays on one line; a long link label may wrap inside its own space instead.
-  number: { color: colors.text, flexShrink: 0 },
-  action: { minHeight: 48, alignSelf: 'flex-start', flexShrink: 1, flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
-  actionText: { color: colors.primary, textDecorationLine: 'underline' },
+  number: { ...type.caption, fontSize: 14, lineHeight: 20, color: colors.text },
+  action: { minHeight: 48, alignSelf: 'flex-start', flexDirection:'row', alignItems:'center', gap:space.xs, justifyContent: 'center', paddingHorizontal: space.xs, borderRadius: radius.control, outlineWidth: 0, outlineColor: 'transparent', outlineStyle: 'solid' },
+  actionText: { ...type.caption, color: fresh.forest, textDecorationLine: 'underline' },
   disabled: { color: colors.secondary, textDecorationLine: 'none' },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
 });
