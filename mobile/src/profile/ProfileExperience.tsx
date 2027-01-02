@@ -4,13 +4,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { getBillingConfig, type WalletBalance } from '../billing/domain';
-import { billingLocale } from '../billing/copy';
+import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { getBillingConfig, type MembershipPeriod, type WalletBalance } from '../billing/domain';
+
 import { entitlements } from '../billing/entitlements';
 import { useEntitlementNow } from '../billing/useEntitlementNow';
 import { BillingFlow, clearBillingReviewController, makeBillingController } from '../billing/BillingFlow';
-import { checkoutCopy } from '../billing/checkout-copy';
 import { clearReviewLedger, getReviewLedger, mergeReviewLedger, subscribeReviewLedger } from '../billing/review-ledger';
 import { useAuthDraft } from '../auth/state';
 import { maskPhone } from '../auth/format';
@@ -19,7 +18,7 @@ import { languageFonts, languages, onboardingCopy } from '../onboarding/copy';
 import { useOnboardingPreferences } from '../onboarding/preferences';
 import { rewardCopy } from '../rewards/reward-copy';
 import { otherWorkspace } from '../market/role-business';
-import { roleStatusLabel } from '../setup/role-business-copy';
+import { roleBusinessCopy, roleStatusLabel } from '../setup/role-business-copy';
 import { AccountHero } from './AccountHero';
 import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewEnabled } from '../setup/identity-verification';
@@ -30,27 +29,25 @@ import { narrowWidth } from '../ui/useNarrow';
 import { previewBenefitsService, type Benefits } from './benefits';
 import { AccountSecuritySheet, type AccountSection } from './AccountSecuritySheet';
 import { AccountActionDialog } from './AccountActionDialog';
-import { MembershipWalletSheet, type PassesTarget } from './FinancialSheets';
-import { PassWalletSection } from './PassWalletSection';
+import { membershipDetail } from '../cards/MembershipCard';
+import { coinBalance } from '../cards/CoinWalletCard';
+import { hubCopy } from '../wallet/hub-copy';
+import { WalletHub, type HubTab } from '../wallet/WalletHub';
 import { SettingsSheets, settingsPanels, type SettingsPanel } from './SettingsSheets';
 import { helpCopy } from './help-copy';
-import { Crown } from './MembershipBanner';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { profileCopy } from './copy';
 import { appearanceCopy, settingsCopy } from './settings-copy';
 import Constants from 'expo-constants';
-import { AccountAvatar, EditProfileSheet } from './EditProfileSheet';
+import { EditProfileSheet } from './EditProfileSheet';
 
-const tileArt = { business: require('../../assets/market/stitch_tomatoes.png'), security: require('../../assets/profile/aadhaar-shield.png'), fields: require('../../assets/onboarding-fresh/layers/harvest-base.webp') };
-
-const unchainKey='swabhimaan.voucher.unchained.v1';
-type Panel = 'edit'|'business'|'membership'|'security'|'signout'|'legal'|SettingsPanel;
-export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false,celebrateVoucher=false,onVoucherCelebrated}: {
-  /** Set after the gift flies into Profile: the voucher's chains break once more even if seen before. */
-  celebrateVoucher?:boolean;onVoucherCelebrated?:()=>void;
+type Panel = 'edit'|'business'|'security'|'signout'|'legal'|SettingsPanel;
+export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountOnEntry=false,onPreviewReward,onBackStateChange,titleInParent=false,onHubChange,onUseVoucher}: {
+  /** The wallet screen's title while it is open, so the host's header can name it. */
+  onHubChange?:(title:string|null)=>void;onUseVoucher?:()=>void;
   fixture?:string;onVerify:()=>void;onOverlayChange:(open:boolean)=>void;openAccountOnEntry?:boolean;onPreviewReward?:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;titleInParent?:boolean;
 }) {
-  const { colors, preference, textSize } = useTheme();
+  const { preference } = useTheme();
   const router=useRouter();
   const routeFocused=useIsFocused();
   const identityNavigation=useRef(false);
@@ -59,17 +56,20 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const styles=useThemedStyles(createBaseStyles, locale);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
-  const c=profileCopy[locale], h=helpCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong}, regular={fontFamily:fonts.regular};
+  const c=profileCopy[locale], h=helpCopy[locale], s=settingsCopy[locale], fonts=languageFonts(locale,Platform.OS==='web'), strong={fontFamily:fonts.strong};
   const [billing,setBilling]=useState<'pricing'|'recharge'|null>(null);
   const billingController=useMemo(()=>makeBillingController(role),[role]);
   const [panel,setPanel]=useState<Panel|null>(openAccountOnEntry?'security':null);
   const [photoFirst,setPhotoFirst]=useState(false);
   const [accountSection,setAccountSection]=useState<AccountSection>('details');
   const triggerRef=useRef<string|null>(null);
-  const [walletTarget,setWalletTarget]=useState<PassesTarget>('overview');
+  const [hub,setHub]=useState<HubTab|null>(null);
+  const [hubSheet,setHubSheet]=useState(false);
+  const [period,setPeriod]=useState<MembershipPeriod>('monthly');
   const accountFocus=useRef<'profile-business-action'|undefined>(undefined);
-  useEffect(()=>{onOverlayChange(!!panel);return ()=>onOverlayChange(false);},[panel,onOverlayChange]);
-  const [editFocused,setEditFocused]=useState(false);
+  useEffect(()=>{onOverlayChange(!!panel||hubSheet);return ()=>onOverlayChange(false);},[panel,hubSheet,onOverlayChange]);
+  const hubTitle=hub?hubCopy[locale].title:null;
+  useEffect(()=>{onHubChange?.(hubTitle);return ()=>onHubChange?.(null);},[hubTitle,onHubChange]);
   const [signoutFocused,setSignoutFocused]=useState(false);
   const getScopedLedger=useCallback(()=>getReviewLedger(role),[role]);
   const ledger=useSyncExternalStore(subscribeReviewLedger,getScopedLedger,getScopedLedger);
@@ -133,11 +133,12 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const updateBillingBack=useCallback((back:()=>void)=>{billingBack.current=back;},[]);
   useLayoutEffect(()=>{
     if(!onBackStateChange)return;
-    const depth=(panel?1:0)+(panel==='business'?1+businessDepth:0)+(billing?1:0);
+    const depth=(hub?1:0)+(panel?1:0)+(panel==='business'?1+businessDepth:0)+(billing?1:0);
     onBackStateChange(depth,()=>{
       if(billing){billingBack.current?.();return true;}
       if(panel==='business'){if(businessDepth>0&&businessBack.current?.())return true;leaveBusiness();return true;}
       if(panel){close();return true;}
+      if(hub){setHub(null);return true;}
       return false;
     });
   });
@@ -160,41 +161,23 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const now=useEntitlementNow(account?.membership.expires);
   const decision=entitlements({now,membership:account?.membership,pass:journey.reward,wallet:walletBalance,
     verified:hasBusinessVerification&&identityConfirmed});
-  // The voucher's chains break once, the first time Profile shows it free, and again right after the gift.
-  const [unchainSeen,setUnchainSeen]=useState<boolean|null>(null);
-  useEffect(()=>{let live=true;void AsyncStorage.getItem(unchainKey).then(v=>{if(live)setUnchainSeen(v==='1');},()=>{if(live)setUnchainSeen(true);});return()=>{live=false;};},[]);
-  const voucherFree=decision.pass==='ready'||decision.pass==='saved';
-  const unchain=routeFocused&&!journey.showReward&&voucherFree&&(celebrateVoucher||unchainSeen===false);
-  const unchained=useCallback(()=>{setUnchainSeen(true);void AsyncStorage.setItem(unchainKey,'1').catch(()=>{});onVoucherCelebrated?.();},[onVoucherCelebrated]);
-  const openWallet=(target:PassesTarget)=>{setWalletTarget(target);open('membership',target==='overview'?'profile-passes':'profile-'+target);};
   // One Verify covers both checks and always opens the next unfinished one.
   const allVerified=hasBusinessVerification&&identityConfirmed;
   const sampleChecks=businessReviewEnabled||identityReviewEnabled;
-  const verificationValue=!allVerified?c.notVerified:sampleChecks?c.verifyBoth:c.verifiedShort;
-  const checksDone=Number(hasBusinessVerification)+Number(identityConfirmed),k=checkoutCopy[locale];
-  const verifyLabel=checksDone===1?k.continueVerify:c.verifyShort;
-  const verificationCaption=allVerified?(sampleChecks?c.sampleChecks:c.verifyBoth)
-    :checksDone===1?k.step(new Intl.NumberFormat(billingLocale[locale]).format(1))+' · '+k.left(hasBusinessVerification?c.aadhaarShort:c.businessShort):c.verifyBoth;
-  // With both roles the card says whose check it is talking about.
-  const verificationOf=role==='both'?onboardingCopy[locale].roleLabels[activeMode]+': ':'';
   const verifyNext=()=>{
     if(allVerified)open('security','profile-verification-status','details');
     else if(hasBusinessVerification)verifyIdentity();
     else onVerify();
   };
-  const tile=(id:string,label:string,subtitle:string,art:'business'|'security',onPress:()=>void)=>
-    <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={label+', '+subtitle}
-      onPress={onPress} style={({pressed})=>[styles.tile,pressed&&styles.tilePressed]}>
-      <View style={[styles.tileArt,narrow&&styles.tileArtNarrow]}>
-        <Image source={art==='business'?tileArt.business:tileArt.security} accessible={false} aria-hidden
-          resizeMode={art==='business'?'cover':'contain'} style={art==='business'?styles.tilePhoto:[styles.tileMascot,narrow&&styles.tileMascotNarrow]}/>
-      </View>
-      <View style={[styles.tileText,narrow&&styles.tileTextNarrow]}>
-        <Text style={[styles.tileLabel,narrow&&styles.tileLabelNarrow,strong]}>{label}</Text>
-        <Text style={[styles.tileSubtitle,regular]}>{subtitle}</Text>
-      </View>
-    </Pressable>;
+  const w=hubCopy[locale];
+  const coins=decision.coins==null?null:coinBalance(locale,decision.coins);
+  const hubSummary=error?c.failure:!account?c.working
+    :decision.status!=='none'?[coins,decision.active?w.activePass:membershipDetail(locale,decision.status,account.membership.expires,decision.period)].filter(Boolean).join(' · ')
+    :!allVerified?w.lockedRow:[coins,decision.pass==='ready'&&w.voucherReady].filter(Boolean).join(' · ')||undefined;
   return <View style={styles.root} testID="profile-experience">
+    {hub?<WalletHub locale={locale} tab={hub} onTab={setHub} account={account} decision={decision} pass={journey.reward} passUsedAt={journey.rewardUsedAt}
+      sample={sampleBenefits} error={error} onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onRecharge={()=>setBilling('recharge')}
+      onPlans={value=>{setPeriod(value);setBilling('pricing');}} onVerify={verifyNext} onUseVoucher={onUseVoucher} onSheetChange={setHubSheet}/>:<>
     {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>}
@@ -202,14 +185,14 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       member={decision.status==='none'?undefined:{status:decision.status,period:decision.period??'monthly',expires:account?.membership.expires}}
       verified={allVerified} sample={sampleChecks} businessDone={hasBusinessVerification} identityDone={identityConfirmed} role={role} activeMode={activeMode}
       businesses={journey.businesses} narrow={narrow} onPhoto={()=>{open('edit','profile-photo');setPhotoFirst(true);}} onEdit={()=>open('edit')}
-      onVerify={verifyNext} onMembership={()=>openWallet('membership')}/>
-    <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}
-      onRecharge={()=>setBilling('recharge')} unchain={unchain} onUnchained={unchained}/>
+      onVerify={verifyNext} onMembership={()=>setHub('plans')}/>
+    <SettingsItemGroup>
+      <SettingsItem testID="profile-hub" locale={locale} icon="credit-card" title={w.title} description={hubSummary} onPress={()=>setHub('overview')}/>
+    </SettingsItemGroup>
     <SettingsItemGroup>
       <SettingsItem plain testID="profile-mode" locale={locale} icon="store" title={c.tradingMode} value={modeDetail} onPress={()=>open('mode')}/>
       <SettingsItem plain testID="profile-business-summary-action" locale={locale} icon="package" title={c.business} description={businesses?businesses.market+' · '+roleStatusLabel(locale,journey.businessStatus):c.noBusiness} onPress={()=>open(businesses?'security':'business','profile-business-summary-action','business')}/>
-      <SettingsItem plain testID="profile-security" locale={locale} icon="shield" title={h.identityTile} onPress={()=>open('security','profile-security','all')}/>
+      <SettingsItem plain testID="profile-security" locale={locale} icon="shield" title={h.identityTile} value={identityConfirmed?(identityReviewEnabled?roleBusinessCopy[locale].sample:c.verifiedShort):undefined} onPress={()=>open('security','profile-security','all')}/>
     </SettingsItemGroup>
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
       onPress={onPreviewReward} style={({pressed})=>[styles.replay,pressed&&styles.pressed]}>
@@ -243,16 +226,13 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
         <Text style={[styles.signoutText,strong]}>{c.signout}</Text>
       </Pressable>
     </View>
+    </>}
     {panel==='edit'&&<EditProfileSheet locale={locale} photoFirst={photoFirst} accountName={actualName} accountPhoto={journey.accountPhoto}
       onSave={(name,photo)=>dispatch({type:'editAccount',name,photo})} onClose={close}/>}
     {panel==='business' && <BusinessDetailsEditor locale={locale} workspace={activeMode} initial={businesses}
       shared={role==='both'&&(journey.sharedBusiness||journey.businesses[otherWorkspace(activeMode)].status!=='verified')?journey.sharedBusiness===true:undefined} profile onBackStateChange={updateBusinessBack} onClose={leaveBusiness}
       onSave={(profile,share)=>{dispatch({type:'saveBusiness',profile,share});returnToAccount('profile-business-action');}}/>}
-    {!billing && panel==='membership' && <MembershipWalletSheet locale={locale} target={walletTarget} scope={role}
-      account={account} decision={decision} pass={journey.reward} passUsedAt={journey.rewardUsedAt} sample={sampleBenefits} error={error}
-      onPricing={()=>setBilling('pricing')} onRecharge={()=>setBilling('recharge')}
-      onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onClose={close}/>}
-    {billing&&<BillingFlow locale={locale} scope={role} entry={billing} controller={billingController}
+    {billing&&<BillingFlow locale={locale} scope={role} entry={billing} initialPeriod={period} controller={billingController}
       activeMonthly={decision.active} verified={allVerified} pass={journey.reward} onBackRequest={updateBillingBack}
       onEntitlementSaved={()=>{setPanel(null);}} onClose={()=>setBilling(null)} wallet={walletBalance}/>}
     {routeFocused && panel==='security' && !journey.showReward && <AccountSecuritySheet locale={locale} phoneHint={phoneHint} phoneVerified={marketReady} onClose={close}
@@ -270,7 +250,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       </SettingsItemGroup></View>
     </AppBottomSheet>}
     {panel==='signout' && <AccountActionDialog locale={locale} onClose={close}
-      onConfirm={()=>{Keyboard.dismiss();setPanel(null);void AsyncStorage.removeItem(unchainKey).catch(()=>{});dispatch({type:'reset'});clearReviewLedger();clearBillingReviewController();signOut();router.dismissTo('/');}}/>}
+      onConfirm={()=>{Keyboard.dismiss();setPanel(null);dispatch({type:'reset'});clearReviewLedger();clearBillingReviewController();signOut();router.dismissTo('/');}}/>}
   </View>;
 }
 const shadow = Platform.select({

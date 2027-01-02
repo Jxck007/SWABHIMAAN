@@ -36,9 +36,9 @@ try {
       await by('market-profile').tap();
       let initialBalance='';
       if(scenario==='membership'){
-        await by('profile-passes').tap();await by('passes-manage-membership').tap();await by('billing-plan-continue').tap();await by('billing-verify-note-continue').tap();await by('billing-review').waitFor();
+        await by('profile-hub').tap();await by('hub-tab-plans').tap();await by('billing-entry').tap();await by('billing-verify-note-continue').tap();await by('billing-review').waitFor();
       }else{
-        await by('profile-wallet').tap();await by('wallet-sheet').waitFor();
+        await by('profile-hub').tap();await by('hub-wallet-card').waitFor();
         initialBalance=await by('wallet-balance').textContent();
         await button('Add coins').last().tap();await by('wallet-recharge').waitFor();
         await by('billing-preset-10000').tap();await by('billing-continue').tap();await by('billing-verify-note-continue').tap();await by('billing-review').waitFor();
@@ -66,7 +66,7 @@ try {
         assert.match(await by('wallet-celebration-balance').textContent(),/100/);
         await page.waitForTimeout(1500);assert.equal(await by('wallet-celebration').count(),1,'waits for the person');
         await by('wallet-celebration-continue').tap();
-        await by('wallet-celebration').waitFor({state:'hidden'});await by('wallet-sheet').waitFor();
+        await by('wallet-celebration').waitFor({state:'hidden'});await by('hub-wallet-card').waitFor();
         const newBalance=await by('wallet-balance').textContent();
         const number=s=>Number(s.replace(/[^0-9]/g,''));
         assert.equal(number(newBalance)-number(initialBalance),100,'credit exactly once');

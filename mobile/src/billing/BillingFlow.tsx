@@ -65,9 +65,9 @@ export function makeBillingController(scope:BillingScope='buyer'){
   return c;
 }
 export function clearBillingReviewController(){reviewControllers.clear();}
-type Props={locale:Locale;entry:'pricing'|'recharge';/** Offer coins beside the membership, for example from a locked contact. */withCoins?:boolean;scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;/** Both checks are done, so a purchase can be used at once. */verified:boolean;pass?:PassState;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
+type Props={/** The plan already picked before the flow opened. */initialPeriod?:MembershipPeriod;locale:Locale;entry:'pricing'|'recharge';/** Offer coins beside the membership, for example from a locked contact. */withCoins?:boolean;scope?:BillingScope;wallet:WalletBalance;activeMonthly:boolean;/** Both checks are done, so a purchase can be used at once. */verified:boolean;pass?:PassState;onClose:()=>void;controller:BillingController;shortfall?:WalletShortfall;onBackRequest?:(back:()=>void)=>void;onEntitlementSaved?:(kind:PaymentKind)=>void};
 
-export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,activeMonthly,verified,pass='none',onClose,controller,shortfall,onBackRequest,onEntitlementSaved}:Props) {
+export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,activeMonthly,verified,pass='none',onClose,controller,shortfall,onBackRequest,onEntitlementSaved,initialPeriod}:Props) {
   const { colors } = useTheme();
   const s = useThemedStyles(createS);
   const c=billingCopy[locale], k=checkoutCopy[locale], {width,height}=useWindowDimensions(), fontScale=useTextScale();
@@ -82,7 +82,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
   const [stage,setStage]=useState<Stage>(entry==='pricing'&&!withCoins?'plan':entry);
   const [termsFrom,setTermsFrom]=useState<Stage>(stage);
   const [reviewFrom,setReviewFrom]=useState<'plan'|'recharge'>(entry==='recharge'?'recharge':'plan');
-  const [period,setPeriod]=useState<MembershipPeriod>('monthly');
+  const [period,setPeriod]=useState<MembershipPeriod>(initialPeriod??'monthly');
   const [verifyNote,setVerifyNote]=useState<'open'|'proceeding'|'leaving'|null>(null);
   const noteSeen=useRef(false);
   const [kind,setKind]=useState<PaymentKind>(entry==='pricing'?'monthly':'wallet');
@@ -196,6 +196,10 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     if(!verified&&!noteSeen.current&&!(hasTrackedPayment&&!payment.retrySafe))setVerifyNote('open');
     else openReview();
   };
+  // A plan picked before the flow opened goes straight to its review; Back still shows the plans.
+  useEffect(()=>{if(initialPeriod&&entry==='pricing'&&dev&&planPrice!=null&&!membershipActive)review('monthly','plan');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
   const run=async(method?:PaymentMethod)=>{
     if(attemptStarted.current||!quote||!controller.enabled||unresolved)return;
     attemptStarted.current=true;

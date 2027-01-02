@@ -9,9 +9,6 @@ import { languageFonts, onboardingCopy, type Locale } from '../onboarding/copy';
 import { roleStatusLabel } from '../setup/role-business-copy';
 import { useThemedStyles } from '../ui/theme';
 import { radius, space, type ThemeColors } from '../ui/tokens';
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { useEffect } from 'react';
-import { useReducedMotion } from '../ui/useReducedMotion';
 import { Glint, Shine } from '../ui/Shine';
 import { Crown } from './MembershipBanner';
 import { AccountAvatar } from './EditProfileSheet';
@@ -25,10 +22,6 @@ export function AccountHero({ locale, name, phone, photo, member, verified, samp
 }) {
   const s = useThemedStyles(create, locale), c = profileCopy[locale], f = languageFonts(locale, Platform.OS === 'web');
   const done = Number(businessDone) + Number(identityDone);
-  // The step that is next breathes gently, so the eye goes to it.
-  const reduced = useReducedMotion(), beat = useSharedValue(0);
-  useEffect(() => { if (!reduced) beat.value = withRepeat(withSequence(withTiming(1, { duration: 800 }), withTiming(0, { duration: 800 })), -1); }, [reduced, beat]);
-  const halo = useAnimatedStyle(() => ({ opacity: 0.7 - beat.value * 0.7, transform: [{ scale: 1 + beat.value * 0.55 }] }));
   const yearly = member?.period === 'yearly';
   const person = (onPlate: boolean) => <View style={s.person}>
     <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLabel={photo ? c.changePhoto : c.addPhoto} onPress={onPhoto} style={[s.avatar, onPlate && s.avatarPlate]}>
@@ -45,23 +38,16 @@ export function AccountHero({ locale, name, phone, photo, member, verified, samp
       <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} style={[s.pencil, onPlate && s.pencilPlate]}/>
     </Pressable>
   </View>;
-  const steps = [[c.businessShort, businessDone], [c.aadhaarShort, identityDone]] as const;
+  // One line and one button: what is left, and the way to do it.
   const flow = !verified && <View style={s.flow} testID="profile-verify-flow">
-    <View style={s.track}>
-      {steps.map(([label, ok], i) => { const current = !ok && i === (businessDone ? 1 : 0);
-        return <View key={label} style={s.step}>
-          {i > 0 && <View style={[s.line, businessDone && s.lineDone]}/>}
-          <View style={[s.dot, current && s.dotCurrent, ok && s.dotDone]}>{current && <Animated.View aria-hidden pointerEvents="none" style={[s.halo, halo]}/>}{ok ? <View style={[s.check, s.checkDot]}/> : <Text style={[s.dotText, current && s.dotTextCurrent, { fontFamily: f.strong }]}>{i + 1}</Text>}</View>
-          <Text numberOfLines={1} style={[s.stepText, { fontFamily: current ? f.strong : f.regular }]}>{label}</Text>
-        </View>; })}
-    </View>
+    <Text style={[s.flowText, { fontFamily: f.regular }]}>{done ? checkoutCopy[locale].left(businessDone ? c.aadhaarShort : c.businessShort) : c.verifyBoth}</Text>
     <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLabel={(done ? checkoutCopy[locale].continueVerify : c.verifyShort) + ', ' + c.verifyBoth} onPress={onVerify} style={({ pressed }) => [s.verify, pressed && s.verifyPressed]}>
-      <Shine radius={radius.pill} tint="rgba(255,255,255,0.55)"/>
       <Text style={[s.verifyText, { fontFamily: f.strong }]}>{done ? checkoutCopy[locale].continueVerify : c.verifyShort}</Text>
     </Pressable>
   </View>;
   const roles = role === 'both' && <Text testID="profile-role-checks" style={[s.roles, { fontFamily: f.regular }]}>
-    {(['buyer', 'grower'] as const).map(r => onboardingCopy[locale].roleLabels[r] + ': ' + roleStatusLabel(locale, businesses[r].status)).join('  ·  ')}
+    {(['buyer', 'grower'] as const).map((r, i) => { const label = onboardingCopy[locale].roleLabels[r], state = roleStatusLabel(locale, businesses[r].status);
+      return <Text key={r} testID={'profile-check-' + r} accessibilityLabel={label + ', ' + state}>{(i ? '  ·  ' : '') + label + ': ' + state}</Text>; })}
   </Text>;
   if (!member) return <View style={s.card} testID="profile-identity">{person(false)}{flow}{roles}</View>;
   const detail = membershipDetail(locale, member.status, member.expires, member.period);
@@ -96,20 +82,13 @@ const create = (colors: ThemeColors) => StyleSheet.create({
   tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, tickPlate: { backgroundColor: colors.action },
   check: { width: 6, height: 11, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.onPrimary, transform: [{ translateY: -1 }, { rotate: '45deg' }] }, checkPlate: { borderColor: colors.onAction },
   edit: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' }, pencil: { width: 18, height: 18, tintColor: colors.primary }, pencilPlate: { tintColor: ink.gold },
-  flow: { gap: space.md, borderTopWidth: 0 },
-  track: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  step: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
-  line: { width: 28, height: 2, backgroundColor: colors.border }, lineDone: { backgroundColor: colors.primary },
-  dot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  dotCurrent: { borderColor: colors.primary }, dotDone: { backgroundColor: colors.primary, borderColor: colors.primary }, checkDot: { borderColor: colors.onPrimary },
-  dotText: { fontSize: 13, color: colors.secondary }, dotTextCurrent: { color: colors.primary },
-  stepText: { flexShrink: 1, fontSize: 14, lineHeight: 22, color: colors.text },
-  verify: { minHeight: 48, borderRadius: radius.pill, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md }, verifyPressed: { backgroundColor: colors.actionPressed },
+  flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  flowText: { flexGrow: 1, flexShrink: 1, flexBasis: 140, fontSize: 14, lineHeight: 22, color: colors.secondary },
+  verify: { minHeight: 48, borderRadius: radius.pill, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg }, verifyPressed: { backgroundColor: colors.actionPressed },
   verifyText: { fontSize: 16, lineHeight: 24, color: colors.onAction },
   roles: { fontSize: 12.5, lineHeight: 18, color: colors.secondary },
   rule: { height: 1, backgroundColor: ink.rule },
   goldRule: { flexDirection: 'row', alignItems: 'center', gap: space.sm }, goldLine: { flex: 1, height: 1, backgroundColor: ink.gold }, memberGold: { color: ink.gold, fontSize: 18, lineHeight: 26 },
-  halo: { position: 'absolute', width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.primary },
   memberRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md },
   memberName: { fontSize: 16, lineHeight: 24, color: ink.cream }, memberDate: { fontSize: 13, lineHeight: 20, color: ink.cream },
   chevron: { height: 9, width: 9, borderTopWidth: 2, borderRightWidth: 2, borderColor: ink.gold, transform: [{ rotate: '45deg' }] },
