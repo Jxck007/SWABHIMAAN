@@ -1,24 +1,29 @@
+import { useTheme, useThemedStyles } from '../ui/theme';
+import type { ThemeColors } from '../ui/tokens';
 import { forwardRef, useEffect } from 'react';
 import { Image, Platform, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { languageFonts, type Locale } from '../onboarding/copy';
-import { colors, radius, space, type } from '../ui/tokens';
-import { fresh } from '../onboarding/fresh-theme';
+import { radius, space, type } from '../ui/tokens';
+import { freshOf } from '../onboarding/fresh-theme';
 
 const indiaFlag = require('../../assets/phone/india.png');
-const errorColor = colors.danger;
 
 type Props = TextInputProps & { label: string; locale: Locale; focused: boolean; error?: string; help: string; prefix: string; fieldId: string };
 export const FormField = forwardRef<TextInput, Props>(function FormField(
   { label, locale, focused, error, help, prefix, fieldId, ...props }, ref,
 ) {
+  const { colors } = useTheme();
+  const fresh = freshOf(colors);
+  const styles = useThemedStyles(createStyles);
+
   const fonts = languageFonts(locale, Platform.OS === 'web');
   const transition = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
     transition.value = withTiming(focused ? 1 : 0, { duration: 175, reduceMotion: ReduceMotion.System });
   }, [focused, transition]);
   const focusStyle = useAnimatedStyle(() => ({
-    borderColor: error ? errorColor : interpolateColor(transition.value, [0, 1], [fresh.fieldEdge, fresh.forest]),
+    borderColor: error ? colors.danger : interpolateColor(transition.value, [0, 1], [fresh.fieldEdge, fresh.forest]),
   }), [error]);
   return (
     <View style={styles.group}>
@@ -39,7 +44,9 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
     </View>
   );
 });
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const fresh = freshOf(colors);
+  return StyleSheet.create({
   group: { gap: space.sm },
   label: { ...type.button, color: colors.text },
   box: { minHeight: 54, borderWidth: 1, borderColor: colors.controlBorder, borderRadius: radius.control,
@@ -53,5 +60,6 @@ const styles = StyleSheet.create({
   input: { ...type.body, color: colors.text, flex: 1, minHeight: 52, minWidth: 0, paddingHorizontal: space.md, paddingVertical: space.sm,
     outlineWidth: 0, outlineStyle: 'solid', outlineColor: 'transparent', fontVariant: ['tabular-nums'] },
   note: { ...type.caption, color: colors.secondary },
-  error: { color: errorColor },
+  error: { color: colors.danger },
 });
+};

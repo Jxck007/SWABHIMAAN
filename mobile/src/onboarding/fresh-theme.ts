@@ -1,7 +1,7 @@
-import { colors } from '../ui/tokens';
+import type { ThemeColors } from '../ui/tokens';
 
 // Market Fresh × Harvest Pop aliases backed by canonical UI tokens.
-export const fresh = {
+export const freshOf = (colors: ThemeColors) => ({
   cream: colors.canvas,
   surface: colors.surface,
   ink: colors.text,
@@ -14,5 +14,5 @@ export const fresh = {
   edge: colors.border,
   fieldEdge: colors.controlBorder,
   focus: colors.focus,
-  white: '#FFFFFF',
-} as const;
+  white: colors.surfaceRaised,
+} as const);

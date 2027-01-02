@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createGiftScene } from './giftScene';
 import { GIFT_BOX_COLOR, GIFT_RIBBON_COLOR } from './gift-colors';
 import { createOpening, OPEN_END, TIMES } from './opening';
+import { CARD_REVEAL, sampleRevealCard } from './revealCard';
 import { createEntrance, ENTRANCE_SECONDS, HINT_WAIT, HINT_SECONDS, sampleIdleHint } from './entrance';
 import { REWARD_PLAYBACK_RATE, REWARD_SHADER_BUDGET_MS, rewardDuration, rewardCardFrame } from '../reward-motion';
 
@@ -211,6 +212,27 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         canvas.style.opacity = (1 - smooth((t - TIMES.pop - 0.75) / 0.3)).toFixed(3);
       };
 
+      // Sprite fallback: the box is pre-rendered without a voucher, so the real one follows the same
+      // timeline over it and is cut off at the front rim until it has cleared the box.
+      const emerge = (seconds: number) => {
+        const p = sampleRevealCard(seconds);
+        const target = rewardCardFrame(width,height);
+        const tx=target.left+target.width/2, ty=target.top+target.height/2;
+        const boxTop=height/2-size/2, rim=boxTop+size*0.45, above=boxTop+size*0.2;
+        const cy = seconds<CARD_REVEAL.clear
+          ? rim+size*0.08+(above-rim-size*0.08)*(p.y+0.25)/1.2
+          : ty+(above-ty)*Math.min(1,Math.max(0,(p.y-0.39)/0.56));
+        // 2.08 is the voucher's final size on the shared timeline (revealCard.ts).
+        const scale=p.scale/2.08;
+        content.style.transformOrigin=`${tx}px ${ty}px`;
+        content.style.transform=`translate(${(width/2-tx).toFixed(1)}px,${(cy-ty).toFixed(1)}px) scale(${scale.toFixed(4)})`;
+        content.style.clipPath=seconds<CARD_REVEAL.clear
+          ? `inset(0 0 ${Math.max(0,height-(ty+(rim-cy)/scale)).toFixed(1)}px 0)` : 'none';
+        // Until more than a sliver shows above the rim, draw nothing.
+        const sliver=seconds<CARD_REVEAL.clear&&cy-target.height*scale/2>rim-6;
+        content.style.opacity=seconds>=CARD_REVEAL.lift&&!sliver?'1':'0';
+      };
+
       const placeCardUI = (animate=false) => {
         cardHandoff?.cancel();
         cardHandoff=null;
@@ -259,6 +281,8 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         clearTimeout(posterTimer);cancelAnimationFrame(posterRaf);
         change('open');
         const meshVisible = neutralCard && gift && opening && !reduce;
+        content.style.clipPath='none';
+        content.style.transform='';
         if (cardUI) placeCardUI(true);
         content.style.opacity = meshVisible && !cardUI ? '0' : '1';
         content.style.transform = '';
@@ -372,6 +396,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
             const duration=rewardDuration(OPEN_END*1000);
             const started=performance.now();
             sprite.style.visibility='visible';
+            if(neutralCard&&cardUI) placeCardUI();
             if(still)still.style.visibility='hidden';
             host.dataset.giftFallback='sprite';
             const paint=(now:number)=>{
@@ -380,6 +405,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
               const f=Math.min(47,Math.floor(p*48));
               sprite.style.backgroundPosition=`${(f%8)*100/7}% ${Math.floor(f/8)*100/5}%`;
               host.dataset.giftFrame=String(f);
+              if(neutralCard&&cardUI) emerge(p*OPEN_END-TIMES.pop);
               if(p<1)posterRaf=requestAnimationFrame(paint);else finish();
             };
             paint(started);

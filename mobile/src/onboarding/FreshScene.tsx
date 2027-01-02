@@ -1,3 +1,4 @@
+import { useTheme } from '../ui/theme';
 import { useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { AppState, Image, StyleSheet, View, type ImageSourcePropType } from 'react-native';
@@ -39,6 +40,8 @@ function useFieldPhase(active:boolean,reduced:boolean,duration:number,start=0){
 /** Original layered agricultural illustration; all moving layers are decorative.
  * Fixed character, fixed hills/field geometry. Only sky, light and wind move. */
 export function HarvestLandscape({width,height,quiet=false}:{width:number;height:number;quiet?:boolean}){
+ const dusk=useTheme().scheme==='dark';
+
  const reduced=useReducedMotion();
  const scale=Math.max(width/960,height/500),artWidth=960*scale,artHeight=500*scale;
  const [foreground,setForeground]=useState(AppState.currentState==='active');
@@ -66,8 +69,19 @@ export function HarvestLandscape({width,height,quiet=false}:{width:number;height
    <View style={[styles.cropSlice,{right:0}]}><Animated.View testID="fresh-crop-right" style={[styles.cropPanel,{left:'-200%'},cropRight]}><Image source={layers.crop} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View></View>
    <Animated.View testID="fresh-leaf-left" style={[styles.plants,styles.plantsLeft,left]}><Image source={layers.foliage} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
    <Animated.View testID="fresh-leaf-right" style={[styles.plants,styles.plantsRight,right]}><Image source={layers.foliage} resizeMode="stretch" accessible={false} style={styles.image}/></Animated.View>
+    {dusk&&<Dusk/>}
  </View>;
 }
+
+/** Dark mode: an evening tint over the daylight painting, and its lower half melts into the canvas. */
+function Dusk(){
+ const {colors}=useTheme();
+ return <View testID="fresh-dusk" pointerEvents="none" style={StyleSheet.absoluteFill}>
+   <View style={[StyleSheet.absoluteFill,{backgroundColor:colors.canvas,opacity:.34}]}/>
+   <View style={styles.fade}>{FADE.map(step=><View key={step} style={{flex:1,backgroundColor:colors.canvas,opacity:step}}/>)}</View>
+ </View>;
+}
+const FADE=Array.from({length:32},(_,index)=>Math.pow((index+1)/32,1.6));
 
 /** Approved composite pose artwork has no separate limbs. Use a tiny rooted
  * sway, not bouncing, resizing, or an imagined facial rig. */
@@ -95,6 +109,7 @@ const styles=StyleSheet.create({
  landscape:{position:'absolute',overflow:'hidden'},
  poseStage:{position:'relative',width:'100%',alignItems:'center',justifyContent:'flex-end',overflow:'hidden',borderRadius:24,backgroundColor:'transparent'},
  cropSlice:{position:'absolute',top:0,bottom:0,width:'33.333333%',overflow:'hidden'},cropPanel:{position:'absolute',top:0,bottom:0,width:'300%'},
+ fade:{position:'absolute',left:0,right:0,bottom:0,height:'52%'},
  fill:{...StyleSheet.absoluteFillObject},overscan:{position:'absolute',left:'-4%',top:0,bottom:0,width:'108%'},
  plants:{position:'absolute',bottom:-3,width:'23%',height:'57%'},plantsLeft:{left:-5},plantsRight:{right:-3,width:'21%',height:'51%'},
  anchorBottom:{marginTop:'auto'},
