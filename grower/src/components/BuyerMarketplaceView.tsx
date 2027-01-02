@@ -1,3 +1,4 @@
+import { CATEGORIES, normalizeCategory } from '../categories';
 import { useGrowerLocale } from '../locale';
 import { useMemo, useState } from 'react';
 import {
@@ -50,12 +51,12 @@ export function BuyerMarketplaceView({
   const adjustQty = (direction: -1 | 1) => setQtyRaw(String(Math.max(minQty, Math.min(ready, (qty ?? minQty) + direction * step))));
   const adjustRate = (direction: -1 | 1) => setRateRaw(String(Math.max(1, Math.min(999999, (parsedRate.ok ? parsedRate.value : 1) + direction))));
 
-  const categories = ['All','Fruit','Vegetable','Grain','Spices','Pulses'];
+  const categories = ['All', ...CATEGORIES];
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return listings.filter((item) => {
-      const catMatch = category === 'All' || item.category === category;
+      const catMatch = category === 'All' || normalizeCategory(item.category) === category;
       if (!catMatch) return false;
       if (!q) return true;
       return (

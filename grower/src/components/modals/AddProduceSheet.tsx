@@ -1,3 +1,4 @@
+import { CATEGORIES } from '../../categories';
 import { useDialogScope } from '../../hooks/useDialogScope';
 import { useGrowerLocale } from '../../locale';
 import { useState } from 'react';
@@ -15,7 +16,6 @@ interface AddProduceSheetProps {
   onPublish: (input: AddProduceInput) => void;
 }
 
-const CATEGORIES = ['Fruit', 'Vegetable', 'Grain', 'Spices', 'Pulses'];
 const GRADES = ['Grade A', 'Grade A+', 'Grade B', 'Organic Certified'];
 const UNITS = [
   { value: 'kg', label: 'kg' },
@@ -25,7 +25,7 @@ const UNITS = [
 export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetProps) {
   const { t, unit: unitLabel, category: categoryLabel, grade: gradeLabel } = useGrowerLocale();
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Fruit');
+  const [category, setCategory] = useState<string>('Fruits');
   const [grade, setGrade] = useState('Grade A');
   const [priceRaw, setPriceRaw] = useState('');
   const [unit, setUnit] = useState('kg');
