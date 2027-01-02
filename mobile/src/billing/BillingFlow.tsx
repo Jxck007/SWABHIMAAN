@@ -363,7 +363,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     {stage==='review'&&<View testID="billing-review" style={s.stack}>
       {quote&&<>
         <View style={[s.panel,s.product]}>
-          {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" width={large||narrow?52:76}/></View>}
+          {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" period={period} width={large||narrow?52:76}/></View>}
           <View style={s.grow}><Text style={[s.heading,strong]}>{kind==='wallet'?k.addCoins:membershipName(locale,period)}</Text>
             <Text style={[s.secondary,regular]}>{kind==='wallet'?k.willAdd(coins(quote.basePaise)):period==='yearly'?k.oneYear:k.oneMonth}</Text>
             </View>

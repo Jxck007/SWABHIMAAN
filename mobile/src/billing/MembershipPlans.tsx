@@ -40,8 +40,9 @@ export function MembershipPlans({ locale, config, period, onPeriod, onTerms, cur
         accessibilityLabel={[label, tag, monthPrice + ' ' + k.perMonth, note, save, own?.dates].filter(Boolean).join(', ')} onPress={() => onPeriod(id)} onBlur={() => setFocused(null)}
         onFocus={event => { if (Platform.OS !== 'web' || (event.target as unknown as HTMLElement)?.matches?.(':focus-visible')) setFocused(id); }}
         style={({ pressed }) => [s.face, pressed && s.pressed, focused === id && s.focus]}>
-        <MembershipCard testID={'plan-art-' + id} locale={locale} status={status} expires={own?.expires} period={id}
-          corner={<View style={s.radio}>{selected && <View style={s.dot}/>}</View>}>
+        <MembershipCard testID={'plan-art-' + id} locale={locale} status={status} expires={own?.expires} period={id} hidePrice
+          corner={<View style={s.radio}>{selected && <View style={s.dot}/>}</View>}/>
+        <View style={s.price}>
           <View style={s.priceRow}>
             <Text style={[s.amount, strong]}>{monthPrice}</Text>
             <Text style={[s.unit, regular]}>{k.perMonth}</Text>
@@ -50,7 +51,7 @@ export function MembershipPlans({ locale, config, period, onPeriod, onTerms, cur
           <Text style={[s.note, regular]}>{note}</Text>
           {!!save && <Text testID="plan-saving" style={[s.save, strong]}>{save}</Text>}
           {!!own?.dates && <Text testID={'plan-dates-' + id} style={[s.note, strong]}>{own.dates}</Text>}
-        </MembershipCard>
+        </View>
       </Pressable>
       <View style={s.points}>{points.map(point => <View key={point} style={s.point}>
         <View style={s.tick}><MarketLineIcon name="circle-check" size={16} color={colors.primary}/></View>
@@ -76,16 +77,17 @@ const createS = (colors: ThemeColors) => StyleSheet.create({
   selected: { borderColor: colors.primary },
   face: { minHeight: size.touch, borderRadius: radius.panel }, pressed: { opacity: 0.85 },
   focus: { outlineColor: colors.focus, outlineWidth: 2, outlineOffset: 2, outlineStyle: 'solid' },
-  // Printed on the emerald plate, so the colours are the card's inks in both themes.
+  // The radio sits on the emerald plate, so it takes the card's ink in both themes.
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: ink.cream, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: ink.cream },
   tag: { fontSize: 12, lineHeight: 18, color: colors.onAction, backgroundColor: colors.action, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 2, overflow: 'hidden', alignSelf: 'flex-start' },
   tagCurrent: { color: colors.onPrimary, backgroundColor: colors.primary },
+  price: { gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm },
   priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
-  amount: { fontSize: 28, lineHeight: 38, color: ink.gold, fontVariant: ['tabular-nums'] },
-  unit: { fontSize: 13, lineHeight: 20, color: ink.cream },
-  was: { fontSize: 14, lineHeight: 20, color: ink.pale, textDecorationLine: 'line-through' },
-  note: { ...type.caption, color: ink.cream },
+  amount: { fontSize: 28, lineHeight: 38, color: colors.primary, fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 13, lineHeight: 20, color: colors.secondary },
+  was: { fontSize: 14, lineHeight: 20, color: colors.secondary, textDecorationLine: 'line-through' },
+  note: { ...type.caption, color: colors.secondary },
   save: { alignSelf: 'flex-start', fontSize: 13, lineHeight: 20, color: colors.pendingText, backgroundColor: colors.pendingSurface, borderRadius: radius.control, paddingHorizontal: space.sm, paddingVertical: space.xs, overflow: 'hidden' },
   points: { gap: space.xs, paddingHorizontal: space.sm }, point: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }, tick: { paddingTop: 2 },
   pointText: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 21, color: colors.text },

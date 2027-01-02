@@ -25,33 +25,34 @@ export function membershipDetail(locale: Locale, status: Membership['status'], e
   return date ? `${status === 'expired' ? c.ended : c.end} ${date}` : null;
 }
 
-export function MembershipCard({ locale, status, expires, period = 'monthly', width, compact = false, still = false, testID = 'membership-card', children, corner }: {
+export function MembershipCard({ locale, status, expires, period = 'monthly', width, compact = false, still = false, testID = 'membership-card', hidePrice = false, corner }: {
   locale: Locale; status: Membership['status']; expires?: string; period?: MembershipPeriod; width?: number; compact?: boolean; still?: boolean; testID?: string;
-  /** A plan's own price and dates, printed where the status line usually is. */ children?: ReactNode; /** A mark at the top right, such as the plan's radio. */ corner?: ReactNode;
+  /** For a screen that prints the price beside the card. */ hidePrice?: boolean; /** A mark at the top right, such as the plan's radio. */ corner?: ReactNode;
 }) {
   const c = profileCopy[locale], f = languageFonts(locale), latin = locale === 'en';
   const muted = status === 'paused' || status === 'expired', detail = membershipDetail(locale, status, expires, period);
   const text = muted ? ink.pale : ink.cream, scale = still ? 1.1 : 1.5;
+  // One artwork per tier, on every screen: the yearly plate is the same wherever a yearly plan appears.
+  const plate = muted ? 'membership-muted' : period === 'yearly' ? 'membership-yearly' : 'membership';
   return <MeasuredCard width={width}>{w => {
-    if (compact) return <CardPlate testID={testID} name={muted ? 'membership-muted' : 'membership'} width={w}>
+    if (compact) return <CardPlate testID={testID} name={plate} width={w}>
       <View style={[styles.mini, { paddingTop: w * 0.07 }]}><View style={muted && styles.faded}><Emblem gold height={w * 0.27}/></View></View>
     </CardPlate>;
     const title = Math.max(17, w * (latin ? 0.074 : 0.058)), small = Math.max(13, w * 0.043);
-    return <CardPlate testID={testID} name={muted ? 'membership-muted' : children && period === 'yearly' ? 'membership-yearly' : 'membership'} width={w}>
-      <View style={{ paddingHorizontal: w * 0.065, paddingTop: w * 0.045, paddingBottom: w * (children ? 0.3 : 0.245), gap: w * 0.018 }}>
+    return <CardPlate testID={testID} name={plate} width={w}>
+      <View style={{ paddingHorizontal: w * 0.065, paddingTop: w * 0.045, paddingBottom: w * 0.245, gap: w * 0.018 }}>
         <View aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.brandRow, { gap: w * 0.035 }]}>
           <View style={muted && styles.faded}><Emblem gold height={w * 0.135}/></View>
           <View style={[styles.rule, { height: w * 0.085 }, muted && styles.mutedRule]}/>
           <Text maxFontSizeMultiplier={1.1} style={[styles.brand, { fontSize: w * 0.04, lineHeight: w * 0.055, letterSpacing: w * 0.009, color: text }]}>SWABHIMAAN</Text>
           {!!corner && <View style={styles.corner}>{corner}</View>}
         </View>
-        <Text maxFontSizeMultiplier={scale} style={{ fontFamily: f.strong, fontSize: title, lineHeight: title * (latin ? 1.25 : 1.45), color: text }}>{membershipName(locale, period)}</Text>
+        <Text maxFontSizeMultiplier={scale} style={{ fontFamily: f.strong, fontSize: title, lineHeight: title * (latin ? 1.25 : 1.45), color: period === 'yearly' && !muted ? ink.gold : text }}>{membershipName(locale, period)}</Text>
         <View style={[styles.statusRow, { columnGap: w * 0.035 }]}>
           {status !== 'none' && <Text testID="membership-card-status" maxFontSizeMultiplier={scale}
             style={[styles.pill, status === 'active' ? styles.active : status === 'paused' ? styles.paused : styles.expired, { fontFamily: f.strong, fontSize: small, lineHeight: small * 1.5 }]}>{c[status]}</Text>}
-          {!!detail && !(children && status === 'none') && <Text testID="membership-card-dates" maxFontSizeMultiplier={scale} style={[styles.shrink, { fontFamily: status === 'none' ? f.strong : f.regular, fontSize: small, lineHeight: small * 1.5, color: text }]}>{detail}</Text>}
+          {!!detail && !(hidePrice && status === 'none') && <Text testID="membership-card-dates" maxFontSizeMultiplier={scale} style={[styles.shrink, { fontFamily: status === 'none' ? f.strong : f.regular, fontSize: small, lineHeight: small * 1.5, color: text }]}>{detail}</Text>}
         </View>
-        {children}
       </View>
     </CardPlate>;
   }}</MeasuredCard>;
