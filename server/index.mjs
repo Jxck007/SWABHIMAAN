@@ -2,7 +2,14 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createOtpHandler } from './otp.mjs';
 import { AuthoritativeStore } from './store.mjs';
+
+try {
+  process.loadEnvFile(fileURLToPath(new URL('./.env', import.meta.url)));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 
 const DEFAULT_PORT = Number(process.env.PORT || 4000);
 const DEFAULT_HOST = process.env.HOST || '127.0.0.1';
@@ -86,6 +93,7 @@ export function verifyWebhookSignature(rawBody, signatureHeader, secret) {
 }
 
 export function createSwabhimaanServer(options = {}) {
+  const otp = createOtpHandler(options);
   const store = options.store ?? new AuthoritativeStore(process.env.SWABHIMAAN_DATA_FILE || null);
   const webhookSecret = options.webhookSecret ?? BILLING_WEBHOOK_SECRET;
   const liveBilling = options.liveBilling ?? LIVE_BILLING_CONFIGURED;
@@ -111,6 +119,17 @@ export function createSwabhimaanServer(options = {}) {
     const pathname = url.pathname;
 
     try {
+      const otpRoute = pathname.match(/^\/api\/auth\/otp\/(request|resend|verify)$/);
+      if (req.method === 'POST' && otpRoute) {
+        if (req.headers.origin && !resolveCorsOrigin(req)) {
+          return sendJson(res, req, 403, { error: 'forbidden' });
+        }
+        const raw = await readRawBody(req);
+        const body = JSON.parse(raw || '{}');
+        const [status, payload] = await otp(otpRoute[1], body);
+        return sendJson(res, req, status, payload);
+      }
+
       if (req.method === 'GET' && pathname === '/api/health') {
         sendJson(res, req, 200, {
           ok: true,

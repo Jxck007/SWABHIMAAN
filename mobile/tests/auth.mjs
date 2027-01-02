@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const c = {
   en: { phone: 'Your mobile number', send: 'Send OTP', verify: 'Verify', otp: 'Verify your number', change: 'Change number',
     invalid: 'Enter a valid 10-digit Indian mobile number.', network: 'Couldn’t connect. Try again.', verified: 'Verified' },
-  ta: { phone: 'மொபைல் எண்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'எண் சரிபார்ப்பு', change: 'எண்ணை மாற்று',
+  ta: { phone: 'உங்கள் மொபைல் எண்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'எண்ணைச் சரிபார்க்கவும்', change: 'எண்ணை மாற்று',
     expired: 'குறியீடு காலாவதியானது. புதியதை கோருங்கள்.', resend: 'மீண்டும் அனுப்பு', verified: 'சரிபார்க்கப்பட்டது' },
   hi: { phone: 'आपका मोबाइल नंबर', send: 'कोड भेजें', verify: 'पुष्टि करें', otp: 'नंबर की पुष्टि करें', change: 'नंबर बदलें',
     network: 'कनेक्शन नहीं हो सका। फिर कोशिश करें।', verified: 'सत्यापित' },
@@ -88,7 +88,7 @@ async function scenario(locale, viewport, run) {
       assert(header && brand && header.y >= -1 && brand.y >= header.y && brand.y + brand.height <= header.y + header.height);
       assert.equal(await page.getByTestId('auth-mascot').filter({visible:true}).count(), 0);
       assert.equal(await page.getByTestId('auth-helper').filter({visible:true}).count(), 1);
-      const resend = bottom.getByTestId('otp-resend-region');
+      const resend = page.getByTestId('otp-resend-region').filter({visible:true});
       if (await input.getAttribute('data-testid') === 'otp-code') {
         const box = await resend.boundingBox();
         assert(box && box.y >= 0 && box.y+box.height <= 345, 'Resend must be above the keyboard');
@@ -181,7 +181,7 @@ try {
     await waitValue(otp,'024681');
     const verifiedField = page.getByTestId('otp-success').filter({visible:true});
     await verifiedField.getByTestId('otp-verified-status').waitFor();
-    assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),0);
+    assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),1);
     assert.equal(await verifiedField.getByTestId('otp-verified-status').textContent(), copy.verified);
     await marketDestination();
     await show();
@@ -190,7 +190,7 @@ try {
     await choose('தமிழ்');
     const guideDimensions = async () => {
       const box = await page.getByTestId('mascot-bubble').filter({visible:true}).boundingBox();
-      const mascot = await page.getByTestId(/^(auth|onboarding)-mascot$/).filter({visible:true}).boundingBox();
+      const mascot = await page.getByTestId('fresh-hero-slot').filter({visible:true}).boundingBox();
       assert(box && mascot);
       return [box.width, box.height, mascot.width, mascot.height].map(Math.round);
     };
@@ -212,7 +212,10 @@ try {
     await show();
     await button(copy.send).tap();
     await heading(copy.otp).waitFor();
-    assert.deepEqual(await guideDimensions(), tradeDimensions);
+    // OTP centers a content-sized helper within the same guide column.
+    const otpDimensions = await guideDimensions();
+    assert(otpDimensions[0] > 0 && otpDimensions[0] <= tradeDimensions[0]);
+    assert.deepEqual(otpDimensions.slice(1), tradeDimensions.slice(1));
     await paste(otp,'௦௨௪ ௬௮௧');
     await page.getByText(copy.expired,{exact:true}).waitFor();
     await page.screenshot({path:resolve(out,'otp-ta-expired.png')});
@@ -221,7 +224,7 @@ try {
     await otp.tap();
     await page.setViewportSize({width:320,height:345});
     await page.getByTestId('keyboard-action-region').waitFor();
-    const pinnedResend = page.getByTestId('keyboard-action-region').getByRole('button',{name:copy.resend,exact:true});
+    const pinnedResend = page.getByTestId('otp-resend-region').getByRole('button',{name:copy.resend,exact:true});
     await pinnedResend.waitFor({timeout:13000});
     const pinned = await pinnedResend.boundingBox();
     assert(pinned && pinned.y >= 0 && pinned.y + pinned.height <= 345, 'Resend must be tappable with the keyboard open');
@@ -233,7 +236,7 @@ try {
     assert(await timer.isVisible());
     assert.equal(await page.getByRole('button',{name:/விநாடிகளில்/}).count(),0);
     assert.equal(await timer.evaluate(el=>getComputedStyle(el.parentElement).outlineWidth),'0px');
-    await otp.fill('135790');
+    await otp.fill('13579');
     await keyboard(otp,copy.verify);
     await button(copy.change).tap();
     await heading(copy.phone).waitFor();

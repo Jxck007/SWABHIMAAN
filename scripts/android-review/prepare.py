@@ -13,6 +13,7 @@ for plugin in expo.get('plugins',[]):
   plugin[1].update(image='./assets/mascot-fallback.png',imageWidth=180)
 p.write_text(json.dumps(d,indent=2)+'\n')
 edit('mobile/src/auth/service.ts',"__DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'","process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'")
+edit('mobile/src/auth/service.ts',"process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PROVIDER","String('')")
 edit('mobile/src/auth/service.ts',r"if (!/^\+91[6-9][0-9]{9}$/.test(phone))","if (phone !== '+919000000005')")
 # Only this isolated review-package build admits synthetic verification.
 # Replace only the isolated review copy, never the live verification service.

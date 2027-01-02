@@ -7,7 +7,7 @@ import { AuthLayout } from '../../src/auth/AuthLayout';
 import { FormField } from '../../src/auth/FormField';
 import { authCopy, publicAccessCopy } from '../../src/auth/copy';
 import { displayNationalPhone, editPhoneField, normalizePhone, PHONE_PREFIX } from '../../src/auth/format';
-import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
+import { authEnabled, authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
 import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
@@ -58,7 +58,7 @@ export default function MobileAuthRoute() {
   }
   function submit() {
     setTouched(true);
-    if (!phone || pending || !previewAuth) return;
+    if (!phone || pending || !authEnabled) return;
     void run('send', async signal => {
       setFailure(null);
       try {
@@ -81,7 +81,7 @@ export default function MobileAuthRoute() {
       onBack={back} inputFocused={focused} pending={!!pending} footer={
         <OnboardingFooter>
           <PrimaryButton freshTone label={pending ? copy.sending : copy.send} loading={!!pending} accessibilityLanguage={locale}
-            labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !previewAuth} />
+            labelFontFamily={locale === 'en' ? undefined : fonts.strong} onPress={submit} disabled={!phone || !!pending || !authEnabled} />
         </OnboardingFooter>
       }>
       <FormField ref={input} fieldId="phone-number" locale={locale} focused={focused} label={copy.phone}
@@ -108,7 +108,7 @@ export default function MobileAuthRoute() {
         onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); if (raw.trim()) setTouched(true); }}
         onSubmitEditing={submit} />
       {!publicAccessOnly && previewAuth && <Text testID="sample-access-note" style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.preview}</Text>}
-      {!previewAuth && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
+      {!authEnabled && <Text style={[styles.notice, { fontFamily: fonts.regular }]}>{copy.unavailable}</Text>}
     </AuthLayout>
   );
 }
