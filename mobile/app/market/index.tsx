@@ -710,6 +710,24 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     setBidTargetLot(lot);
   }
 
+  const offerNeedsChecks = !journey.businessVerified || journey.aadhaarIdentityConfirmed !== true;
+  const offerVerifyLabel = !offerNeedsChecks ? undefined : journey.businessVerified
+    ? t('Verify identity to send', 'அடையாளம் சரிபார்த்து அனுப்பு', 'पहचान सत्यापित करके भेजें')
+    : t('Verify business to send', 'சரிபார்த்து அனுப்பு', 'सत्यापित करके भेजें');
+  // The lot page keeps its offer form in the page. Drafts, checks and sending are the drawer's own.
+  const pageOffer = {
+    drafts: draftsByLot,
+    onDraftChange: (lotId: string, next: { priceText: string; qtyText: string }) => setDraftsByLot(prev => ({ ...prev, [lotId]: next })),
+    start: (lot: ProduceLot) => {
+      if (pendingLots.current.has(lot.id) || bids.some(bid => bid.lotId === lot.id && bid.pendingOperation === 'submission')) return false;
+      if (!offerNeedsChecks && !contactEntitlements.canBid) { requestPlaceBid(lot); return false; }
+      return true;
+    },
+    onSubmit: (lot: ProduceLot, price: number, quantity: number) => { closePreview(); handlePlaceBid(lot, price, quantity); },
+    verifyLabel: offerVerifyLabel,
+    onVerify: (lot: ProduceLot) => { closePreview(); startBusinessVerification(lot); },
+  };
+
   const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
   function requestContact(bid: BuyerBid) {
     if (contactOpened(bid) || contactSettlement.current.has(bid.id)) return;
@@ -1278,7 +1296,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         </View>
 
       <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
-        onClose={closePreview} onOffer={requestPlaceBid} saved={saved}
+        onClose={closePreview} offer={pageOffer} saved={saved}
         onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
 
       {/* Modals & Bottom Sheets */}
@@ -1309,9 +1327,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         }
         onClose={() => { setBidTargetLot(null); setResumedOfferLotId(null); restorePreview(); }}
         onSubmit={(lot, price, quantity) => { setResumedOfferLotId(null); handlePlaceBid(lot, price, quantity); }}
-        verifyLabel={journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? undefined : journey.businessVerified
-          ? t('Verify identity to send', 'அடையாளம் சரிபார்த்து அனுப்பு', 'पहचान सत्यापित करके भेजें')
-          : t('Verify business to send', 'சரிபார்த்து அனுப்பு', 'सत्यापित करके भेजें')}
+        verifyLabel={offerVerifyLabel}
         onVerify={lot => { setBidTargetLot(null); startBusinessVerification(lot); }}
         resumed={!!bidTargetLot && bidTargetLot.id === resumedOfferLotId && !!draftsByLot[bidTargetLot.id]}
       />

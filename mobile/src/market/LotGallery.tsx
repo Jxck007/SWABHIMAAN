@@ -25,6 +25,9 @@ type GalleryProps = {
   previousTestID?: string;
   nextTestID?: string;
   style?: StyleProp<ViewStyle>;
+  /** Lets the parent bring back the picture the buyer was on. */
+  initialIndex?: number;
+  onIndexChange?: (index: number) => void;
 };
 
 /** A horizontal drag changes the picture; vertical gestures remain available to the containing screen.
@@ -33,16 +36,18 @@ type GalleryProps = {
 export function LotGallery({
   images, fallback, label, missingLabel, previousLabel, nextLabel, height, compact = false, arrows = true,
   resizeMode = 'contain', onOpen, openLabel, photoTestID, galleryTestID, previousTestID,
-  nextTestID, style,
+  nextTestID, style, initialIndex = 0, onIndexChange,
 }: GalleryProps) {
   const styles = useThemedStyles(createStyles);
   const photos = images?.length ? images : [fallback];
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialIndex);
   const count = photos.length;
   const active = Math.min(index, count - 1);
   const countRef = useRef(count);
   countRef.current = count;
   const change = (direction: number) => setIndex(current => galleryIndex(current,countRef.current,direction));
+  const report = useRef(onIndexChange); report.current = onIndexChange;
+  useEffect(() => { report.current?.(active); }, [active]);
   const [drag, setDrag] = useState(0);
   // RN Web can deliver the nested Pressable click after a pointer drag terminates.
   // Reset at the beginning of the next deliberate press, not on release.

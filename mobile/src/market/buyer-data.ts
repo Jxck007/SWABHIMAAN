@@ -31,6 +31,10 @@ export interface ProduceLot {
   variety?: string;
   harvestDate?: string;
   quality?: string;
+  /** Not collected by the grower form yet; shown only when a listing carries them. */
+  packaging?: string;
+  fulfilment?: string;
+  listedUpdatedAt?: string;
   askingRate: number;
   availableKg: number;
   unit?: TradeUnit;
