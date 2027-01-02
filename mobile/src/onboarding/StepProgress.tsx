@@ -5,7 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { Locale } from './copy';
-import { fresh } from './fresh-theme';
+import { freshOf } from './fresh-theme';
 
 export type ProgressFlow = 'onboarding' | 'returning' | 'profile';
 const ProgressMemory = createContext<React.MutableRefObject<Record<ProgressFlow, number>> | null>(null);
@@ -58,7 +58,9 @@ function Connector({ index, cursor, freshTone }: { index: number; cursor: Shared
   return <View style={[styles.track,freshTone&&styles.freshTrack]}><Animated.View style={[styles.line,freshTone&&styles.freshLine, fill]} /></View>;
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const fresh = freshOf(colors);
+  return StyleSheet.create({
   freshStep:{backgroundColor:fresh.limeSoft},freshReached:{backgroundColor:fresh.forest},freshTrack:{backgroundColor:fresh.edge},freshLine:{backgroundColor:fresh.limePressed},
   compactRow:{gap:4},
   compactStep:{width:18,height:18,borderRadius:9},
@@ -76,3 +78,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   track: { flex: 1, height: 2, borderRadius: 1, overflow: 'hidden', backgroundColor: colors.border },
   line: { height: 2, borderRadius: 1, backgroundColor: colors.primary },
 });
+};

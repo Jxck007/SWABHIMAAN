@@ -80,13 +80,6 @@ export function AppearanceProvider({ children }: PropsWithChildren) {
   }}>{children}</Context.Provider>;
 }
 
-/** Sign-in and onboarding sit on the light launch scene, so they keep the light palette in every theme. */
-export function LightScope({ enabled, children }: PropsWithChildren<{ enabled: boolean }>) {
-  const appearance = useTheme();
-  const value = useMemo<Appearance>(() => enabled ? { ...appearance, scheme: 'light', colors: lightColors } : appearance, [appearance, enabled]);
-  return <Context.Provider value={value}>{children}</Context.Provider>;
-}
-
 export function useTheme() {
   return useContext(Context);
 }

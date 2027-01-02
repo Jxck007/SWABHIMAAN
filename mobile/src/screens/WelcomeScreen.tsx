@@ -1,3 +1,5 @@
+import { useThemedStyles } from '../ui/theme';
+import type { ThemeColors } from '../ui/tokens';
 import { useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { anchoredMascot } from '../onboarding/anchoredMascot';
@@ -13,7 +15,7 @@ import { OnboardingLayout } from '../ui/OnboardingLayout';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { SecondaryButton } from '../ui/SecondaryButton';
 import { space, type } from '../ui/tokens';
-import { fresh } from '../onboarding/fresh-theme';
+import { freshOf } from '../onboarding/fresh-theme';
 import { FreshHeroSlot,useFreshScene } from '../onboarding/FreshSceneHost';
 import { FreshChrome } from '../onboarding/FreshChrome';
 
@@ -23,6 +25,8 @@ let greetedThisLaunch=false;
 type Props = { onStart: () => void; onSignIn: () => void };
 
 export function WelcomeScreen({ onStart, onSignIn }: Props) {
+  const styles = useThemedStyles(createStyles);
+
   const {locale}=useOnboardingPreferences();
   const copy=locale==='ta'?{...welcomeCopy,heading:'ஒன்றாக வளர்வோம்.',description:'விவசாயிகளையும் வாங்குபவர்களையும் இணைக்கிறோம்.',start:'தொடங்குங்கள்',signIn:'உள்நுழைக'}:locale==='hi'?{...welcomeCopy,heading:'मिलकर आगे बढ़ें।',description:'उत्पादकों और खरीदारों को जोड़ते हैं।',start:'शुरू करें',signIn:'साइन इन'}:welcomeCopy;
   const fonts=languageFonts(locale);
@@ -59,7 +63,9 @@ export function WelcomeScreen({ onStart, onSignIn }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const fresh = freshOf(colors);
+  return StyleSheet.create({
   content: { flexGrow:1,paddingTop: space.xl, gap: space.lg,justifyContent:'center' },
   compact: { paddingTop: space.lg, gap: space.md },
   intro: { alignItems: 'center', gap: space.sm },
@@ -67,3 +73,4 @@ const styles = StyleSheet.create({
   titleCompact: { ...type.headline },
   description: { ...type.body, color: fresh.muted, textAlign: 'center' },
 });
+};

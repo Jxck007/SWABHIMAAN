@@ -12,8 +12,8 @@ import { SkipAnimation } from './SkipAnimation';
 import { CelebrationGlow, CelebrationHeadline, CelebrationStars } from './Celebration';
 
 const srOnly = { position:'absolute',width:1,height:1,overflow:'hidden',clipPath:'inset(50%)' } as const;
-const greenAction = {minHeight:48,boxSizing:'border-box',fontSize:16,lineHeight:'24px',padding:'10px 16px',
-  background:'#164A31',color:'#FFFFFF',borderRadius:12,border:'1px solid #849A74',cursor:'pointer'} as const;
+// The action is plain cream text under the voucher; only its opacity answers a press.
+const textAction = {minHeight:48,boxSizing:'border-box',fontSize:16,lineHeight:'24px',padding:'12px 16px',color:'#FFF9EA'} as const;
 type Phase='entering'|'sealed'|'opening'|'revealed'|'stowing';
 export function FirstBidReward({visible, ...props}: RewardProps) {
   return visible ? <RewardView {...props} /> : null;
@@ -157,8 +157,8 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
           cursor:'pointer',borderRadius:14,pointerEvents:phase==='revealed'?'auto':'none'}}>
         <img alt="" src={ticketSource} width={1070} height={581} draggable={false}
           style={{display:'block',width:'100%',height:'100%',objectFit:'fill'}} />
-        {phase==='revealed' && !presentationOnly && <span data-testid="reward-save-prompt" style={{...greenAction,position:'absolute',
-          top:'100%',left:'50%',translate:'-50% 12px',width:'max-content',maxWidth:'min(276px, 84vw)',
+        {phase==='revealed' && !presentationOnly && <span data-testid="reward-save-prompt" className="sw-reward-save" style={{...textAction,position:'absolute',
+          top:'100%',left:'50%',translate:'-50% 32px',width:'max-content',maxWidth:'min(276px, 84vw)',
           display:'flex',justifyContent:'center',alignItems:'center',fontFamily:copy.bodyFont}}>{finishLabel}</span>}
       </button>
       {phase==='revealed' && <div role="status" aria-live="polite" style={srOnly}>
@@ -176,7 +176,7 @@ function RewardView({locale, onDismiss, profileTarget, presentationOnly=false}: 
     <div ref={dialog} lang={locale} role="dialog" aria-modal="true" aria-label={presentationOnly?copy.previewTitle:copy.eyebrow}
       style={{position:'absolute',inset:0,zIndex:1}} onClick={e => { if (e.target===e.currentTarget && phase==='revealed') dismiss(); }}
       data-testid="reward-backdrop-dismiss">
-      <style>{'.sw-reward-action:focus-visible,[data-testid="reward-box-touch"]:focus-visible,[data-testid="reward-skip"]:focus-visible,[data-testid="reward-close"]:focus-visible{outline:2px solid #f8df9c;outline-offset:5px}'}</style>
+      <style>{'.sw-reward-action:focus-visible,[data-testid="reward-box-touch"]:focus-visible,[data-testid="reward-skip"]:focus-visible,[data-testid="reward-close"]:focus-visible{outline:2px solid #f8df9c;outline-offset:5px}.sw-reward-action:active .sw-reward-save{opacity:.6}'}</style>
       {presentationOnly && phase==='revealed' && <div data-testid="reward-preview-note" style={{position:'absolute',
           top:'max(12px, env(safe-area-inset-top))',left:16,right:16,zIndex:3,textAlign:'center',pointerEvents:'none',
           color:'#FFFFFF',fontFamily:copy.bodyFont,fontSize:14,lineHeight:'20px'}}>

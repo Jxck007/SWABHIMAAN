@@ -161,13 +161,15 @@ function RewardView({locale,onDismiss,profileTarget,presentationOnly=false}:Omit
     {(phase==='sealed'||phase==='revealed')&&<Pressable ref={action} accessibilityRole="button" accessibilityLanguage={locale}
       accessibilityLabel={phase==='revealed'?`${copy.contact}. ${copy.terms} ${finishLabel}`:copy.open}
       testID={phase==='revealed'?'reward-voucher-save':'reward-box-touch'} onPress={phase==='revealed'?dismiss:open}
-      style={[styles.action,{top:visualFrame.top,left:visualFrame.left+(visualFrame.width-actionWidth)/2,width:actionWidth,minHeight:visualFrame.height+(phase==='revealed'&&!presentationOnly?60:0)}]}>
+      style={[styles.action,{top:visualFrame.top,left:visualFrame.left+(visualFrame.width-actionWidth)/2,width:actionWidth,minHeight:visualFrame.height+(phase==='revealed'&&!presentationOnly?80:0)}]}>
+      {({pressed})=><>
       <View pointerEvents="none" style={{height:visualFrame.height,width:visualFrame.width,alignSelf:'center'}}>
         {!virtual&&<Image accessible={false} source={phase==='revealed'?voucherArt[locale]:giftArt} resizeMode="contain" style={styles.art}/>}
       </View>
-      {phase==='revealed'&&!presentationOnly&&<View pointerEvents="none" style={styles.prompt} testID="reward-save-prompt">
+      {phase==='revealed'&&!presentationOnly&&<View pointerEvents="none" style={[styles.prompt,pressed&&styles.pressed]} testID="reward-save-prompt">
         <Text accessible={false} style={[styles.promptText,{fontFamily:copy.bodyFont}]}>{finishLabel}</Text>
       </View>}
+      </>}
     </Pressable>}
     {(phase==='loading'||phase==='opening')&&<Text testID="reward-motion-status" accessibilityRole="text" accessibilityLiveRegion="polite"
       style={[styles.motionStatus,{fontFamily:copy.bodyFont}]}>{phase==='loading'?copy.surprise:copy.opening}</Text>}
@@ -192,9 +194,9 @@ const styles=StyleSheet.create({
   veil:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,32,23,.7)'},
   action:{position:'absolute'},
   art:{width:'100%',height:'100%'},
-  prompt:{alignSelf:'center',minWidth:144,maxWidth:'100%',minHeight:48,marginTop:12,paddingHorizontal:16,paddingVertical:10,justifyContent:'center',
-    backgroundColor:'#164A31',borderWidth:1,borderColor:'#849A74',borderRadius:12},
-  promptText:{textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},
+  prompt:{alignSelf:'center',minWidth:144,maxWidth:'100%',minHeight:48,marginTop:32,paddingHorizontal:16,justifyContent:'center'},
+  pressed:{opacity:.6},
+  promptText:{textAlign:'center',fontSize:16,lineHeight:24,color:'#FFF9EA'},
   previewNote:{position:'absolute',top:12,left:16,right:16,alignItems:'center',zIndex:2},
   previewTitle:{fontSize:16,lineHeight:22,textAlign:'center',color:'#FFFFFF'},
   motionStatus:{position:'absolute',bottom:84,left:24,right:24,textAlign:'center',fontSize:16,lineHeight:24,color:'#FFFFFF'},

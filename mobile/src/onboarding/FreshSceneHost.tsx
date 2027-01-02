@@ -1,10 +1,11 @@
+import { useTheme } from '../ui/theme';
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWelcomeVisible } from '../launch/visibility';
-import { colors, size } from '../ui/tokens';
+import { size } from '../ui/tokens';
 import { HarvestLandscape } from './FreshScene';
-import { fresh } from './fresh-theme';
+import { freshOf } from './fresh-theme';
 
 type SceneGeometry = {width:number;height:number;header:number;setQuiet:(value:boolean)=>void};
 const SceneContext=createContext<SceneGeometry>({width:390,height:203.125,header:96,setQuiet:()=>{}});
@@ -20,6 +21,9 @@ export function FreshHeroSlot({children}:PropsWithChildren){
  * The 960:500 authored artboard is uniformly covered and center-cropped.
  */
 export function FreshSceneHost({enabled,children}:PropsWithChildren<{enabled:boolean}>){
+  const { colors } = useTheme();
+  const fresh = freshOf(colors);
+
  const dimensions=useWindowDimensions(),insets=useSafeAreaInsets(),visible=useWelcomeVisible();
  const [hydrated,setHydrated]=useState(Platform.OS!=='web');
  const [quiet,setQuiet]=useState(false);

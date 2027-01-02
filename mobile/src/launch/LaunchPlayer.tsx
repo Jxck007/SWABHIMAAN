@@ -1,5 +1,8 @@
 import LottieView from 'lottie-react-native';
+import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
+import { useTheme } from '../ui/theme';
+import { launchArt } from './art';
 import type { LaunchPlayerProps } from './types';
 
 const sources = {
@@ -8,7 +11,9 @@ const sources = {
 };
 
 export function LaunchPlayer({ variant, ready, finished, failed }: LaunchPlayerProps) {
-  return <LottieView source={sources[variant]} autoPlay loop={false} resizeMode="contain"
+  const dark = useTheme().scheme === 'dark';
+  const source = useMemo(() => launchArt(sources[variant], dark), [variant, dark]);
+  return <LottieView source={source} autoPlay loop={false} resizeMode="contain"
     style={StyleSheet.absoluteFill} onAnimationLoaded={ready}
     onAnimationFinish={cancelled => { if (!cancelled) finished(); }} onAnimationFailure={failed} />;
 }

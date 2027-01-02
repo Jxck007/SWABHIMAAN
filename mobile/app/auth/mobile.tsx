@@ -1,3 +1,5 @@
+import { useThemedStyles } from '../../src/ui/theme';
+import type { ThemeColors } from '../../src/ui/tokens';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, TextInput } from 'react-native';
@@ -12,9 +14,11 @@ import { languageFonts, onboardingCopy } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import { OnboardingFooter } from '../../src/ui/OnboardingFooter';
 import { PrimaryButton } from '../../src/ui/PrimaryButton';
-import { colors, type } from '../../src/ui/tokens';
+import { type } from '../../src/ui/tokens';
 
 export default function MobileAuthRoute() {
+  const styles = useThemedStyles(createStyles);
+
   const router = useRouter();
   const entry = entryFrom(useLocalSearchParams<{ entry?: string }>().entry);
   const { locale, activeMode } = useOnboardingPreferences();
@@ -108,4 +112,6 @@ export default function MobileAuthRoute() {
     </AuthLayout>
   );
 }
-const styles = StyleSheet.create({ notice: { ...type.caption, color: colors.secondary } });
+const createStyles = (colors: ThemeColors) => {
+  return StyleSheet.create({ notice: { ...type.caption, color: colors.secondary } });
+};

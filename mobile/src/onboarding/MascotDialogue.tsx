@@ -1,12 +1,14 @@
+import { useThemedStyles } from '../ui/theme';
+import type { ThemeColors } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { MascotGuide } from '../brand/MascotGuide';
 import type { MascotEvent } from '../brand/mascot-types';
-import { colors, space, type } from '../ui/tokens';
+import { space, type } from '../ui/tokens';
 import { useMotionPreference } from '../ui/useReducedMotion';
 import { languageFonts, type Locale } from './copy';
-import { fresh } from './fresh-theme';
+import { freshOf } from './fresh-theme';
 import { anchoredMascot } from './anchoredMascot';
 
 const motion = require('../../assets/mascot/onboarding-player.json');
@@ -16,6 +18,8 @@ export type DialogueSample = { locale: Locale; text: string };
 export function MascotDialogue({ locale, text, event = 'idle', auth = false, compact = false, dense = false, revision, availableHeight, samples, freshTone=false, textOnly=false }: {
   locale: Locale; text: string; event?: MascotEvent; auth?: boolean; compact?: boolean; dense?: boolean; revision?: number; availableHeight?: number; samples?: readonly DialogueSample[]; freshTone?:boolean; textOnly?:boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   const reduced = useMotionPreference();
   const { width, height, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
@@ -54,6 +58,8 @@ type GraphemeSegmenter = new (locale: string, options: { granularity: 'grapheme'
 function DialogueText({ text, locale, motionPreference, immediate, speech, auth, freshTone }: {
   text: string; locale: Locale; motionPreference: boolean | null; immediate: boolean; speech: boolean; auth: boolean; freshTone:boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   // The keyed instance represents a single semantic message, not viewport state.
   // Completing a reveal (keyboard, reduced motion, blur, or time) is irreversible.
   const done = useRef(immediate || motionPreference === true);
@@ -98,7 +104,9 @@ function DialogueText({ text, locale, motionPreference, immediate, speech, auth,
   </View>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => {
+  const fresh = freshOf(colors);
+  return StyleSheet.create({
   guide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   smallGuide: { gap: space.sm },
   textOnly:{alignItems:'stretch'},freshBubble:{backgroundColor:fresh.surface,borderColor:fresh.edge,borderRadius:20},
@@ -112,3 +120,4 @@ const styles = StyleSheet.create({
   hiddenText: { opacity: 0 },
   text: { ...type.body, fontSize: 14, lineHeight: 22, color: colors.text },
 });
+};
