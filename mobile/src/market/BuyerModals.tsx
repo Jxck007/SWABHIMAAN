@@ -3,6 +3,9 @@ import { ThemedText, useTheme, useThemedStyles, appearanceColor } from '../ui/th
 import { MarketLineIcon } from './MarketLineIcon';
 import { TopOffers } from './TopOffers';
 import { offerPlace } from './top-offers';
+import { Figures, LockLine, shortTimeLeft, StatusLine } from './TradeBlocks';
+import { LotPhoto } from './LotPhoto';
+import { marketGrowerCode } from './presentation';
 import { LotGallery } from './LotGallery';
 import { categoryLabel, marketCopy } from './copy';
 import { marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from './presentation';
@@ -137,19 +140,19 @@ export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; f
   return <>
           {!reviewing && <TopOffers lot={lot} locale={locale} compact onBeat={rate => form.updatePrice(String(rate))} />}
           {!reviewing && <View style={styles.offerTerms}>
-            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Asking rate','கேட்கும் விலை','माँगी दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
-            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
+            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Price','விலை','दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
+            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum','குறைந்தது','न्यूनतम')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
           </View>}
           {reviewing && validation.ok ? <View style={styles.offerTerms} testID="offer-review">
-            <SheetText style={styles.offerName}>{t('Your offer summary','உங்கள் விலைச் சுருக்கம்','आपके प्रस्ताव का सार')}</SheetText>
+            <SheetText style={styles.offerName}>{t('Your offer','உங்கள் விலை','आपकी बोली')}</SheetText>
             {([[t('Your price','உங்கள் விலை','आपकी दर'), marketPrice(validation.price,unit,locale)],
               [t('Seller price','விற்பவர் விலை','विक्रेता की दर'), marketPrice(lot.askingRate,unit,locale)],
               [t('Difference','வித்தியாசம்','अंतर'), priceApart(validation.price - lot.askingRate, t)],
               [t('Quantity','அளவு','मात्रा'), marketQuantity(validation.quantityKg,unit,locale)]] as const).map(([label,value],row) =>
               <View key={label} style={styles.rowBetweenInline}><SheetText style={styles.label}>{label}</SheetText><SheetText style={row===0?styles.offerName:styles.availHint}>{value}</SheetText></View>)}
             {!!lot.topOffers?.length && <SheetText testID="offer-place" style={styles.offerNote}>{(place => place === 1
-              ? t('Yours would be the highest offer.', 'உங்களுடையதே உயர்ந்த விலையாக இருக்கும்.', 'आपकी बोली सबसे ऊँची होगी।')
-              : t(`Yours would be number ${place}. Offer more than ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)} to be highest.`, `உங்களுடையது ${place}-வது இடம். முதலிடத்திற்கு ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)}-ஐ விட அதிகம் கூறுங்கள்.`, `आपकी बोली ${place} नंबर पर होगी। सबसे ऊपर आने के लिए ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)} से ज़्यादा दें।`))(offerPlace(lot.topOffers, validation.price))}</SheetText>}
+              ? t('You’d be #1', 'உங்களுக்கு #1 இடம்', 'आप #1 पर')
+              : t(`You’d be #${place}`, `உங்களுக்கு #${place} இடம்`, `आप #${place} पर`))(offerPlace(lot.topOffers, validation.price))}</SheetText>}
             <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={form.edit} testID="offer-edit-review"><SheetText style={styles.secondaryBtnText}>{t('Edit offer','விலையைத் திருத்து','प्रस्ताव बदलें')}</SheetText></Pressable>
           </View>:<View style={styles.offerFields}>
             <View style={[styles.fieldGroup,styles.flex1]}>
@@ -164,8 +167,8 @@ export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; f
           {!!error && (
             <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(error,locale,unit==='box'?'box':'kg')}</SheetText>
           )}
-          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("We'll keep this offer while you verify your business. It will be here, ready to send.","வணிகத்தைச் சரிபார்க்கும் வரை இந்த விலையை வைத்திருப்போம். பிறகு அனுப்பத் தயாராக இருக்கும்.","व्यवसाय सत्यापित होने तक यह प्रस्ताव सहेजा रहेगा। फिर यह भेजने के लिए तैयार मिलेगा।")}</SheetText>}
-          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Your offer is saved. Review it and send.','உங்கள் விலை சேமிக்கப்பட்டது. பார்த்து அனுப்புங்கள்.','आपका प्रस्ताव सहेजा गया है। देखकर भेजें।')}</SheetText>}
+          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("Offer saved. Verify to send.","விலை சேமிக்கப்பட்டது. அனுப்ப சரிபார்க்கவும்.","प्रस्ताव सहेजा गया। भेजने के लिए सत्यापित करें।")}</SheetText>}
+          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Offer saved. Send it.','விலை சேமிக்கப்பட்டது. அனுப்புங்கள்.','प्रस्ताव सहेजा गया। भेजें।')}</SheetText>}
   </>;
 }
 
@@ -252,6 +255,7 @@ export function PlaceBidSheet({
 
 export function ReviewCounterofferSheet({
   bid,
+  lot,
   nowMs = Date.now(),
   hasVoucher = false,
   reduceMotion = false,
@@ -260,6 +264,7 @@ export function ReviewCounterofferSheet({
   onDecline,
 }: {
   bid: BuyerBid | null;
+  lot?: ProduceLot;
   nowMs?:number;
   hasVoucher?: boolean;
   reduceMotion?: boolean;
@@ -275,9 +280,6 @@ export function ReviewCounterofferSheet({
   const unit = bid.unit ?? 'kg';
   const newTotal = bid.counterPrice * bid.quantityKg;
   const expired = isBidExpired(bid.expiresAtMs,nowMs);
-  const remainingMinutes=bid.expiresAtMs===undefined?null:Math.max(0,Math.ceil((bid.expiresAtMs-nowMs)/60000));
-  const expiry=remainingMinutes===null?null:expired?t('Expired','காலாவதியானது','समाप्त'):t('Time left','மீதமுள்ள நேரம்','शेष समय')+' '+Math.floor(remainingMinutes/60)+'h '+remainingMinutes%60+'m';
-
   return (
     <Modal visible={Boolean(bid)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -285,33 +287,31 @@ export function ReviewCounterofferSheet({
         <View style={[styles.sheet,styles.tradeSheet]} accessibilityViewIsModal testID="buyer-counter-sheet">
           <View style={[styles.handle,styles.tradeHandle]} />
           <View style={styles.sheetHeader}>
-            <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("Price changed", "விலை மாறியது", "दर बदली")}</SheetText>
+            <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("New price", "புதிய விலை", "नई दर")}</SheetText>
             <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose} accessibilityLabel={t("Close", "மூடு", "बंद करें")}>
               <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
             </Pressable>
           </View>
 
           <ScrollView style={styles.offerScroll} contentContainerStyle={styles.sheetBodyContent}>
-          <View style={styles.counterSummary}>
-            <SheetText style={styles.counterStatus}>{expired?t('Expired','காலாவதியானது','समाप्त'):t("Your response needed","உங்கள் பதில் தேவை","आपका जवाब चाहिए")}</SheetText>
-            <SheetText style={styles.sheetTitle}>{marketProduceName(bid.lotId,bid.title,locale)}</SheetText>
-            <SheetText style={styles.availHint}>{marketQuantity(bid.quantityKg,unit,locale)}{expiry?' · '+expiry:''}</SheetText>
+          <View style={styles.tradeHead}>
+            <LotPhoto source={bid.image} style={styles.tradePhoto} label="" missingLabel="" />
+            <SheetText style={[styles.sheetTitle,styles.flex1]}>{marketProduceName(bid.lotId,bid.title,locale)}</SheetText>
           </View>
-          <View style={[styles.compareCard,styles.compareCardHighlight]}>
-            <SheetText style={styles.compareLabel}>{t("Grower counter", "விவசாயி எதிர் விலை", "उत्पादक की नई दर")}</SheetText>
-            <SheetText style={styles.counterRate}>{marketPrice(bid.counterPrice,unit,locale)}</SheetText>
-            <SheetText style={styles.compareLabel}>{t("Your offer", "உங்கள் விலை", "आपकी पेशकश")} · {marketPrice(bid.offerPrice,unit,locale)}</SheetText>
-          </View>
+          <StatusLine locale={locale} color={colors.pendingText} label={expired?t('Expired','காலாவதியானது','समाप्त'):t('Reply needed','பதில் தேவை','जवाब दें')} time={expired?null:shortTimeLeft(bid.expiresAtMs,nowMs)} />
+          <Figures locale={locale} cells={[[t('Yours','உங்களது','आपकी'), marketPrice(bid.offerPrice,unit,locale)], [t('Grower','விவசாயி','उत्पादक'), marketPrice(bid.counterPrice,unit,locale)], [t('Quantity','அளவு','मात्रा'), marketQuantity(bid.quantityKg,unit,locale)]]}
+            totalLabel={t("Total", "மொத்தம்", "कुल")} total={formatCurrency(newTotal)} totalTestID="counter-total" />
+          {lot && <TopOffers lot={lot} locale={locale} />}
+          <LockLine locale={locale} code={marketGrowerCode(bid.growerCode,locale)} />
           {hasVoucher && (
             <View style={styles.voucherHint}>
               <SheetText style={styles.voucherHintText}>
-                {t("Voucher remains available until contact access is confirmed.", "தொடர்பு அணுகல் உறுதிப்படுத்தும் வரை வவுச்சர் கிடைக்கும்.", "संपर्क की पुष्टि तक कूपन उपलब्ध रहेगा।")}
+                {t("Voucher kept until contact opens", "தொடர்பு வரை வவுச்சர் இருக்கும்", "संपर्क तक कूपन रहेगा")}
               </SheetText>
             </View>
           )}
 
           </ScrollView>
-          <View style={styles.stickyTotal}><View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText><SheetText style={styles.availHint}>{marketQuantity(bid.quantityKg,unit,locale)} × {formatCurrency(bid.counterPrice)}</SheetText></View><SheetText testID="counter-total" style={styles.totalValue}>{formatCurrency(newTotal)}</SheetText></View>
           <View style={styles.sheetFooterRow}>
             <Pressable accessibilityRole="button" style={[styles.secondaryBtn, styles.flex1]} onPress={() => onDecline(bid)}>
               <SheetText style={styles.secondaryBtnText}>{t("Decline", "நிராகரி", "अस्वीकारें")}</SheetText>
@@ -403,6 +403,8 @@ export function WithdrawBidDialog({
 const createStyles = (colors: ThemeColors) => {
   const harvestTheme = getHarvestTheme(colors);
   return StyleSheet.create({
+  tradeHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tradePhoto: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden' },
   backdrop: {
     flex: 1,
     backgroundColor: appearanceColor(colors, 'rgba(17, 30, 24, 0.45)', 'scrim'),

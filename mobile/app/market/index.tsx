@@ -119,6 +119,7 @@ import type { WorkspaceHost } from '../../src/workspace/chrome';
 import { Workspace } from '../../src/workspace/Workspace';
 import { useContactEntitlements } from '../../src/billing/useContactEntitlements';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
+import { Figures, LockLine, shortTimeLeft, StatusLine } from '../../src/market/TradeBlocks';
 
 type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
 
@@ -1235,22 +1236,18 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                               bid.status === 'counteroffer' ||
                               bid.status === 'awaiting' ||
                               bid.status === 'top_bidder';
-                            const countdown = isActiveBid
-                              ? formatCountdown(bid.expiresAtMs, nowMs)
-                              : null;
-                            const statusPill=bid.status!=='accepted'&&!!badge.label&&<View style={[styles.bidListBadge,pillBelow&&styles.bidListBadgeNarrow,{backgroundColor:badge.bg}]}><Text style={[styles.badgeText,strongFont,{color:badge.text}]}>{badge.label}</Text></View>;
+                            const countdown = isActiveBid ? shortTimeLeft(bid.expiresAtMs, nowMs) : null;
+                            const needsReply = bid.status==='counteroffer' && !bid.pendingOperation;
                             const bidBody = <>
                                   <View style={styles.bidListHeader}>
                                     <LotPhoto source={bid.image} style={styles.bidListPhoto} resizeMode="cover" label={bidName(bid)} missingLabel={copy.photoUnavailable}/>
                                     <View style={styles.flex1}>
                                       <Text style={[styles.marketLotTitle,productNameFont(bidName(bid))]}>{bidName(bid)}</Text>
                                       <Text style={[styles.compactMeta,regularFont]}>{bid.status==='accepted' ? (bid.contactConfirmed && bid.confirmationSource==='server' && bid.sellerContact?.name) || growerCode(bid.growerCode) : growerCode(bid.growerCode)}</Text>
-                                      {bid.status==='accepted'&&!!badge.label&&<Text style={[styles.compactMeta,strongFont,{color:badge.text}]}>{badge.label}</Text>}
-                                      {!!countdown&&<Text style={[styles.countdownText,regularFont]}>{countdown} {copy.timeLeft}</Text>}
-                                      {pillBelow&&statusPill}
                                     </View>
-                                    {bid.status==='accepted'?<Pressable testID={`bid-deal-detail-${bid.id}`} accessibilityRole="button" accessibilityLabel={`${copy.viewDealBtn}: ${bidName(bid)}`} onPress={()=>setSelectedDeal(bid)} style={({pressed})=>[styles.dealCardArrow,pressed&&{backgroundColor:harvestTheme.softMint}]}><MarketLineIcon name="chevron-right" size={20} color={harvestTheme.primary}/></Pressable>:!pillBelow&&statusPill}
+                                    {bid.status==='accepted'&&<Pressable testID={`bid-deal-detail-${bid.id}`} accessibilityRole="button" accessibilityLabel={`${copy.viewDealBtn}: ${bidName(bid)}`} onPress={()=>setSelectedDeal(bid)} style={({pressed})=>[styles.dealCardArrow,pressed&&{backgroundColor:harvestTheme.softMint}]}><MarketLineIcon name="chevron-right" size={20} color={harvestTheme.primary}/></Pressable>}
                                   </View>
+                                  <StatusLine locale={locale} label={bid.status==='counteroffer'&&!bid.pendingOperation?copy.statusCounter:badge.label} color={bid.status==='counteroffer'?colors.pendingText:badge.text} time={countdown} />
                                   <View style={styles.bidListMetrics}>
                                     <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{bid.counterPrice!==undefined?t('Grower rate','விவசாயி விலை','उत्पादक दर'):copy.rateLabel}</Text><Text testID="bid-rate" style={[styles.bidListValue,compactMarket&&styles.bidListValueNarrow,strongFont]}>{formatPricePerKg(effectivePrice,bid.unit??'kg')}</Text></View>
                                     <View style={styles.bidListMetric}><Text style={[styles.metricLabel,regularFont]}>{copy.qtyLabel}</Text><Text style={[styles.bidListValue,compactMarket&&styles.bidListValueNarrow,strongFont]}>{formatWeight(bid.quantityKg,bid.unit??'kg')}</Text></View>
@@ -1263,9 +1260,9 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                                   <Text style={[styles.sectionHeading,strongFont]}>{bid.status==='counteroffer'?copy.priorityReply:bid.status==='awaiting'||bid.status==='top_bidder'?copy.statusAwaiting:bid.status==='accepted'?copy.recordedDeals:copy.filterWithdrawn}</Text>}
                               <View testID={`bid-card-${bid.id}`} style={styles.bidListCard}>
                                 {bid.status==='accepted'?<View style={styles.bidListMain}>{bidBody}</View>:<Pressable style={styles.bidListMain} accessibilityRole="button" accessibilityLabel={Platform.OS === 'web' ? undefined : `${bidName(bid)}, ${badge.label}, ${formatPricePerKg(effectivePrice, bid.unit ?? 'kg')}, ${formatWeight(bid.quantityKg, bid.unit ?? 'kg')}, ${formatCurrency(total)}`} onPress={() => setSelectedBidDetail(bid)}>{bidBody}</Pressable>}
-                                {bid.status!=='accepted'&&<Pressable accessibilityRole="button" style={styles.bidListAction} onPress={()=>bid.status==='counteroffer'&&!bid.pendingOperation?setCounterTargetBid(bid):setSelectedBidDetail(bid)}>
-                                  <Text style={[styles.bidListActionText,strongFont]}>{bid.status==='counteroffer'&&!bid.pendingOperation?copy.reviewBtn:t('View offer','விலை விவரம்','प्रस्ताव देखें')}</Text>
-                                  <MarketLineIcon name="chevron-right" size={18} color={harvestTheme.primary}/>
+                                {bid.status!=='accepted'&&<Pressable accessibilityRole="button" style={[styles.bidListAction,needsReply&&styles.bidListActionReply]} onPress={()=>needsReply?setCounterTargetBid(bid):setSelectedBidDetail(bid)}>
+                                  <Text style={[styles.bidListActionText,strongFont,needsReply&&styles.bidListActionTextReply]}>{needsReply?copy.reviewBtn:t('View offer','விலை விவரம்','प्रस्ताव देखें')}</Text>
+                                  <MarketLineIcon name="chevron-right" size={18} color={needsReply?colors.onAction:harvestTheme.primary}/>
                                 </Pressable>}
                               </View></View>
                             );
@@ -1335,6 +1332,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         resumed={!!bidTargetLot && bidTargetLot.id === resumedOfferLotId && !!draftsByLot[bidTargetLot.id]}
       />
       <ReviewCounterofferSheet
+        lot={allLots.find(lot => lot.id === counterTargetBid?.lotId)}
         bid={counterTargetBid}
         nowMs={nowMs}
         hasVoucher={journey.reward === 'available'}
@@ -1409,9 +1407,6 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
             selectedBidDetail.status === 'counteroffer' ||
             selectedBidDetail.status === 'awaiting' ||
             selectedBidDetail.status === 'top_bidder';
-          const detailCountdown = isDetailActive
-            ? formatCountdown(selectedBidDetail.expiresAtMs, nowMs)
-            : null;
 
           return (
             <Pressable
@@ -1444,23 +1439,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                   height={140} style={styles.drawerGallery} label={bidName(selectedBidDetail)} missingLabel={copy.photoUnavailable}
                   previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} galleryTestID="buyer-bid-detail-gallery" />
 
-                <View style={styles.rowBetween}>
-                  {!!detailBadge.label && <View style={[styles.badge, { backgroundColor: detailBadge.bg }]}>
-                    <Text style={[styles.badgeText, strongFont, { color: detailBadge.text }]}>
-                      {detailBadge.label}
-                    </Text>
-                  </View>}
-                  {detailCountdown && (
-                    <View style={styles.countdownPill}>
-                      <Text style={[styles.countdownText, regularFont]}>
-                        {detailCountdown} {copy.timeLeft}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-
-
+                <StatusLine locale={locale} label={selectedBidDetail.status === 'counteroffer' && !selectedBidDetail.pendingOperation ? copy.statusCounter : detailBadge.label} color={detailBadge.text} time={isDetailActive ? shortTimeLeft(selectedBidDetail.expiresAtMs, nowMs) : null} />
                 {selectedBidDetail.pendingOperation && (
                   <Text accessibilityLiveRegion="polite" style={[styles.mutedLine, regularFont]}>{copy.confirmationPendingHelp}</Text>
                 )}
@@ -1470,30 +1449,11 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                     <Text style={[styles.mutedLine, regularFont]}>{selectedBidDetail.withdrawalReason}</Text>
                   </View>
                 )}
+                {selectedBidDetail.status !== 'accepted' && <LockLine locale={locale} code={growerCode(selectedBidDetail.growerCode)} />}
                 </ScrollView>
                 {/* Never hide the price, quantity or total behind acceptance controls. */}
-                <View style={styles.bidDetailSummaryBox} testID="buyer-detail-terms">
-                  <View style={styles.bidDetailPair}>
-                  <View style={styles.flex1}>
-                    <Text style={[styles.metricLabel, regularFont]}>{selectedBidDetail.counterPrice !== undefined ? t('Grower rate','விவசாயி விலை','उत्पादक दर') : copy.yourRate}</Text>
-                    <Text style={[styles.metricValuePrimary, compactMarket&&styles.statValueNarrow, strongFont]}>
-                      {formatPricePerKg(effectiveRate, selectedBidDetail.unit ?? 'kg')}
-                    </Text>
-                  </View>
-                  <View style={styles.flex1}>
-                    <Text style={[styles.metricLabel, regularFont]}>{copy.qtyLabel}</Text>
-                    <Text style={[styles.metricValueDark, compactMarket&&styles.statValueNarrow, strongFont]}>
-                      {formatWeight(selectedBidDetail.quantityKg, selectedBidDetail.unit ?? 'kg')}
-                    </Text>
-                  </View>
-                  </View>
-                  <View style={styles.bidDetailTotalRow} testID="buyer-detail-total">
-                    <Text style={[styles.metricLabel, regularFont, styles.flex1]}>{copy.totalValue}</Text>
-                    <Text style={[styles.metricValuePrimary, compactMarket&&styles.statValueNarrow, strongFont, {flexShrink:1,textAlign:'right'}]}>
-                      {formatCurrency(detailTotal)}
-                    </Text>
-                  </View>
-                </View>
+                <Figures locale={locale} testID="buyer-detail-terms" totalTestID="buyer-detail-total" totalLabel={copy.total} total={formatCurrency(detailTotal)}
+                  cells={[[selectedBidDetail.counterPrice !== undefined ? t('Grower rate','விவசாயி விலை','उत्पादक दर') : copy.yourRate, formatPricePerKg(effectiveRate, selectedBidDetail.unit ?? 'kg')], [copy.qtyLabel, formatWeight(selectedBidDetail.quantityKg, selectedBidDetail.unit ?? 'kg')]]} />
                 {/* Actions remain visible while the detail body scrolls on small screens. */}
                 <View style={styles.bidDetailActions} testID="buyer-bid-detail-actions">
                   {selectedBidDetail.status === 'counteroffer' && !selectedBidDetail.pendingOperation && (
