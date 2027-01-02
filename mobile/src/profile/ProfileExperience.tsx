@@ -20,7 +20,7 @@ import { useOnboardingPreferences } from '../onboarding/preferences';
 import { rewardCopy } from '../rewards/reward-copy';
 import { otherWorkspace } from '../market/role-business';
 import { roleStatusLabel } from '../setup/role-business-copy';
-import { RoleChecks } from './RoleChecks';
+import { AccountHero } from './AccountHero';
 import { businessReviewEnabled } from '../setup/business-verification';
 import { identityReviewEnabled } from '../setup/identity-verification';
 import { BusinessDetailsEditor } from '../setup/BusinessDetailsEditor';
@@ -198,69 +198,19 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     {!titleInParent&&<View style={styles.settingsHeader}>
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>}
-    <View style={styles.identityCard} testID="profile-identity">
-      <View style={styles.identityMain}>
-        <View style={styles.avatarSlot} testID="profile-avatar">
-          <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLanguage={locale}
-            accessibilityLabel={journey.accountPhoto?c.changePhoto:c.addPhoto} onPress={()=>{open('edit','profile-photo');setPhotoFirst(true);}}
-            style={({pressed})=>pressed&&styles.avatarPressed}>
-            <AccountAvatar name={actualName} photo={journey.accountPhoto} locale={locale} large size={narrow?64:88}/>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={c.edit} accessibilityLanguage={locale}
-            testID="profile-edit" onPress={()=>open('edit')} onFocus={event=>{
-              const target=event.target as unknown as HTMLElement;
-              setEditFocused(Platform.OS!=='web'||!!target?.matches?.(':focus-visible'));
-            }} onBlur={()=>setEditFocused(false)}
-            style={[styles.editBadgeHit, editFocused&&styles.editFocus]}>
-            {({pressed})=><View style={[styles.editBadge,pressed&&styles.editBadgePressed]}>
-              <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} aria-hidden style={styles.editIcon}/>
-            </View>}
-          </Pressable>
-        </View>
-        <View style={styles.identityMeta}>
-          <Text testID="profile-account-name" numberOfLines={2} style={[styles.name,strong]}>{actualName || c.guest}</Text>
-          {decision.active&&<View testID="profile-member-chip" style={styles.memberChip}><Crown size={14}/><Text style={[styles.memberChipText,strong]}>{h.memberChip}</Text></View>}
-          <Text testID="profile-phone" style={[styles.phone,regular]}>{phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}</Text>
-        </View>
-      </View>
-      <View aria-hidden style={styles.heroDivider}/>
-      <View style={styles.statusColumn}>
-        <Pressable testID="profile-mode" accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={c.tradingMode+', '+modeDetail} onPress={()=>open('mode')}
-          style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
-          <View style={styles.statusText}>
-            <Text style={[styles.statusValue,strong]}>{modeDetail}</Text>
-            <Text style={[styles.statusCaption,regular]}>{c.tradingMode}</Text>
-          </View>
-          <View aria-hidden style={styles.chevron}/>
-        </Pressable>
-        <View aria-hidden style={styles.statusDivider}/>
-        <Pressable testID="profile-verification-status" accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={(allVerified?'':verifyLabel+', ')+verificationOf+verificationValue+', '+verificationCaption} onPress={verifyNext}
-          style={({pressed})=>[styles.statusCell,pressed&&styles.pressed]}>
-          <View style={styles.statusText}>
-            <Text style={[styles.statusValue,strong,locale==='ta'&&styles.statusValueLong]}>{verificationOf+verificationValue}</Text>
-            <Text style={[styles.statusCaption,regular]}>{verificationCaption}</Text>
-          </View>
-          {allVerified
-            ?<View aria-hidden testID="profile-business-tick" style={[styles.verifiedBadge,sampleChecks&&{backgroundColor:colors.secondary}]}><View style={styles.avatarTick}/></View>
-            :<View style={styles.verifyChip}><Text style={[styles.verifyChipText,strong]}>{verifyLabel}</Text></View>}
-        </Pressable>
-      </View>
-      {role==='both'&&<RoleChecks locale={locale} businesses={journey.businesses} active={activeMode}/>}
-    </View>
-    {/* Two ways into the account drawers. They show status only: Verify stays on the card above. */}
-    <Enter step={0} style={styles.tiles}>
-      <View testID="profile-business-summary" style={styles.tileSlot}>
-        {tile('profile-business-summary-action',c.business,businesses?businesses.market+' · '+roleStatusLabel(locale,journey.businessStatus):c.noBusiness,'business',()=>open(businesses?'security':'business','profile-business-summary-action','business'))}
-      </View>
-      <View style={styles.tileSlot}>
-        {tile('profile-security',h.identityTile,(!identityConfirmed?c.notVerified:identityReviewEnabled?roleStatusLabel(locale,'verified'):c.verifiedShort)+' · '+c.mobileNumber,'security',()=>open('security','profile-security','all'))}
-      </View>
-    </Enter>
+    <AccountHero locale={locale} name={actualName} photo={journey.accountPhoto} phone={phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}
+      member={decision.status==='none'?undefined:{status:decision.status,period:decision.period??'monthly',expires:account?.membership.expires}}
+      verified={allVerified} sample={sampleChecks} businessDone={hasBusinessVerification} identityDone={identityConfirmed} role={role} activeMode={activeMode}
+      businesses={journey.businesses} narrow={narrow} onPhoto={()=>{open('edit','profile-photo');setPhotoFirst(true);}} onEdit={()=>open('edit')}
+      onVerify={verifyNext} onMembership={()=>openWallet('membership')}/>
     <PassWalletSection locale={locale} account={account} error={error} decision={decision} sample={sampleBenefits}
       onRetry={()=>{setError(false);setAttempt(x=>x+1);}} onOpen={openWallet} onPlans={()=>setBilling('pricing')} onVerify={verifyNext}
       onRecharge={()=>setBilling('recharge')} unchain={unchain} onUnchained={unchained}/>
+    <SettingsItemGroup>
+      <SettingsItem plain testID="profile-mode" locale={locale} icon="store" title={c.tradingMode} value={modeDetail} onPress={()=>open('mode')}/>
+      <SettingsItem plain testID="profile-business-summary-action" locale={locale} icon="package" title={c.business} description={businesses?businesses.market+' · '+roleStatusLabel(locale,journey.businessStatus):c.noBusiness} onPress={()=>open(businesses?'security':'business','profile-business-summary-action','business')}/>
+      <SettingsItem plain testID="profile-security" locale={locale} icon="shield" title={h.identityTile} onPress={()=>open('security','profile-security','all')}/>
+    </SettingsItemGroup>
     {onPreviewReward&&<Pressable testID="profile-replay-gift" accessibilityRole="button" accessibilityLanguage={locale}
       onPress={onPreviewReward} style={({pressed})=>[styles.replay,pressed&&styles.pressed]}>
       <Text style={[styles.replayText,strong]}>{journey.reward==='none'?c.previewGift:c.replayGift}</Text>
@@ -269,18 +219,18 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
     <Enter step={2} style={[styles.cardsGrid, wide && styles.cardsGridWide]}>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(c.preferences)}
         <SettingsItemGroup>
-          <SettingsItem testID="profile-language" locale={locale} icon="globe" title={c.language} description={languageDetail} onPress={()=>open('language')}/>
-          <SettingsItem testID="profile-appearance" locale={locale} icon="sliders" title={appearanceCopy[locale].title}
-            description={`${appearanceCopy[locale].themes[preference]} · ${appearanceCopy[locale].sizes[textSize]}`} onPress={()=>open('appearance')}/>
-          <SettingsItem testID="profile-notifications" locale={locale} icon="bell" title={c.notifications}
-            description={s.updatesOn.replace('{on}',String(updatesOn)).replace('{all}',String(Object.keys(prefs).length))} onPress={()=>open('notifications')}/>
+          <SettingsItem plain testID="profile-language" locale={locale} icon="globe" title={c.language} value={languageDetail} onPress={()=>open('language')}/>
+          <SettingsItem plain testID="profile-appearance" locale={locale} icon="sliders" title={appearanceCopy[locale].title}
+            value={appearanceCopy[locale].themes[preference]} onPress={()=>open('appearance')}/>
+          <SettingsItem plain testID="profile-notifications" locale={locale} icon="bell" title={c.notifications}
+            value={`${updatesOn}/${Object.keys(prefs).length}`} onPress={()=>open('notifications')}/>
         </SettingsItemGroup>
       </View>
       <View style={[styles.sectionCard, wide && styles.sectionCardHalf]}>{header(h.helpGroup)}
         <SettingsItemGroup>
-          <SettingsItem testID="profile-faq" locale={locale} icon="info" title={h.faq} description={h.faqSummary} onPress={()=>open('faq')}/>
-          <SettingsItem testID="profile-contact" locale={locale} icon="phone" title={h.contact} description={h.contactSummary} onPress={()=>open('contact')}/>
-          <SettingsItem testID="profile-about" locale={locale} icon="file-text" title={h.aboutLegal} description={h.aboutLegalSummary} onPress={()=>open('legal')}/>
+          <SettingsItem plain testID="profile-faq" locale={locale} icon="info" title={h.faq} onPress={()=>open('faq')}/>
+          <SettingsItem plain testID="profile-contact" locale={locale} icon="phone" title={h.contact} onPress={()=>open('contact')}/>
+          <SettingsItem plain testID="profile-about" locale={locale} icon="file-text" title={h.aboutLegal} onPress={()=>open('legal')}/>
         </SettingsItemGroup>
       </View>
     </Enter>

@@ -1,3 +1,4 @@
+import { Crown } from './MembershipBanner';
 import { type ThemeColors, radius, space, type } from '../ui/tokens';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -58,16 +59,12 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
   const text=(value:string,strong=false,style?:object)=><Text style={[s.text,style,{fontFamily:strong?f.strong:f.regular}]}>{value}</Text>;
   const spoken=(kind:WalletSectionTarget)=>{const words=benefitWords(kind,held);return [words.title,kind==='pass'?ec.oneContact:'',words.detail].filter(Boolean).join(', ');};
   return <View testID="profile-primary-card" onLayout={e=>setContentWidth(e.nativeEvent.layout.width)} style={s.root}>
-    <View style={s.head}>
-      <Text accessibilityRole="header" aria-level={2} style={[s.heading,narrow&&s.headingNarrow,{fontFamily:f.strong}]}>{c.membershipAndWallet}</Text>
-      {ready&&!error&&<Pressable testID="profile-passes" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={ec.manage+', '+c.membershipAndWallet}
-        onPress={()=>onOpen('overview')} style={({pressed})=>[s.manage,pressed&&s.pressed]}><Text style={[s.manageText,{fontFamily:f.strong}]}>{ec.manage}</Text></Pressable>}
-    </View>
     {error?<View accessibilityLiveRegion="polite" style={s.panel}>{text(c.failure)}<SecondaryButton label={c.retry} onPress={onRetry} labelFontFamily={f.strong} accessibilityLanguage={locale}/></View>:!account?
       <View testID="profile-benefit-skeleton" accessible accessibilityLabel={c.working} style={s.root}>
         <Bone width="100%" height={Math.max(160,contentWidth/1.6)} round={radius.panel}/><Bone width="100%" height={88} round={radius.panel} order={1}/>
       </View>:
       <Animated.View style={[s.root,{opacity:anim}]}>
+        {!decision.active&&<>
         {decision.pass==='none'&&decision.way==='verify'
           // Greyed, blurred and chained, until the account has earned its one pass. A second role never locks it again. The lock's toast links to the same combined Verify as the account card.
           ?<LockedVoucher locale={locale} width={contentWidth} onVerify={onVerify}/>
@@ -76,17 +73,19 @@ export function PassWalletSection({locale,account,decision,error,onRetry,onOpen,
           ?<LockedVoucher locale={locale} width={contentWidth} breaking onBroken={onUnchained}/>
           :voucherHeld&&<Pressable testID={controlId.pass} accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={spoken('pass')}
             onPress={()=>onOpen('pass')} style={({pressed})=>pressed&&s.pressed}><PrimaryCard kind="pass" {...held}/></Pressable>}
-        <MembershipBanner locale={locale} decision={decision} expires={expires} onPress={()=>decision.active?onOpen('membership'):onPlans()}/>
-        {walletOn&&<Pressable testID={controlId.wallet} accessibilityRole="button" accessibilityLanguage={locale}
-          accessibilityLabel={benefitWords('wallet',held).title+', '+benefitWords('wallet',held).detail} onPress={()=>onOpen('wallet')}
-          style={({pressed})=>[s.coinRow,stackCoins&&s.stackRow,pressed&&s.rowPressed]}>
-          <Emblem gold height={30}/>
-          <View style={s.fill}>{text(benefitWords('wallet',held).title,true)}{text(benefitWords('wallet',held).detail,false,s.caption)}</View>
-          <Pressable testID="profile-add-coins" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={billingCopy[locale].recharge}
-            onPress={onRecharge} style={({pressed})=>[s.addCoins,stackCoins&&s.addCoinsBelow,pressed&&s.addPressed]}>
-            <Text style={[s.addText,{fontFamily:f.strong}]}>{billingCopy[locale].recharge}</Text>
+        </>}
+        <View style={tile.row}>
+          {walletOn&&<Pressable testID={controlId.wallet} accessibilityRole="button" accessibilityLanguage={locale}
+            accessibilityLabel={benefitWords('wallet',held).title+', '+billingCopy[locale].recharge} onPress={()=>onOpen('wallet')} style={({pressed})=>[s.coinRow,tile.box,pressed&&s.rowPressed]}>
+            <View style={tile.chip}><Emblem gold height={28}/></View>
+            <View style={tile.words}>{text(benefitWords('wallet',held).title,true)}{text(billingCopy[locale].recharge,false,s.caption)}</View>
+          </Pressable>}
+          <Pressable testID={decision.active?'profile-plan-tile':'profile-upgrade'} accessibilityRole="button" accessibilityLanguage={locale}
+            accessibilityLabel={billingCopy[locale].subscribe} onPress={()=>decision.active?onOpen('overview'):onPlans()} style={({pressed})=>[s.coinRow,tile.box,pressed&&s.rowPressed]}>
+            <View style={tile.chip}><Crown size={24}/></View>
+            <View style={tile.words}>{text(decision.active?c.membershipAndWallet:billingCopy[locale].subscribe,true)}{!decision.active&&text(profileCopy[locale].membership,false,s.caption)}</View>
           </Pressable>
-        </Pressable>}
+        </View>
       </Animated.View>}
   </View>;
 }
@@ -110,3 +109,5 @@ const createSheet=(colors: ThemeColors) => StyleSheet.create({
   addCoins:{minHeight:48,minWidth:64,paddingHorizontal:space.md,paddingVertical:space.xs,borderRadius:radius.pill,backgroundColor:colors.action,alignItems:'center',justifyContent:'center',flexShrink:0,maxWidth:'45%'},
   addPressed:{backgroundColor:colors.actionPressed},addText:{fontSize:14,lineHeight:20,textAlign:'center',color:colors.onAction},
 });
+
+const tile=StyleSheet.create({row:{flexDirection:'row',gap:12},box:{flex:1,minWidth:0,flexDirection:'column',alignItems:'flex-start',gap:8,padding:16},words:{alignSelf:'stretch'},chip:{width:44,height:44,borderRadius:22,backgroundColor:'#0F3D27',alignItems:'center',justifyContent:'center'}});

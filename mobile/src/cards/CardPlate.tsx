@@ -6,6 +6,7 @@ import { space } from '../ui/tokens';
 type Band = { to: number; stretch?: boolean };
 const plates = {
   membership: { art: require('../../assets/cards/membership.webp') as number, ratio: 1108 / 700, bands: [{ to: 0.28 }, { to: 0.5, stretch: true }, { to: 1 }] as Band[] },
+  'membership-yearly': { art: require('../../assets/cards/membership-yearly.webp') as number, ratio: 1108 / 700, bands: [{ to: 0.28 }, { to: 0.5, stretch: true }, { to: 1 }] as Band[] },
   'membership-muted': { art: require('../../assets/cards/membership-muted.webp') as number, ratio: 1108 / 700, bands: [{ to: 0.28 }, { to: 0.5, stretch: true }, { to: 1 }] as Band[] },
   wallet: { art: require('../../assets/cards/wallet.webp') as number, ratio: 1092 / 700, bands: [{ to: 0.32 }, { to: 0.7, stretch: true }, { to: 1 }] as Band[] },
   voucher: { art: require('../../assets/cards/voucher.webp') as number, ratio: 1070 / 581, bands: [{ to: 0.2 }, { to: 0.34, stretch: true }, { to: 0.68 }, { to: 0.8, stretch: true }, { to: 1 }] as Band[] },
