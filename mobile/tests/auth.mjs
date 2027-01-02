@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const c = {
   en: { phone: 'Your mobile number', send: 'Send OTP', verify: 'Verify', otp: 'Verify your number', change: 'Change number',
     invalid: 'Enter a valid 10-digit Indian mobile number.', network: 'Couldn’t connect. Try again.', verified: 'Verified' },
-  ta: { phone: 'மொபைல் எண்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'எண் சரிபார்ப்பு', change: 'எண்ணை மாற்று',
+  ta: { phone: 'உங்கள் மொபைல் எண்', send: 'குறியீட்டை அனுப்பு', verify: 'சரிபார்', otp: 'எண்ணைச் சரிபார்க்கவும்', change: 'எண்ணை மாற்று',
     expired: 'குறியீடு காலாவதியானது. புதியதை கோருங்கள்.', resend: 'மீண்டும் அனுப்பு', verified: 'சரிபார்க்கப்பட்டது' },
   hi: { phone: 'आपका मोबाइल नंबर', send: 'कोड भेजें', verify: 'पुष्टि करें', otp: 'नंबर की पुष्टि करें', change: 'नंबर बदलें',
     network: 'कनेक्शन नहीं हो सका। फिर कोशिश करें।', verified: 'सत्यापित' },
@@ -181,7 +181,7 @@ try {
     await waitValue(otp,'024681');
     const verifiedField = page.getByTestId('otp-success').filter({visible:true});
     await verifiedField.getByTestId('otp-verified-status').waitFor();
-    assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),0);
+    assert.equal(await verifiedField.getByTestId('otp-success-tick').count(),1);
     assert.equal(await verifiedField.getByTestId('otp-verified-status').textContent(), copy.verified);
     await marketDestination();
     await show();

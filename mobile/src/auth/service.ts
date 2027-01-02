@@ -1,4 +1,5 @@
 import type { Challenge, PhoneAuthService } from './contract';
+import { serverService } from './server-service';
 
 const unavailable: PhoneAuthService = {
   requestCode: async () => ({ ok: false, error: { kind: 'unknown' } }),
@@ -8,6 +9,8 @@ const unavailable: PhoneAuthService = {
 
 // Opt-in, dev-only. These fixtures never call an SMS or account service.
 export const previewAuth = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1';
+export const liveAuth = __DEV__ && process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PROVIDER === 'server' && !!process.env.EXPO_PUBLIC_API_URL;
+export const authEnabled = previewAuth || liveAuth;
 // Enabled only by the isolated public web export transform, never production.
 export const publicAccessOnly = false;
 
@@ -65,4 +68,4 @@ function mockService(): PhoneAuthService {
   };
 }
 
-export const authService: PhoneAuthService = previewAuth ? mockService() : unavailable;
+export const authService: PhoneAuthService = previewAuth ? mockService() : liveAuth ? serverService : unavailable;

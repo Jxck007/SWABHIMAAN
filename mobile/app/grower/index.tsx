@@ -14,7 +14,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { previewAuth } from '../../src/auth/service';
+import { authEnabled, previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { useMarketJourney } from '../../src/market/state';
 import {
@@ -276,7 +276,7 @@ export default function GrowerDashboardRoute() {
     return () => window.removeEventListener('message', onMessage);
   }, [handleGrowerBridgePayload]);
 
-  if (!previewAuth || !marketReady) return <Redirect href="/" />;
+  if (!authEnabled || !marketReady) return <Redirect href="/" />;
   if (activeMode !== 'grower') return <Redirect href="/market" />;
 
   return (

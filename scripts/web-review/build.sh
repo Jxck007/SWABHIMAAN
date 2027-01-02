@@ -13,6 +13,7 @@ cd "$work"
 SWABHIMAAN_REVIEW_STAGING=1 python3 scripts/web-review/prepare.py
 (cd grower && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build -- --base=/grower-dashboard/)
 (cd mobile && npm ci --no-audit --no-fund &&
+  EXPO_PUBLIC_SWABHIMAAN_AUTH_PROVIDER= \
   EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1 \
   EXPO_PUBLIC_SWABHIMAAN_BUSINESS_TEST_FIXTURE=approved \
   EXPO_PUBLIC_SWABHIMAAN_IDENTITY_TEST_FIXTURE=approved \

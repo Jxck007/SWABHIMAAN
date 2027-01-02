@@ -24,7 +24,7 @@ import { BuyerHome } from '../../src/market/BuyerHome';
 import { GreenTail, GreenTop } from '../../src/market/GreenTop';
 import { MarketBrowse } from '../../src/market/MarketBrowse';
 import { RoleBadge } from '../../src/ui/RoleBadge';
-import { previewAuth } from '../../src/auth/service';
+import { authEnabled, previewAuth } from '../../src/auth/service';
 import { useAuthDraft } from '../../src/auth/state';
 import { BillingFlow, makeBillingController } from '../../src/billing/BillingFlow';
 import { getReviewLedger, spendReviewContact, recordReviewCoveredContact, subscribeReviewLedger } from '../../src/billing/review-ledger';
@@ -760,7 +760,7 @@ export default function Marketplace() {
   const contactWay = contactEntitlements.way;
   const contactSettlement=useRef(new Set<string>());
 
-  if (!previewAuth || !marketReady) return <Redirect href="/" />;
+  if (!authEnabled || !marketReady) return <Redirect href="/" />;
   if (activeMode === 'grower') return <Redirect href="/grower" />;
 
   function restorePreview() {

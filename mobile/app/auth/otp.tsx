@@ -7,7 +7,7 @@ import { AuthLayout } from '../../src/auth/AuthLayout';
 import { CodeSlots } from '../../src/auth/CodeSlots';
 import { authCopy, publicAccessCopy } from '../../src/auth/copy';
 import { completeOtp, enteredWholeCode, maskPhone } from '../../src/auth/format';
-import { authService, previewAuth, publicAccessOnly } from '../../src/auth/service';
+import { authEnabled, authService, liveAuth, previewAuth, publicAccessOnly } from '../../src/auth/service';
 import { entryFrom, useAuthDraft } from '../../src/auth/state';
 import { useOperation } from '../../src/auth/useOperation';
 import { languageFonts } from '../../src/onboarding/copy';
@@ -41,6 +41,7 @@ export default function OtpRoute() {
   const [now, setNow] = useState(Date.now);
   const input = useRef<TextInput>(null);
   const focusAfter = useRef(false);
+  const autoVerify = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const generation = useRef(0);
   const openMarketRef = useRef(openMarket);
   openMarketRef.current = openMarket;
@@ -51,7 +52,7 @@ export default function OtpRoute() {
     setError(null);
     setLockedUntil(0);
     setNow(Date.now());
-    return () => { focusAfter.current = false; generation.current += 1; };
+    return () => { clearTimeout(autoVerify.current); focusAfter.current = false; generation.current += 1; };
   }, []));
   useEffect(() => {
     if (!verification) return;
@@ -66,7 +67,7 @@ export default function OtpRoute() {
   }, [pending]);
 
   useEffect(() => {
-    if (!verified || !previewAuth) return;
+    if (!verified || !authEnabled) return;
     // Backend sends the next step. Phone verification lets both signup and sign-in
     // browse; the registration voucher separately requires both post-login checks.
     const timeout = setTimeout(() => { openMarketRef.current(); }, 1000);
@@ -76,6 +77,7 @@ export default function OtpRoute() {
   const seconds = Math.max(0, Math.ceil((Math.max(verification?.challenge.resendAtMs ?? 0, lockedUntil) - now) / 1000));
   const verifyLocked = lockedUntil > now;
   function change() {
+    clearTimeout(autoVerify.current);
     if (verified) return;
     generation.current += 1;
     Keyboard.dismiss();
@@ -86,7 +88,8 @@ export default function OtpRoute() {
     router.dismissTo(phoneRoute);
   }
   function verify(code = otp) {
-    if (!verification || !completeOtp(code) || pending || verified || error === 'expired' || verifyLocked || !previewAuth) return;
+    clearTimeout(autoVerify.current);
+    if (!verification || !completeOtp(code) || pending || verified || error === 'expired' || verifyLocked || !authEnabled) return;
     const current = generation.current;
     void run('verify', async signal => {
       setError(null);
@@ -120,7 +123,8 @@ export default function OtpRoute() {
     });
   }
   function resend() {
-    if (!verification || pending || verified || seconds > 0 || !previewAuth) return;
+    clearTimeout(autoVerify.current);
+    if (!verification || pending || verified || seconds > 0 || !authEnabled) return;
     const current = generation.current;
     void run('resend', async signal => {
       try {
@@ -143,7 +147,7 @@ export default function OtpRoute() {
     copy.resendIn.replace('{seconds}', String(seconds)) : copy.resend;
   const resendAction = verification && !verified
     ? <TextAction label={resendLabel} font={fonts.strong} onPress={resend}
-        countdown={seconds > 0 && pending !== 'resend'} loading={pending==='resend'} disabled={seconds > 0 || !!pending} />
+        countdown={seconds > 0 && pending !== 'resend'} loading={pending==='resend'} disabled={!authEnabled || seconds > 0 || !!pending} />
     : undefined;
   if (marketReady) {
     if (activeMode === 'grower') return <Redirect href="/grower" />;
@@ -151,12 +155,12 @@ export default function OtpRoute() {
     return <Redirect href={{pathname:'/market',params:fixture ? {benefits:fixture} : {}}} />;
   }
   return (
-    <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?{en:'Your number is verified.',ta:'உங்கள் எண் சரிபார்க்கப்பட்டது.',hi:'आपका नंबर सत्यापित है।'}[locale]:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
+    <AuthLayout locale={locale} title={verified?confirmation.title:copy.otpTitle} helper={verified?{en:'Your number is verified.',ta:'உங்கள் எண் சரிபார்க்கப்பட்டது.',hi:'आपका नंबर सत्यापित है।'}[locale]:publicAccessOnly ? copy.otpHelp : previewAuth ? copy.previewOtpHelp : liveAuth ? copy.whatsappHelp : copy.otpHelp} backLabel={copy.backPhone} onBack={change}
       inputFocused={focused} pending={pending==='verify'} feedbackId={error ? "otp-code-error" : undefined} verified={verified} resendAction={resendAction} footer={!verified ? <OnboardingFooter>
         <PrimaryButton freshTone label={pending === 'verify' ? copy.verifying : copy.verify} loading={pending === 'verify'}
           accessibilityLanguage={locale} labelFontFamily={locale === 'en' ? undefined : fonts.strong}
           onPress={() => verify()}
-          disabled={!verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
+          disabled={!authEnabled || !verification || !completeOtp(otp) || !!pending || error === 'expired' || verifyLocked} />
       </OnboardingFooter> : undefined}>
       {verification ? verified ? (
         <View testID="otp-success" style={styles.verifiedCard}>
@@ -180,8 +184,14 @@ export default function OtpRoute() {
           inputMode="numeric" keyboardType="number-pad"
           {...(publicAccessOnly ? {autoComplete:'off' as const} : Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } :
             { autoComplete: Platform.OS === 'android' ? 'sms-otp' as const : 'one-time-code' as const })}
-          onChangeText={value => { setOtp(value); setCrossShown(false); if (error !== 'expired') setError(null);
-            if (enteredWholeCode(otp, value)) verify(value); }}
+          onChangeText={value => {
+            clearTimeout(autoVerify.current);
+            setOtp(value);
+            setCrossShown(false);
+            if (error !== 'expired') setError(null);
+            // Give users a moment to correct the last digit before spending an attempt.
+            if (enteredWholeCode(otp, value)) autoVerify.current = setTimeout(() => verify(value), 600);
+          }}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onSubmitEditing={() => verify()} />
         <VerifyOverlay state={pending === 'verify' ? 'checking' : crossShown ? 'error' : null}
           label={pending === 'verify' ? copy.verifying : undefined} fontFamily={fonts.strong} language={locale} onErrorShown={hideCross} />

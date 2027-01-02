@@ -236,6 +236,8 @@ class WorkflowIsolation(unittest.TestCase):
             auth=(review/"mobile/src/auth/service.ts").read_text()
             self.assertIn("phone !== '+919000000005'",auth)
             self.assertIn("previewAuth = process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW === '1'",auth)
+            self.assertNotIn('EXPO_PUBLIC_SWABHIMAAN_AUTH_PROVIDER',auth)
+            self.assertIn("String('') === 'server'",auth)
             self.assertIn("publicAccessOnly = false",auth)
             identity=(review/"mobile/src/setup/identity-verification.ts").read_text()
             self.assertNotIn("__DEV__",identity)
