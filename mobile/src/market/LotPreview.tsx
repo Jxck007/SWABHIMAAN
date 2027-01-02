@@ -42,12 +42,15 @@ export type LotPreviewProps = {
 /** Tap a lot for a floating card, swipe for the next lot, scroll the card or tap its photo for the full screen. */
 export function LotPreview(props: LotPreviewProps) {
   const { lot, reduceMotion, full, onFull, onClose } = props;
-  return <Modal visible={Boolean(lot)} transparent statusBarTranslucent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => full ? onFull(false) : onClose()}>
-    {lot && <Preview {...props} lot={lot} />}
+  // The lot whose offer is being typed. Back leaves the offer first, then the full page, then the carousel.
+  const [offerFor, setOfferFor] = useState<string | null>(null);
+  useEffect(() => { if (!lot || !full) setOfferFor(null); }, [lot, full]);
+  return <Modal visible={Boolean(lot)} transparent statusBarTranslucent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => offerFor ? setOfferFor(null) : full ? onFull(false) : onClose()}>
+    {lot && <Preview {...props} lot={lot} offerFor={offerFor} setOfferFor={setOfferFor} />}
   </Modal>;
 }
 
-function Preview({ locale, reduceMotion, lots, lot, full, onFull, onLot, onClose, offer, onSeeAll, saved }: LotPreviewProps & { lot: ProduceLot }) {
+function Preview({ locale, reduceMotion, lots, lot, full, onFull, onLot, onClose, offer, onSeeAll, saved, offerFor, setOfferFor }: LotPreviewProps & { lot: ProduceLot; offerFor: string | null; setOfferFor: (id: string | null) => void }) {
   const styles = useThemedStyles(createStyles, locale), copy = marketCopy[locale];
   const window = useWindowDimensions(), insets = useSafeAreaInsets();
   const width = Math.min(window.width, 480), side = width < 350 ? 14 : 18, cardWidth = width - side * 2;
@@ -57,10 +60,9 @@ function Preview({ locale, reduceMotion, lots, lot, full, onFull, onLot, onClose
   const pager = useRef<FlatList<ProduceLot>>(null), thumbs = useRef<ScrollView>(null), fullScroll = useRef<ScrollView>(null);
   const grow = useRef(new Animated.Value(full ? 1 : 0)).current;
   const [mounted, setMounted] = useState(full), fullY = useRef(0);
-  const [offerFor, setOfferFor] = useState<string | null>(null), reveal = useRef(false), photoAt = useRef<Record<string, number>>({});
+  const photoAt = useRef<Record<string, number>>({});
   const startOffer = (item: ProduceLot) => {
     if (!offer.start(item)) return;
-    reveal.current = true;
     setOfferFor(item.id);
     if (item.id !== lot.id) onLot(item);
     if (!full) onFull(true);
@@ -79,7 +81,9 @@ function Preview({ locale, reduceMotion, lots, lot, full, onFull, onLot, onClose
   const body = (item: ProduceLot, isFull: boolean) => <LotBody lot={item} lots={lots} locale={locale} full={isFull} height={isFull ? Math.min(window.height * 0.44, width) : Math.min((window.height - top - bottom) * 0.44, cardWidth * 0.8)}
     top={isFull ? insets.top : 0} saved={saved.ids.includes(item.id)} saveReady={saved.ready} onSave={() => saved.toggle(item.id)}
     onDown={() => isFull ? onFull(false) : onClose()} onGrow={() => onFull(true)} onGo={go} onOffer={() => startOffer(item)}
-    offer={offer} offerOpen={isFull && offerFor === item.id} onOfferCancel={() => setOfferFor(null)} reveal={reveal} photoAt={photoAt} reduceMotion={reduceMotion} onSeeAll={() => onSeeAll(item)}
+    offer={offer} offerOpen={isFull && offerFor === item.id} onOfferCancel={() => setOfferFor(null)} photoAt={photoAt} reduceMotion={reduceMotion}
+    onPull={dy => { if (!reduceMotion) grow.setValue(Math.max(0, 1 - dy / 320)); }}
+    onPullEnd={back => { if (back) onFull(false); else Animated.timing(grow, { toValue: 1, duration: reduceMotion ? 0 : motion.sheetOpen, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }} onSeeAll={() => onSeeAll(item)}
     scrollRef={isFull ? fullScroll : undefined}
     onScroll={y => { if (isFull) fullY.current = y; else if (item.id === lot.id && y > 6) { if (!full) onFull(true); if (y > fullY.current) fullScroll.current?.scrollTo({ y, animated: false }); } }} bottom={isFull ? insets.bottom : 0} />;
 
@@ -106,85 +110,70 @@ function Preview({ locale, reduceMotion, lots, lot, full, onFull, onLot, onClose
   </View>;
 }
 
-function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveReady, onSave, onDown, onGrow, onGo, onOffer, onSeeAll, onScroll, scrollRef, offer, offerOpen, onOfferCancel, reveal, photoAt, reduceMotion }: {
+function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveReady, onSave, onDown, onGrow, onGo, onOffer, onSeeAll, onScroll, scrollRef, offer, offerOpen, onOfferCancel, photoAt, reduceMotion, onPull, onPullEnd }: {
   lot: ProduceLot; lots: ProduceLot[]; locale: Locale; full: boolean; height: number; top: number; bottom: number;
   saved: boolean; saveReady: boolean; onSave: () => void; onDown: () => void; onGrow: () => void; onGo: (lot: ProduceLot) => void;
   onOffer: () => void; onSeeAll: () => void; onScroll: (y: number) => void; scrollRef?: React.RefObject<ScrollView | null>;
-  offer: PageOffer; offerOpen: boolean; onOfferCancel: () => void; reveal: React.MutableRefObject<boolean>; photoAt: React.MutableRefObject<Record<string, number>>; reduceMotion: boolean;
+  offer: PageOffer; offerOpen: boolean; onOfferCancel: () => void; photoAt: React.MutableRefObject<Record<string, number>>; reduceMotion: boolean;
+  onPull: (dy: number) => void; onPullEnd: (back: boolean) => void;
 }) {
   const styles = useThemedStyles(createStyles, locale), { colors, textSize } = useTheme(), copy = marketCopy[locale], fonts = languageFonts(locale, Platform.OS === 'web');
   const scale = textSize === 'system', strong = { fontFamily: fonts.strong }, regular = { fontFamily: fonts.regular }, unit = lot.unit ?? 'kg';
   const t = (en: string, ta: string, hi: string) => locale === 'ta' ? ta : locale === 'hi' ? hi : en;
   const name = (item: ProduceLot) => marketProduceName(item.id, item.title, locale);
   const key = cropOf(lot), crop = cropName(key, locale), variety = varietyOf(lot), photos = lot.images?.length ?? 1;
-  const same = useMemo(() => lots.filter(item => cropOf(item) === key), [lots, key]);
+  // Same crop first, then the rest of its category.
+  const similar = useMemo(() => [...lots.filter(item => item.id !== lot.id && cropOf(item) === key),
+    ...lots.filter(item => item.category === lot.category && cropOf(item) !== key)].slice(0, 8), [lots, lot.id, lot.category, key]);
   const step = unit === 'box' ? 5 : 50, minimum = Math.min(lot.availableKg, step);
   const form = useOfferForm(lot, { draft: offer.drafts[lot.id], onDraftChange: offer.onDraftChange, onSubmit: offer.onSubmit, verifyLabel: offer.verifyLabel, onVerify: offer.onVerify });
-  const window = useWindowDimensions();
-  // The photos rest at `normal` height; a pull at the top of the page opens them to `tallest`.
-  const normal = height + top, tallest = Math.max(normal, Math.min(window.height * 0.74, Math.min(window.width, 480) * 1.35) + top);
-  const [tall, setTall] = useState(false);
-  const photoHeight = useRef(new Animated.Value(normal)).current;
-  const settle = (open: boolean) => Animated.timing(photoHeight, { toValue: open ? tallest : normal, duration: reduceMotion ? 0 : motion.sheetOpen, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  useEffect(() => { if (offerOpen) setTall(false); }, [offerOpen]);
-  const offset = useRef(0), live = useRef({ full, tall, normal, tallest, onDown, settle });
-  live.current = { full, tall, normal, tallest, onDown, settle };
-  useEffect(() => { live.current.settle(tall); }, [tall, normal, tallest]);
-  // At the top of the page: pull down to open the photos, push up to close them, pull again to leave.
+  const offset = useRef(0), live = useRef({ full, onDown, onPull, onPullEnd });
+  live.current = { full, onDown, onPull, onPullEnd };
+  // At the top of the page, pulling down goes back one step: full page to the swipe carousel, carousel to the list.
   // Sideways swipes stay with the pager or the photo gallery, and the page scrolls as usual once moved.
   const pull = useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => offset.current <= 0 && Math.abs(g.dy) > 10 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4 && (g.dy > 0 || live.current.tall),
-    onPanResponderMove: (_, g) => {
-      const now = live.current;
-      if (now.full) photoHeight.setValue(Math.max(now.normal, Math.min(now.tallest, (now.tall ? now.tallest : now.normal) + g.dy)));
-    },
+    onMoveShouldSetPanResponderCapture: (_, g) => offset.current <= 0 && g.dy > 8 && g.dy > Math.abs(g.dx) * 1.3,
+    onPanResponderMove: (_, g) => { if (live.current.full) live.current.onPull(Math.max(0, g.dy)); },
     onPanResponderRelease: (_, g) => {
-      const now = live.current;
-      if (!now.full) { if (g.dy > 60) now.onDown(); return; }
-      if (!now.tall && g.dy > 60) setTall(true);
-      else if (now.tall && g.dy < -40) setTall(false);
-      else if (now.tall && g.dy > 90) now.onDown();
-      else now.settle(now.tall);
+      if (live.current.full) live.current.onPullEnd(g.dy > 90);
+      else if (g.dy > 60) live.current.onDown();
     },
-    onPanResponderTerminate: () => live.current.settle(live.current.tall),
+    onPanResponderTerminate: () => { if (live.current.full) live.current.onPullEnd(false); },
     onPanResponderTerminationRequest: () => false,
   })).current;
-  const showForm = (y: number) => {
-    if (!reveal.current) return;
-    reveal.current = false;
-    // Wait for the card to finish growing, so the page is long enough to scroll.
-    setTimeout(() => scrollRef?.current?.scrollTo({ y: Math.max(0, normal + y - top - 60), animated: !reduceMotion }), reduceMotion ? 0 : motion.sheetOpen + 40);
-  };
   const facts: [string, string][] = [[marketPrice(lot.askingRate, unit, locale), t('Price', 'விலை', 'दर')], [marketQuantity(lot.availableKg, unit, locale), copy.availableStock], [marketQuantity(minimum, unit, locale), t('Minimum', 'குறைந்தபட்சம்', 'न्यूनतम')]];
-  const notListed = t('Not listed', 'குறிப்பிடப்படவில்லை', 'नहीं बताया गया');
-  const sections = [
-    { title: copy.produceDetails, rows: [[copy.categoryLabel, categoryLabel(lot.category, locale)], [copy.varietyLabel, variety], [copy.gradeLabel, lot.grade || copy.gradeUnspecified],
-      [copy.qualityLabel, lot.quality], [copy.harvestDateLabel, lot.harvestDate || notListed]] },
-    { title: t('Packing and delivery', 'பொதியும் விநியோகமும்', 'पैकिंग और डिलीवरी'), rows: [
-      [t('Packing', 'பொதி', 'पैकिंग'), lot.packaging || notListed],
-      [t('Delivery or pickup', 'விநியோகம் அல்லது எடுத்தல்', 'डिलीवरी या पिकअप'), lot.fulfilment || notListed],
-      [t('Location', 'இடம்', 'स्थान'), t('Shared after a deal', 'ஒப்பந்தத்திற்குப் பின் பகிரப்படும்', 'सौदे के बाद बताया जाएगा')]] },
-    { title: t('Listing', 'பட்டியல்', 'लिस्टिंग'), rows: [[t('Lot ID', 'லாட் ஐடி', 'लॉट आईडी'), lot.growerCode.replace(/^Grower /, '')],
-      [t('Last updated', 'கடைசியாகப் புதுப்பித்தது', 'आखिरी अपडेट'), lot.listedUpdatedAt || notListed]] },
-  ];
+  // Only what the listing actually says; nothing is listed just to say it is missing.
+  const details = ([[copy.categoryLabel, categoryLabel(lot.category, locale)], [copy.varietyLabel, variety], [copy.gradeLabel, lot.grade],
+    [copy.qualityLabel, lot.quality], [copy.harvestDateLabel, lot.harvestDate], [t('Packing', 'பொதி', 'पैकिंग'), lot.packaging],
+    [t('Delivery or pickup', 'விநியோகம் அல்லது எடுத்தல்', 'डिलीवरी या पिकअप'), lot.fulfilment], [t('Last updated', 'கடைசியாகப் புதுப்பித்தது', 'आखिरी अपडेट'), lot.listedUpdatedAt],
+    [t('Lot ID', 'லாட் ஐடி', 'लॉट आईडी'), lot.growerCode.replace(/^Grower /, '')]] as const).filter(([, value]) => value?.trim());
+
+  // Making an offer shows the offer alone: which lot, what to type, then the price summary.
+  if (offerOpen) return <KeyboardAvoidingView style={styles.flex} behavior="padding" enabled={Platform.OS !== 'web'}>
+    <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.offerPage, { paddingTop: top + 8 }]}>
+      <View testID="lot-inline-offer" style={styles.offerHead}>
+        <LotPhoto source={lot.image} style={styles.offerThumb} label="" missingLabel="" />
+        <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.flex, styles.heading, productNameFont(name(lot))]}>{name(lot)}</Text>
+        <Pressable testID="lot-offer-cancel" accessibilityRole="button" onPress={onOfferCancel} style={styles.seeAll}><Text allowFontScaling={scale} style={[styles.link, strong]}>{copy.cancel}</Text></Pressable>
+      </View>
+      <OfferFields lot={lot} form={form} />
+    </ScrollView>
+    <View style={[styles.offerBar, { paddingBottom: bottom }]}><OfferFooter form={form} /></View>
+  </KeyboardAvoidingView>;
 
   return <KeyboardAvoidingView style={styles.flex} behavior="padding" enabled={full && Platform.OS !== 'web'}>
     <View style={styles.flex} {...(full ? pull.panHandlers : {})}>
     <ScrollView ref={scrollRef} style={styles.flex} showsVerticalScrollIndicator={false} scrollEventThrottle={16} nestedScrollEnabled keyboardShouldPersistTaps="handled"
       onScroll={event => { offset.current = event.nativeEvent.contentOffset.y; onScroll(offset.current); }}>
-      <Animated.View testID={full ? 'lot-photos' : undefined} {...(full ? {} : pull.panHandlers)} style={{ height: photoHeight }}>
-        {full ? <LotGallery key={lot.id} images={lot.images} fallback={lot.image} height={normal} resizeMode={tall ? 'contain' : 'cover'} style={[styles.gallery, styles.galleryFill]}
+      <View {...(full ? {} : pull.panHandlers)} style={{ height: height + top }}>
+        {full ? <LotGallery key={lot.id} images={lot.images} fallback={lot.image} height={height + top} resizeMode="cover" style={styles.gallery}
           initialIndex={photoAt.current[lot.id]} onIndexChange={index => { photoAt.current[lot.id] = index; }} label={name(lot)} missingLabel={copy.photoUnavailable}
           previousLabel={copy.previousPhoto} nextLabel={copy.nextPhoto} galleryTestID="buyer-lot-preview-gallery" />
           : <Pressable testID="lot-preview-grow" accessibilityRole="button" accessibilityLabel={`${name(lot)}, ${copy.moreDetails}`} onPress={onGrow} style={styles.flex}>
             <LotPhoto source={lot.image} style={styles.photo} label={name(lot)} missingLabel={copy.photoUnavailable} />
             {photos > 1 && <View style={styles.dots}>{Array.from({ length: photos }, (_, i) => <View key={i} style={[styles.dot, i === 0 && styles.dotOn]} />)}</View>}
           </Pressable>}
-        {full && <Pressable testID="lot-photos-expand" accessibilityRole="button" accessibilityState={{ expanded: tall }} onPress={() => setTall(!tall)} style={styles.expand}
-          accessibilityLabel={tall ? t('Smaller photos', 'சிறிய படங்கள்', 'छोटी तस्वीरें') : t('Bigger photos', 'பெரிய படங்கள்', 'बड़ी तस्वीरें')}>
-          <View style={styles.roundFace}><MarketLineIcon name={tall ? 'shrink' : 'expand'} size={18} color={colors.primary} /></View>
-        </Pressable>}
-      </Animated.View>
+      </View>
       <View style={styles.content}>
         <View style={styles.between}>
           <Pressable testID="lot-preview-see-all" accessibilityRole="button" onPress={onSeeAll} style={styles.seeAll}>
@@ -196,35 +185,29 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
         {(variety || lot.grade) && <View style={styles.tags}>{[variety, lot.grade && (lot.grade.length < 3 ? `${copy.gradeLabel} ${lot.grade}` : lot.grade)].filter(Boolean).map(tag => <Text key={tag} allowFontScaling={scale} style={[styles.tag, regular]}>{tag}</Text>)}</View>}
         <View testID="buyer-lot-preview-attributes" style={styles.facts}>{facts.map(([value, label]) => <View key={label} style={styles.fact}>
           <Text allowFontScaling={scale} style={[styles.factValue, strong]}>{value}</Text><Text allowFontScaling={scale} style={[styles.small, regular]}>{label}</Text></View>)}</View>
-        {offerOpen && <View testID="lot-inline-offer" style={styles.offerBox} onLayout={event => showForm(event.nativeEvent.layout.y)}>
-          <View style={styles.between}>
-            <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.heading, strong]}>{t('Your offer', 'உங்கள் விலை', 'आपकी पेशकश')}</Text>
-            <Pressable testID="lot-offer-cancel" accessibilityRole="button" onPress={onOfferCancel} style={styles.seeAll}><Text allowFontScaling={scale} style={[styles.link, strong]}>{copy.cancel}</Text></Pressable>
-          </View>
-          <OfferFields lot={lot} form={form} />
-        </View>}
-        {same.length > 1 && <View style={styles.block}>
-          <Text allowFontScaling={scale} style={[styles.heading, strong]}>{t(`Compare ${crop.toLowerCase()} lots`, `${crop} ஒப்பிடுங்கள்`, `${crop} की तुलना`)}</Text>
+        <View style={styles.block}>
+          <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.heading, strong]}>{copy.produceDetails}</Text>
+          {details.map(([label, value]) => <View key={label} style={styles.detail}><Text allowFontScaling={scale} style={[styles.detailLabel, regular]}>{label}</Text><Text allowFontScaling={scale} style={[styles.detailValue, strong]}>{value}</Text></View>)}
+        </View>
+        <View style={styles.block}>
+          <Text allowFontScaling={scale} style={[styles.heading, strong]}>{t('Grower', 'விவசாயி', 'उत्पादक')}</Text>
+          <GrowerCard lot={lot} locale={locale} />
+          {lot.sellerVerified && <Text allowFontScaling={scale} style={[styles.small, strong]}>{t('Verified grower', 'சரிபார்க்கப்பட்ட விவசாயி', 'सत्यापित उत्पादक')}</Text>}
+          <Text allowFontScaling={scale} style={[styles.small, regular]}>{copy.privacyNote}</Text>
+        </View>
+        {similar.length > 0 && <View testID="lot-similar" style={styles.block}>
+          <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.heading, strong]}>{t('You may also like', 'உங்களுக்குப் பிடிக்கலாம்', 'आपको ये भी पसंद आ सकते हैं')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.compareBleed} contentContainerStyle={styles.compare}>
-            {same.map(item => <Pressable key={item.id} testID={`lot-compare-${item.id}`} accessibilityRole="button" accessibilityState={{ selected: item.id === lot.id }}
-              accessibilityLabel={`${name(item)}, ${marketPrice(item.askingRate, item.unit ?? 'kg', locale)}`} onPress={() => onGo(item)} style={[styles.option, item.id === lot.id && styles.optionOn]}>
+            {similar.map(item => <Pressable key={item.id} testID={`lot-similar-${item.id}`} accessibilityRole="button"
+              accessibilityLabel={`${name(item)}, ${marketPrice(item.askingRate, item.unit ?? 'kg', locale)}`} onPress={() => onGo(item)} style={styles.option}>
               <LotPhoto source={item.image} style={styles.optionPhoto} label="" missingLabel="" />
+              <Text allowFontScaling={scale} numberOfLines={2} style={[styles.small, strong]}>{name(item)}</Text>
               <Text allowFontScaling={scale} style={[styles.optionPrice, strong]}>{marketPrice(item.askingRate, item.unit ?? 'kg', locale)}</Text>
               <Text allowFontScaling={scale} style={[styles.small, regular]}>{marketQuantity(item.availableKg, item.unit ?? 'kg', locale)}</Text>
               <Rating lot={item} locale={locale} />
             </Pressable>)}
           </ScrollView>
         </View>}
-        {sections.map(section => <View key={section.title} style={styles.block}>
-          <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.heading, strong]}>{section.title}</Text>
-          {section.rows.filter(([, value]) => value?.trim()).map(([label, value]) => <View key={label} style={styles.detail}><Text allowFontScaling={scale} style={[styles.detailLabel, regular]}>{label}</Text><Text allowFontScaling={scale} style={[styles.detailValue, value === notListed ? regular : strong]}>{value}</Text></View>)}
-        </View>)}
-        <View style={styles.block}>
-          <Text allowFontScaling={scale} style={[styles.heading, strong]}>{t('Grower', 'விவசாயி', 'उत्पादक')}</Text>
-          <GrowerCard lot={lot} locale={locale} />
-          <Text allowFontScaling={scale} testID="lot-grower-verification" style={[styles.small, strong]}>{lot.sellerVerified ? t('Verified grower', 'சரிபார்க்கப்பட்ட விவசாயி', 'सत्यापित उत्पादक') : t('Grower verification not confirmed', 'விவசாயி சரிபார்ப்பு உறுதியாகவில்லை', 'उत्पादक सत्यापन की पुष्टि नहीं')}</Text>
-          <Text allowFontScaling={scale} style={[styles.small, regular]}>{copy.privacyNote}</Text>
-        </View>
       </View>
     </ScrollView>
     </View>
@@ -233,11 +216,10 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
       <Pressable testID="lot-preview-save" accessibilityRole="button" accessibilityLabel={saved ? copy.removeSavedLot : copy.saveLot} accessibilityState={{ selected: saved, disabled: !saveReady }} disabled={!saveReady} onPress={onSave} style={styles.round}>
         <View style={styles.roundFace}><BookmarkIcon saved={saved} size={18} color={colors.primary} /></View></Pressable>
     </View>
-    {offerOpen ? <View style={[styles.offerBar, { paddingBottom: bottom }]}><OfferFooter form={form} /></View> :
     <View style={[styles.bar, { paddingBottom: 10 + bottom }]}>
       <View style={styles.flex}><Text allowFontScaling={scale} style={[styles.small, regular]}>{marketQuantity(lot.availableKg, unit, locale)}</Text><Text allowFontScaling={scale} style={[styles.price, strong]}>{marketPrice(lot.askingRate, unit, locale)}</Text></View>
       <Pressable testID="lot-preview-offer" accessibilityRole="button" onPress={onOffer} style={({ pressed }) => [styles.offer, pressed && styles.offerPressed]}><Text allowFontScaling={scale} style={[styles.offerText, strong]}>{copy.makeOffer}</Text></Pressable>
-    </View>}
+    </View>
   </KeyboardAvoidingView>;
 }
 
@@ -252,7 +234,6 @@ const createStyles = (colors: ThemeColors) => ({
   thumb: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', opacity: 0.85 } as const,
   thumbOn: { width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderColor: '#FFFFFF', opacity: 1 } as const,
   gallery: { borderRadius: 0, borderWidth: 0 } as const,
-  galleryFill: { height: '100%' } as const,
   photo: { width: '100%', height: '100%' } as const,
   dots: { position: 'absolute', left: 0, right: 0, bottom: 10, flexDirection: 'row', justifyContent: 'center', gap: 5 } as const,
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)' } as const,
@@ -273,7 +254,6 @@ const createStyles = (colors: ThemeColors) => ({
   compareBleed: { marginHorizontal: -14 } as const,
   compare: { gap: 8, paddingHorizontal: 14 } as const,
   option: { width: 112, padding: 8, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface } as const,
-  optionOn: { borderColor: colors.primary, borderWidth: 2, padding: 7 } as const,
   optionPhoto: { width: '100%', height: 72, borderRadius: 10, overflow: 'hidden', marginBottom: 6 } as const,
   optionPrice: { fontSize: 14, lineHeight: 20, color: colors.primary } as const,
   detail: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border } as const,
@@ -282,8 +262,9 @@ const createStyles = (colors: ThemeColors) => ({
   buttons: { position: 'absolute', left: 2, right: 2, flexDirection: 'row', justifyContent: 'space-between' } as const,
   round: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const,
   roundFace: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' } as const,
-  expand: { position: 'absolute', right: 2, bottom: 2, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const,
-  offerBox: { gap: 10, padding: 12, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface } as const,
+  offerPage: { paddingHorizontal: 14, paddingBottom: 16, gap: 10 } as const,
+  offerHead: { flexDirection: 'row', alignItems: 'center', gap: 10 } as const,
+  offerThumb: { width: 48, height: 48, borderRadius: 10, overflow: 'hidden' } as const,
   offerBar: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface } as const,
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface } as const,
   price: { fontSize: 18, lineHeight: 24, color: colors.primary } as const,
