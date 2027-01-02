@@ -1,3 +1,4 @@
+import { topOffersByListing, type TopOffer } from './top-offers';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { splitMarketPhotoRows, restoreMarketPhotoRows } from './market-photo-session';
 
@@ -296,6 +297,7 @@ export interface AuthoritativeSyncSnapshot {
   serverTimeMs: number;
   listings: SyncedGrowerListing[];
   bids: SyncedGrowerBidStatus[];
+  topOffers: Record<string, TopOffer[]>;
 }
 
 function apiHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -325,6 +327,7 @@ export async function fetchAuthoritativeSync(
       serverTimeMs: typeof data.serverTimeMs === 'number' ? data.serverTimeMs : Date.now(),
       listings: publicListingProjection(data.listings),
       bids: publicBidStatusProjection(data.bids),
+      topOffers: topOffersByListing(data.bids),
     };
   } catch {
     return null;

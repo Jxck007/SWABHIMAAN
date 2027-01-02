@@ -2,6 +2,7 @@ import type { ImageSourcePropType } from 'react-native';
 import type { ThemeColors } from '../ui/tokens';
 
 import type { ProduceCategory } from './category';
+import type { TopOffer } from './top-offers';
 export type { ProduceCategory } from './category';
 export type SortOption = 'price_asc' | 'price_desc' | 'stock_desc';
 export type TradeUnit = 'kg' | 'box';
@@ -46,6 +47,9 @@ export interface ProduceLot {
   images?: (ImageSourcePropType | { uri: string })[];
   sellerContact?: SellerContact;
   syncedListingId?: string;
+  /** Highest offers from other buyers; undefined when the app cannot know. */
+  topOffers?: TopOffer[];
+  topOffersSample?: boolean;
 }
 
 export interface BuyerBid {
@@ -131,7 +135,11 @@ export function formatWeight(qty: number, unit: TradeUnit = 'kg'): string {
   return `${Math.round(qty).toLocaleString('en-IN')} ${label}`;
 }
 
-export const initialProduceLots: ProduceLot[] = [
+/** Made-up offers for the bundled demo lots only, always labelled as sample. */
+const withSampleOffers = (lot: ProduceLot): ProduceLot => ({ ...lot, topOffersSample: true, topOffers: [[1, 4, 4.6], [2, 8, 4.4], [4, 2, 4.1]].map(([below, steps, score], i) => ({
+  id: `sample-${lot.id}-${i}`, rate: Math.max(1, lot.askingRate - below!), quantityKg: Math.min(lot.availableKg, steps! * (lot.unit === 'box' ? 5 : 50)), rating: { score: score!, deals: 0 } })) });
+
+const sampleLots: ProduceLot[] = [
   {
     id: 'lot-tomatoes',
     title: 'Fresh Nashik Tomatoes',
@@ -204,6 +212,7 @@ export const initialProduceLots: ProduceLot[] = [
     image: require('../../assets/market/basmati_paddy.jpg'),
   },
 ];
+export const initialProduceLots: ProduceLot[] = sampleLots.map(withSampleOffers);
 
 export const initialBuyerBids: BuyerBid[] = [
   {

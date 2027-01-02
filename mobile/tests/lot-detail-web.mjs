@@ -54,9 +54,10 @@ async function run(locale, width, height) {
   // Lot page offer: in the page, no drawer.
   await by('lot-preview-offer').first().click(); const full = by('lot-preview-full'); await full.getByTestId('lot-inline-offer').waitFor(); await page.waitForTimeout(900);
   assert.equal(await by('buyer-offer-sheet').count(), 0);
-  await full.getByTestId('offer-rate').fill('90'); await full.getByTestId('offer-quantity').fill('100'); await shot('inline'); await fits('Inline');
+  await full.getByTestId('offer-rate').fill('90'); await full.getByTestId('offer-quantity').fill('100'); await full.getByTestId('top-offer-1').waitFor(); await shot('inline'); await fits('Inline');
   assert.equal(await full.getByTestId('buyer-lot-preview-attributes').count(), 0, 'no lot details while offering');
   await full.getByTestId('offer-submit').click(); await full.getByTestId('offer-review').waitFor(); await shot('summary'); await fits('Summary');
+  assert.match(await full.getByTestId('offer-place').textContent(), /\S/);
   assert.equal(await full.getByTestId('offer-quantity').count(), 0); await full.getByTestId('offer-edit-review').click();
   assert.match(await full.getByTestId('offer-total').textContent(), /9,000/);
   await full.getByTestId('lot-offer-cancel').click(); await full.getByTestId('lot-inline-offer').waitFor({ state: 'hidden' });

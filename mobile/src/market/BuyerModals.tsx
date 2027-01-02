@@ -1,6 +1,8 @@
 import type { ThemeColors } from '../ui/tokens';
 import { ThemedText, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { MarketLineIcon } from './MarketLineIcon';
+import { TopOffers } from './TopOffers';
+import { offerPlace } from './top-offers';
 import { LotGallery } from './LotGallery';
 import { categoryLabel, marketCopy } from './copy';
 import { marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from './presentation';
@@ -310,6 +312,7 @@ export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; f
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const { unit, unitStep, minQty, priceText, qtyText, validation, reviewing, verifyFirst, error } = form;
   return <>
+          {!reviewing && <TopOffers lot={lot} locale={locale} compact />}
           {!reviewing && <View style={styles.offerTerms}>
             <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Asking rate','கேட்கும் விலை','माँगी दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
             <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
@@ -321,6 +324,9 @@ export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; f
               [t('Difference','வித்தியாசம்','अंतर'), priceApart(validation.price - lot.askingRate, t)],
               [t('Quantity','அளவு','मात्रा'), marketQuantity(validation.quantityKg,unit,locale)]] as const).map(([label,value],row) =>
               <View key={label} style={styles.rowBetweenInline}><SheetText style={styles.label}>{label}</SheetText><SheetText style={row===0?styles.offerName:styles.availHint}>{value}</SheetText></View>)}
+            {!!lot.topOffers?.length && <SheetText testID="offer-place" style={styles.offerNote}>{(place => place === 1
+              ? t('Yours would be the highest offer.', 'உங்களுடையதே உயர்ந்த விலையாக இருக்கும்.', 'आपकी बोली सबसे ऊँची होगी।')
+              : t(`Yours would be number ${place}. Offer more than ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)} to be highest.`, `உங்களுடையது ${place}-வது இடம். முதலிடத்திற்கு ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)}-ஐ விட அதிகம் கூறுங்கள்.`, `आपकी बोली ${place} नंबर पर होगी। सबसे ऊपर आने के लिए ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)} से ज़्यादा दें।`))(offerPlace(lot.topOffers, validation.price))}</SheetText>}
             <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={form.edit} testID="offer-edit-review"><SheetText style={styles.secondaryBtnText}>{t('Edit offer','விலையைத் திருத்து','प्रस्ताव बदलें')}</SheetText></Pressable>
           </View>:<View style={styles.offerFields}>
             <View style={[styles.fieldGroup,styles.flex1]}>

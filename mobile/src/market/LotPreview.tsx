@@ -15,6 +15,7 @@ import { MarketLineIcon } from './MarketLineIcon';
 import { productNameFont } from './MarketLotCard';
 import { marketPrice, marketProduceName, marketQuantity } from './presentation';
 import { GrowerCard, Rating } from './Rating';
+import { TopOffers } from './TopOffers';
 
 const gap = 10;
 const webSnap = (style: object) => Platform.OS === 'web' ? style as ViewStyle : undefined;
@@ -185,6 +186,7 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
         {(variety || lot.grade) && <View style={styles.tags}>{[variety, lot.grade && (lot.grade.length < 3 ? `${copy.gradeLabel} ${lot.grade}` : lot.grade)].filter(Boolean).map(tag => <Text key={tag} allowFontScaling={scale} style={[styles.tag, regular]}>{tag}</Text>)}</View>}
         <View testID="buyer-lot-preview-attributes" style={styles.facts}>{facts.map(([value, label]) => <View key={label} style={styles.fact}>
           <Text allowFontScaling={scale} style={[styles.factValue, strong]}>{value}</Text><Text allowFontScaling={scale} style={[styles.small, regular]}>{label}</Text></View>)}</View>
+        <TopOffers lot={lot} locale={locale} />
         <View style={styles.block}>
           <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.heading, strong]}>{copy.produceDetails}</Text>
           {details.map(([label, value]) => <View key={label} style={styles.detail}><Text allowFontScaling={scale} style={[styles.detailLabel, regular]}>{label}</Text><Text allowFontScaling={scale} style={[styles.detailValue, strong]}>{value}</Text></View>)}
