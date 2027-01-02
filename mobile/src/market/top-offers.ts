@@ -7,12 +7,13 @@ const whole = (value: unknown): value is number => Number.isSafeInteger(value) &
 export function topOffersByListing(rows: unknown[], nowMs = Date.now()): Record<string, TopOffer[]> {
   const out: Record<string, TopOffer[]> = {};
   for (const row of rows) {
-    const bid = row as { id?: unknown; listingId?: unknown; status?: unknown; offeredPricePerKg?: unknown; requestedQtyKg?: unknown; expiresAtMs?: unknown } | null;
+    const bid = row as { id?: unknown; listingId?: unknown; status?: unknown; offeredPricePerKg?: unknown; requestedQtyKg?: unknown; expiresAtMs?: unknown; createdAtMs?: unknown } | null;
     if (!bid || typeof bid.id !== 'string' || typeof bid.listingId !== 'string' || (bid.status !== 'pending' && bid.status !== 'countered')) continue;
     if (!whole(bid.offeredPricePerKg) || !whole(bid.requestedQtyKg) || (typeof bid.expiresAtMs === 'number' && bid.expiresAtMs <= nowMs)) continue;
-    (out[bid.listingId] ??= []).push({ id: bid.id, rate: bid.offeredPricePerKg, quantityKg: bid.requestedQtyKg });
+    (out[bid.listingId] ??= []).push({ id: bid.id, rate: bid.offeredPricePerKg, quantityKg: bid.requestedQtyKg, at: typeof bid.createdAtMs === 'number' ? bid.createdAtMs : 0 } as TopOffer & { at: number });
   }
-  for (const key of Object.keys(out)) out[key] = out[key]!.sort((a, b) => b.rate - a.rate || b.quantityKg - a.quantityKg).slice(0, 3);
+  // Highest rate first; at the same rate, the one that arrived first.
+  for (const key of Object.keys(out)) out[key] = (out[key] as (TopOffer & { at: number })[]).sort((a, b) => b.rate - a.rate || a.at - b.at).slice(0, 3).map(({ at: _at, ...offer }) => offer);
   return out;
 }
 

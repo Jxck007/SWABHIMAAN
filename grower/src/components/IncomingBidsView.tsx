@@ -28,6 +28,7 @@ import type { BidRecord, BidStatus, ProduceListing } from '../types';
 import { getReadyStock } from '../domain/bidDomain';
 import { useDialogScope } from '../hooks/useDialogScope';
 import { ProduceImage } from './ProduceImage';
+import { OfferRanking } from './OfferRanking';
 
 interface IncomingBidsViewProps {
   bids: BidRecord[];
@@ -935,6 +936,8 @@ export function IncomingBidsView({
           </button>
         </div>
       )}
+
+      {(filters.status === 'all' || filters.status === 'active') && <OfferRanking bids={listingFilterId ? bids.filter(bid => bid.listingId === listingFilterId) : bids} listings={listings} nowMs={nowMs} onReview={setSelectedBid} />}
 
       {/* Compact Status Filter Pills */}
       <div className="relative flex gap-1 items-center max-w-full sm:w-fit">
