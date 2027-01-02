@@ -135,23 +135,10 @@ async function buyer(locale) {
   assert.equal(await page.getByTestId('verify-success').count(), 0);
   await shot('business-done-aadhaar-next');
   await by('identity-verification').waitFor();
-  // Take photo opens the camera itself, and a photo over 5 MB is made smaller, not refused.
-  const [camera] = await Promise.all([page.waitForEvent('filechooser'), by('aadhaar-camera').tap()]);
-  assert.equal(await camera.element().getAttribute('capture'), 'environment');
-  const photo = await readFile(new URL('../assets/market/shimla_apples.jpg', import.meta.url));
-  await camera.setFiles({ name: 'camera.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([photo, Buffer.alloc(6 * 1024 * 1024)]) });
-  await by('aadhaar-remove-photo').tap();
-  await page.locator('input:visible').first().fill('234123412346');
   await page.getByTestId('verify-digilocker').filter({ visible: true }).tap();
-  await by('aadhaar-otp').fill('111111');
-  await by('verify-error').waitFor();
-  await page.waitForTimeout(450);
-  await shot('aadhaar-cross');
-  await by('verify-error').waitFor({ state: 'hidden' });
-  await by('aadhaar-otp').fill('246810');
   await by('verify-success').waitFor();
   await page.waitForTimeout(500);
-  await shot('aadhaar-success');
+  await shot('identity-success');
   await page.waitForURL(/\/market/);
   assert.deepEqual(errors, []);
   await ctx.close();

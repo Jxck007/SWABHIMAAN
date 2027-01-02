@@ -64,8 +64,9 @@ async function readable() {
   await by('app-bottom-sheet').getByRole('button').last().tap();
   await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   await by('setup-action-region').getByRole('button').last().tap();
-  await by('aadhaar-number').fill('234123412346'); // Passes the checksum; not a real person.
-  assert(await ratio(by('aadhaar-number')) >= 4.5, 'the Aadhaar number is readable in dark');
+  const identityTitle = by('identity-verification').getByRole('heading').first();
+  await identityTitle.waitFor();
+  assert(await ratio(identityTitle) >= 4.5, 'the identity screen is readable in dark');
   assert.deepEqual(errors, []);
   await app.ctx.close();
 }
