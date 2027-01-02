@@ -5,6 +5,7 @@ import { BottomNav } from './components/BottomNav';
 import { BuyerBidsView, BuyerMarketplaceView } from './components/BuyerMarketplaceView';
 import { IncomingBidsView } from './components/IncomingBidsView';
 import { MyStockView } from './components/MyStockView';
+import type { LotFilter } from './components/inventory/inventory-logic';
 import { SellerDashboard } from './components/SellerDashboard';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
@@ -127,6 +128,7 @@ export default function App() {
   const [stockFlash, setStockFlash] = useState<{ id: string; key: number } | null>(null);
   const flashLot = (id: string) => setStockFlash(old => ({ id, key: (old?.key ?? 0) + 1 }));
   const [firstLotShown, setFirstLotShown] = useState(false);
+  const [stockFilter, setStockFilter] = useState<LotFilter>('all');
   const [counterofferBid, setCounterofferBid] = useState<BidRecord | null>(null);
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
@@ -344,6 +346,8 @@ export default function App() {
                 onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
                 flash={stockFlash}
                 firstLot={firstLotShown}
+                filter={stockFilter}
+                onFilterChange={setStockFilter}
                 onDismissFirstLot={() => setFirstLotShown(false)}
                 onUpdateStock={(listing) => requireVerified(() => { setStockSheetRestock(false); setStockSheetListing(listing); })}
                 onRestock={(listing) => requireVerified(() => { setStockSheetRestock(true); setStockSheetListing(listing); })}

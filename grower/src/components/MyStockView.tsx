@@ -18,6 +18,9 @@ interface MyStockViewProps {
   /** Shown once, the first time a grower adds a lot to an empty inventory. */
   firstLot?: boolean;
   onDismissFirstLot?: () => void;
+  /** The chosen filter chip; kept by the app so it survives a trip to another tab. */
+  filter?: LotFilter;
+  onFilterChange?: (filter: LotFilter) => void;
   onAddProduce: () => void;
   onUpdateStock: (listing: ProduceListing) => void;
   onRestock: (listing: ProduceListing) => void;
@@ -62,9 +65,11 @@ function SummaryLine({ row }: { row: SummaryRow }) {
   </div>;
 }
 
-export function MyStockView({ query = '', listings, bids, flash, firstLot, onDismissFirstLot, onAddProduce, onUpdateStock, onRestock, onToggleListInBids, onViewBids }: MyStockViewProps) {
+export function MyStockView({ query = '', listings, bids, flash, firstLot, onDismissFirstLot, filter: keptFilter, onFilterChange, onAddProduce, onUpdateStock, onRestock, onToggleListInBids, onViewBids }: MyStockViewProps) {
   const { t, locale, category } = useGrowerLocale();
-  const [filter, setFilter] = useState<LotFilter>('all');
+  const [ownFilter, setOwnFilter] = useState<LotFilter>('all');
+  const filter = keptFilter ?? ownFilter;
+  const setFilter = (next: LotFilter) => { setOwnFilter(next); onFilterChange?.(next); };
   const [menuId, setMenuId] = useState<string | null>(null), [unlistId, setUnlistId] = useState<string | null>(null);
   const [chipsEnd, setChipsEnd] = useState(true);
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -143,7 +148,6 @@ export function MyStockView({ query = '', listings, bids, flash, firstLot, onDis
         </section>}
 
         <section aria-labelledby="inventory-lots-title" className="space-y-3">
-          <h2 id="inventory-lots-title" className="sr-only">{t('Your lots', 'உங்கள் சரக்குகள்', 'आपकी खेपें')}</h2>
           {chips.length > 1 && <div ref={chipsRef} data-end={chipsEnd} data-testid="inventory-filters" role="group" aria-label={t('Show lots', 'சரக்குகளைக் காட்டு', 'खेपें दिखाएँ')}
             className="inv-chips no-scrollbar -mx-4 px-4 flex gap-2 overflow-x-auto">
             {chips.map(chip => <button key={chip} type="button" aria-pressed={active === chip} onClick={() => setFilter(chip)} data-testid={`inventory-filter-${chip}`}
@@ -152,16 +156,20 @@ export function MyStockView({ query = '', listings, bids, flash, firstLot, onDis
             </button>)}
           </div>}
 
+          <div className="flex items-baseline gap-2">
+            <h2 id="inventory-lots-title" className="font-display text-[16px] font-bold text-on-surface">{active === 'all' ? t('All lots', 'எல்லாச் சரக்குகள்', 'सभी खेपें') : label[active]}</h2>
+            {shown.length > 0 && <span className="text-[13px] text-on-surface-variant tabular-nums">{shown.length === 1 ? t('1 lot', '1 சரக்கு', '1 खेप') : t(`${shown.length} lots`, `${shown.length} சரக்குகள்`, `${shown.length} खेपें`)}</span>}
+          </div>
           {shown.length === 0 ? <div role="status" data-testid="stock-no-match" className="inv-fade flex flex-col items-center text-center gap-2 py-8 text-on-surface-variant">
             <SearchX size={28} aria-hidden="true" className="text-outline" />
             <p className="text-[15px] font-semibold text-on-surface">{t('No lots match', 'பொருந்தும் சரக்கு இல்லை', 'कोई खेप नहीं मिली')}</p>
             {active !== 'all' ? <button type="button" onClick={() => setFilter('all')} className="min-h-12 px-4 rounded-full text-[14px] font-semibold text-primary underline underline-offset-4">{t('Show all lots', 'எல்லாச் சரக்கையும் காட்டு', 'सभी खेपें दिखाएँ')}</button>
               : <p className="text-[13px] max-w-[260px]">{t('Clear the search above to see all lots.', 'எல்லாச் சரக்கையும் பார்க்க மேலே உள்ள தேடலை அழிக்கவும்.', 'सभी खेपें देखने के लिए ऊपर की खोज हटाएँ।')}</p>}
           </div> : <div key={active} className={entering ? '' : 'inv-fade'}>
-            <div className="grid grid-cols-1 min-[600px]:grid-cols-2 gap-3 items-start">
+            <div className="grid grid-cols-2 min-[600px]:grid-cols-3 gap-x-3 gap-y-4 items-start">
               {shown.map((row, i) => <LotCard key={row.listing.id} row={row} enter={entering && i < 8} delay={i * 30}
                 flashKey={flash?.id === row.listing.id ? flash.key : 0} menuOpen={menuId === row.listing.id}
-                onMain={() => main(row)} onMore={() => setMenuId(row.listing.id)} />)}
+                onMain={() => main(row)} onOpen={() => setMenuId(row.listing.id)} />)}
             </div>
           </div>}
         </section>

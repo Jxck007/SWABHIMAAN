@@ -36,10 +36,20 @@ export function LotActionsSheet({ row, onClose, onUpdate, onOffers, onList, onUn
     [t('Storage', 'சேமிப்பு', 'भंडारण'), item.storageNote?.trim() ?? ''],
   ].filter(([, value]) => value);
   return <Sheet open title={item.name} titleId="lot-actions-title" onClose={onClose} testId="lot-actions">
-    <div className="flex items-center gap-3">
-      <ProduceImage src={item.imageUrl} alt="" className="w-14 h-14 rounded-xl shrink-0" />
-      <p className="text-[14px] text-on-surface-variant leading-snug tabular-nums">{words.status(row)} · {formatNumberIN(item.availableStockKg)} {unit(item.unit)} · {formatINR(item.pricePerUnit)}/{unit(item.unit)}</p>
+    <div className="relative">
+      <ProduceImage src={item.imageUrl} alt="" className={`w-full aspect-[16/9] rounded-2xl border-0 ${row.state === 'soldout' ? 'grayscale-[70%] opacity-75' : ''}`} />
+      <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-surface-container-lowest/95 px-2.5 py-1 text-[12px] font-semibold leading-tight text-on-surface shadow-xs">{words.status(row)}</span>
     </div>
+    <dl data-testid="lot-big-numbers" className="grid grid-cols-3 gap-2">
+      {[[`${formatINR(item.pricePerUnit)}/${unit(item.unit)}`, t('Price', 'விலை', 'दर'), 'text-primary'],
+        [`${formatNumberIN(item.availableStockKg)} ${unit(item.unit)}`, t('Ready', 'தயார்', 'तैयार'), row.state === 'soldout' ? 'text-error' : 'text-primary'],
+        ...(row.offeredQty > 0 ? [[`${formatNumberIN(row.offeredQty)} ${unit(item.unit)}`, t('In offers', 'ஏலங்களில்', 'बोलियों में'), 'text-pending']] : [])]
+        .map(([value, label, tone]) => <div key={label} className="min-w-0">
+          <dd className={`font-display text-[19px] leading-tight font-bold tabular-nums [overflow-wrap:anywhere] ${tone}`}>{value}</dd>
+          <dt className="text-[12px] text-on-surface-variant mt-0.5">{label}</dt>
+        </div>)}
+    </dl>
+    {item.pendingStockUpdate && <p className="rounded-xl bg-pending-surface px-3 py-2 text-[13px] text-pending leading-snug"><strong className="font-semibold tabular-nums">{t('Update waiting', 'காத்திருக்கும் மாற்றம்', 'रुका बदलाव')}: {formatNumberIN(item.pendingStockUpdate.availableStockKg)} {unit(item.unit)} · {formatINR(item.pendingStockUpdate.pricePerUnit)}</strong><br />{t('Applies when the live offer closes.', 'ஏலம் முடிந்ததும் அமலாகும்.', 'बोली बंद होने पर लागू होगा।')}</p>}
     <div className="-mx-2 space-y-0.5">
       <Row icon={SquarePen} label={t('Update stock & price', 'இருப்பும் விலையும் மாற்று', 'स्टॉक और दर बदलें')} onClick={onUpdate} testId="lot-action-update" />
       {row.offers > 0 && <Row icon={Gavel} label={t(`See offers (${row.offers})`, `ஏலங்கள் (${row.offers})`, `बोलियाँ देखें (${row.offers})`)} onClick={onOffers} testId="lot-action-offers" />}
