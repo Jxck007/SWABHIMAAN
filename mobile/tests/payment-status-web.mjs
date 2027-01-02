@@ -62,7 +62,7 @@ try {
     await page.getByRole('button', { name: /Apply|பயன்படுத்து|लागू/ }).filter({ visible: true }).first().tap(); await page.waitForTimeout(400);
   }
   // Only the amount moves: the words in front of it and the button keep their place.
-  await tap('profile-passes'); await by('passes-overview').waitFor(); await tap('wallet-add-coins'); await by('wallet-recharge').waitFor();
+  await tap('profile-hub'); await by('hub-overview').waitFor(); await tap('wallet-add-coins'); await by('wallet-recharge').waitFor();
   const place = () => page.evaluate(() => {
     const button = document.querySelector('[data-testid="billing-continue"]'), words = button.querySelector('[data-testid="rolling-amount"]').previousElementSibling.getBoundingClientRect(), box = button.getBoundingClientRect();
     return [words.left, words.top, words.width, box.width, box.height].map(Math.round).join();
@@ -85,7 +85,7 @@ try {
     if (outcome === 'cancelled') await tap('billing-cancelled-retry');
     else if (outcome === 'failed') await tap('billing-retry');
     else if (outcome === 'refunded') {
-      await tap('billing-done'); await by('passes-overview').waitFor(); await tap('wallet-add-coins');
+      await tap('billing-done'); await by('hub-overview').waitFor(); await tap('wallet-add-coins');
       await tap('billing-preset-custom'); await by('billing-amount').fill('100'); await tap('billing-continue'); await tap('billing-verify-note-continue');
     }
     if (outcome !== 'interrupted') await by('billing-review').waitFor();
@@ -99,8 +99,8 @@ try {
   await page.waitForTimeout(700); await shot('successful');
   await by('wallet-celebration').waitFor(); const held = Date.now() - shown; assert.ok(held >= 800 && held < 3500, `held ${held} ms`);
   await by('wallet-celebration-continue').waitFor(); await shot('celebration'); assert.match(await by('wallet-celebration-balance').textContent(), /100/);
-  await tap('wallet-celebration-continue'); await by('wallet-celebration').waitFor({ state: 'hidden' }); await by('passes-overview').waitFor();
-  assert.equal((await by('passes-wallet-card').textContent()).match(/\d+/)[0], '100', 'credited once');
+  await tap('wallet-celebration-continue'); await by('wallet-celebration').waitFor({ state: 'hidden' }); await by('hub-overview').waitFor();
+  assert.equal((await by('hub-wallet-card').textContent()).match(/\d+/)[0], '100', 'credited once');
   await tap('wallet-add-coins'); await by('wallet-recharge').waitFor(); await page.waitForTimeout(1500);
   assert.equal(await by('wallet-celebration').count() + await by('payment-status-successful').count(), 0, 'nothing plays twice');
   // Pending keeps its own sign.

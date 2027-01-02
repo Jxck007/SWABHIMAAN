@@ -90,7 +90,7 @@ async function visit([locale, width, mode]) {
     await fits('coin-unlock-hint'); assert.match(await by('coin-unlock-phone').textContent(), /^\+91/, 'the card carries the phone line');
     await page.waitForTimeout(1500); assert.equal(await by('coin-unlock').count(), 1, 'the card waits for the person'); await by('coin-unlock-close').tap();
     await by('coin-unlock').waitFor({ state: 'hidden' }); await by('deal-sample-contact').waitFor(); await shot('12-contact'); assert.equal(await by('unlock-contact').count(), 0);
-    await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-passes').tap(); await by('passes-manage-membership').tap(); await by('billing-plan-continue').tap(); await slideToPay();
+    await by('buyer-recorded-deal-back').tap(); await page.goBack(); await by('market-profile').tap(); await by('profile-hub').tap(); await by('hub-tab-plans').tap(); await by('billing-entry').tap(); await slideToPay();
     await by('membership-gift').waitFor();
     assert.equal(await by('app-bottom-sheet').count(), 0, 'the envelope opens without the drawer');
     if (mode === 'reduce') assert.equal(await by('membership-gift-open').count(), 0, 'reduced motion shows the card at once');
@@ -103,7 +103,7 @@ async function visit([locale, width, mode]) {
     assert.equal(await by('membership-gift-skip').count(), 0);
     const card = await by('membership-gift-card').boundingBox(), screen = page.viewportSize();
     assert.ok(Math.abs(card.x + card.width / 2 - screen.width / 2) < 2 && Math.abs(card.y + card.height / 2 - screen.height / 2) < 2, 'the card rests in the centre');
-    await by('membership-gift-continue').tap(); await by('profile-membership').waitFor(); await page.waitForTimeout(500); await shot('16-after');
+    await by('membership-gift-continue').tap(); await by('hub-plans').waitFor(); await page.waitForTimeout(500); await shot('16-after');
     assert.deepEqual(errors, []);
     console.log('PASS', locale, width, mode);
   } catch (error) { await shot('failure'); throw error; } finally { await context.close(); }

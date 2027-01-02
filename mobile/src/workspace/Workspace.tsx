@@ -75,6 +75,9 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
   }, [activeMode, chrome.tab, chrome.hidden, reduced, slide]);
 
   const [showProfile, setShowProfile] = useState(false), [profileOverlay, setProfileOverlay] = useState(false), [profileDepth, setProfileDepth] = useState(0);
+  const [hubTitle, setHubTitle] = useState<string | null>(null), profileScroll = useRef<ScrollView>(null);
+  // The wallet screen and Profile share one scroll, so each starts at its top.
+  useEffect(() => { profileScroll.current?.scrollTo({ y: 0, animated: false }); }, [hubTitle]);
   const profileBack = useRef<(() => boolean) | null>(null), profileTarget = useRef<View>(null), input = useRef<TextInput>(null);
   const openProfile = useCallback(() => setShowProfile(true), []);
   const onProfileBack = useCallback((depth: number, back: () => boolean) => { profileBack.current = back; setProfileDepth(depth); }, []);
@@ -104,9 +107,8 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
     return () => window.removeEventListener('keydown', key);
   });
 
-  // After the gift flies into Profile, Profile opens by itself and the voucher's chains break there.
-  const [celebrate, setCelebrate] = useState(false);
-  const dismissGift = (type: 'dismissReward' | 'dismissRewardPresentation') => { dispatch({ type }); setCelebrate(true); setShowProfile(true); };
+  // After the gift flies into Profile, Profile opens by itself.
+  const dismissGift = (type: 'dismissReward' | 'dismissRewardPresentation') => { dispatch({ type }); setShowProfile(true); };
   const checked = journey.businessVerified && journey.aadhaarIdentityConfirmed === true;
 
   const buyerMounted = role !== 'grower', growerActive = activeMode === 'grower';
@@ -157,9 +159,9 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
     </View>
     {showProfile && <View style={[styles.profileSurface, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
       <View style={styles.profileTopBar}><View style={styles.profileTopInner}>
-        <OnboardingHeader locale={locale} backLabel={rewardCopy[locale].done} title={rewardCopy[locale].profile} onBack={() => setShowProfile(false)} />
+        <OnboardingHeader locale={locale} backLabel={rewardCopy[locale].done} title={hubTitle ?? rewardCopy[locale].profile} onBack={() => { if (hubTitle) profileBack.current?.(); else { setShowProfile(false); } }} />
       </View></View>
-      <ScrollView style={shell.fill} contentContainerStyle={styles.profileScrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={profileScroll} style={shell.fill} contentContainerStyle={styles.profileScrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.profileContent} testID="workspace-profile">
           <ProfileExperience openAccountOnEntry={false} titleInParent fixture={benefits}
             onVerify={() => {
@@ -171,7 +173,7 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
             }}
             onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBack}
             onPreviewReward={checked ? () => dispatch({ type: 'replayRewardPresentation' }) : undefined}
-            celebrateVoucher={celebrate} onVoucherCelebrated={() => setCelebrate(false)} />
+            onHubChange={setHubTitle} onUseVoucher={() => { setShowProfile(false); actions().tab('market'); }} />
         </View>
       </ScrollView>
       <ToastHost locale={locale} />

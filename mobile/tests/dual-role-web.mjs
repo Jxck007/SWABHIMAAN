@@ -101,7 +101,7 @@ try {
   const verified = (await status(a, 'grower')).split(', ')[1]; assert.notEqual(verified, notStarted); assert.notEqual((await status(a, 'buyer')).split(', ')[1], verified, 'the Buyer is not verified by the Grower');
   await a.back(); await a.by('workspace-role-verified').waitFor(); await a.role('buyer'); assert.equal(await a.by('workspace-role-verified').count(), 0); step('Grower verified, Buyer not');
   // The pass is the same one on both sides; the second role brings no second gift.
-  await a.by('market-profile').click(); await a.by('profile-pass').waitFor(); await a.by('profile-verification-status').click();
+  await a.by('market-profile').click(); await a.by('profile-hub').waitFor(); await a.by('profile-verification-status').click();
   assert.equal(await a.by('business-market-name').inputValue(), 'Fictional Farm', 'shared details are filled in, ready to confirm'); await a.shot('buyer-shared-details'); await a.submit();
   await a.by('profile-role-checks').waitFor(); await a.page.waitForTimeout(2500); assert.equal(await a.by('first-bid-reward').count(), 0); assert.equal((await status(a, 'buyer')).split(', ')[1], verified); assert.equal((await status(a, 'grower')).split(', ')[1], verified); await a.shot('profile-both'); await a.back();
   step('shared details are confirmed, not approved; no second gift');
@@ -112,8 +112,8 @@ try {
   const dialog = a.frame.getByRole('dialog').last(); await dialog.getByRole('button', { name: /^(Accept|ஏற்|स्वीकार)/ }).first().click(); await a.page.waitForTimeout(400);
   await a.frame.getByRole('dialog').last().getByRole('button', { name: /(Accept|உறுதிசெய்|पुष्टि करें)/ }).last().click(); await a.page.waitForTimeout(800);
   await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(400);
-  await a.by('market-profile').click(); await a.by('profile-role-checks').waitFor(); await a.page.waitForTimeout(600); assert.equal(await a.by('profile-pass').count(), 0, 'a spent pass leaves the active rewards'); await a.back();
-  await a.role('buyer'); await a.by('market-profile').click(); await a.page.waitForTimeout(600); assert.equal(await a.by('profile-pass').count(), 0); await a.shot('profile-pass-used'); step('one pass: spent on one side, gone on both');
+  await a.by('market-profile').click(); await a.by('profile-role-checks').waitFor(); await a.page.waitForTimeout(600); assert.doesNotMatch(await a.by('profile-hub').textContent(), /voucher ready|வவுச்சர் தயார்|वाउचर तैयार/, 'a spent pass leaves the active rewards'); await a.back();
+  await a.role('buyer'); await a.by('market-profile').click(); await a.page.waitForTimeout(600); assert.doesNotMatch(await a.by('profile-hub').textContent(), /voucher ready|வவுச்சர் தயார்|वाउचर तैयार/); await a.shot('profile-pass-used'); step('one pass: spent on one side, gone on both');
 
   // Appearance chosen in the app reaches both sides and lasts.
   await a.page.evaluate(() => localStorage.setItem('swabhimaan.appearance.v1', JSON.stringify({ theme: 'dark', textSize: 'system' })));
@@ -130,7 +130,7 @@ try {
   await theme(1, 'light'); await a.page.locator('iframe[title="SWABHIMAAN Grower Dashboard"]').evaluate(node => { node.src = String(node.src); }); await a.page.waitForTimeout(1500);
   await a.frame.locator('html[data-theme="light"]').waitFor(); await a.inside('seller-dashboard').waitFor(); await a.by('grower-load-state').waitFor({ state: 'hidden' }); await theme(2, 'dark'); step('appearance changed from the Grower side, and after its page reloads');
   await a.by('market-profile').click(); await a.by('profile-verification-status').click(); await a.business('Fictional Farm'); await a.submit(); await a.aadhaar(); await a.by('profile-role-checks').waitFor(); await a.page.waitForTimeout(2500);
-  assert.equal(await a.by('first-bid-reward').count(), 0, 'no new gift'); assert.equal(await a.by('profile-pass').count(), 0, 'the spent pass stays spent'); await a.shot('profile-signed-in-again'); step('appearance, last side and the spent pass outlive the session');
+  assert.equal(await a.by('first-bid-reward').count(), 0, 'no new gift'); assert.doesNotMatch(await a.by('profile-hub').textContent(), /voucher ready|வவுச்சர் தயார்|वाउचर तैयार/, 'the spent pass stays spent'); await a.shot('profile-signed-in-again'); step('appearance, last side and the spent pass outlive the session');
   assert.deepEqual(a.errors, []); await a.context.close();
   console.log(`dual-role-web ${locale}-${width}: passed`);
 } finally { await browser.close(); }

@@ -55,19 +55,20 @@ try {
   assert.equal(await by('next-contact').count(), 0);
   if (en) assert.equal(await page.getByRole('button', { name: /^Verify/ }).filter({ visible: true }).count(), 1);
   await fits('profile');
-  await tap('profile-passes'); await by('passes-overview').waitFor();
-  assert.notEqual(await by('passes-voucher-locked').getAttribute('role'), 'button');
-  if (en) assert.equal(await by('passes-overview').getByRole('button', { name: 'Add coins', exact: true }).filter({ visible: true }).count(), 1);
+  await tap('profile-hub'); await by('hub-overview').waitFor();
+  assert.equal(await by('hub-voucher').count(), 0);
+  if (en) assert.equal(await by('hub-overview').getByRole('button', { name: 'Add coins', exact: true }).filter({ visible: true }).count(), 1);
   await fits('passes');
 
   // Plans: the yearly figures come from the two prices.
-  await tap('passes-manage-membership'); await by('plan-yearly').waitFor();
+  await tap('hub-tab-plans'); await by('plan-yearly').waitFor();
   assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true');
   assert.match(await text('plan-yearly'), /417/); assert.match(await text('plan-yearly'), /4,999/); assert.match(await text('plan-saving'), /989/);
-  await fits('plans'); await tap('plan-yearly'); assert.match(await by('billing-plan-continue').getAttribute('aria-label'), /4,999/);
+  await fits('plans'); await tap('plan-yearly');
   // The note appears before paying, can be refused, and does not start the checks.
-  await tap('billing-plan-continue'); await by('billing-verify-note').waitFor(); await fits('verify note');
+  await tap('billing-entry'); await by('billing-verify-note').waitFor(); await fits('verify note');
   await tap('billing-verify-note-cancel'); await by('billing-verify-note').waitFor({ state: 'hidden' }); assert.equal(await by('billing-review').count(), 0);
+  // Cancelling leaves the plans step in the flow, which asks again.
   await tap('billing-plan-continue'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor();
   assert.equal(await by('billing-verify-line').count(), 1);
   assert.equal(await by('billing-use-wallet').count(), 0, 'no coins, no coin switch');
@@ -86,8 +87,8 @@ try {
     await tap(outcome === 'cancelled' ? 'billing-cancelled-retry' : 'billing-retry');
     await by('billing-review').waitFor();
   }
-  await tap('sheet-back'); await tap('sheet-back'); await tap('billing-leave'); await by('passes-overview').waitFor();
-  assert.match(await text('passes-wallet-card'), /\b0\b/);
+  await tap('sheet-back'); await tap('sheet-back'); await tap('billing-leave'); await tap('hub-tab-overview'); await by('hub-overview').waitFor();
+  assert.match(await text('hub-wallet-card'), /\b0\b/);
 
   // Coins: nothing chosen at first, wrong amounts explained, balance shown before paying.
   await tap('wallet-add-coins'); await by('wallet-recharge').waitFor();
@@ -99,19 +100,19 @@ try {
   assert.equal(await by('billing-use-wallet').count(), 0, 'coins never pay for coins'); await fits('recharge checkout');
   // Pending credits nothing until it is confirmed, and cannot be paid twice.
   await tap('billing-demo-pending'); await slide(); await tap('pay-step-upi-0'); await by('billing-check-status').waitFor(); assert.equal(await by('wallet-celebration').count(), 0);
-  await tap('sheet-back'); await tap('billing-leave'); await by('passes-overview').waitFor(); assert.match(await text('passes-wallet-card'), /\b0\b/);
+  await tap('sheet-back'); await tap('billing-leave'); await by('hub-overview').waitFor(); assert.match(await text('hub-wallet-card'), /\b0\b/);
   await tap('wallet-add-coins'); await by('wallet-recharge').waitFor(); assert.equal(await by('billing-continue').count(), 0, 'an open payment blocks a new one');
   await by('app-bottom-sheet').getByRole('button').last().tap(); await celebrate('wallet-celebration-continue');
-  await by('passes-overview').waitFor(); assert.match(await text('passes-wallet-card'), /600/);
+  await by('hub-overview').waitFor(); assert.match(await text('hub-wallet-card'), /600/);
 
   // Coins cover a monthly plan completely: no payment method, one confirmation.
-  await tap('passes-manage-membership'); await tap('billing-plan-continue'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor();
+  await tap('hub-tab-plans'); await tap('plan-monthly'); await tap('billing-entry'); await tap('billing-verify-note-continue'); await by('billing-review').waitFor();
   assert.equal(await by('billing-use-wallet').getAttribute('aria-checked'), 'false', 'off unless chosen');
   await tap('billing-use-wallet'); assert.match(await text('billing-wallet-deduction'), /499/); await by('billing-covered').waitFor();
   assert.equal(await by('billing-pay-with').count(), 0); await fits('covered by coins');
   // A screen reader or keyboard can pay too.
   await by('billing-pay').focus(); await page.keyboard.press('Enter'); await celebrate('membership-gift-continue');
-  await tap('profile-passes'); await by('passes-overview').waitFor(); assert.match(await text('passes-wallet'), /101/); await fits('member');
-  await tap('passes-history'); await by('finance-transaction').first().tap(); assert.match(await text('transaction-coins'), /499/); await fits('history');
+  await tap('hub-tab-overview'); await by('hub-overview').waitFor(); assert.match(await text('hub-wallet-card'), /101/); await fits('member');
+  await tap('hub-tab-history'); await by('finance-transaction').first().tap(); assert.match(await text('transaction-coins'), /499/); await fits('history');
   assert.deepEqual(errors, []); console.log('PASS', locale, width);
 } catch (error) { await page.screenshot({ path: `/tmp/payment-flow-${locale}-${width}.png` }).catch(() => {}); throw error; } finally { await browser.close(); }

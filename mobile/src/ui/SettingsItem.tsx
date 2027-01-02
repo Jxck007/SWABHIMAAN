@@ -10,8 +10,10 @@ import { AppText } from './AppText';
 const press = { duration: motion.press, reduceMotion: ReduceMotion.System };
 
 /** Native port of shadcn's Item: media, title, description and a trailing action. */
-export function SettingsItem({ icon, title, description, status, onPress, locale, testID }: {
+export function SettingsItem({ icon, title, description, status, value, plain = false, onPress, locale, testID }: {
   icon: ComponentProps<typeof MarketLineIcon>['name']; title: string; description?: string;
+  /** The current choice, shown at the end of a one-line row. */ value?: string;
+  /** A bare icon with no tile behind it. */ plain?: boolean;
   /** A short state such as Ready. */
   status?: string; /** Left out, the row only informs and is not a button. */ onPress?: () => void; locale: Locale; testID: string;
 }) {
@@ -22,9 +24,9 @@ export function SettingsItem({ icon, title, description, status, onPress, locale
   const wash = useAnimatedStyle(() => ({ opacity: active.value }));
   const media = useAnimatedStyle(() => ({ transform: [{ scale: 1 - active.value * 0.06 }] }));
   const nudge = useAnimatedStyle(() => ({ transform: [{ translateX: active.value * 3 }] }));
-  const spoken = [title, description, status].filter(Boolean).join(', ');
+  const spoken = [title, value, description, status].filter(Boolean).join(', ');
   const inside = <>
-      <Animated.View style={[styles.media, media]}><MarketLineIcon name={icon} size={20} color={colors.primary} /></Animated.View>
+      <Animated.View style={[styles.media, plain && styles.mediaPlain, media]}><MarketLineIcon name={icon} size={20} color={colors.primary} /></Animated.View>
       <View style={styles.content}>
         <View style={styles.titleRow}>
           <AppText variant="bodySmall" weight="strong" locale={locale} style={styles.titleGrow}>{title}</AppText>
@@ -32,6 +34,7 @@ export function SettingsItem({ icon, title, description, status, onPress, locale
         </View>
         {!!description && <AppText variant="caption" tone="secondary" locale={locale}>{description}</AppText>}
       </View>
+      {!!value && <AppText variant="caption" tone="secondary" locale={locale} style={styles.value}>{value}</AppText>}
   </>;
   if (!onPress) return <View testID={testID} accessible accessibilityLanguage={locale} accessibilityLabel={spoken} style={styles.item}>{inside}</View>;
   return (
@@ -39,7 +42,7 @@ export function SettingsItem({ icon, title, description, status, onPress, locale
       accessibilityLabel={spoken} onPress={onPress}
       onPressIn={() => { active.value = withTiming(1, press); }} onPressOut={() => { active.value = withTiming(0, press); }}
       onFocus={event => setFocused(Platform.OS !== 'web' || !!(event.target as unknown as HTMLElement)?.matches?.(':focus-visible'))}
-      onBlur={() => setFocused(false)} style={[styles.item, focused && styles.focused]}>
+      onBlur={() => setFocused(false)} style={[styles.item, plain && styles.itemPlain, focused && styles.focused]}>
       <Animated.View pointerEvents="none" aria-hidden style={[styles.wash, wash]} />
       {inside}
       <Animated.View aria-hidden style={nudge}><View style={styles.chevron} /></Animated.View>
@@ -64,6 +67,7 @@ export function SettingsItemGroup({ children }: { children: ReactNode }) {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   group: { backgroundColor: colors.surface, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  itemPlain: { minHeight: 52, paddingVertical: space.sm }, mediaPlain: { width: 24, height: 24, backgroundColor: 'transparent' }, value: { maxWidth: '45%', textAlign: 'right' },
   item: { minHeight: 64, paddingVertical: space.md, paddingHorizontal: space.md, flexDirection: 'row', alignItems: 'center', gap: space.md },
   wash: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.primarySoft },
   media: { width: 36, height: 36, borderRadius: radius.control, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
