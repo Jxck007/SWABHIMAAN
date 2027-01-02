@@ -99,14 +99,14 @@ try {
       const listed = page.locator('article[data-state=listed]').first();
       await listed.getByTestId('lot-more').click();
       await page.getByTestId('lot-actions').waitFor();
-      if (shots) await page.screenshot({ path: resolve(out, `${tag}-actions.png`) });
+      if (shots) { await page.waitForTimeout(250); await page.screenshot({ path: resolve(out, `${tag}-actions.png`) }); }
       await page.getByTestId('lot-action-unlist').click();
       const unlist = page.getByTestId('unlist-confirmation');
       await unlist.waitFor();
       assert(await page.getByTestId('confirm-unlist').isDisabled());
       await unlist.locator('button[aria-pressed]').first().click();
       assert(await page.getByTestId('confirm-unlist').isEnabled());
-      if (shots) await page.screenshot({ path: resolve(out, `${tag}-unlist.png`) });
+      if (shots) { await page.waitForTimeout(250); await page.screenshot({ path: resolve(out, `${tag}-unlist.png`) }); }
       await page.keyboard.press('Escape');
       await unlist.waitFor({ state: 'detached' });
       await listed.getByTestId('lot-main-action').click();
@@ -116,7 +116,7 @@ try {
       await page.getByTestId(`stock-quick-${(await sheet.locator('[data-testid^=stock-quick-]').first().getAttribute('data-testid')).split('-').pop()}`).click();
       await page.getByTestId('stock-change-preview').waitFor();
       assert(await page.getByTestId('stock-save').isEnabled());
-      if (shots) await page.screenshot({ path: resolve(out, `${tag}-update.png`) });
+      if (shots) { await page.waitForTimeout(250); await page.screenshot({ path: resolve(out, `${tag}-update.png`) }); }
       await page.getByTestId('stock-save').click();
       await sheet.waitFor({ state: 'detached' });
     }

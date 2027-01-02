@@ -27,7 +27,8 @@ test('each lot has one state and offers come first', () => {
   const counts = filterCounts(rows);
   assert.deepEqual(counts, { all: 4, listed: 2, unlisted: 1, offers: 1, soldout: 1 });
   assert.ok(matchesFilter(rows[3], 'listed'));
-  assert.deepEqual(visibleFilters({ all: 2, listed: 2, unlisted: 0, offers: 0, soldout: 0 }), ['all', 'listed']);
+  assert.deepEqual(visibleFilters({ all: 2, listed: 2, unlisted: 0, offers: 0, soldout: 0 }), ['all']);
+  assert.deepEqual(visibleFilters({ all: 4, listed: 2, unlisted: 1, offers: 1, soldout: 1 }), ['all', 'listed', 'unlisted', 'offers', 'soldout']);
 });
 
 test('the summary never shows a unit with nothing in it', () => {

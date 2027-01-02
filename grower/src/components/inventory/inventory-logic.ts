@@ -51,9 +51,9 @@ export function matchesFilter(row: LotRow, filter: LotFilter) {
   return row.state === filter;
 }
 
-/** Chips with nothing in them are hidden; All always stays so there is a way back. */
+/** A chip that would show nothing, or the same lots as All, is hidden; All always stays so there is a way back. */
 export function visibleFilters(counts: Record<LotFilter, number>): LotFilter[] {
-  return LOT_FILTERS.filter(filter => filter === 'all' || counts[filter] > 0);
+  return LOT_FILTERS.filter(filter => filter === 'all' || (counts[filter] > 0 && counts[filter] < counts.all));
 }
 
 export interface SummaryRow { measure: 'kg' | 'box'; ready: number; offered: number; held: number; free: number; overAsked: boolean }
