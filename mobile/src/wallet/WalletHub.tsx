@@ -73,11 +73,15 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
     <CoinWalletCard testID="hub-wallet-card" locale={locale} coins={decision.coins} enabled={walletOn} onAdd={onRecharge} />
     <View testID="hub-pass" style={s.card}>
       {heading(h.pass)}
-      <Text style={[s.title, strong]}>{passTitle}</Text>
-      {decision.status !== 'none' && line(membershipDetail(locale, decision.status, expires, decision.period) ?? billing.unknownRenewal)}
-      {decision.status !== 'none' && line(h.autoRenewOff, 'hub-auto-renew')}
-      {decision.queued && line(h.yearlyFrom(day(decision.queued.starts)), 'hub-queued')}
-      {link(decision.status === 'none' ? h.seePlans : h.manage, () => onTab('plans'), 'hub-manage')}
+      <View style={s.passRow}>
+        <View style={s.passWords}>
+          <Text style={[s.title, strong]}>{passTitle}</Text>
+          {decision.status !== 'none' && line(membershipDetail(locale, decision.status, expires, decision.period) ?? billing.unknownRenewal)}
+          {decision.status !== 'none' && line(h.autoRenewOff, 'hub-auto-renew')}
+          {decision.queued && line(h.yearlyFrom(day(decision.queued.starts)), 'hub-queued')}
+        </View>
+        <View style={s.passAction}>{link(decision.status === 'none' ? h.seePlans : h.manage, () => onTab('plans'), 'hub-manage')}</View>
+      </View>
     </View>
     <View testID="hub-vouchers" style={s.card}>
       {heading(h.vouchers)}
@@ -265,6 +269,9 @@ const create = (colors: ThemeColors) => StyleSheet.create({
   caption: { ...type.caption, color: colors.secondary, flexShrink: 1 },
   link: { minHeight: size.touch, minWidth: size.touch, alignSelf: 'flex-start', justifyContent: 'center' },
   linkText: { fontSize: 14, lineHeight: 22, color: colors.primary },
+  passRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md },
+  passWords: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: space.xs },
+  passAction: { marginLeft: 'auto' },
   chevron: { width: 8, height: 8, borderTopWidth: 1.5, borderRightWidth: 1.5, borderColor: colors.primary, transform: [{ rotate: '45deg' }], marginRight: 5, flexShrink: 0 },
   voucherRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md },
   voucherOpen: { flexGrow: 1, flexShrink: 1, flexBasis: 170, minHeight: size.touch, justifyContent: 'center', flexDirection: 'row', alignItems: 'center' },
