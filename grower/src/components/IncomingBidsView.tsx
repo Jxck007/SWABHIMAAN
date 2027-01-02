@@ -25,9 +25,9 @@ import {
   getWhatsAppUrl,
 } from '../data/seedData';
 import type { BidRecord, BidStatus, ProduceListing } from '../types';
-import { getReadyStock } from '../domain/bidDomain';
 import { useDialogScope } from '../hooks/useDialogScope';
 import { ProduceImage } from './ProduceImage';
+import { OfferRanking } from './OfferRanking';
 
 interface IncomingBidsViewProps {
   bids: BidRecord[];
@@ -571,7 +571,7 @@ function BidDetailsModal({
               {bid.produceName} · {listing?.category ? category(listing.category) : t('Produce','விளைபொருள்','उपज')} · {grade(bid.grade)}
             </p>
             <p className="text-[12px] text-on-surface-variant">
-              {listing?.storageNote || `${formatNumberIN(listing ? getReadyStock(listing.availableStockKg,listing.reservedStockKg) : bid.requestedQtyKg)} ${unit(bid.unit)} ${t("available in lot","சரக்கில் உள்ளது","खेप में उपलब्ध")}`}
+              {listing?.storageNote || `${formatNumberIN(listing ? listing.availableStockKg : bid.requestedQtyKg)} ${unit(bid.unit)} ${t("available in lot","சரக்கில் உள்ளது","खेप में उपलब्ध")}`}
               {' · '}{t("Listed at", "பட்டியல் விலை", "सूचीबद्ध दर")} {formatINR(bid.listedPricePerKg)}/{unit(bid.unit)}
             </p>
           </div>
@@ -935,6 +935,8 @@ export function IncomingBidsView({
           </button>
         </div>
       )}
+
+      {(filters.status === 'all' || filters.status === 'active') && <OfferRanking bids={listingFilterId ? bids.filter(bid => bid.listingId === listingFilterId) : bids} listings={listings} nowMs={nowMs} onReview={setSelectedBid} />}
 
       {/* Compact Status Filter Pills */}
       <div className="relative flex gap-1 items-center max-w-full sm:w-fit">

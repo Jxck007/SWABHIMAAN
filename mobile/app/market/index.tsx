@@ -185,7 +185,7 @@ function getBadgeProps(
     case 'withdrawn':
       return { label: copy.statusWithdrawn, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'declined':
-      return { label: copy.statusDeclined, bg: harvestTheme.coralBg, text: harvestTheme.coralText };
+      return { label: bid.closedForStock ? copy.statusNoStock : copy.statusDeclined, bg: harvestTheme.coralBg, text: harvestTheme.coralText };
     case 'expired':
       return { label: copy.statusExpired, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'awaiting':

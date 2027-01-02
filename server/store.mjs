@@ -63,7 +63,6 @@ function defaultListings() {
       pricePerUnit: 28,
       unit: 'kg',
       availableStockKg: 1500,
-      reservedStockKg: 0,
       status: 'active',
       imageUrl: '',
       imageUrls: [],
@@ -85,7 +84,6 @@ function defaultListings() {
       pricePerUnit: 120,
       unit: 'kg',
       availableStockKg: 800,
-      reservedStockKg: 0,
       status: 'active',
       imageUrl: '',
       imageUrls: [],
@@ -107,7 +105,6 @@ function defaultListings() {
       pricePerUnit: 24,
       unit: 'kg',
       availableStockKg: 2400,
-      reservedStockKg: 0,
       status: 'active',
       imageUrl: '',
       imageUrls: [],
@@ -137,6 +134,8 @@ function makeInitialState() {
   };
 }
 
+const STOCK_GONE_REASON = 'Not enough stock left after another offer was accepted.';
+
 function applyPendingStockIfClear(listing, bids, soldDelta = 0) {
   const stillHasLiveBid = bids.some(
     (b) => b.listingId === listing.id && (b.status === 'pending' || b.status === 'countered')
@@ -144,13 +143,12 @@ function applyPendingStockIfClear(listing, bids, soldDelta = 0) {
   if (!stillHasLiveBid && listing.pendingStockUpdate) {
     const soldSinceQueuedKg = (listing.pendingStockUpdate.soldSinceQueuedKg ?? 0) + soldDelta;
     const adjustedAvailable = Math.max(
-      listing.reservedStockKg,
+      0,
       listing.pendingStockUpdate.availableStockKg - soldSinceQueuedKg
     );
     return {
       ...listing,
       availableStockKg: adjustedAvailable,
-      reservedStockKg: Math.min(adjustedAvailable, listing.reservedStockKg),
       pricePerUnit: listing.pendingStockUpdate.pricePerUnit,
       pendingStockUpdate: undefined,
     };
@@ -210,17 +208,11 @@ export class AuthoritativeStore {
     this.state.bids = this.state.bids.map((b) =>
       expiredIds.has(b.id) ? { ...b, status: 'expired', updatedAtMs: nowMs } : b
     );
-    this.state.listings = this.state.listings.map((listing) => {
-      const released = expired
-        .filter((b) => b.listingId === listing.id)
-        .reduce((sum, b) => sum + b.requestedQtyKg, 0);
-      if (!released) return listing;
-      const updated = {
-        ...listing,
-        reservedStockKg: Math.max(0, listing.reservedStockKg - released),
-      };
-      return applyPendingStockIfClear(updated, this.state.bids, 0);
-    });
+    this.state.listings = this.state.listings.map((listing) =>
+      expired.some((b) => b.listingId === listing.id)
+        ? applyPendingStockIfClear(listing, this.state.bids, 0)
+        : listing
+    );
     this.state.version += 1;
     this._persist();
     return expired.length;
@@ -231,10 +223,7 @@ export class AuthoritativeStore {
     return {
       version: this.state.version,
       serverTimeMs: nowMs,
-      listings: this.state.listings.map((l) => ({
-        ...l,
-        unlockedStockKg: Math.max(0, l.availableStockKg - l.reservedStockKg),
-      })),
+      listings: this.state.listings,
       bids: this.state.bids,
       orders: this.state.orders,
     };
@@ -270,7 +259,6 @@ export class AuthoritativeStore {
       pricePerUnit: priceCheck.value,
       unit,
       availableStockKg,
-      reservedStockKg: 0,
       status: input?.status === 'paused' ? 'paused' : 'active',
       imageUrl: String(input?.imageUrl || ''),
       imageUrls: Array.isArray(input?.imageUrls) ? input.imageUrls.filter((u) => typeof u === 'string') : [],
@@ -316,7 +304,7 @@ export class AuthoritativeStore {
     const wantsPriceChange = patch?.pricePerUnit !== undefined;
     if (wantsStockChange || wantsPriceChange) {
       const targetStock = wantsStockChange
-        ? Math.max(current.reservedStockKg, Math.floor(Number(patch.availableStockKg)))
+        ? Math.floor(Number(patch.availableStockKg))
         : current.availableStockKg;
       let targetPrice = current.pricePerUnit;
       if (wantsPriceChange) {
@@ -392,20 +380,17 @@ export class AuthoritativeStore {
     }
 
     const qty = Number(input?.requestedQtyKg);
-    const unlockedStock = Math.max(0, listing.availableStockKg - listing.reservedStockKg);
-    const minQty = getMinimumBidQuantity(unlockedStock, listing.unit);
-    if (unlockedStock <= 0) {
-      return { ok: false, status: 409, error: 'All stock on this lot is currently reserved or sold.' };
+    // An offer holds no stock, so offers on a lot can add up to more than it. Stock moves on accept.
+    const stock = listing.availableStockKg;
+    const minQty = getMinimumBidQuantity(stock, listing.unit);
+    if (stock <= 0) {
+      return { ok: false, status: 409, error: 'All stock on this lot is sold.' };
     }
     if (!Number.isSafeInteger(qty) || qty < minQty) {
       return { ok: false, status: 400, error: `Minimum bid quantity is ${minQty} ${listing.unit}.` };
     }
-    if (qty > unlockedStock) {
-      return {
-        ok: false,
-        status: 409,
-        error: `Only ${unlockedStock} ${listing.unit} is currently unlocked and available.`,
-      };
+    if (qty > stock) {
+      return { ok: false, status: 409, error: `Only ${stock} ${listing.unit} is available.` };
     }
 
     const expiresAtMs = nowMs + TWELVE_HOURS_MS;
@@ -436,11 +421,7 @@ export class AuthoritativeStore {
       updatedAtMs: nowMs,
     };
 
-    const updatedListing = {
-      ...listing,
-      reservedStockKg: Math.min(listing.availableStockKg, listing.reservedStockKg + qty),
-      updatedAtMs: nowMs,
-    };
+    const updatedListing = { ...listing, updatedAtMs: nowMs };
 
     this.state.listings[listingIdx] = updatedListing;
     this.state.bids = [bid, ...this.state.bids];
@@ -554,12 +535,23 @@ export class AuthoritativeStore {
       const deductedListing = {
         ...listing,
         availableStockKg: Math.max(0, listing.availableStockKg - bid.requestedQtyKg),
-        reservedStockKg: Math.min(
-          Math.max(0, listing.availableStockKg - bid.requestedQtyKg),
-          Math.max(0, listing.reservedStockKg - bid.requestedQtyKg)
-        ),
         updatedAtMs: nowMs,
       };
+      // Close the other open offers that the remaining stock can no longer fill.
+      const queued = deductedListing.pendingStockUpdate;
+      const remaining = queued
+        ? Math.min(
+            deductedListing.availableStockKg,
+            Math.max(0, queued.availableStockKg - (queued.soldSinceQueuedKg ?? 0) - bid.requestedQtyKg)
+          )
+        : deductedListing.availableStockKg;
+      this.state.bids = this.state.bids.map((b) =>
+        b.listingId === listing.id &&
+        (b.status === 'pending' || b.status === 'countered') &&
+        b.requestedQtyKg > remaining
+          ? { ...b, status: 'rejected', rejectionReason: STOCK_GONE_REASON, updatedAtMs: nowMs }
+          : b
+      );
       this.state.listings[listingIdx] = applyPendingStockIfClear(
         deductedListing,
         this.state.bids,
@@ -591,11 +583,7 @@ export class AuthoritativeStore {
       updatedAtMs: nowMs,
     };
     this.state.bids[bidIdx] = updatedBid;
-    const releasedListing = {
-      ...listing,
-      reservedStockKg: Math.max(0, listing.reservedStockKg - bid.requestedQtyKg),
-      updatedAtMs: nowMs,
-    };
+    const releasedListing = { ...listing, updatedAtMs: nowMs };
     this.state.listings[listingIdx] = applyPendingStockIfClear(
       releasedListing,
       this.state.bids,

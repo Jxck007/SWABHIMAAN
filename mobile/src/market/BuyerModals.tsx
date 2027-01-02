@@ -135,7 +135,7 @@ export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; f
   const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
   const { unit, unitStep, minQty, priceText, qtyText, validation, reviewing, verifyFirst, error } = form;
   return <>
-          {!reviewing && <TopOffers lot={lot} locale={locale} compact />}
+          {!reviewing && <TopOffers lot={lot} locale={locale} compact onBeat={rate => form.updatePrice(String(rate))} />}
           {!reviewing && <View style={styles.offerTerms}>
             <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Asking rate','கேட்கும் விலை','माँगी दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
             <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>

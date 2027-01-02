@@ -61,7 +61,6 @@ export interface SyncedGrowerListing {
   pricePerUnit: number;
   unit: string;
   availableStockKg: number;
-  reservedStockKg?: number;
   unlockedStockKg?: number;
   status: 'active' | 'low_stock' | 'sold_out';
   imageUrl: string;
@@ -79,6 +78,8 @@ export interface SyncedGrowerBidStatus {
   status: 'pending' | 'countered' | 'accepted' | 'rejected' | 'withdrawn' | 'expired';
   counterPricePerKg?: number;
   expiresAtMs?: number;
+  /** Closed because another accepted offer took the stock. */
+  closedForStock?: boolean;
 }
 
 export interface SyncedBuyerBid {
@@ -127,7 +128,7 @@ export function publicListingProjection(listings: SyncedGrowerListing[]): Synced
     name: item.name, category: item.category, grade: typeof item.grade === 'string' ? item.grade : '',
     harvestDate: typeof item.harvestDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.harvestDate) ? item.harvestDate : undefined,
     pricePerUnit: item.pricePerUnit, unit: item.unit, availableStockKg: item.availableStockKg,
-    reservedStockKg: item.reservedStockKg, unlockedStockKg: readyStock(item), status: item.status,
+    unlockedStockKg: readyStock(item), status: item.status,
     imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
     imageUrls: Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === 'string').slice(0, 3) : [],
   }));
@@ -135,8 +136,7 @@ export function publicListingProjection(listings: SyncedGrowerListing[]): Synced
 
 export function readyStock(item: SyncedGrowerListing): number {
   if (Number.isSafeInteger(item.unlockedStockKg)) return Math.max(0, Math.min(item.availableStockKg, item.unlockedStockKg!));
-  const reserved = Number.isSafeInteger(item.reservedStockKg) ? Math.max(0, item.reservedStockKg!) : 0;
-  return Math.max(0, item.availableStockKg - reserved);
+  return Math.max(0, item.availableStockKg);
 }
 
 export function publicBidStatusProjection(bids: SyncedGrowerBidStatus[]): SyncedGrowerBidStatus[] {
@@ -146,6 +146,7 @@ export function publicBidStatusProjection(bids: SyncedGrowerBidStatus[]): Synced
     id: bid.id, status: bid.status,
     counterPricePerKg: Number.isSafeInteger(bid.counterPricePerKg) && bid.counterPricePerKg! > 0 ? bid.counterPricePerKg : undefined,
     expiresAtMs: Number.isFinite(bid.expiresAtMs) ? bid.expiresAtMs : undefined,
+    ...(bid.closedForStock === true ? { closedForStock: true } : {}),
   }));
 }
 
