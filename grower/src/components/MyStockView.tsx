@@ -3,14 +3,15 @@ import { createPortal } from 'react-dom';
 import { useGrowerLocale } from '../locale';
 import { AlertTriangle, Gavel, Package, Plus, EllipsisVertical, X } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../data/seedData';
-import type { ProduceListing } from '../types';
-import { getReadyStock } from '../domain/bidDomain';
+import type { BidRecord, ProduceListing } from '../types';
+import { openOfferQty } from '../domain/bidDomain';
 import { ProduceImage } from './ProduceImage';
 import { useDialogScope } from '../hooks/useDialogScope';
 
 interface MyStockViewProps {
   query?: string;
   listings: ProduceListing[];
+  bids: BidRecord[];
   getActiveBidCountForListing: (listingId: string) => number;
   onAddProduce: () => void;
   onUpdateStock: (listing: ProduceListing) => void;
@@ -21,6 +22,7 @@ interface MyStockViewProps {
 export function MyStockView({
   query = '',
   listings,
+  bids,
   getActiveBidCountForListing,
   onAddProduce,
   onUpdateStock,
@@ -34,10 +36,10 @@ export function MyStockView({
   const closeUnlist=()=>{setUnlistId(null);setUnlistReason('');};
   const dialogRef=useDialogScope(Boolean(unlistTarget),closeUnlist);
   const cannotUnlist=Boolean(unlistTarget&&getActiveBidCountForListing(unlistTarget.id)>0);
-  const totalAvailableKg = listings.filter(l=>l.unit==="kg").reduce((sum,l)=>sum+getReadyStock(l.availableStockKg,l.reservedStockKg),0);
-  const totalAvailableBoxes = listings.filter(l=>l.unit==="box").reduce((sum,l)=>sum+getReadyStock(l.availableStockKg,l.reservedStockKg),0);
-  const totalReservedKg = listings.filter(l=>l.unit==="kg").reduce((sum,l)=>sum+l.reservedStockKg,0);
-  const totalReservedBoxes = listings.filter(l=>l.unit==="box").reduce((sum,l)=>sum+l.reservedStockKg,0);
+  const totalAvailableKg = listings.filter(l=>l.unit==="kg").reduce((sum,l)=>sum+l.availableStockKg,0);
+  const totalAvailableBoxes = listings.filter(l=>l.unit==="box").reduce((sum,l)=>sum+l.availableStockKg,0);
+  const totalOfferedKg = openOfferQty(bids, listings.filter(l=>l.unit==="kg").map(l=>l.id));
+  const totalOfferedBoxes = openOfferQty(bids, listings.filter(l=>l.unit==="box").map(l=>l.id));
   const totalInventoryValue = listings.reduce(
     (sum, l) => sum + l.availableStockKg * l.pricePerUnit,
     0
@@ -71,14 +73,14 @@ export function MyStockView({
       </div>
 
       {!wanted&&<section className="bg-surface-container-lowest border border-surface-container-high rounded-2xl p-3 space-y-2.5" aria-label={t('Inventory summary','இருப்புச் சுருக்கம்','स्टॉक का सार')}>
-        {([{measure:'kg',ready:totalAvailableKg,reserved:totalReservedKg},{measure:'box',ready:totalAvailableBoxes,reserved:totalReservedBoxes}]).filter((row)=>row.measure==='kg'||row.ready+row.reserved>0).map((row)=>{
-          const total=row.ready+row.reserved;
+        {([{measure:'kg',ready:totalAvailableKg,offered:totalOfferedKg},{measure:'box',ready:totalAvailableBoxes,offered:totalOfferedBoxes}]).filter((row)=>row.measure==='kg'||row.ready+row.offered>0).map((row)=>{
+          const total=row.ready+row.offered, covered=Math.min(row.offered,row.ready);
           return <div key={row.measure} className="space-y-2">
             <div className="grid grid-cols-2 divide-x divide-surface-container-high">
               <div className="min-w-0 pr-2 text-primary"><p className="text-[12px] text-on-surface-variant font-semibold">{t('Available','கிடைக்கும் இருப்பு','उपलब्ध')}</p>{quantity(row.ready,row.measure)}</div>
-              <div className="min-w-0 pl-3 text-pending"><p className="text-[12px] text-on-surface-variant font-semibold">{t('Reserved in bids','ஏல ஒதுக்கீடு','बोली हेतु आरक्षित')}</p>{quantity(row.reserved,row.measure)}</div>
+              <div className="min-w-0 pl-3 text-pending"><p className="text-[12px] text-on-surface-variant font-semibold">{t('In open offers','திறந்த ஏலங்களில்','खुली बोलियों में')}</p>{quantity(row.offered,row.measure)}</div>
             </div>
-            <div aria-hidden="true" className="h-2 bg-surface-container-high flex rounded-full overflow-hidden"><div className="bg-primary h-full" style={{width:total?`${row.ready/total*100}%`:'0%'}}/><div className="bg-mango h-full" style={{width:total?`${row.reserved/total*100}%`:'0%'}}/></div>
+            <div aria-hidden="true" className="h-2 bg-surface-container-high flex rounded-full overflow-hidden"><div className="bg-primary h-full" style={{width:row.ready?`${(row.ready-covered)/row.ready*100}%`:'0%'}}/><div className="bg-mango h-full" style={{width:row.ready?`${covered/row.ready*100}%`:'0%'}}/></div>
           </div>
         })}
         <div className="border-t border-surface-container-high flex flex-wrap items-baseline justify-between gap-1 pt-2.5"><span className="text-[13px] text-on-surface-variant">{t('Total stock value','மொத்த இருப்பு மதிப்பு','कुल स्टॉक मूल्य')}</span><strong className="font-display text-[17px] font-bold text-primary tabular-nums">{formatINR(totalInventoryValue)}</strong></div>
@@ -155,7 +157,7 @@ export function MyStockView({
                       {t("Available", "விற்கக் கிடைக்கும்", "उपलब्ध")}
                     </p>
                     <p className="font-display text-[19px] font-bold text-primary mt-0.5 tabular-nums leading-tight">
-                      {formatNumberIN(getReadyStock(item.availableStockKg, item.reservedStockKg))}
+                      {formatNumberIN(item.availableStockKg)}
                       <span className="text-[12px] font-normal text-on-surface-variant ml-1">
                         {unit(item.unit)}
                       </span>

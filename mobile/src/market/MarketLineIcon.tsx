@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-type IconName='ticket'|'phone'|'chevron-right'|'shopping-bag'|'file-text'|'check-square'|'credit-card'|'package'|'bookmark'|'bookmark-check'|'close'|'home'|'store'|'gavel'|'reply'|'circle-check'|'globe'|'bell'|'shield'|'info'|'sliders'|'clock'|'plus-circle'|'chevron-down';
+type IconName='ticket'|'phone'|'chevron-right'|'shopping-bag'|'file-text'|'check-square'|'credit-card'|'package'|'bookmark'|'close'|'home'|'store'|'gavel'|'reply'|'circle-check'|'globe'|'bell'|'shield'|'info'|'sliders'|'clock'|'plus-circle'|'chevron-down';
 type Line=[number,number,number,number];
 type Rect=[number,number,number,number,number];
 const drawings:Record<IconName,{lines:Line[];rects?:Rect[]}>={
@@ -16,7 +16,6 @@ const drawings:Record<IconName,{lines:Line[];rects?:Rect[]}>={
   'check-square':{rects:[[3,3,18,18,2]],lines:[[7,12,10,15],[10,15,17,8]]},
   'credit-card':{rects:[[2,5,20,14,2]],lines:[[3,10,21,10],[6,15,10,15]]},
   bookmark:{lines:[[6,3,18,3],[18,3,18,21],[18,21,12,16],[12,16,6,21],[6,21,6,3]]},
-  'bookmark-check':{lines:[[6,3,18,3],[18,3,18,21],[18,21,12,16],[12,16,6,21],[6,21,6,3],[9,9,11,11],[11,11,15,7]]},
   globe:{rects:[[2,2,20,20,10],[8,2,8,20,4]],lines:[[3,9,21,9],[3,15,21,15]]},
   bell:{lines:[[4,17,20,17],[4,17,6,14],[20,17,18,14],[6,14,6,9],[18,14,18,9],[6,9,9,5],[18,9,15,5],[9,5,15,5],[12,5,12,2.5],[10,21,14,21]]},
   shield:{lines:[[12,2,20,5],[20,5,20,12],[20,12,12,22],[12,22,4,12],[4,12,4,5],[4,5,12,2],[9,11,11,13.5],[11,13.5,15,8.5]]},

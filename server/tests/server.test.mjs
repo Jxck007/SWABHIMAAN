@@ -30,14 +30,13 @@ test('health endpoint reports honest capabilities and retired personal Aadhaar p
   });
 });
 
-test('server-authoritative stock locking prevents overselling and supports idempotent bids', async () => {
+test('offers hold no stock, accept takes it and closes offers that no longer fit', async () => {
   await withServer({}, async ({ baseUrl }) => {
     const sync0 = await (await fetch(`${baseUrl}/api/sync`)).json();
     const mangoLot = sync0.listings.find((l) => l.id === 'srv-lot-mangoes');
     assert.equal(mangoLot.availableStockKg, 800);
-    assert.equal(mangoLot.reservedStockKg, 0);
 
-    // First bid reserves 500 kg
+    // First offer is for 500 kg and holds nothing
     const bidRes1 = await fetch(`${baseUrl}/api/bids`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-bid-1' },
@@ -51,9 +50,9 @@ test('server-authoritative stock locking prevents overselling and supports idemp
     });
     assert.equal(bidRes1.status, 201);
     const bidBody1 = await bidRes1.json();
-    assert.equal(bidBody1.listing.reservedStockKg, 500);
+    assert.equal(bidBody1.listing.availableStockKg, 800);
 
-    // Replaying identical idempotency key does NOT double-reserve stock
+    // Replaying identical idempotency key returns the same offer
     const replayRes = await fetch(`${baseUrl}/api/bids`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-bid-1' },
@@ -69,21 +68,20 @@ test('server-authoritative stock locking prevents overselling and supports idemp
     const replayBody = await replayRes.json();
     assert.equal(replayBody.replayed, true);
     assert.equal(replayBody.bid.id, bidBody1.bid.id);
-    assert.equal(replayBody.listing.reservedStockKg, 500);
 
-    // Competing buyer trying to bid 400 kg when only 300 kg is unlocked is rejected
-    const overbidRes = await fetch(`${baseUrl}/api/bids`, {
+    // Offers can add up to more than the lot. None can ask for more than the lot.
+    const offer = (key, requestedQtyKg) => fetch(`${baseUrl}/api/bids`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'idem-bid-2' },
-      body: JSON.stringify({
-        listingId: 'srv-lot-mangoes',
-        offeredPricePerKg: 122,
-        requestedQtyKg: 400,
-        buyerId: 'buyer-b',
-        buyerName: 'Buyer B',
-      }),
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+      body: JSON.stringify({ listingId: 'srv-lot-mangoes', offeredPricePerKg: 122, requestedQtyKg, buyerId: key, buyerName: key }),
     });
-    assert.equal(overbidRes.status, 409);
+    const bigRes = await offer('idem-bid-2', 400);
+    assert.equal(bigRes.status, 201);
+    const fitsRes = await offer('idem-bid-3', 300);
+    assert.equal(fitsRes.status, 201);
+    assert.equal((await offer('idem-bid-4', 900)).status, 409);
+    const big = (await bigRes.json()).bid;
+    const fits = (await fitsRes.json()).bid;
 
     // Accepting the 500 kg bid deducts stock and creates an order
     const acceptRes = await fetch(`${baseUrl}/api/bids/${bidBody1.bid.id}/action`, {
@@ -95,8 +93,13 @@ test('server-authoritative stock locking prevents overselling and supports idemp
     const acceptBody = await acceptRes.json();
     assert.equal(acceptBody.bid.status, 'accepted');
     assert.equal(acceptBody.listing.availableStockKg, 300);
-    assert.equal(acceptBody.listing.reservedStockKg, 0);
     assert.equal(acceptBody.order.confirmedQtyKg, 500);
+
+    const after = await (await fetch(`${baseUrl}/api/sync`)).json();
+    const byId = (id) => after.bids.find((b) => b.id === id);
+    assert.equal(byId(big.id).status, 'rejected');
+    assert.match(byId(big.id).rejectionReason, /Not enough stock/);
+    assert.equal(byId(fits.id).status, 'pending');
   });
 });
 
@@ -178,7 +181,7 @@ test('billing webhook verifies HMAC signature and enforces monotonic revisions',
   });
 });
 
-test('expired bids automatically release locked stock', async () => {
+test('expired offers leave stock untouched', async () => {
   await withServer({}, async ({ store }) => {
     const placed = store.placeBid(
       {
@@ -191,14 +194,13 @@ test('expired bids automatically release locked stock', async () => {
       1_000
     );
     assert.equal(placed.ok, true);
-    assert.equal(placed.data.listing.reservedStockKg, 600);
+    assert.equal(placed.data.listing.availableStockKg, 2400);
 
-    // After 12h + 1ms, lazy sweep releases stock
+    // After 12h + 1ms, the lazy sweep expires it
     const snap = store.getSnapshot(1_000 + 12 * 60 * 60 * 1000 + 1);
     const onion = snap.listings.find((l) => l.id === 'srv-lot-onions');
     const bid = snap.bids.find((b) => b.id === placed.data.bid.id);
     assert.equal(bid.status, 'expired');
-    assert.equal(onion.reservedStockKg, 0);
-    assert.equal(onion.unlockedStockKg, 2400);
+    assert.equal(onion.availableStockKg, 2400);
   });
 });

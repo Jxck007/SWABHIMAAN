@@ -25,7 +25,6 @@ export interface ProduceListing {
   pricePerUnit: number;
   unit: string;
   availableStockKg: number;
-  reservedStockKg: number;
   pendingStockUpdate?: {
     availableStockKg: number;
     pricePerUnit: number;
@@ -65,6 +64,8 @@ export interface BidRecord {
   requestedQtyKg: number;
   unit: string;
   offeredPricePerKg: number;
+  /** When the server received it; settles ties between equal rates. */
+  createdAtMs?: number;
   listedPricePerKg: number;
   counterPricePerKg?: number;
   status: BidStatus;

@@ -5,7 +5,7 @@ import { radius, type ThemeColors } from '../ui/tokens';
 import type { ProduceLot } from './buyer-data';
 import { marketCopy } from './copy';
 import { LotPhoto } from './LotPhoto';
-import { MarketLineIcon } from './MarketLineIcon';
+import { BookmarkIcon } from './BookmarkIcon';
 import { marketPrice, marketProduceName, marketQuantity } from './presentation';
 import { Rating, ratingLabel } from './Rating';
 
@@ -46,7 +46,7 @@ export function MarketLotCard({ lot, locale, onOpen, onOffer, saved, saveReady, 
     <View pointerEvents="box-none" style={styles.over}>
       {onSave ? <Pressable testID={`lot-save-${lot.id}`} accessibilityRole="button" accessibilityLabel={saved ? copy.removeSavedLot : copy.saveLot}
         accessibilityState={{ selected: saved, disabled: !saveReady }} disabled={!saveReady} onPress={onSave} style={styles.save}>
-        <View style={styles.saveFace}><MarketLineIcon name={saved ? 'bookmark-check' : 'bookmark'} size={16} color={colors.primary} /></View>
+        <View style={styles.saveFace}><BookmarkIcon saved={!!saved} size={16} color={colors.primary} /></View>
       </Pressable> : <View />}
       <Pressable accessibilityRole="button" testID={`lot-offer-${lot.id}`} accessibilityLabel={`${copy.makeOffer}, ${title}`} onPress={onOffer} style={styles.offer}>
         <View style={styles.offerFace}><Text allowFontScaling={scale} style={[styles.offerText, { fontFamily: fonts.strong }]}>{offer}</Text></View>

@@ -1,6 +1,8 @@
 import type { ThemeColors } from '../ui/tokens';
 import { ThemedText, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { MarketLineIcon } from './MarketLineIcon';
+import { TopOffers } from './TopOffers';
+import { offerPlace } from './top-offers';
 import { LotGallery } from './LotGallery';
 import { categoryLabel, marketCopy } from './copy';
 import { marketPrice, marketProduceName, marketQuantity, marketUnitLabel } from './presentation';
@@ -227,34 +229,18 @@ export function SearchFiltersSheet({
   );
 }
 
-export function PlaceBidSheet({
-  lot,
-  draft,
-  reduceMotion = false,
-  onDraftChange,
-  onClose,
-  onSubmit,
-  verifyLabel,
-  onVerify,
-  resumed = false,
-}: {
-  lot: ProduceLot | null;
-  draft?: { priceText: string; qtyText: string };
-  reduceMotion?: boolean;
-  onDraftChange?: (lotId: string, next: { priceText: string; qtyText: string }) => void;
-  onClose: () => void;
+export type OfferDraftText = { priceText: string; qtyText: string };
+export type OfferFormOptions = {
+  draft?: OfferDraftText;
+  onDraftChange?: (lotId: string, next: OfferDraftText) => void;
   onSubmit: (lot: ProduceLot, offerPrice: number, quantityKg: number) => void;
   /** Set while the buyer still has to verify: the main button keeps the typed offer and starts verification. */
   verifyLabel?: string;
   onVerify?: (lot: ProduceLot) => void;
-  /** The offer was typed before verification and is back, ready to send. */
-  resumed?: boolean;
-}) {
-  const { colors } = useTheme();
-  const harvestTheme = getHarvestTheme(colors);
-  const styles = useThemedStyles(createStyles);
-  const {locale} = useOnboardingPreferences();
-  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+};
+
+/** The one place an offer is typed, checked and sent. The drawer and the lot page both use it. */
+export function useOfferForm(lot: ProduceLot | null, { draft, onDraftChange, onSubmit, verifyLabel, onVerify }: OfferFormOptions) {
   const [priceText, setPriceText] = useState('');
   const [qtyText, setQtyText] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -267,13 +253,8 @@ export function PlaceBidSheet({
 
   useEffect(() => {
     if (lot) {
-      if (draft) {
-        setPriceText(draft.priceText);
-        setQtyText(draft.qtyText);
-      } else {
-        setPriceText('');
-        setQtyText('');
-      }
+      setPriceText(draft?.priceText ?? '');
+      setQtyText(draft?.qtyText ?? '');
       setSubmitError(null);
     }
   }, [lot, draft, unitStep, unit]);
@@ -282,30 +263,136 @@ export function PlaceBidSheet({
     if(reviewLot.current!==(lot?.id??null)){setReviewing(false);reviewLot.current=lot?.id??null;}
   },[lot?.id]);
 
-  if (!lot) return null;
-
-  const minQty = getMinimumLotQuantity(lot.availableKg, unitStep);
+  const minQty = lot ? getMinimumLotQuantity(lot.availableKg, unitStep) : 0;
   const validation = validateBidSubmission({
-    availableKg: lot.availableKg,
+    availableKg: lot?.availableKg ?? 0,
     quantityRaw: qtyText,
     rateRaw: priceText,
     step: unitStep,
     isOwnListing: false,
   });
-  const total = validation.ok ? validation.price * validation.quantityKg : null;
+  const change = (next: OfferDraftText) => {
+    if (!lot) return;
+    setPriceText(next.priceText); setQtyText(next.qtyText);
+    onDraftChange?.(lot.id, next);
+    setSubmitError(null); setReviewing(false);
+  };
+  const error = (!validation.ok && (priceText.length>0 || qtyText.length>0)) || submitError
+    ? submitError || (!validation.ok ? validation.error : '') : '';
+
+  return {
+    unit, unitStep, minQty, priceText, qtyText, validation, reviewing, verifyFirst, verifyLabel, error,
+    total: validation.ok ? validation.price * validation.quantityKg : null,
+    updatePrice: (next: string) => change({ priceText: next, qtyText }),
+    updateQty: (next: string) => change({ priceText, qtyText: next }),
+    edit: () => setReviewing(false),
+    press: () => {
+      if (!lot) return;
+      if (!validation.ok) { setSubmitError(validation.error); return; }
+      // The price summary comes first. Verification follows it; the draft is already saved by onDraftChange.
+      if (!reviewing){setReviewing(true);return;}
+      if (verifyFirst){onVerify?.(lot);return;}
+      onSubmit(lot, validation.price, validation.quantityKg);
+    },
+  };
+}
+export type OfferForm = ReturnType<typeof useOfferForm>;
+
+/** How far the typed price sits from the seller's, in words. */
+const priceApart = (gap: number, t: (en: string, ta: string, hi: string) => string) => gap === 0 ? t('Same price', 'அதே விலை', 'वही दर')
+  : gap < 0 ? t(`${formatCurrency(-gap)} less`, `${formatCurrency(-gap)} குறைவு`, `${formatCurrency(-gap)} कम`)
+  : t(`${formatCurrency(gap)} more`, `${formatCurrency(gap)} அதிகம்`, `${formatCurrency(gap)} ज़्यादा`);
+
+/** Terms, the two fields (or the review) and any message. */
+export function OfferFields({ lot, form, resumed = false }: { lot: ProduceLot; form: OfferForm; resumed?: boolean }) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+  const { unit, unitStep, minQty, priceText, qtyText, validation, reviewing, verifyFirst, error } = form;
+  return <>
+          {!reviewing && <TopOffers lot={lot} locale={locale} compact onBeat={rate => form.updatePrice(String(rate))} />}
+          {!reviewing && <View style={styles.offerTerms}>
+            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Asking rate','கேட்கும் விலை','माँगी दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
+            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
+          </View>}
+          {reviewing && validation.ok ? <View style={styles.offerTerms} testID="offer-review">
+            <SheetText style={styles.offerName}>{t('Your offer summary','உங்கள் விலைச் சுருக்கம்','आपके प्रस्ताव का सार')}</SheetText>
+            {([[t('Your price','உங்கள் விலை','आपकी दर'), marketPrice(validation.price,unit,locale)],
+              [t('Seller price','விற்பவர் விலை','विक्रेता की दर'), marketPrice(lot.askingRate,unit,locale)],
+              [t('Difference','வித்தியாசம்','अंतर'), priceApart(validation.price - lot.askingRate, t)],
+              [t('Quantity','அளவு','मात्रा'), marketQuantity(validation.quantityKg,unit,locale)]] as const).map(([label,value],row) =>
+              <View key={label} style={styles.rowBetweenInline}><SheetText style={styles.label}>{label}</SheetText><SheetText style={row===0?styles.offerName:styles.availHint}>{value}</SheetText></View>)}
+            {!!lot.topOffers?.length && <SheetText testID="offer-place" style={styles.offerNote}>{(place => place === 1
+              ? t('Yours would be the highest offer.', 'உங்களுடையதே உயர்ந்த விலையாக இருக்கும்.', 'आपकी बोली सबसे ऊँची होगी।')
+              : t(`Yours would be number ${place}. Offer more than ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)} to be highest.`, `உங்களுடையது ${place}-வது இடம். முதலிடத்திற்கு ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)}-ஐ விட அதிகம் கூறுங்கள்.`, `आपकी बोली ${place} नंबर पर होगी। सबसे ऊपर आने के लिए ${formatCurrency(lot.topOffers!.find(offer => !offer.mine)!.rate)} से ज़्यादा दें।`))(offerPlace(lot.topOffers, validation.price))}</SheetText>}
+            <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={form.edit} testID="offer-edit-review"><SheetText style={styles.secondaryBtnText}>{t('Edit offer','விலையைத் திருத்து','प्रस्ताव बदलें')}</SheetText></Pressable>
+          </View>:<View style={styles.offerFields}>
+            <View style={[styles.fieldGroup,styles.flex1]}>
+              <SheetText style={styles.label}>{t('Your rate','உங்கள் விலை','आपकी दर')} (₹/{marketUnitLabel(unit,locale)})</SheetText>
+              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer price per ${unit} in rupees`,`ஒரு ${marketUnitLabel(unit,locale)} விலை ரூபாயில்`,`प्रति ${marketUnitLabel(unit,locale)} दर रुपये में`)} value={priceText} testID="offer-rate" onChangeText={form.updatePrice} placeholder={String(Math.round(lot.askingRate))} placeholderTextColor={harvestTheme.muted}/>
+            </View>
+            <View style={[styles.fieldGroup,styles.flex1]}>
+              <SheetText style={styles.label}>{t('Quantity','அளவு','मात्रा')} ({marketUnitLabel(unit,locale)})</SheetText>
+              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer quantity in ${unit}`,`${marketUnitLabel(unit,locale)} அளவு`,`${marketUnitLabel(unit,locale)} में मात्रा`)} value={qtyText} testID="offer-quantity" onChangeText={form.updateQty} placeholder={String(minQty||unitStep)} placeholderTextColor={harvestTheme.muted}/>
+            </View>
+          </View>}
+          {!!error && (
+            <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(error,locale,unit==='box'?'box':'kg')}</SheetText>
+          )}
+          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("We'll keep this offer while you verify your business. It will be here, ready to send.","வணிகத்தைச் சரிபார்க்கும் வரை இந்த விலையை வைத்திருப்போம். பிறகு அனுப்பத் தயாராக இருக்கும்.","व्यवसाय सत्यापित होने तक यह प्रस्ताव सहेजा रहेगा। फिर यह भेजने के लिए तैयार मिलेगा।")}</SheetText>}
+          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Your offer is saved. Review it and send.','உங்கள் விலை சேமிக்கப்பட்டது. பார்த்து அனுப்புங்கள்.','आपका प्रस्ताव सहेजा गया है। देखकर भेजें।')}</SheetText>}
+  </>;
+}
+
+/** Running total and the one button: review, then send (or verify first). */
+export function OfferFooter({ form }: { form: OfferForm }) {
+  const styles = useThemedStyles(createStyles);
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+  const { unit, validation, total, reviewing, verifyFirst, verifyLabel } = form;
+  const sendsToVerify = verifyFirst && reviewing;
   const canSubmit = validation.ok;
+  return <>
+          <View style={styles.stickyTotal} accessibilityLiveRegion="polite">
+            <View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText>
+            {validation.ok&&<SheetText style={styles.availHint}>{marketQuantity(validation.quantityKg,unit,locale)} × {formatCurrency(validation.price)}</SheetText>}</View>
+            <SheetText testID="offer-total" style={styles.totalValue}>{total===null?'—':formatCurrency(total)}</SheetText>
+          </View>
+          <Pressable
+            testID={sendsToVerify?"offer-verify-first":reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
+            disabled={!canSubmit}
+            onPress={form.press}
+            style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
+          >
+            <SheetText style={styles.primaryBtnText}>{sendsToVerify?verifyLabel:reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
+          </Pressable>
+  </>;
+}
 
-  const updatePrice = (nextPrice: string) => {
-    setPriceText(nextPrice);
-    onDraftChange?.(lot.id, { priceText: nextPrice, qtyText });
-    setSubmitError(null);setReviewing(false);
-  };
+export function PlaceBidSheet({
+  lot,
+  reduceMotion = false,
+  onClose,
+  resumed = false,
+  ...options
+}: OfferFormOptions & {
+  lot: ProduceLot | null;
+  reduceMotion?: boolean;
+  onClose: () => void;
+  /** The offer was typed before verification and is back, ready to send. */
+  resumed?: boolean;
+}) {
+  const { colors } = useTheme();
+  const harvestTheme = getHarvestTheme(colors);
+  const styles = useThemedStyles(createStyles);
+  const {locale} = useOnboardingPreferences();
+  const t=(en:string,ta:string,hi:string)=>locale==='ta'?ta:locale==='hi'?hi:en;
+  const form = useOfferForm(lot, options);
+  const { unit } = form;
 
-  const updateQty = (nextQty: string) => {
-    setQtyText(nextQty);
-    onDraftChange?.(lot.id, { priceText, qtyText: nextQty });
-    setSubmitError(null);setReviewing(false);
-  };
+  if (!lot) return null;
 
   return (
     <Modal visible={Boolean(lot)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
@@ -331,52 +418,9 @@ export function PlaceBidSheet({
             <View style={styles.flex1}><SheetText style={styles.offerName}>{marketProduceName(lot.id,lot.title,locale)}</SheetText>
               <SheetText style={styles.availHint}>{marketQuantity(lot.availableKg,unit,locale)} {t('available','கிடைக்கும்','उपलब्ध')}</SheetText></View>
           </View>
-          <View style={styles.offerTerms}>
-            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Asking rate','கேட்கும் விலை','माँगी दर')}</SheetText><SheetText style={styles.availHint}>{marketPrice(lot.askingRate,unit,locale)}</SheetText></View>
-            <View style={styles.rowBetweenInline}><SheetText style={styles.label}>{t('Minimum quantity','குறைந்த அளவு','न्यूनतम मात्रा')}</SheetText><SheetText style={styles.availHint}>{marketQuantity(minQty,unit,locale)}</SheetText></View>
-          </View>
-          {reviewing ? <View style={styles.offerTerms} testID="offer-review">
-            <SheetText style={styles.offerName}>{t('Review your offer','உங்கள் விலையைப் பரிசீலிக்கவும்','अपने प्रस्ताव की समीक्षा करें')}</SheetText>
-            <SheetText style={styles.label}>{marketPrice(validation.ok?validation.price:0,unit,locale)} · {marketQuantity(validation.ok?validation.quantityKg:0,unit,locale)}</SheetText>
-            <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={()=>setReviewing(false)} testID="offer-edit-review"><SheetText style={styles.secondaryBtnText}>{t('Edit offer','விலையைத் திருத்து','प्रस्ताव बदलें')}</SheetText></Pressable>
-          </View>:<View style={styles.offerFields}>
-            <View style={[styles.fieldGroup,styles.flex1]}>
-              <SheetText style={styles.label}>{t('Your rate','உங்கள் விலை','आपकी दर')} (₹/{marketUnitLabel(unit,locale)})</SheetText>
-              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer price per ${unit} in rupees`,`ஒரு ${marketUnitLabel(unit,locale)} விலை ரூபாயில்`,`प्रति ${marketUnitLabel(unit,locale)} दर रुपये में`)} value={priceText} testID="offer-rate" onChangeText={updatePrice} placeholder={String(Math.round(lot.askingRate))} placeholderTextColor={harvestTheme.muted}/>
-            </View>
-            <View style={[styles.fieldGroup,styles.flex1]}>
-              <SheetText style={styles.label}>{t('Quantity','அளவு','मात्रा')} ({marketUnitLabel(unit,locale)})</SheetText>
-              <SheetInput style={styles.input} keyboardType="decimal-pad" accessibilityLabel={t(`Offer quantity in ${unit}`,`${marketUnitLabel(unit,locale)} அளவு`,`${marketUnitLabel(unit,locale)} में मात्रा`)} value={qtyText} testID="offer-quantity" onChangeText={updateQty} placeholder={String(minQty||unitStep)} placeholderTextColor={harvestTheme.muted}/>
-            </View>
-          </View>}
-          {(!validation.ok && (priceText.length>0 || qtyText.length>0) || submitError) && (
-            <SheetText accessibilityLiveRegion="polite" testID="offer-error" style={styles.errorText}>{localizeBuyerSystemText(submitError || (!validation.ok ? validation.error : ''),locale,unit==='box'?'box':'kg')}</SheetText>
-          )}
-          {verifyFirst && <SheetText testID="offer-kept-note" style={styles.offerNote}>{t("We'll keep this offer while you verify your business. It will be here, ready to send.","வணிகத்தைச் சரிபார்க்கும் வரை இந்த விலையை வைத்திருப்போம். பிறகு அனுப்பத் தயாராக இருக்கும்.","व्यवसाय सत्यापित होने तक यह प्रस्ताव सहेजा रहेगा। फिर यह भेजने के लिए तैयार मिलेगा।")}</SheetText>}
-          {!verifyFirst && resumed && <SheetText testID="offer-resumed-note" style={styles.offerNote}>{t('Your offer is saved. Review it and send.','உங்கள் விலை சேமிக்கப்பட்டது. பார்த்து அனுப்புங்கள்.','आपका प्रस्ताव सहेजा गया है। देखकर भेजें।')}</SheetText>}
+          <OfferFields lot={lot} form={form} resumed={resumed} />
           </ScrollView>
-          <View style={styles.stickyTotal} accessibilityLiveRegion="polite">
-            <View style={styles.flex1}><SheetText style={styles.totalLabel}>{t("Total", "மொத்தம்", "कुल")}</SheetText>
-            {validation.ok&&<SheetText style={styles.availHint}>{marketQuantity(validation.quantityKg,unit,locale)} × {formatCurrency(validation.price)}</SheetText>}</View>
-            <SheetText testID="offer-total" style={styles.totalValue}>{total===null?'—':formatCurrency(total)}</SheetText>
-          </View>
-          <Pressable
-            testID={verifyFirst?"offer-verify-first":reviewing?"offer-confirm":"offer-submit"} accessibilityRole="button" accessibilityState={{disabled: !canSubmit}}
-            disabled={!canSubmit}
-            onPress={() => {
-              if (!validation.ok) {
-                setSubmitError(validation.error);
-                return;
-              }
-              // Verification comes after typing: the draft is already saved by onDraftChange.
-              if (verifyFirst){onVerify?.(lot);return;}
-              if (!reviewing){setReviewing(true);return;}
-              onSubmit(lot, validation.price, validation.quantityKg);
-            }}
-            style={[styles.primaryBtn, !canSubmit && styles.btnDisabled]}
-          >
-            <SheetText style={styles.primaryBtnText}>{verifyFirst?verifyLabel:reviewing?t("Send offer", "விலை அனுப்பு", "बोली भेजें"):t("Review offer","விலையைப் பரிசீலி","प्रस्ताव की समीक्षा करें")}</SheetText>
-          </Pressable>
+          <OfferFooter form={form} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

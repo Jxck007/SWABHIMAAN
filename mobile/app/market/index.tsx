@@ -90,6 +90,7 @@ import { languageFonts } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
+import type { TopOffer } from '../../src/market/top-offers';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { samplePhone, tearCopy } from '../../src/rewards/tear-copy';
 import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
@@ -182,7 +183,7 @@ function getBadgeProps(
     case 'withdrawn':
       return { label: copy.statusWithdrawn, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'declined':
-      return { label: copy.statusDeclined, bg: harvestTheme.coralBg, text: harvestTheme.coralText };
+      return { label: bid.closedForStock ? copy.statusNoStock : copy.statusDeclined, bg: harvestTheme.coralBg, text: harvestTheme.coralText };
     case 'expired':
       return { label: copy.statusExpired, bg: harvestTheme.neutralBg, text: harvestTheme.neutralText };
     case 'awaiting':
@@ -300,6 +301,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   const [bidsHydrated, setBidsHydrated] = useState(false);
   const [notificationsHydrated, setNotificationsHydrated] = useState(false);
   const [syncedLots, setSyncedLots] = useState<ProduceLot[]>([]);
+  const [topOffers, setTopOffers] = useState<Record<string, TopOffer[]>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationsClosing, setNotificationsClosing] = useState(false);
@@ -495,6 +497,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
       if (!active || !snap) return;
       void saveGrowerListings(snap.listings);
       setSyncedLots(snap.listings.map(mapSyncedListingToLot));
+      setTopOffers(snap.topOffers);
       if (snap.bids.length > 0) {
         void saveGrowerBidStatuses(snap.bids);
         applyGrowerStatuses(snap.bids, 'server');
@@ -593,7 +596,10 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     if (!rewardRouteFocused) verificationNavigationRef.current=false;
   },[rewardRouteFocused]);
 
-  const allLots = useMemo(() => [...syncedLots, ...initialProduceLots], [syncedLots]);
+  const allLots = useMemo(() => {
+    const own = new Set(bids.map(bid => bid.id));
+    return [...syncedLots.map(lot => ({ ...lot, topOffers: (topOffers[lot.syncedListingId!] ?? []).map(offer => ({ ...offer, mine: own.has(offer.id) })) })), ...initialProduceLots];
+  }, [syncedLots, topOffers, bids]);
   useEffect(() => {
     // Verification may remount this route and Expo may still be reconciling
     // its local history when the earned gift presentation exits. Re-resolve
@@ -709,6 +715,24 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     }
     setBidTargetLot(lot);
   }
+
+  const offerNeedsChecks = !journey.businessVerified || journey.aadhaarIdentityConfirmed !== true;
+  const offerVerifyLabel = !offerNeedsChecks ? undefined : journey.businessVerified
+    ? t('Verify identity to send', 'அடையாளம் சரிபார்த்து அனுப்பு', 'पहचान सत्यापित करके भेजें')
+    : t('Verify business to send', 'சரிபார்த்து அனுப்பு', 'सत्यापित करके भेजें');
+  // The lot page keeps its offer form in the page. Drafts, checks and sending are the drawer's own.
+  const pageOffer = {
+    drafts: draftsByLot,
+    onDraftChange: (lotId: string, next: { priceText: string; qtyText: string }) => setDraftsByLot(prev => ({ ...prev, [lotId]: next })),
+    start: (lot: ProduceLot) => {
+      if (pendingLots.current.has(lot.id) || bids.some(bid => bid.lotId === lot.id && bid.pendingOperation === 'submission')) return false;
+      if (!offerNeedsChecks && !contactEntitlements.canBid) { requestPlaceBid(lot); return false; }
+      return true;
+    },
+    onSubmit: (lot: ProduceLot, price: number, quantity: number) => { closePreview(); handlePlaceBid(lot, price, quantity); },
+    verifyLabel: offerVerifyLabel,
+    onVerify: (lot: ProduceLot) => { closePreview(); startBusinessVerification(lot); },
+  };
 
   const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
   function requestContact(bid: BuyerBid) {
@@ -1278,7 +1302,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         </View>
 
       <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
-        onClose={closePreview} onOffer={requestPlaceBid} saved={saved}
+        onClose={closePreview} offer={pageOffer} saved={saved}
         onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
 
       {/* Modals & Bottom Sheets */}
@@ -1309,9 +1333,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         }
         onClose={() => { setBidTargetLot(null); setResumedOfferLotId(null); restorePreview(); }}
         onSubmit={(lot, price, quantity) => { setResumedOfferLotId(null); handlePlaceBid(lot, price, quantity); }}
-        verifyLabel={journey.businessVerified && journey.aadhaarIdentityConfirmed === true ? undefined : journey.businessVerified
-          ? t('Verify identity to send', 'அடையாளம் சரிபார்த்து அனுப்பு', 'पहचान सत्यापित करके भेजें')
-          : t('Verify business to send', 'சரிபார்த்து அனுப்பு', 'सत्यापित करके भेजें')}
+        verifyLabel={offerVerifyLabel}
         onVerify={lot => { setBidTargetLot(null); startBusinessVerification(lot); }}
         resumed={!!bidTargetLot && bidTargetLot.id === resumedOfferLotId && !!draftsByLot[bidTargetLot.id]}
       />
