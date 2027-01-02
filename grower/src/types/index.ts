@@ -25,7 +25,6 @@ export interface ProduceListing {
   pricePerUnit: number;
   unit: string;
   availableStockKg: number;
-  reservedStockKg: number;
   pendingStockUpdate?: {
     availableStockKg: number;
     pricePerUnit: number;

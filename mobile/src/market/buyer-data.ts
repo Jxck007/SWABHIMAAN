@@ -70,6 +70,7 @@ export interface BuyerBid {
   contactConfirmed?: boolean;
   sellerVerified?: boolean;
   confirmationSource?: 'local' | 'bridge' | 'server';
+  closedForStock?: boolean;
   pendingOperation?: 'submission' | 'accept' | 'decline' | 'withdraw';
   updatedAt: string;
   withdrawalReason?: string;

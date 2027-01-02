@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMinimumBidQuantity, getReadyStock, validateBidQuantity, validateWholeRate, validateExactStockQuantity, canTransitionBidStatus } from '../src/domain/bidDomain.ts';
+import { getMinimumBidQuantity, openOfferQty, closeOffersThatNoLongerFit, STOCK_GONE_REASON, validateBidQuantity, validateWholeRate, validateExactStockQuantity, canTransitionBidStatus } from '../src/domain/bidDomain.ts';
 
 test('small lots and quantity steppers must stay within their actual units and lot balance',()=>{
  assert.equal(getMinimumBidQuantity(3,'box'),3);
@@ -25,13 +25,13 @@ test('raw inputs reject decimals, exponent, separators and unsafe integers witho
  assert.equal(validateWholeRate('1000000').ok,false);
 });
 test('ready stock excludes reservations and successive reserve batches cannot exceed gross',()=>{
- assert.equal(getReadyStock(6370,1250),5120);
- assert.equal(getReadyStock(5,2),3);
- assert.equal(validateBidQuantity(3,getReadyStock(5,2),'box'),3);
- assert.equal(validateBidQuantity(4,getReadyStock(5,2),'box'),null);
- assert.equal(getReadyStock(5,2+3),0);
- assert.equal(validateBidQuantity(1,getReadyStock(5,2+3),'box'),null);
- assert.equal(getReadyStock(3,9),0);
+ // Open offers hold no stock: two can ask for more than the lot, and accepting closes what no longer fits.
+ const offer=(id,listingId,qty,status='pending')=>({id,listingId,requestedQtyKg:qty,status});
+ const offers=[offer('a','lot',4),offer('b','lot',3,'countered'),offer('c','lot',1),offer('d','other',9),offer('e','lot',9,'expired')];
+ assert.equal(openOfferQty(offers,['lot']),8);
+ const closed=closeOffersThatNoLongerFit(offers,'lot',2);
+ assert.deepEqual(closed.map(b=>b.status),['rejected','rejected','pending','pending','expired']);
+ assert.equal(closed[0].rejectionReason,STOCK_GONE_REASON);
 });
 test('terminal state cannot reopen; expired acceptance must be denied',()=>{
  for(const status of ['accepted','rejected','expired']) assert.equal(canTransitionBidStatus(status,'accepted'),false);
@@ -47,7 +47,7 @@ test('host projection contains only market data and bid status, not contact or p
    {...privateData,id:'do-not-display',status:'paused',listedForBids:true},
  ],[{...privateData,id:'sample-bid',status:'pending',counterPricePerKg:80,expiresAtMs:200}]);
  assert.equal(snapshot.listings.length,1);
- assert.equal(snapshot.listings[0].reservedStockKg,2);
+ assert.equal('reservedStockKg' in snapshot.listings[0],false);
  assert.deepEqual(snapshot.bids,[{id:'sample-bid',status:'pending',counterPricePerKg:80,expiresAtMs:200}]);
  const data=JSON.stringify(snapshot);
  for(const key of Object.keys(privateData))assert(!data.includes(key),key);

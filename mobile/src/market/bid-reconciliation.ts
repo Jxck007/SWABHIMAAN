@@ -24,7 +24,7 @@ export function reconcileBuyerBid(bid: BuyerBid, incoming: SyncedGrowerBidStatus
     return {...bid, status: 'accepted', offerPrice: rate, counterPrice: undefined, pendingOperation: undefined, confirmationSource: source, contactConfirmed: false, sellerContact: undefined, updatedAt: 'Accepted'};
   }
   if (incoming.status === 'rejected' || incoming.status === 'withdrawn') {
-    return {...bid, status: incoming.status === 'withdrawn' || bid.pendingOperation === 'withdraw' ? 'withdrawn' : 'declined', pendingOperation: undefined, confirmationSource: source, updatedAt: 'Declined'};
+    return {...bid, status: incoming.status === 'withdrawn' || bid.pendingOperation === 'withdraw' ? 'withdrawn' : 'declined', pendingOperation: undefined, confirmationSource: source, closedForStock: incoming.closedForStock, updatedAt: 'Declined'};
   }
   if (incoming.status === 'expired') return {...bid, status: 'expired', pendingOperation: undefined, confirmationSource: source, updatedAt: 'Expired'};
   return bid;

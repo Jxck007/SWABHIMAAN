@@ -10,6 +10,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
+import { openOfferQty } from '../domain/bidDomain';
 import { formatINR, formatNumberIN, getTelUrl, getWhatsAppUrl } from '../data/seedData';
 import type { BidRecord, OrderRecord, ProduceListing } from '../types';
 import { displayTime } from '../display-copy';
@@ -60,16 +61,16 @@ export function SellerDashboard({
   const orders = recentOrders ?? (recentOrder ? [recentOrder] : []);
   const c = dashboardCopy[locale];
   const { t, category, grade } = useGrowerLocale();
-  // availableStock includes reserved stock in the existing store. Split it, never count it twice.
+  // Open offers hold no stock, so they are shown against it, not taken out of it.
   const quantities = (unit: 'kg' | 'box') => {
     const lots = ownListings.filter(l => l.unit === unit);
-    const ready = lots.reduce((sum, l) => sum + Math.max(0, l.availableStockKg - l.reservedStockKg), 0);
-    const reserved = lots.reduce((sum, l) => sum + Math.max(0, Math.min(l.availableStockKg, l.reservedStockKg)), 0);
-    return { unit, ready, reserved };
+    const ready = lots.reduce((sum, l) => sum + l.availableStockKg, 0);
+    const offered = openOfferQty(incomingBids, lots.map(l => l.id));
+    return { unit, ready, offered };
   };
   const kg = quantities('kg');
   const boxes = quantities('box');
-  const unitsWithData = [kg, boxes].filter(item => item.ready || item.reserved);
+  const unitsWithData = [kg, boxes].filter(item => item.ready || item.offered);
   const units = unitsWithData.length ? unitsWithData : ownListings.some(lot=>lot.unit==='box')&&!ownListings.some(lot=>lot.unit==='kg')?[boxes]:[kg];
   // Use exact order records rather than untraceable historical fixture aggregates.
   const dealValue = orders.reduce((sum, order) => sum + order.totalValue, 0);
@@ -128,15 +129,15 @@ export function SellerDashboard({
           <button type="button" data-testid="seller-add-produce" onClick={onAddProduce} className={`min-h-12 rounded-xl px-4 flex items-center gap-2 font-display font-bold text-[14px] ${first?'border border-primary text-primary bg-surface-container-lowest active:bg-secondary-container':'bg-action active:bg-action-pressed text-on-action'}`}><Plus size={18} aria-hidden="true"/>{c.add}</button>
         </div>
         {units.map(item=>{
-          const total=item.ready+item.reserved, share=(n:number)=>`${total>0?(n/total)*100:0}%`;
+          const total=item.ready+item.offered, covered=Math.min(item.offered,item.ready), share=(n:number)=>`${item.ready>0?(n/item.ready)*100:0}%`;
           return <div key={item.unit} className="space-y-2" data-testid={`seller-stock-${item.unit}`}>
             <div data-testid="seller-stock-segmented" aria-hidden="true" className="h-2.5 rounded-full overflow-hidden flex bg-surface-container-high">
-              <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready),borderRight:item.ready&&item.reserved?'3px solid var(--color-background)':'none'}} className="h-full flex-none bg-primary"/>
-              <div data-testid="seller-stock-reserved-bar" style={{width:share(item.reserved)}} className="h-full flex-none bg-mango"/>
+              <div data-testid="seller-stock-ready-bar" style={{width:share(item.ready-covered),borderRight:item.ready>covered&&covered?'3px solid var(--color-background)':'none'}} className="h-full flex-none bg-primary"/>
+              <div data-testid="seller-stock-offered-bar" style={{width:share(covered)}} className="h-full flex-none bg-mango"/>
             </div>
             {total===0?<p className="text-[13px] text-on-surface-variant">{c.noStock}</p>:<div className="flex justify-between gap-3">
               <p><strong data-testid="seller-stock-ready-value" className="block font-display text-[16px] leading-[22px] tabular-nums">{formatQty(item.ready,item.unit)}</strong><span className="text-[12px] leading-[18px] text-on-surface-variant">{t('Ready to sell','விற்பனைக்குத் தயார்','बेचने को तैयार')}</span></p>
-              <p className="text-right"><strong data-testid="seller-stock-reserved-value" className="block font-display text-[16px] leading-[22px] tabular-nums text-pending">{formatQty(item.reserved,item.unit)}</strong><span className="text-[12px] leading-[18px] text-on-surface-variant">{t('Reserved in bids','ஏலத்தில் முன்பதிவு','बोलियों में आरक्षित')}</span></p>
+              <p className="text-right"><strong data-testid="seller-stock-offered-value" className="block font-display text-[16px] leading-[22px] tabular-nums text-pending">{formatQty(item.offered,item.unit)}</strong><span className="text-[12px] leading-[18px] text-on-surface-variant">{t('In open offers','திறந்த ஏலங்களில்','खुली बोलियों में')}</span></p>
             </div>}
           </div>;
         })}

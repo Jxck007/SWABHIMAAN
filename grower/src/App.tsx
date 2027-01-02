@@ -334,6 +334,7 @@ export default function App() {
               <MyStockView
                 query={host.query}
                 listings={store.ownListings}
+                bids={store.incomingBids}
                 getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
                 onUpdateStock={(listing) => requireVerified(() => setStockSheetListing(listing))}

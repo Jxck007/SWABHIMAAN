@@ -40,11 +40,9 @@ Today the server is one Node process that handles a bid in one synchronous step,
 | The rank shown is stale | The server returns the real rank when the offer is saved |
 | Two offers at the same rate | Server receive time decides |
 
-## One rule to change: when stock is held
+## When stock is held
 
-The server **holds stock as soon as an offer is placed** (`reservedStockKg` in `server/store.mjs`). One offer for the whole lot therefore blocks every other buyer for 12 hours, so buyers cannot compete and the grower cannot choose.
-
-Recommended: hold stock only when the grower **accepts**. Offers can then add up to more than the stock, the best mix has real choices to make, and offers that no longer fit are closed with a message. Not changed yet: it alters how selling works and needs a yes.
+Stock is taken only when the grower **accepts** (`server/store.mjs` and the grower store). An offer holds nothing, so offers on a lot can add up to more than the stock and the grower can choose. On accept, open offers that no longer fit are closed and the buyer sees "Not enough stock".
 
 ## Open or hidden rates
 

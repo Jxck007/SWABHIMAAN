@@ -15,7 +15,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'
 try{for(const [locale,l] of Object.entries(labels))for(const [width,height] of [[320,568],[360,800],[390,844],[430,932]]){
 const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
 await ctx.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();assert.equal(r.request().method(),'GET');const path=resolve(root,'.'+decodeURIComponent(u.pathname));if(path!==root&&!path.startsWith(root+sep))return r.abort();for(const f of [path,resolve(path,'index.html')])if(await stat(f).then(x=>x.isFile(),()=>false))return r.fulfill({path:f,contentType:types[extname(f)]});return r.fulfill({status:404});});
-await ctx.addInitScript(()=>{if(window.localStorage.getItem('agriconnect_state_v1'))return;window.localStorage.setItem('agriconnect_state_v1',JSON.stringify({role:'buyer',listings:[{id:'sample-box-3',lotCode:'SAMPLE-003',name:'Sample apples',category:'Fruit',grade:'Grade A',pricePerUnit:100,unit:'box',availableStockKg:5,reservedStockKg:2,status:'active',imageUrl:'',sellerName:'Sample grower',sellerLocation:'',sellerPhone:'',isOwnFarm:false,listedForBids:true,harvestDate:'2026-12-24'}],bids:[],orders:[]}));});
+await ctx.addInitScript(()=>{if(window.localStorage.getItem('agriconnect_state_v1'))return;window.localStorage.setItem('agriconnect_state_v1',JSON.stringify({role:'buyer',listings:[{id:'sample-box-3',lotCode:'SAMPLE-003',name:'Sample apples',category:'Fruit',grade:'Grade A',pricePerUnit:100,unit:'box',availableStockKg:3,status:'active',imageUrl:'',sellerName:'Sample grower',sellerLocation:'',sellerPhone:'',isOwnFarm:false,listedForBids:true,harvestDate:'2026-12-24'}],bids:[],orders:[]}));});
 const p=await ctx.newPage();p.setDefaultTimeout(7000);const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.goto(origin+'/?locale='+locale);
 const btn=(name)=>p.getByRole('button',{name,exact:true}).filter({visible:true});
@@ -30,6 +30,6 @@ const geo=await p.locator('[role=dialog]').evaluate(el=>({w:el.clientWidth,s:el.
 await p.screenshot({path:resolve(out,locale+'-'+width+'-buyer-smalllot.png')});
 await submit.click();await p.waitForFunction(()=>JSON.parse(localStorage.getItem('agriconnect_state_v1')).bids.length===1);
 const state=await p.evaluate(()=>JSON.parse(localStorage.getItem('agriconnect_state_v1')));
-assert.equal(state.bids[0].requestedQtyKg,3);assert.equal(state.bids[0].offeredPricePerKg,100);assert.equal(state.listings[0].reservedStockKg,5);assert.equal(state.bids[0].buyerVerified,false);assert.deepEqual(errors,[]);
-console.log('PASS small-lot qty/rate validation + actual local reservation',locale,width);await ctx.close();
+assert.equal(state.bids[0].requestedQtyKg,3);assert.equal(state.bids[0].offeredPricePerKg,100);assert.equal(state.listings[0].availableStockKg,3);assert.equal(state.bids[0].buyerVerified,false);assert.deepEqual(errors,[]);
+console.log('PASS small-lot qty/rate validation + offer holds no stock',locale,width);await ctx.close();
 }}finally{await browser.close();}
