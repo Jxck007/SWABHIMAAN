@@ -34,18 +34,20 @@ try {
    await by('business-location-manual').tap();
    for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']]) await by('business-location-'+id).fill(value);
    await button('Save address').tap();assert.equal(await by('first-bid-reward').count(),0);
-   await button('Verify business').tap();await by('aadhaar-verification').waitFor();
+   await button('Verify business').tap();await by('identity-verification').waitFor();
    assert.equal(await by('first-bid-reward').count(),0,'Business approval cannot unlock the gift alone');
    assert.equal(await page.locator('input[type=file]').count(),0,'Preview accepts no identity document');
-   await by('aadhaar-number').fill('234123412346');await by('verify-sample-identity').tap();
-   // The sixth digit verifies, and the gift opens with no further tap.
-   await by('aadhaar-otp').fill('246810');await by('first-bid-reward').waitFor({timeout:45000});
+   // No number and no document: one consent button, and the gift opens by itself.
+   assert.equal(await page.locator('input').filter({visible:true}).count(),0);
+   await by('sandbox-declined').tap();await by('verify-digilocker').tap();await by('identity-result-declined').waitFor();
+   assert.equal(await by('first-bid-reward').count(),0,'Declined consent unlocks nothing');
+   await by('sandbox-declined').tap();await by('verify-digilocker').tap();await by('first-bid-reward').waitFor({timeout:45000});
    if(reduced==='reduce'){await by('reward-voucher-save').waitFor({timeout:45000});assert.equal(await by('reward-box-touch').count(),0);assert.equal(await by('reward-gift-3d').count(),0);}else{await by('reward-box-touch').waitFor({timeout:45000});assert.equal(await by('reward-open-prompt').count(),0);assert.equal(await by('reward-skip-animation').count(),0);await by('reward-box-touch').tap({timeout:45000});}
    await by('reward-save-prompt').waitFor({timeout:45000});await by('reward-voucher-save').tap({timeout:45000});
    await by('first-bid-reward').waitFor({state:'hidden'});assert.equal(await by('first-bid-reward').count(),0);
    if(process.env.GIFT_EVIDENCE) await page.screenshot({path:process.env.GIFT_EVIDENCE+'-'+role+'-'+width+'.png'});
    assert.deepEqual(errors,[]);
-   console.log('PASS',role,reduced,'OTP → one Verify for both → explicit sample Aadhaar → gift once');
+   console.log('PASS',role,reduced,'OTP → one Verify for both → sandbox DigiLocker → gift once');
    await context.close();
  }
 } finally {await browser.close();}

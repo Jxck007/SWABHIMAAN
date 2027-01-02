@@ -100,7 +100,7 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,preferences,o
     savedTimer.current=setTimeout(()=>setLeaving(true),motion.savedHold);
   };
   const h=helpCopy[locale];
-  const title=panel==='appearance'?appearanceCopy[locale].title:helpPanels.includes(panel)?h[panel as HelpPanel]:c[panel as Exclude<SettingsPanel,HelpPanel|'appearance'>];
+  const title=panel==='mode'?c.tradingMode:panel==='appearance'?appearanceCopy[locale].title:helpPanels.includes(panel)?h[panel as HelpPanel]:c[panel as Exclude<SettingsPanel,HelpPanel|'appearance'>];
   const [openFaq,setOpenFaq]=useState<number|null>(null);
   useEffect(()=>setOpenFaq(null),[panel]);
   const support=readSupportContact(Constants.expoConfig?.extra);

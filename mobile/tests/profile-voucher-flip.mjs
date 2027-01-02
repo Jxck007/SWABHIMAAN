@@ -35,7 +35,7 @@ try {
    await by('business-review-notice').waitFor();await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').click();
    for(const [id,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+id).fill(value);
-   await button('Save address').click();await button('Verify business').click();await by('aadhaar-verification').waitFor();await by('verify-sample-identity').click();
+   await button('Save address').click();await button('Verify business').click();await by('identity-verification').waitFor();await by('verify-digilocker').click();
    await by('first-bid-reward').waitFor();await by('reward-voucher-save').waitFor();assert.equal(await by('reward-box-touch').count(),0);await by('reward-voucher-save').click();await by('first-bid-reward').waitFor({state:'hidden'});
    await profile.click();await by('profile-voucher-flip').waitFor();
    const flip=by('profile-voucher-flip');const front=by('profile-voucher-front'), back=by('profile-voucher-back');

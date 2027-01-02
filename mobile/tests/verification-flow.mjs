@@ -8,7 +8,6 @@ import { launch, signIn } from './review-app-helper.mjs';
 const out = resolve(process.env.FLOW_SCREENSHOTS ?? 'test-results/verification-flow');
 await mkdir(out, { recursive: true });
 const browser = await launch();
-const sampleNumber = '234123412346'; // Passes the checksum; not a real person.
 
 async function start(options, name) {
   const app = await signIn(browser, options);
@@ -27,18 +26,20 @@ async function start(options, name) {
     await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   };
   const submitBusiness = () => by('setup-action-region').getByRole('button').last();
-  const enterNumber = async () => { await by('aadhaar-number').fill(sampleNumber); await by('verify-sample-identity').tap(); await by('aadhaar-otp').waitFor(); };
-  // A later version submits a complete code by itself, so Verify may already be busy.
-  const enterCode = async code => { await by('aadhaar-otp').fill(code); await by('verify-sample-identity').tap({ timeout: 500 }).catch(() => {}); };
+  const consent = async outcome => {
+    if (outcome) await by('sandbox-' + outcome).tap();
+    await by('verify-digilocker').tap();
+    if (outcome) await by('sandbox-' + outcome).tap();
+  };
   await by('market-profile').tap();
   await by('profile-experience').waitFor();
-  return { ...app, shot, openAccount, fillBusiness, submitBusiness, enterNumber, enterCode };
+  return { ...app, shot, openAccount, fillBusiness, submitBusiness, consent };
 }
 const status = by => by('profile-verification-status').getAttribute('aria-label');
 
 const cases = {
   async 'both from fresh, with failure, back and resume'(o) {
-    const { page, by, shot, openAccount, fillBusiness, submitBusiness, enterNumber, enterCode, celebrations, errors, ctx } = await start(o, 'both-' + o.locale);
+    const { page, by, shot, openAccount, fillBusiness, submitBusiness, consent, celebrations, errors, ctx } = await start(o, 'both-' + o.locale);
     await openAccount();
     assert.equal(await page.getByTestId(/verification-action$/).count(), 0, 'the account sheet starts no check');
     await by('sheet-close').tap();
@@ -58,14 +59,12 @@ const cases = {
     await by('profile-verification-status').tap();
     await by('verification-progress').waitFor();
     assert.equal(await page.getByTestId('business-full-name').count(), 0, 'the confirmed business step is skipped');
-    await enterNumber();
-    await enterCode('111111');
-    await by('verify-error').waitFor();
-    await by('verify-error').waitFor({ state: 'hidden' });
+    await consent('declined');
+    await by('identity-result-declined').waitFor();
     await by('verification-progress').waitFor();
     assert.deepEqual(await celebrations(), []);
-    await shot('3-wrong-code');
-    await enterCode('246810');
+    await shot('3-declined');
+    await consent();
     await by('verify-success').waitFor();
     await page.waitForTimeout(450);
     await shot('4-both-success');
@@ -77,18 +76,13 @@ const cases = {
   },
 };
 for (const identity of ['not-confirmed', 'not-connected']) cases['second check ' + identity + ' keeps the first'] = async o => {
-  const { page, by, shot, fillBusiness, submitBusiness, enterNumber, enterCode, celebrations, errors, ctx } = await start({ ...o, identity }, identity + '-' + o.locale);
+  const { page, by, shot, fillBusiness, submitBusiness, consent, celebrations, errors, ctx } = await start({ ...o, identity }, identity + '-' + o.locale);
   await by('profile-verification-status').tap();
   await fillBusiness();
   await submitBusiness().tap();
   await by('verification-progress').waitFor();
-  await enterNumber();
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await enterCode('246810');
-    await by('verify-error').waitFor();
-    await by('verify-error').waitFor({ state: 'hidden' });
-    await page.locator('#aadhaar-otp-error:visible').waitFor();
-  }
+  const result = identity === 'not-confirmed' ? 'identity-result-not-confirmed' : 'identity-result-unavailable';
+  for (let attempt = 0; attempt < 2; attempt++) { await consent(); await by(result).waitFor(); }
   await shot('second-check-failed');
   await by('verification-progress').waitFor();
   await by('onboarding-back').tap();

@@ -37,7 +37,7 @@ try{
     await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');await tap('business-location-manual');
     for(const [key,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+key).fill(value);
     await btn('Save address').tap();await btn('Verify business').tap();
-    await by('aadhaar-number').fill(aadhaar);await tap('verify-sample-identity');await page.getByText('246810').waitFor();await page.locator('input').last().fill('246810');
+    await by('aadhaar-number').fill(aadhaar);await tap('verify-digilocker');await page.getByText('246810').waitFor();await page.locator('input').last().fill('246810');
     await by('reward-voucher-save').waitFor();await tap('reward-voucher-save');await by('first-bid-reward').waitFor({state:'hidden'});
     if(!await by('profile-primary-card').count())await tap('market-profile');
     await by('profile-primary-card').waitFor();await page.waitForTimeout(300);

@@ -75,6 +75,9 @@ export default function IdentityVerificationRoute() {
   return <View style={styles.screen}><OnboardingLayout dockFooter
     headerChrome={<OnboardingHeader locale={locale} backLabel={setupCopy[locale].backMarket} onBack={() => leave.current()} />}
     footer={<OnboardingFooter>
+      {result && <View testID={'identity-result-' + result} accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.result}>
+        <Text style={[styles.body, regular]}>{copy.results[result]}</Text>
+      </View>}
       <PrimaryButton testID="verify-digilocker" labelFontFamily={fonts.strong} accessibilityLanguage={locale}
         disabled={!!pending || confirmed} loading={!!pending}
         label={pending ? copy.waiting : result === 'pending' ? copy.check : result ? copy.retry : copy.verify} onPress={start} />
@@ -89,9 +92,6 @@ export default function IdentityVerificationRoute() {
       </View>}
       <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.title, strong]}>{copy.title}</Text>
       <Text style={[styles.body, regular]}>{copy.why}</Text>
-      {result && <View testID={'identity-result-' + result} accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.result}>
-        <Text style={[styles.body, regular]}>{copy.results[result]}</Text>
-      </View>}
       <View style={styles.card}>
         <Text accessibilityRole="header" style={[styles.heading, strong]}>{copy.howTitle}</Text>
         {copy.how.map((step, index) => <View key={step} style={styles.step}>

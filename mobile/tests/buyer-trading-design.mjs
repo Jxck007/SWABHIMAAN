@@ -55,8 +55,8 @@ try{
  await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
  await by('business-location-manual').click();
  for(const [f,v] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+f).fill(v);
- await b('Save address').click();await b('Verify business').click();await by('aadhaar-verification').waitFor();
- await by('verify-sample-identity').click();await by('first-bid-reward').waitFor({timeout:45000});
+ await b('Save address').click();await b('Verify business').click();await by('identity-verification').waitFor();
+ await by('verify-digilocker').click();await by('first-bid-reward').waitFor({timeout:45000});
  await by('reward-voucher-save').click({timeout:45000});await by('first-bid-reward').waitFor({state:'hidden'});
  try{await by('buyer-offer-sheet').waitFor({timeout:5000});}catch(e){console.error('OFFER RESUME STATE',p.url(),(await p.locator('body').innerText()).slice(0,1800));await shot('offer-resume-state');throw e;}
  for(const [w,h] of [[320,568],[360,800],[390,844],[539,591]]){

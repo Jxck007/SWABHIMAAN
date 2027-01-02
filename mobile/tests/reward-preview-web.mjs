@@ -76,9 +76,9 @@ try{
     await by('business-location-'+id).fill(value);
   await btn('Save address').tap();
   await btn('Verify business').tap();
-  await by('aadhaar-verification').waitFor();
+  await by('identity-verification').waitFor();
   assert.equal(await by('first-bid-reward').count(),0,'Business approval only');
-  await by('verify-sample-identity').tap();
+  await by('verify-digilocker').tap();
   await by('first-bid-reward').waitFor();
   assert.equal(await preview.count(),0);
   if(!config.reduced){await by('reward-box-touch').waitFor();assert.equal(await by('reward-open-prompt').count(),0);assert.equal(await by('reward-skip-animation').count(),0);await by('reward-box-touch').tap();}

@@ -34,7 +34,7 @@ async function visit([locale, width, mode]) {
     await by('business-full-name').fill('Review Person'); await by('business-market-name').fill('Fictional Orchard'); await by('business-location-manual').tap();
     for (const [id, value] of [['address', 'Fictional Market Road'], ['city', 'Chennai'], ['state', 'Tamil Nadu'], ['postcode', '600001']]) await by('business-location-' + id).fill(value);
     await button('Save address').tap(); await button('Verify business').tap();
-    await by('aadhaar-number').fill(sample); await by('verify-sample-identity').tap();
+    await by('aadhaar-number').fill(sample); await by('verify-digilocker').tap();
     await page.getByText('246810').waitFor(); await page.locator('input').last().fill('246810');
     await by('first-bid-reward').waitFor();
     if (mode !== 'reduce') { await by('reward-box-touch').waitFor(); await page.waitForTimeout(1200); await shot('1-gift'); await fits('reward-skip'); await by(mode === 'button' ? 'reward-skip' : 'reward-box-touch').tap(); }

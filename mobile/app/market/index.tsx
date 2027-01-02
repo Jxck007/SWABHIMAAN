@@ -286,7 +286,8 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   }, []);
   useEffect(() => { if (offerDraftsLoaded()) saveOfferDrafts(draftsByLot); }, [draftsByLot]);
   const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
-  const returnFull = useRef(true);
+  const [resumeOffer, setResumeOffer] = useState<string | null>(null);
+  const offerResumed = useCallback(() => setResumeOffer(null), []);
   const verificationNavigationRef = useRef(false);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
@@ -621,7 +622,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
       // Back to where the offer was typed, with its draft. Nothing is sent.
       if(from!=='page'){requestPlaceBid(lot);return;}
       setPreviewAmong(among=>among.some(item=>item.id===lot.id)?among:[lot]);
-      setPreviewFull(returnFull.current);setPreviewLot(lot);
+      setPreviewFull(true);setPreviewLot(lot);setResumeOffer(lot.id);
     },250);
     return ()=>clearTimeout(timer);
   // requestPlaceBid reads the current render's buyer/entitlement guards.
@@ -745,7 +746,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     },
     onSubmit: (lot: ProduceLot, price: number, quantity: number) => { closePreview(); handlePlaceBid(lot, price, quantity); },
     verifyLabel: offerVerifyLabel,
-    onVerify: (lot: ProduceLot) => { returnFull.current = previewFull; closePreview(); startBusinessVerification(lot, 'page'); },
+    onVerify: (lot: ProduceLot) => { closePreview(); startBusinessVerification(lot, 'page'); },
   };
 
   const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
@@ -1302,7 +1303,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         </View>
 
       <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
-        onClose={closePreview} offer={pageOffer} saved={saved}
+        onClose={closePreview} resumeOffer={resumeOffer} onResumed={offerResumed} offer={pageOffer} saved={saved}
         onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category, varieties: [], grades: [] })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
 
       {/* Modals & Bottom Sheets */}

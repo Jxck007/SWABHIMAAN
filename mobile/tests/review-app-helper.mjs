@@ -17,7 +17,7 @@ export const words = {
 export const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
 
-export async function signIn(browser, { locale = 'en', width = 412, height = 844, reducedMotion = 'reduce', identity = 'approved', googleKey = '', scale = 1, serve, context = {} } = {}) {
+export async function signIn(browser, { locale = 'en', width = 412, height = 844, reducedMotion = 'reduce', identity = 'approved', googleKey = '', scale = 1, serve, context = {}, role } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: true, hasTouch: true, reducedMotion,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36', ...context });
   const outside = [];
@@ -65,7 +65,7 @@ export async function signIn(browser, { locale = 'en', width = 412, height = 844
   await page.waitForTimeout(700);
   await page.getByRole('radio', { name: c.lang, exact: true }).tap();
   await btn(c.next).tap();
-  await page.getByRole('radio', { name: c.buyer, exact: true }).filter({ visible: true }).tap();
+  await page.getByRole('radio', { name: role ?? c.buyer, exact: true }).filter({ visible: true }).tap();
   await btn(c.next).tap();
   await by('phone-number').waitFor();
   await page.waitForTimeout(500);
