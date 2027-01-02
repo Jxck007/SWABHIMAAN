@@ -12,9 +12,9 @@ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const cases=[
- {lang:'en',width:320,height:568,next:'Continue',both:'Both',send:'Send OTP',verify:'Verify',language:'English',stock:'Inventory & Stock',newStock:'விளைபொருள் இருப்பு',newLang:'தமிழ்',apply:'Apply',langNext:'ta'},
- {lang:'ta',width:390,height:844,next:'தொடரவும்',both:'இரண்டும்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',language:'தமிழ்',stock:'விளைபொருள் இருப்பு',newStock:'उपज का स्टॉक',newLang:'हिन्दी',apply:'பயன்படுத்து',langNext:'hi'},
- {lang:'hi',width:430,height:932,next:'जारी रखें',both:'दोनों',send:'कोड भेजें',verify:'पुष्टि करें',language:'हिन्दी',stock:'उपज का स्टॉक',newStock:'Inventory & Stock',newLang:'English',apply:'लागू करें',langNext:'en'}
+ {lang:'en',width:320,height:568,next:'Continue',both:'Both',send:'Send OTP',verify:'Verify',language:'English',stock:'Inventory',newStock:'இருப்பு',newLang:'தமிழ்',apply:'Apply',langNext:'ta'},
+ {lang:'ta',width:390,height:844,next:'தொடரவும்',both:'இரண்டும்',send:'குறியீட்டை அனுப்பு',verify:'சரிபார்',language:'தமிழ்',stock:'இருப்பு',newStock:'स्टॉक',newLang:'हिन्दी',apply:'பயன்படுத்து',langNext:'hi'},
+ {lang:'hi',width:430,height:932,next:'जारी रखें',both:'दोनों',send:'कोड भेजें',verify:'पुष्टि करें',language:'हिन्दी',stock:'स्टॉक',newStock:'Inventory',newLang:'English',apply:'लागू करें',langNext:'en'}
 ];
 const results=[];
 try{

@@ -21,6 +21,7 @@ import { parseDashboardLocale, type DashboardLocale } from './dashboard-copy';
 import type { BidRecord, BuyerTab, ProduceListing, SellerTab } from './types';
 
 const localeKey = 'agriconnect_locale_v1';
+const FIRST_LOT_KEY = 'swabhimaan.grower.firstLotCelebrated.v1';
 function readStoredLocale(): DashboardLocale {
   try { return parseDashboardLocale(window.localStorage.getItem(localeKey)) ?? 'en'; } catch { return 'en'; }
 }
@@ -121,6 +122,11 @@ export default function App() {
   // Modal / Bottom Sheet states
   const [isAddProduceOpen, setIsAddProduceOpen] = useState(false);
   const [stockSheetListing, setStockSheetListing] = useState<ProduceListing | null>(null);
+  const [stockSheetRestock, setStockSheetRestock] = useState(false);
+  // The lot the grower just saved or added glows once on the Inventory page.
+  const [stockFlash, setStockFlash] = useState<{ id: string; key: number } | null>(null);
+  const flashLot = (id: string) => setStockFlash(old => ({ id, key: (old?.key ?? 0) + 1 }));
+  const [firstLotShown, setFirstLotShown] = useState(false);
   const [counterofferBid, setCounterofferBid] = useState<BidRecord | null>(null);
   const [acceptDialogBid, setAcceptDialogBid] = useState<BidRecord | null>(null);
   const [rejectDialogBid, setRejectDialogBid] = useState<BidRecord | null>(null);
@@ -335,9 +341,12 @@ export default function App() {
                 query={host.query}
                 listings={store.ownListings}
                 bids={store.incomingBids}
-                getActiveBidCountForListing={store.getActiveBidCountForListing}
                 onAddProduce={() => requireVerified(() => setIsAddProduceOpen(true))}
-                onUpdateStock={(listing) => requireVerified(() => setStockSheetListing(listing))}
+                flash={stockFlash}
+                firstLot={firstLotShown}
+                onDismissFirstLot={() => setFirstLotShown(false)}
+                onUpdateStock={(listing) => requireVerified(() => { setStockSheetRestock(false); setStockSheetListing(listing); })}
+                onRestock={(listing) => requireVerified(() => { setStockSheetRestock(true); setStockSheetListing(listing); })}
                 onToggleListInBids={(listing, listed, reason) => requireVerified(() => {
                   const res = store.toggleListInBids(listing.id, listed, reason);
                   if (!res.ok) {
@@ -479,7 +488,18 @@ export default function App() {
         isOpen={isAddProduceOpen}
         onClose={() => setIsAddProduceOpen(false)}
         onPublish={(input) => {
+          const wasEmpty = store.ownListings.length === 0;
           const created = store.addProduce(input);
+          flashLot(created.id);
+          // The first lot in an empty inventory gets one small celebration, never again.
+          if (wasEmpty) {
+            try {
+              if (window.localStorage.getItem(FIRST_LOT_KEY) !== '1') {
+                window.localStorage.setItem(FIRST_LOT_KEY, '1');
+                setFirstLotShown(true);
+              }
+            } catch { /* Without storage the banner is skipped rather than repeated. */ }
+          }
           showToast(`${created.name} · ${t('added to Inventory','இருப்பில் சேர்க்கப்பட்டது','स्टॉक में जोड़ी गई')}`);
           setSellerTab('stock');
         }}
@@ -487,6 +507,7 @@ export default function App() {
 
       <UpdateStockSheet
         listing={stockSheetListing}
+        focusQuantity={stockSheetRestock}
         hasActiveBids={
           stockSheetListing ? store.getActiveBidCountForListing(stockSheetListing.id) > 0 : false
         }
@@ -494,6 +515,7 @@ export default function App() {
         onSave={(listingId, newStockKg, newPricePerUnit) => {
           const isLive = store.getActiveBidCountForListing(listingId) > 0;
           store.updateStock(listingId, newStockKg, newPricePerUnit);
+          flashLot(listingId);
           showToast(
             isLive
               ? t("Update queued — will apply once active bid closes", "மாற்றம் நிலுவையில். ஏலம் முடிந்ததும் அமலாகும்.", "बदलाव कतार में है। बोली बंद होने पर लागू होगा।")

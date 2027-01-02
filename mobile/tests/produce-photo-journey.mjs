@@ -96,7 +96,7 @@ try{
  assert.match(await row.innerText(),/3\s*box/i);assert.match(await row.innerText(),/70/);
  assert.equal(await row.getByRole('img',{name:'Review Apple Lot'}).getAttribute('src'),alternate);
  await shot('03-grower-inventory',row);
- await row.getByRole('button',{name:'List in Bids',exact:true}).click();
+ await row.getByRole('button',{name:'List for offers',exact:true}).click();
  if(!growerOnly){
  // Display the same local data through the existing authenticated host bridge
  // by switching from Grower to Buyer in the same app/session.

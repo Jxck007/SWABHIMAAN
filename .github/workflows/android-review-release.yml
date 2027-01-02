@@ -85,7 +85,7 @@ jobs:
           npm run build --prefix grower
           EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW=1 npm run export:web --prefix mobile
           (cd mobile && node tests/dependency-security-interop.mjs && node tests/phone-editor.mjs && node tests/journey.mjs && node tests/shared-design-system.mjs && node tests/bridge-ack.mjs && node --test tests/billing-domain.mjs tests/trading-domain.mjs tests/dual-role-domain.mjs && node tests/market-crops.mjs)
-          node --test grower/src/domain/producePhotos.test.mjs grower/tests/trading-validation.mjs grower/tests/display-copy.mjs
+          node --test grower/src/domain/producePhotos.test.mjs grower/tests/trading-validation.mjs grower/tests/display-copy.mjs grower/tests/inventory-logic.mjs
       - name: Full verification and server regression
         if: needs.plan.outputs.full_checks == 'true'
         run: |
@@ -150,6 +150,7 @@ jobs:
           REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" HOST_POLISH_EVIDENCE="$RUNNER_TEMP/host-polish" node tests/host-workspace-polish.mjs
           PHASE34_STATIC_DIR="$RUNNER_TEMP/review-fixture-dist" PHASE34_STRICT=1 node tests/phase34-compact.mjs
           (cd .. && node grower/tests/browser-bridge.mjs)
+          (cd .. && INVENTORY_SHOTS=0 node grower/tests/browser-inventory.mjs)
           REVIEW_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/bid-withdrawal.mjs
           DASHBOARD_MOBILE_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/notification-sheets.mjs
           ROLE_ARTWORK_DIST="$RUNNER_TEMP/review-fixture-dist" node tests/trading-role-artwork.mjs
