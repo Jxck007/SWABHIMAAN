@@ -79,8 +79,8 @@ export function LotCard({ row, enter, delay, flashKey, onMain, onOpen, menuOpen 
     {/* Status and the two actions sit over the photo, outside the card's own button, as on a Market card. */}
     <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square flex flex-col justify-between">
       <div className="flex items-start justify-between min-w-0">
-        <span data-testid="lot-status" className={`inv-pill m-2 min-w-0 inline-flex items-center gap-1.5 rounded-full bg-surface-container-lowest/95 px-2.5 py-1 text-[12px] font-semibold leading-tight shadow-xs ${pillText[state]}`}>
-          <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotTone[state]}`} /><span className="truncate">{words.status(row)}</span>
+        <span data-testid="lot-status" className={`inv-pill m-2 mr-0 min-w-0 inline-flex items-center gap-1 rounded-full bg-surface-container-lowest/95 px-2 py-1 text-[12px] font-semibold leading-tight shadow-xs ${pillText[state]}`}>
+          <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotTone[state]}`} /><span className="min-w-0 [overflow-wrap:anywhere]">{words.status(row)}</span>
         </span>
         <button type="button" onClick={onOpen} aria-haspopup="dialog" aria-expanded={menuOpen} data-testid="lot-more"
           aria-label={t('More for', 'மேலும்', 'और विकल्प') + ': ' + item.name}

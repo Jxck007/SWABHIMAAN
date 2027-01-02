@@ -40,15 +40,20 @@ export function LotActionsSheet({ row, onClose, onUpdate, onOffers, onList, onUn
       <ProduceImage src={item.imageUrl} alt="" className={`w-full aspect-[16/9] rounded-2xl border-0 ${row.state === 'soldout' ? 'grayscale-[70%] opacity-75' : ''}`} />
       <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-surface-container-lowest/95 px-2.5 py-1 text-[12px] font-semibold leading-tight text-on-surface shadow-xs">{words.status(row)}</span>
     </div>
-    <dl data-testid="lot-big-numbers" className="grid grid-cols-3 gap-2">
-      {[[`${formatINR(item.pricePerUnit)}/${unit(item.unit)}`, t('Price', 'விலை', 'दर'), 'text-primary'],
-        [`${formatNumberIN(item.availableStockKg)} ${unit(item.unit)}`, t('Ready', 'தயார்', 'तैयार'), row.state === 'soldout' ? 'text-error' : 'text-primary'],
-        ...(row.offeredQty > 0 ? [[`${formatNumberIN(row.offeredQty)} ${unit(item.unit)}`, t('In offers', 'ஏலங்களில்', 'बोलियों में'), 'text-pending']] : [])]
-        .map(([value, label, tone]) => <div key={label} className="min-w-0">
-          <dd className={`font-display text-[19px] leading-tight font-bold tabular-nums [overflow-wrap:anywhere] ${tone}`}>{value}</dd>
-          <dt className="text-[12px] text-on-surface-variant mt-0.5">{label}</dt>
+    {(() => {
+      const u = unit(item.unit);
+      const numbers: Array<{ big: string; small: string; label: string; tone: string }> = [
+        { big: formatINR(item.pricePerUnit), small: `/${u}`, label: t('Price', 'விலை', 'दर'), tone: 'text-primary' },
+        { big: formatNumberIN(item.availableStockKg), small: ` ${u}`, label: t('Ready', 'தயார்', 'तैयार'), tone: row.state === 'soldout' ? 'text-error' : 'text-primary' },
+        ...(row.offeredQty > 0 ? [{ big: formatNumberIN(row.offeredQty), small: ` ${u}`, label: t('In offers', 'ஏலங்களில்', 'बोलियों में'), tone: 'text-pending' }] : []),
+      ];
+      return <dl data-testid="lot-big-numbers" className={`grid gap-2 ${numbers.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {numbers.map(n => <div key={n.label} className="min-w-0 flex flex-col-reverse">
+          <dt className="text-[12px] text-on-surface-variant mt-0.5">{n.label}</dt>
+          <dd className={`tabular-nums leading-tight ${n.tone}`}><span className="font-display text-[20px] font-bold [overflow-wrap:anywhere]">{n.big}</span><span className="text-[13px] font-semibold whitespace-nowrap">{n.small}</span></dd>
         </div>)}
-    </dl>
+      </dl>;
+    })()}
     {item.pendingStockUpdate && <p className="rounded-xl bg-pending-surface px-3 py-2 text-[13px] text-pending leading-snug"><strong className="font-semibold tabular-nums">{t('Update waiting', 'காத்திருக்கும் மாற்றம்', 'रुका बदलाव')}: {formatNumberIN(item.pendingStockUpdate.availableStockKg)} {unit(item.unit)} · {formatINR(item.pendingStockUpdate.pricePerUnit)}</strong><br />{t('Applies when the live offer closes.', 'ஏலம் முடிந்ததும் அமலாகும்.', 'बोली बंद होने पर लागू होगा।')}</p>}
     <div className="-mx-2 space-y-0.5">
       <Row icon={SquarePen} label={t('Update stock & price', 'இருப்பும் விலையும் மாற்று', 'स्टॉक और दर बदलें')} onClick={onUpdate} testId="lot-action-update" />
