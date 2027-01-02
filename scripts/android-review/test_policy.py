@@ -196,7 +196,7 @@ class WorkflowIsolation(unittest.TestCase):
             "mobile/src/setup/BusinessMap-offline.ts", "mobile/src/billing/domain.ts", "grower/src/domain/producePhotos.ts",
             "mobile/src/profile/SettingsSheets.tsx", "mobile/src/setup/BusinessMap.tsx",
             "grower/src/data/seedData.ts", "mobile/src/market/buyer-data.ts",
-            "mobile/app/grower/index.tsx", "mobile/app/auth/mobile.tsx", "mobile/src/screens/WelcomeScreen.tsx",
+            "mobile/src/workspace/GrowerFrame.tsx", "mobile/app/auth/mobile.tsx", "mobile/src/screens/WelcomeScreen.tsx",
         )
         originals={name:(root/name).read_bytes() for name in paths}
         with tempfile.TemporaryDirectory() as work:
@@ -208,19 +208,19 @@ class WorkflowIsolation(unittest.TestCase):
             result=subprocess.run([sys.executable,str(root/"scripts/android-review/prepare.py")],
                                   cwd=review,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-            grower=(review/"mobile/app/grower/index.tsx").read_text()
+            grower=(review/"mobile/src/workspace/GrowerFrame.tsx").read_text()
             self.assertEqual(grower.count("onShouldStartLoadWithRequest="),1)
             self.assertEqual(grower.count("originWhitelist="),1)
-            self.assertIn("source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' }}",grower)
+            self.assertIn("source={{ html: reviewGrowerHtml, baseUrl: 'https://swabhimaan-review.invalid/' + source.current.slice(source.current.indexOf('?')) }}",grower)
             self.assertIn("const nativeGrowerOrigin = 'https://swabhimaan-review.invalid';",grower)
             self.assertIn("originWhitelist={['*']}",grower)
-            self.assertIn("onShouldStartLoadWithRequest={({url}) => url === 'about:blank' || url === 'https://swabhimaan-review.invalid/'}",grower)
+            self.assertIn("onShouldStartLoadWithRequest={({url}) => url === 'about:blank' || url.split('?')[0] === 'https://swabhimaan-review.invalid/'}",grower)
             self.assertIn("new URL(event.nativeEvent.url).origin !== nativeGrowerOrigin",grower)
             for prop in ("allowFileAccess","allowFileAccessFromFileURLs","allowUniversalAccessFromFileURLs",
                          "javaScriptCanOpenWindowsAutomatically","setSupportMultipleWindows"):
                 self.assertIn(prop+"={false}",grower)
             self.assertIn('mixedContentMode="never"',grower)
-            self.assertIn("src={frameSource.current}",grower) # browser branch untouched
+            self.assertIn("src={source.current}",grower) # browser branch untouched
             config=json.loads((review/"mobile/app.json").read_text())["expo"]
             self.assertEqual(config["name"],"SWABHIMAAN Review")
             self.assertEqual(config["android"]["package"],"dev.jxcks.swabhimaan.review")

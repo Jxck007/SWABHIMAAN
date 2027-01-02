@@ -23,6 +23,9 @@ type Message = Record<string, unknown>;
 const whole = (value: unknown, most: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= most;
 const tabs: WorkspaceTab[] = ['dashboard', 'market', 'bids'];
 
+// The offline review build swaps in its own address (scripts/android-review/prepare.py).
+const nativeGrowerOrigin = GROWER_ORIGIN;
+
 /** The Grower's own page. The shell around it is the app's; this page only fills the middle, and comes to the front while one of its dialogs is open. */
 export function GrowerFrame({ postRef, active, visible, buyerMounted, phoneConfirmed, top, bottom, room, decision, publish, onSlide, onMessage, onOpenProfile, onFocusSearch }: {
   /** The Buyer side sends its offers through this. */ postRef: RefObject<((message: Message) => void) | null>;
@@ -179,12 +182,12 @@ export function GrowerFrame({ postRef, active, visible, buyerMounted, phoneConfi
       style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none', display: 'block', backgroundColor: 'transparent', colorScheme: scheme,
         visibility: visible ? 'visible' : 'hidden', opacity: shown ? 1 : 0, transition: reduced ? 'none' : 'opacity 180ms ease-out' }} />
       : <WebView key={attempt} ref={webView} source={{ uri: source.current }} style={[styles.webView, { opacity: shown ? 1 : 0 }]}
-        onShouldStartLoadWithRequest={request => { try { return new URL(request.url).origin === GROWER_ORIGIN; } catch { return false; } }}
+        onShouldStartLoadWithRequest={request => { try { return new URL(request.url).origin === nativeGrowerOrigin; } catch { return false; } }}
         onError={() => setFailed(true)} onHttpError={() => setFailed(true)}
         onMessage={event => {
           try {
             // A navigated or unrelated document cannot change anything in the app.
-            if (!GROWER_ORIGIN || new URL(event.nativeEvent.url).origin !== GROWER_ORIGIN) return;
+            if (!nativeGrowerOrigin || new URL(event.nativeEvent.url).origin !== nativeGrowerOrigin) return;
             latest.current(JSON.parse(event.nativeEvent.data) as Message);
           } catch { /* Not one of our messages. */ }
         }} />}
