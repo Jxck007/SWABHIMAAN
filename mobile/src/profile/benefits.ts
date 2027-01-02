@@ -1,7 +1,7 @@
 import { entitlements, membershipStatus } from '../billing/entitlements.ts';
-import { contactCoinPackPaise, type MembershipPeriod } from '../billing/domain.ts';
+import { contactCoinPackPaise, type MembershipPeriod, type PaymentMethod } from '../billing/domain.ts';
 export type Membership = { status: 'none' | 'active' | 'paused' | 'expired'; starts?: string; purchased?: string; expires?: string; renewal?: string; period?: MembershipPeriod };
-export type Transaction = { id: string; kind: 'recharge' | 'contact' | 'subscription'; amountPaise: number; status: 'pending' | 'successful' | 'failed' | 'refunded'; at: string; reference?:string; /** Coins that paid part of a membership; amountPaise is the money paid. */ coinsUsedPaise?:number; period?:MembershipPeriod };
+export type Transaction = { id: string; kind: 'recharge' | 'contact' | 'subscription'; amountPaise: number; status: 'pending' | 'successful' | 'failed' | 'refunded'; at: string; reference?:string; /** Coins that paid part of a membership; amountPaise is the money paid. */ coinsUsedPaise?:number; period?:MembershipPeriod; /** Last day a membership payment covers. */ expires?:string; /** How it was paid, when known. */ method?:PaymentMethod };
 export type Benefits = { membership: Membership; wallet: { availablePaise: number; enabled: boolean }; transactions: Transaction[] };
 export type ContactResult =
   | { kind:'subscription'; account:Benefits }

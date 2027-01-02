@@ -1,9 +1,11 @@
 import { View } from 'react-native';
 
-type IconName='ticket'|'phone'|'chevron-right'|'shopping-bag'|'file-text'|'check-square'|'credit-card'|'package'|'bookmark'|'bookmark-check'|'close'|'home'|'store'|'gavel'|'reply'|'circle-check'|'globe'|'bell'|'shield'|'info'|'sliders'|'clock'|'plus-circle'|'chevron-down';
+type IconName='crown'|'coin'|'ticket'|'phone'|'chevron-right'|'shopping-bag'|'file-text'|'check-square'|'credit-card'|'package'|'bookmark'|'bookmark-check'|'close'|'home'|'store'|'gavel'|'reply'|'circle-check'|'globe'|'bell'|'shield'|'info'|'sliders'|'clock'|'plus-circle'|'chevron-down';
 type Line=[number,number,number,number];
 type Rect=[number,number,number,number,number];
 const drawings:Record<IconName,{lines:Line[];rects?:Rect[]}>={
+  crown:{lines:[[4,18,3,7],[3,7,8,11],[8,11,12,5],[12,5,16,11],[16,11,21,7],[21,7,20,18],[20,18,4,18],[5,21,19,21]]},
+  coin:{rects:[[3,3,18,18,9],[8,8,8,8,4]],lines:[]},
   home:{lines:[[3,10,12,3],[12,3,21,10],[4,10,4,21],[4,21,20,21],[20,21,20,10],[9,21,9,14],[9,14,15,14],[15,14,15,21]]},
   store:{lines:[[3,4,21,4],[3,4,3,9],[21,4,21,9],[3,9,5,12],[21,9,19,12],[5,12,19,12],[5,12,5,21],[19,12,19,21],[5,21,19,21],[9,21,9,15],[9,15,15,15],[15,15,15,21]]},
   gavel:{lines:[[7,3,14,10],[14,10,11,13],[11,13,4,6],[4,6,7,3],[14,11,21,18],[21,18,18,21],[18,21,11,14],[3,21,11,21]]},

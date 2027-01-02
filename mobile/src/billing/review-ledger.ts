@@ -90,13 +90,14 @@ export function applyReviewPayment(
   orders.add(outcome.orderId);
   const at = now.toISOString();
   if (q.kind === 'wallet') {
-    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'recharge', amountPaise: q.basePaise, status: 'successful', at };
+    const entry: Transaction = { id: 'review-' + outcome.orderId, kind: 'recharge', amountPaise: q.basePaise, status: 'successful', at, reference: outcome.orderId, ...(attempt.method ? { method: attempt.method } : {}) };
     setScope(scope, { ...current, walletPaise: current.walletPaise + q.basePaise, transactions: [entry, ...current.transactions] });
   } else {
     // The demo cannot hold coins while a payment is pending, so it never goes below zero.
     const applied = Math.min(q.walletAppliedPaise ?? 0, current.walletPaise), period = q.period ?? 'monthly';
     const entry: Transaction = {
-      id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: payablePaise(q), status: 'successful', at, period,
+      id: 'review-' + outcome.orderId, kind: 'subscription', amountPaise: payablePaise(q), status: 'successful', at, period, reference: outcome.orderId,
+      expires: membershipEnd(now, period).toISOString(), ...(attempt.method ? { method: attempt.method } : {}),
       ...(applied > 0 ? { coinsUsedPaise: applied } : {}),
     };
     setScope(scope, {

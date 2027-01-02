@@ -62,7 +62,7 @@ try {
 
   // Plans: the yearly figures come from the two prices.
   await tap('hub-tab-plans'); await by('plan-yearly').waitFor();
-  assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true');
+  assert.equal(await by('plan-yearly').getAttribute('aria-checked'), 'true');
   assert.match(await text('plan-yearly'), /417/); assert.match(await text('plan-yearly'), /4,999/); assert.match(await text('plan-saving'), /989/);
   await fits('plans'); await tap('plan-yearly');
   // The note appears before paying, can be refused, and does not start the checks.
