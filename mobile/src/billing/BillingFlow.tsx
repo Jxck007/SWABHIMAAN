@@ -294,7 +294,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     balance={dev?coins(ledger.walletPaise):outcome?.walletBalancePaise!=null?coins(outcome.walletBalancePaise):undefined}
     reference={payment.attempt?.quote.source==='server'&&outcome?.reference?`${c.reference}: ${outcome.reference}`:undefined}/>;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    fixed fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing:closing||(celebrates&&confirmationSeen),onClosed:()=>{if(closing){closeAfterMotion();return;}if(orderId)controller.celebrated.add(orderId);setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'?.9:stage==='outcome'?(height<700?.82:ratio):undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<>
