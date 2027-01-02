@@ -172,7 +172,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const w=hubCopy[locale];
   const coins=decision.coins==null?null:coinBalance(locale,decision.coins);
   const hubSummary=error?c.failure:!account?c.working
-    :decision.status!=='none'?[coins,decision.active?w.activePass:membershipDetail(locale,decision.status,account.membership.expires,decision.period)].filter(Boolean).join(' · ')
+    :decision.status!=='none'?[coins,decision.active?w.activePass:membershipDetail(locale,decision.status,decision.expires,decision.period)].filter(Boolean).join(' · ')
     :!allVerified?w.lockedRow:[coins,decision.pass==='ready'&&w.voucherReady].filter(Boolean).join(' · ')||undefined;
   return <View style={styles.root} testID="profile-experience">
     {hub?<WalletHub locale={locale} tab={hub} onTab={setHub} account={account} decision={decision} pass={journey.reward} passUsedAt={journey.rewardUsedAt}
@@ -182,7 +182,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       <Text testID="settings-heading" accessibilityRole="header" aria-level={1} style={[styles.screenTitle,strong]}>{rewardCopy[locale].profile}</Text>
     </View>}
     <AccountHero locale={locale} name={actualName} photo={journey.accountPhoto} phone={phoneHint ? maskPhone(phoneHint) : c.unverifiedPhone}
-      member={decision.status==='none'?undefined:{status:decision.status,period:decision.period??'monthly',expires:account?.membership.expires}}
+      member={decision.status==='none'?undefined:{status:decision.status,period:decision.period??'monthly',expires:decision.expires}}
       verified={allVerified} sample={sampleChecks} businessDone={hasBusinessVerification} identityDone={identityConfirmed} role={role} activeMode={activeMode}
       businesses={journey.businesses} narrow={narrow} onPhoto={()=>{open('edit','profile-photo');setPhotoFirst(true);}} onEdit={()=>open('edit')}
       onVerify={verifyNext} onMembership={()=>setHub('plans')}/>

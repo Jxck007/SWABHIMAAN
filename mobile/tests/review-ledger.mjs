@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {createDevelopmentPaymentAdapter,createPaymentController,developmentWalletQuote,developmentMembershipQuote,getBillingConfig,validateRecharge,membershipEnd} from '../src/billing/domain.ts';
 import {applyReviewPayment,clearReviewLedger,getReviewLedger,spendReviewContact,recordReviewCoveredContact} from '../src/billing/review-ledger.ts';
+import {entitlements} from '../src/billing/entitlements.ts';
 function enable(){globalThis.__DEV__=true;process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW='1';process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW='1';clearReviewLedger();}
 test('25 rupee pack maps to 25 coins; successful once and one sample contact uses exactly 25',async()=>{
  enable();assert.deepEqual(validateRecharge('25',getBillingConfig()),{ok:true,paise:2500});
@@ -71,4 +72,23 @@ test('a failed or pending payment leaves the coins alone; a late confirmation ta
  const c=createPaymentController(createDevelopmentPaymentAdapter('pending'));await c.start(developmentMembershipQuote('monthly',10000),'p');
  assert.equal(applyReviewPayment(c.getSnapshot()),false);assert.equal(getReviewLedger().walletPaise,10000);
  await c.resume();assert.equal(applyReviewPayment(c.getSnapshot()),true);assert.equal(getReviewLedger().walletPaise,0);
+});
+
+test('a running monthly plan can buy yearly once; it starts when monthly ends',async()=>{
+ globalThis.__DEV__=true;process.env.EXPO_PUBLIC_SWABHIMAAN_AUTH_PREVIEW='1';process.env.EXPO_PUBLIC_SWABHIMAAN_BILLING_PREVIEW='1';clearReviewLedger();
+ const buy=async(period,key,now)=>{const c=createPaymentController(createDevelopmentPaymentAdapter());await c.start(developmentMembershipQuote(period),key);return applyReviewPayment(c.getSnapshot(),now);};
+ const day=new Date('2027-01-02T10:00:00Z');
+ assert.equal(await buy('monthly','m1',day),true);
+ const end=getReviewLedger().membership.expires;
+ assert.equal(await buy('monthly','m2',day),false);
+ assert.equal(await buy('yearly','y1',day),true);
+ const held=getReviewLedger().membership;
+ assert.equal(held.period,'monthly');assert.equal(held.expires,end);
+ assert.deepEqual(held.queued,{period:'yearly',starts:end,expires:membershipEnd(new Date(end),'yearly').toISOString()});
+ assert.equal(getReviewLedger().transactions[0].starts,end);
+ assert.equal(await buy('yearly','y2',day),false);
+ const later=Date.parse(end)+1000, before=entitlements({verified:true,membership:held,pass:'none',wallet:{state:'notEnabled'},now:day.getTime()});
+ const after=entitlements({verified:true,membership:held,pass:'none',wallet:{state:'notEnabled'},now:later});
+ assert.equal(before.canUpgrade,false);assert.equal(after.active,true);assert.equal(after.period,'yearly');assert.equal(after.expires,held.queued.expires);assert.equal(after.queued,undefined);
+ assert.equal(await buy('yearly','y3',new Date(later)),false,'nothing buys over the yearly that took over');
 });

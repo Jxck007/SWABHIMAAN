@@ -9,8 +9,8 @@ import { languageFonts, type Locale } from './copy';
 export function OnboardingHeader({ locale, backLabel, onBack, focusOnlyKeyboard=true,title }: {
   locale: Locale; backLabel: string; onBack: () => void; focusOnlyKeyboard?:boolean;title?:string;
 }) {
-  const [focused, setFocused] = useState(false);
   const styles = useThemedStyles(createStyles);
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.header} testID="onboarding-header">
       {title?<Text accessibilityRole="header" style={[styles.title,{fontFamily:languageFonts(locale).strong}]}>{title}</Text>:<BrandWordmark testID="onboarding-brand" />}
