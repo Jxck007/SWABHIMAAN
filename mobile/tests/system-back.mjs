@@ -34,8 +34,8 @@ try{
   }else{
    const f=p.frameLocator('iframe[title="SWABHIMAAN Grower Dashboard"]');
    await f.getByTestId('seller-dashboard').waitFor();await f.getByTestId('grower-nav-stock').click();
-   await f.getByRole('heading',{name:'Inventory & Stock'}).waitFor();await f.getByRole('button',{name:'Add Produce',exact:true}).click();await f.getByRole('dialog').waitFor();
-   await back();await f.getByRole('dialog').waitFor({state:'hidden'});await f.getByRole('heading',{name:'Inventory & Stock'}).waitFor();
+   await f.getByRole('heading',{name:'Inventory',exact:true}).waitFor();await f.getByRole('button',{name:'Add Produce',exact:true}).click();await f.getByRole('dialog').waitFor();
+   await back();await f.getByRole('dialog').waitFor({state:'hidden'});await f.getByRole('heading',{name:'Inventory',exact:true}).waitFor();
    await back();await f.getByTestId('seller-dashboard').waitFor();await assertSignedIn();
   }
   await p.screenshot({path:resolve(out,role+'-home-after-real-back.png')});

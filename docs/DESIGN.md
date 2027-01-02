@@ -445,6 +445,19 @@ Cover short screens, Android keyboard, system back, and increased font scale ind
 - **Don’t** add a Rewards tab, years-of-membership card, extra Manage rows, a separate Review business details route, or a Delete account placement.
 - **Don’t** let form completion, payment redirect, phone formatting, or a mock fixture masquerade as a verified service response.
 
+### Grower Inventory (grower/src/components/MyStockView.tsx)
+
+1. One lime primary action per card and per sheet; everything else is outlined or text.
+2. No stat shows 0 or ₹0 to fill space: hide the row, chip or figure instead.
+3. Every status is text plus colour, never colour alone; every bar has a legend.
+4. Numbers use tabular figures and Indian grouping; ₹1 lakh and up shows in lakh or crore, with the exact value for screen readers.
+5. Touch targets are at least 48 × 48; text is at least 12 px; one heading level per section (page h1, section h2, card h3).
+6. Sheets have a handle, a title, a × close, scrim tap and Escape close, and return focus to the opener.
+7. Copy is short and plain, and English, Tamil and Hindi say the same thing at the same length.
+8. Motion confirms something the grower did (a save, a new lot, a changed total), never loops, and is off under reduced motion.
+9. The mascot appears only for the empty inventory and the first lot added, at one size.
+10. Every new surface is checked in dark mode.
+
 ## Known Gaps
 
 No backend, payment or verification status should be inferred from the frontend. Before a real release, verify:

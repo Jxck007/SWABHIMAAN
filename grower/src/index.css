@@ -397,3 +397,25 @@ html:has(.notification-sheet[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .notification-sheet[open], .notification-sheet[data-closing], .notification-sheet::backdrop, .notification-sheet[data-closing]::backdrop { animation: none; }
 }
+
+/* Grower Inventory. Motion only confirms what the grower did, never loops, and is off under reduced motion. */
+@keyframes invCardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes invFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes invFlash {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent); }
+  30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 45%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent); }
+}
+@keyframes invMascotIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.inv-card-in { animation: invCardIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.inv-fade { animation: invFade 150ms ease-out backwards; }
+.inv-flash { animation: invFlash 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+.inv-mascot-in { animation: invMascotIn 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.inv-bar-seg { transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.inv-pill { transition: background-color 150ms ease-out, color 150ms ease-out; }
+.inv-chips { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.inv-chips[data-end="true"] { mask-image: none; }
+@media (prefers-reduced-motion: reduce) {
+  .inv-card-in, .inv-fade, .inv-flash, .inv-mascot-in { animation: none; }
+  .inv-bar-seg, .inv-pill { transition: none; }
+}

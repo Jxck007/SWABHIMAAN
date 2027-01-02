@@ -227,7 +227,7 @@ export function AddProduceSheet({ isOpen, onClose, onPublish }: AddProduceSheetP
             type="submit"
             form="produce-form"
             disabled={(!name.trim()&&!priceRaw&&!stockRaw&&selectedImages.length===0)||photoBusy || (stockRaw.length > 0 && stockQty === null) || (priceRaw.length > 0 && !parsedPrice.ok)}
-            className="btn-primary-depress w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:opacity-50"
+            className="btn-primary-depress w-full h-12 rounded-xl bg-action hover:bg-action-pressed text-on-action text-[14px] font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] disabled:opacity-50"
           >
             <span>{t("Save to inventory", "இருப்பில் சேமி", "स्टॉक में सहेजें")}</span>
           </button>

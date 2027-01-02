@@ -22,16 +22,16 @@ try{
   const main=page.locator('main');
   const metrics=()=>nav.evaluate(el=>{const doc=el.ownerDocument,b=el.getBoundingClientRect(),m=doc.querySelector('main'),v=doc.documentElement,bid=el.querySelector('[data-testid="grower-nav-bids"]'),r=bid.getBoundingClientRect(),hit=doc.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {top:b.top,bottom:b.bottom,height:b.height,viewportHeight:v.clientHeight,viewportWidth:v.clientWidth,documentHeight:v.scrollHeight,documentWidth:v.scrollWidth,docScroll:doc.scrollingElement.scrollTop,mainScroll:m.scrollTop,mainHeight:m.clientHeight,mainContentHeight:m.scrollHeight,bidInViewport:r.bottom<=v.clientHeight+1&&r.top>=0,bidHit:!!hit&&bid.contains(hit)};});
   const assertBar=m=>{assert(m.top>=0&&m.bottom<=m.viewportHeight+1&&m.height>=50);assert(m.bidInViewport&&m.bidHit);assert(m.documentWidth<=m.viewportWidth+1);if(!baseline)assert(m.documentHeight<=m.viewportHeight+1);};
-  await stock.click();await page.getByRole('heading',{name:'Inventory & Stock'}).waitFor();
+  await stock.click();await page.getByRole('heading',{name:'Inventory',exact:true}).waitFor();
   const top=await metrics();assertBar(top);await page.screenshot({path:resolve(out,`${width}-stock-top.png`)});
   // Click the actual visible navigation before scrolling. No locator-induced scroll.
   const clickBid=async()=>{const b=await bids.boundingBox();assert(b&&b.y>=0&&b.y+b.height<=height+1);await page.mouse.click(b.x+b.width/2,b.y+b.height/2);await page.getByTestId('grower-bid-filters').waitFor();};
-  await clickBid();await stock.click();await page.getByRole('heading',{name:'Inventory & Stock'}).waitFor();
+  await clickBid();await stock.click();await page.getByRole('heading',{name:'Inventory',exact:true}).waitFor();
   await page.mouse.move(width/2,Math.min(height-100,350));await page.mouse.wheel(0,500);await page.waitForFunction(()=>document.querySelector('main').scrollTop>0||document.scrollingElement.scrollTop>0);
   const middle=await metrics();assertBar(middle);assert(middle.mainScroll>0||middle.docScroll>0);await page.screenshot({path:resolve(out,`${width}-stock-scrolled.png`)});
   await page.mouse.wheel(0,10000);await page.waitForFunction(()=>{const m=document.querySelector('main'),d=document.scrollingElement;return m.scrollTop>0?m.scrollTop+m.clientHeight>=m.scrollHeight-3:d.scrollTop+d.clientHeight>=d.scrollHeight-3;});
   const bottom=await metrics();assertBar(bottom);await page.screenshot({path:resolve(out,`${width}-stock-bottom.png`)});
-  await clickBid();await stock.click();await page.getByRole('heading',{name:'Inventory & Stock'}).waitFor();
+  await clickBid();await stock.click();await page.getByRole('heading',{name:'Inventory',exact:true}).waitFor();
   const returned=await metrics();assert(returned.mainScroll===0&&returned.docScroll===0);
   await page.getByRole('button',{name:'Add Produce',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.waitFor();
   // At the nav position the sheet/backdrop, not a background tab, must receive input.

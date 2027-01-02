@@ -362,6 +362,23 @@ export function formatINR(amount: number, showDecimals = false): string {
   }).format(value);
 }
 
+const COMPACT_WORDS = {
+  en: { lakh: ' L', crore: ' Cr' },
+  ta: { lakh: ' லட்சம்', crore: ' கோடி' },
+  hi: { lakh: ' लाख', crore: ' करोड़' },
+} as const;
+
+/** Rupees in lakh and crore once the exact figure would crowd a small screen (₹1,00,000 and up). */
+export function formatINRCompact(amount: number, locale: 'en' | 'ta' | 'hi' = 'en'): string {
+  const value = Math.round(amount);
+  if (Math.abs(value) < 100000) return formatINR(value);
+  const words = COMPACT_WORDS[locale] ?? COMPACT_WORDS.en;
+  const crore = Math.abs(value) >= 10000000;
+  const scaled = value / (crore ? 10000000 : 100000);
+  const shown = new Intl.NumberFormat('en-IN', { maximumFractionDigits: Math.abs(scaled) >= 100 ? 0 : 1 }).format(Math.floor(scaled * 10) / 10);
+  return `₹${shown}${crore ? words.crore : words.lakh}`;
+}
+
 export function formatNumberIN(value: number): string {
   return new Intl.NumberFormat('en-IN').format(value);
 }

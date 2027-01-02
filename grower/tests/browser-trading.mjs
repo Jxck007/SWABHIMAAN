@@ -7,7 +7,7 @@ const root=resolve(process.env.GROWER_DIST??'grower/dist');
 const out=resolve(process.env.GROWER_PHASE5_SCREENSHOTS??'grower-phase5-results',stage); await mkdir(out,{recursive:true});
 const origin='https://grower-test.invalid';
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.ttf':'font/ttf'};
-const copy={en:{update:'Update Stock',counter:'Counter',accept:'Accept',reject:'Reject'},ta:{update:'இருப்பைப் புதுப்பி',counter:'எதிர் விலை',accept:'ஏற்கவும்',reject:'நிராகரி'},hi:{update:'स्टॉक अपडेट करें',counter:'नई दर दें',accept:'स्वीकारें',reject:'अस्वीकारें'}};
+const copy={en:{update:'Update stock',counter:'Counter',accept:'Accept',reject:'Reject'},ta:{update:'இருப்பைப் புதுப்பி',counter:'எதிர் விலை',accept:'ஏற்கவும்',reject:'நிராகரி'},hi:{update:'स्टॉक अपडेट करें',counter:'नई दर दें',accept:'स्वीकारें',reject:'अस्वीकारें'}};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
 const rows=[];
 try {for(const [locale,c] of Object.entries(copy)) for(const [width,height] of [[320,568],[360,800],[390,844],[430,932]]){
