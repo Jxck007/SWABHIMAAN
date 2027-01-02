@@ -7,7 +7,7 @@ import { motion, radius, type ThemeColors } from '../ui/tokens';
 import { BookmarkIcon } from './BookmarkIcon';
 import { OfferFields, OfferFooter, useOfferForm, type OfferDraftText } from './BuyerModals';
 import type { ProduceLot } from './buyer-data';
-import { categoryLabel, marketCopy } from './copy';
+import { marketCopy } from './copy';
 import { cropName, cropOf, varietyOf } from './crops';
 import { LotGallery } from './LotGallery';
 import { LotPhoto } from './LotPhoto';
@@ -142,9 +142,9 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
     onPanResponderTerminate: () => { if (live.current.full) live.current.onPullEnd(false); },
     onPanResponderTerminationRequest: () => false,
   })).current;
-  const facts: [string, string][] = [[marketPrice(lot.askingRate, unit, locale), t('Price', 'விலை', 'दर')], [marketQuantity(lot.availableKg, unit, locale), copy.availableStock], [marketQuantity(minimum, unit, locale), t('Minimum', 'குறைந்தபட்சம்', 'न्यूनतम')]];
+  const facts: [string, string][] = [[marketPrice(lot.askingRate, unit, locale), t('Price', 'விலை', 'दर')], [marketQuantity(lot.availableKg, unit, locale), t('Stock', 'இருப்பு', 'स्टॉक')], [marketQuantity(minimum, unit, locale), t('Minimum', 'குறைந்தபட்சம்', 'न्यूनतम')]];
   // Only what the listing actually says; nothing is listed just to say it is missing.
-  const details = ([[copy.categoryLabel, categoryLabel(lot.category, locale)], [copy.varietyLabel, variety], [copy.gradeLabel, lot.grade],
+  const details = ([[copy.varietyLabel, variety], [copy.gradeLabel, lot.grade],
     [copy.qualityLabel, lot.quality], [copy.harvestDateLabel, lot.harvestDate], [t('Packing', 'பொதி', 'पैकिंग'), lot.packaging],
     [t('Delivery or pickup', 'விநியோகம் அல்லது எடுத்தல்', 'डिलीवरी या पिकअप'), lot.fulfilment], [t('Last updated', 'கடைசியாகப் புதுப்பித்தது', 'आखिरी अपडेट'), lot.listedUpdatedAt],
     [t('Lot ID', 'லாட் ஐடி', 'लॉट आईडी'), lot.growerCode.replace(/^Grower /, '')]] as const).filter(([, value]) => value?.trim());
@@ -178,7 +178,7 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
       <View style={styles.content}>
         <View style={styles.between}>
           <Pressable testID="lot-preview-see-all" accessibilityRole="button" onPress={onSeeAll} style={styles.seeAll}>
-            <Text allowFontScaling={scale} style={[styles.link, strong]}>{t(`See all ${crop.toLowerCase()} lots`, `${crop} அனைத்தும்`, `सभी ${crop}`)}</Text><MarketLineIcon name="chevron-right" size={14} color={colors.primary} />
+            <Text allowFontScaling={scale} style={[styles.link, strong]}>{t(`All ${crop.toLowerCase()} lots`, `${crop} அனைத்தும்`, `सभी ${crop}`)}</Text><MarketLineIcon name="chevron-right" size={14} color={colors.primary} />
           </Pressable>
           <Rating lot={lot} locale={locale} />
         </View>
@@ -192,10 +192,8 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
           {details.map(([label, value]) => <View key={label} style={styles.detail}><Text allowFontScaling={scale} style={[styles.detailLabel, regular]}>{label}</Text><Text allowFontScaling={scale} style={[styles.detailValue, strong]}>{value}</Text></View>)}
         </View>
         <View style={styles.block}>
-          <Text allowFontScaling={scale} style={[styles.heading, strong]}>{t('Grower', 'விவசாயி', 'उत्पादक')}</Text>
-          <GrowerCard lot={lot} locale={locale} />
+                    <GrowerCard lot={lot} locale={locale} />
           {lot.sellerVerified && <Text allowFontScaling={scale} style={[styles.small, strong]}>{t('Verified grower', 'சரிபார்க்கப்பட்ட விவசாயி', 'सत्यापित उत्पादक')}</Text>}
-          <Text allowFontScaling={scale} style={[styles.small, regular]}>{copy.privacyNote}</Text>
         </View>
         {similar.length > 0 && <View testID="lot-similar" style={styles.block}>
           <Text allowFontScaling={scale} accessibilityRole="header" style={[styles.heading, strong]}>{t('You may also like', 'உங்களுக்குப் பிடிக்கலாம்', 'आपको ये भी पसंद आ सकते हैं')}</Text>
@@ -219,7 +217,7 @@ function LotBody({ lot, lots, locale, full, height, top, bottom, saved, saveRead
         <View style={styles.roundFace}><BookmarkIcon saved={saved} size={18} color={colors.primary} /></View></Pressable>
     </View>
     <View style={[styles.bar, { paddingBottom: 10 + bottom }]}>
-      <View style={styles.flex}><Text allowFontScaling={scale} style={[styles.small, regular]}>{marketQuantity(lot.availableKg, unit, locale)}</Text><Text allowFontScaling={scale} style={[styles.price, strong]}>{marketPrice(lot.askingRate, unit, locale)}</Text></View>
+      <View style={styles.barPrice}><Text allowFontScaling={scale} style={[styles.price, strong]}>{marketPrice(lot.askingRate, unit, locale)}</Text></View>
       <Pressable testID="lot-preview-offer" accessibilityRole="button" onPress={onOffer} style={({ pressed }) => [styles.offer, pressed && styles.offerPressed]}><Text allowFontScaling={scale} style={[styles.offerText, strong]}>{copy.makeOffer}</Text></Pressable>
     </View>
   </KeyboardAvoidingView>;
@@ -249,7 +247,7 @@ const createStyles = (colors: ThemeColors) => ({
   tag: { fontSize: 12, lineHeight: 18, color: colors.primary, backgroundColor: colors.primarySoft, borderRadius: 8, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2 } as const,
   facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 } as const,
   fact: { flexShrink: 1 } as const,
-  factValue: { fontSize: 14, lineHeight: 20, color: colors.text } as const,
+  factValue: { fontSize: 22, lineHeight: 30, color: colors.text } as const,
   small: { fontSize: 12, lineHeight: 18, color: colors.secondary } as const,
   block: { gap: 6, paddingTop: 6 } as const,
   heading: { fontSize: 14, lineHeight: 20, color: colors.text } as const,
@@ -268,8 +266,9 @@ const createStyles = (colors: ThemeColors) => ({
   offerHead: { flexDirection: 'row', alignItems: 'center', gap: 10 } as const,
   offerThumb: { width: 48, height: 48, borderRadius: 10, overflow: 'hidden' } as const,
   offerBar: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface } as const,
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface } as const,
-  price: { fontSize: 18, lineHeight: 24, color: colors.primary } as const,
+  barPrice: { flexGrow: 1 } as const,
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface } as const,
+  price: { fontSize: 24, lineHeight: 32, color: colors.primary } as const,
   offer: { minHeight: 48, borderRadius: radius.control, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.action } as const,
   offerPressed: { backgroundColor: colors.actionPressed } as const,
   offerText: { fontSize: 15, lineHeight: 20, color: colors.onAction } as const,
