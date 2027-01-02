@@ -1,4 +1,4 @@
-import { STOCK_GONE_REASON } from './bidDomain';
+import { STOCK_GONE_REASON } from './bidDomain.ts';
 import type { BidRecord, ProduceListing } from '../types';
 
 /** Only send public market fields and bid state across the host bridge.
