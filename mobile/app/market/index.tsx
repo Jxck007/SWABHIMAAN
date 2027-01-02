@@ -90,6 +90,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useSavedLots } from '../../src/market/useSavedLots';
 import { SavedLots } from '../../src/market/SavedLots';
+import { ToastHost } from '../../src/ui/AppToast';
 import { SearchFiltersSheet } from '../../src/market/SearchFiltersSheet';
 import { matchesKind, queryLots } from '../../src/market/lot-query';
 import { filterChips } from '../../src/market/filter-chips';
@@ -1291,9 +1292,10 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
           )}
         </View>
 
+      {activeTab === 'saved' && <ToastHost locale={locale} />}
       <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
         onClose={closePreview} offer={pageOffer} saved={saved}
-        onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
+        onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category, varieties: [], grades: [] })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
 
       {/* Modals & Bottom Sheets */}
       <SearchFiltersSheet

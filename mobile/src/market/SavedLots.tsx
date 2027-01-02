@@ -6,6 +6,7 @@ import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { hideToast, showToast } from '../ui/AppToast';
 import { ThemedText as Text, useTheme, useThemedStyles } from '../ui/theme';
 import { radius, type ThemeColors } from '../ui/tokens';
+import { useReducedMotion } from '../ui/useReducedMotion';
 import type { BuyerBid, ProduceLot } from './buyer-data';
 import type { ProduceCategory } from './category';
 import { categoryLabel, marketCopy } from './copy';
@@ -39,6 +40,7 @@ export function SavedLots({ locale, saved, lots, bids, onOpenLot, onOpenBid, onO
   const [selected, setSelected] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [dontAsk, setDontAsk] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   const { ready, remember } = saved;
   useEffect(() => { if (ready) remember(lots); }, [ready, remember, lots, saved.entries]);
@@ -167,7 +169,7 @@ export function SavedLots({ locale, saved, lots, bids, onOpenLot, onOpenBid, onO
         ...states.map(value => [value, statusNames[value][locale === 'ta' ? 1 : locale === 'hi' ? 2 : 0]] as [OfferState, string])])}
     </AppBottomSheet>}
 
-    {confirm && <Modal transparent visible animationType="fade" onRequestClose={() => setConfirm(false)}>
+    {confirm && <Modal transparent visible animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setConfirm(false)}>
       <View style={styles.scrim}>
         <View testID="saved-confirm" accessibilityViewIsModal style={styles.dialog}>
           <Text accessibilityRole="header" style={[styles.emptyTitle, strong]}>{t(`Remove ${picked.length} saved lots?`, `${picked.length} சேமித்த சரக்குகளை நீக்கவா?`, `${picked.length} सहेजी खेप हटाएँ?`)}</Text>
