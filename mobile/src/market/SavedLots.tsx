@@ -13,6 +13,7 @@ import type { ProduceCategory } from './category';
 import { categoryLabel, marketCopy } from './copy';
 import { varietyOf } from './crops';
 import { BookmarkIcon } from './BookmarkIcon';
+import { FilterIcon } from './BuyerIcons';
 import { LotPhoto } from './LotPhoto';
 import { marketPrice, marketProduceName, marketQuantity } from './presentation';
 import { canOfferAgain, defaultSavedFilter, filterSaved, savedItems, type OfferState, type SavedFilter, type SavedItem } from './saved-view';
@@ -161,9 +162,10 @@ export function SavedLots({ locale, saved, lots, bids, onOpenLot, onOpenBid, onO
         </Pressable>
       </View> : <View style={styles.bar}>
         <Text style={[styles.barTitle, strong]}>{countText(shown.length)}</Text>
-        <View style={styles.actions}>
-          {button('saved-filter', filtered ? t('Filters on', 'வடிகட்டி உள்ளது', 'फ़िल्टर लागू') : t('Filter and sort', 'வடிகட்டு, வரிசைப்படுத்து', 'फ़िल्टर और क्रम'), () => setSheet(true))}
-        </View>
+        <Pressable testID="saved-filter" accessibilityRole="button" style={styles.filter} onPress={() => setSheet(true)}
+          accessibilityLabel={filtered ? t('Filter and sort, filters on', 'வடிகட்டு, வரிசைப்படுத்து · வடிகட்டி உள்ளது', 'फ़िल्टर और क्रम, फ़िल्टर लागू') : t('Filter and sort', 'வடிகட்டு, வரிசைப்படுத்து', 'फ़िल्टर और क्रम')}>
+          <FilterIcon color={colors.primary} />{filtered && <View testID="saved-filter-active" pointerEvents="none" aria-hidden style={styles.filterDot} />}
+        </Pressable>
       </View>}
       {shown.length ? shown.map(card) : empty('saved-no-match', t('No lots match your filters.', 'உங்கள் வடிகட்டிகளுக்கு எந்தச் சரக்கும் பொருந்தவில்லை.', 'आपके फ़िल्टर से कोई खेप नहीं मिली।'), null, <>
         {button('saved-adjust', t('Adjust filters', 'வடிகட்டிகளை மாற்று', 'फ़िल्टर बदलें'), () => setSheet(true), 'action')}
@@ -220,8 +222,10 @@ const createStyles = (colors: ThemeColors) => ({
   deleteCount: { flex: 1 } as const,
   delete: { minHeight: 56, minWidth: 140, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, borderRadius: radius.control, backgroundColor: colors.danger } as const,
   deleteText: { fontSize: 15, lineHeight: 22, color: colors.surface } as const,
-  bar: { gap: 8 } as const,
-  barTitle: { fontSize: 16, lineHeight: 24, color: colors.text } as const,
+  bar: { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 } as const,
+  filter: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder } as const,
+  filterDot: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary } as const,
+  barTitle: { flexShrink: 1, fontSize: 16, lineHeight: 24, color: colors.text } as const,
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const,
   button: { minHeight: 48, flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.control, borderWidth: 1, borderColor: colors.controlBorder } as const,
   buttonAction: { backgroundColor: colors.action, borderColor: colors.action } as const,
