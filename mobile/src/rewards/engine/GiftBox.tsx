@@ -225,7 +225,17 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         for (const [key,value] of Object.entries(target)) {
           host.style.setProperty('--voucher-'+key,value.toFixed(2)+'px');
         }
-        if(animate&&bounds&&typeof content.animate==='function'){
+        // Without live 3D (sprite fallback) the voucher still has to come out of the box, not appear.
+        if(animate&&!bounds&&!reduce&&typeof content.animate==='function'){
+          const tx=target.left+target.width/2,ty=target.top+target.height/2;
+          content.style.transformOrigin=`${tx}px ${ty}px`;
+          const from=height/2-ty+target.height*0.25;
+          cardHandoff=content.animate([
+            {transform:`translate(0,${from}px) scale(0.3)`,offset:0},
+            {transform:'translate(0,-6px) scale(1.05)',offset:0.72},
+            {transform:'translate(0,0) scale(1)',offset:1},
+          ],{duration:rewardDuration(700),easing:'cubic-bezier(.22,.61,.36,1)'});
+        } else if(animate&&bounds&&typeof content.animate==='function'){
           const tx=target.left+target.width/2,ty=target.top+target.height/2;
           content.style.transformOrigin=`${tx}px ${ty}px`;
           cardHandoff=content.animate([
