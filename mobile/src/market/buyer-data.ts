@@ -79,6 +79,12 @@ export interface FilterState {
   maxPrice: string;
   minQuantity: string;
   sortBy: SortOption;
+  /** Variety and grade belong to the one crop that is open. */
+  varieties: string[];
+  grades: string[];
+  verifiedOnly: boolean;
+  /** 0 means any rating. */
+  minRating: number;
 }
 
 export const defaultFilters: FilterState = {
@@ -88,6 +94,10 @@ export const defaultFilters: FilterState = {
   maxPrice: '',
   minQuantity: '',
   sortBy: 'price_asc',
+  varieties: [],
+  grades: [],
+  verifiedOnly: false,
+  minRating: 0,
 };
 
 export const getHarvestTheme = (colors: ThemeColors) => ({

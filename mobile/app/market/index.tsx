@@ -24,7 +24,6 @@ import { getReviewLedger, spendReviewContact, recordReviewCoveredContact } from 
 import { coinsForPaise } from '../../src/billing/domain';
 import {
   canTransitionBuyerStatus,
-  filterLotsByUnit,
   isBidExpired,
   isTerminalBuyerStatus,
   TWELVE_HOURS_MS,
@@ -52,7 +51,6 @@ import {
 import {
   PlaceBidSheet,
   ReviewCounterofferSheet,
-  SearchFiltersSheet,
   WithdrawBidDialog
 } from '../../src/market/BuyerModals';
 import {
@@ -91,6 +89,10 @@ import { useOnboardingPreferences } from '../../src/onboarding/preferences';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
 import { useSavedLots } from '../../src/market/useSavedLots';
+import { SavedLots } from '../../src/market/SavedLots';
+import { SearchFiltersSheet } from '../../src/market/SearchFiltersSheet';
+import { matchesKind, queryLots } from '../../src/market/lot-query';
+import { filterChips } from '../../src/market/filter-chips';
 import { samplePhone, tearCopy } from '../../src/rewards/tear-copy';
 import { TearTicketSheet } from '../../src/rewards/TearTicketSheet';
 import { CoinUnlock } from '../../src/rewards/CoinUnlock';
@@ -232,7 +234,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   const closePreview = () => { setPreviewLot(null); setPreviewFull(false); };
   const openPreview = (lot: ProduceLot, among: ProduceLot[] = [lot]) => { setPreviewAmong(among); setPreviewFull(false); setPreviewLot(lot); };
   const [marketCrop, setMarketCrop] = useState<string | null>(null);
-  const openMarket = (category: ProduceCategory = 'All', crop: string | null = null) => { setSearchQuery(''); setFilters(old => ({ ...(crop ? defaultFilters : old), category })); setMarketCrop(crop); setActiveTab('market'); };
+  const openMarket = (category: ProduceCategory = 'All', crop: string | null = null) => { setSearchQuery(''); setFilters(old => ({ ...(crop ? defaultFilters : old), category, varieties: [], grades: [] })); setMarketCrop(crop); setActiveTab('market'); };
   const previewReturnLot = useRef<ProduceLot | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<BuyerBid | null>(null);
   useEffect(()=>{if(!selectedDeal)mainScroll.current?.scrollTo({y:0,animated:false});},[activeTab,selectedDeal]);
@@ -612,11 +614,15 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[rewardRouteFocused,journey.showReward,journey.showRewardPresentation,journey.step,journey.businessVerified,journey.aadhaarIdentityConfirmed,journey.pendingOfferLotId,allLots]);
 
-  const savedLots = useMemo(() => saved.ids.map(id=>({id,lot:allLots.find(lot=>lot.id===id&&lot.availableKg>0)})),[allLots,saved.ids]);
   const categoryIds=useMemo(()=>availableProduceCategories(allLots),[allLots]);
-  const filtersActive = filters.unit!==defaultFilters.unit || !!filters.minPrice.trim() || !!filters.maxPrice.trim() || !!filters.minQuantity.trim() || filters.sortBy!==defaultFilters.sortBy;
-  // The open category tab is the filter's category; the Market applies it itself so that search covers every crop.
-  const filteredLots = useMemo(() => filterLotsByUnit(allLots, filters), [allLots, filters]);
+  const filtersActive = filters.unit!==defaultFilters.unit || !!filters.minPrice.trim() || !!filters.maxPrice.trim() || !!filters.minQuantity.trim() || filters.sortBy!==defaultFilters.sortBy
+    || filters.verifiedOnly || filters.minRating>0 || filters.varieties.length>0 || filters.grades.length>0;
+  // The open category tab and crop are part of the filter; the Market applies them itself so that search covers every crop.
+  // Variety and grade belong to the open crop, so other crops are left as they are.
+  const filteredLots = useMemo(() => queryLots(allLots, { ...filters, category: 'All', crop: null, varieties: [], grades: [] }, null, Infinity).items
+    .filter(lot => cropOf(lot) !== marketCrop || matchesKind(lot, { ...filters, crop: marketCrop })), [allLots, filters, marketCrop]);
+  const openCategory = (category: ProduceCategory) => { setFilters(old => ({ ...old, category, varieties: [], grades: [] })); setMarketCrop(null); };
+  const openCrop = (crop: string | null) => { setMarketCrop(crop); setFilters(old => old.varieties.length || old.grades.length ? { ...old, varieties: [], grades: [] } : old); };
 
   const activeBids = useMemo(
     () =>
@@ -688,7 +694,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     ...(activeTab === 'market' && { categories: categoryIds, category: filters.category, filterLabel: searchLabel, filtersActive, filtersOpen: filtersVisible, savedCount: saved.ids.length }),
   }, {
     tab: setActiveTab, bell: () => { setNotificationsClosing(false); setNotificationsOpen(true); }, search: () => openMarket(), query: setSearchQuery, back: closeWorkspaceLayer,
-    category: category => { setFilters(old => ({ ...old, category })); setMarketCrop(null); setSearchQuery(''); },
+    category: category => { openCategory(category); setSearchQuery(''); },
     filter: () => setFiltersVisible(true), saved: () => setActiveTab('saved'),
   }));
 
@@ -1065,8 +1071,9 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               >
               {activeTab === 'market' ? <MarketBrowse locale={locale} lots={filteredLots} topInset={topInset}
-                category={filters.category} onCategory={category => setFilters(old => ({ ...old, category }))} crop={marketCrop} onCrop={setMarketCrop}
-                query={searchQuery} onQuery={setSearchQuery} sortLabel={sortLabel} filtersActive={filtersActive} onReset={() => setFilters(defaultFilters)}
+                category={filters.category} onCategory={openCategory} crop={marketCrop} onCrop={openCrop}
+                chips={filterChips(filters, locale, setFilters)} onAdjust={() => setFiltersVisible(true)}
+                query={searchQuery} onQuery={setSearchQuery} sortLabel={sortLabel} filtersActive={filtersActive} onReset={() => { setFilters(defaultFilters); setMarketCrop(null); }}
                 saved={saved} onOpen={openPreview} onOffer={requestPlaceBid} />
               : <ScrollView
                 ref={mainScroll}
@@ -1104,20 +1111,9 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
                       onDeals={() => { setBidFilter('Accepted'); setActiveTab('bids'); }} onMarket={() => openMarket()} onCrop={(crop, category) => openMarket(category, crop)} />
                   )}
 
-                  {activeTab === 'saved' && <>
-                    {saved.storageError&&<Text accessibilityLiveRegion="polite" style={[styles.mutedLine,regularFont]}>{locale==='ta'?'சேமிக்க முடியவில்லை':locale==='hi'?'सहेज नहीं सके':'Could not save changes'}</Text>}
-                    {!savedLots.length?<View style={styles.savedEmpty}><StateMascot pose="basket" /><Text style={[styles.emptyTitle,strongFont]}>{copy.noSavedLots}</Text><Text style={[styles.emptyDescription,regularFont]}>{t('Save produce to compare rates and quantities before making an offer.','விலை மற்றும் அளவை ஒப்பிட சரக்குகளைச் சேமியுங்கள்.','प्रस्ताव देने से पहले दर और मात्रा की तुलना के लिए खेप सहेजें।')}</Text><Pressable accessibilityRole="button" style={styles.smallPrimaryBtn} onPress={()=>setActiveTab('market')}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.browseMarket}</Text></Pressable></View>:savedLots.map(({id,lot})=><View key={id} style={styles.savedCard} testID={'saved-item-'+id}>
-                      <View style={styles.savedCardTop}>
-                        {lot&&<LotPhoto source={lot.image} style={styles.savedPhoto} resizeMode="cover" label={lotName(lot)} missingLabel={copy.photoUnavailable}/>}
-                        <View style={styles.flex1}>
-                          <Text style={[styles.sectionHeading,lot?productNameFont(lotName(lot)):strongFont]}>{lot?lotName(lot):copy.savedUnavailable}</Text>
-                          {lot&&<><Text style={[styles.marketPrice,strongFont]}>{formatPricePerKg(lot.askingRate,lot.unit??'kg')}</Text><Text style={[styles.compactMeta,regularFont]}>{formatWeight(lot.availableKg,lot.unit??'kg')}</Text></>}
-                        </View>
-                        <Pressable testID={'saved-remove-'+id} accessibilityRole="button" accessibilityLabel={copy.removeSavedLot} style={styles.saveButton} onPress={()=>saved.toggle(id)}><MarketLineIcon name="close" size={20} color={harvestTheme.primary}/></Pressable>
-                      </View>
-                      {lot&&<View style={styles.lotActions}><Pressable testID={'saved-view-'+id} accessibilityRole="button" style={styles.viewLotBtn} onPress={()=>openPreview(lot,savedLots.flatMap(item=>item.lot??[]))}><Text style={[styles.categoryText,strongFont]}>{copy.viewLot}</Text></Pressable><Pressable testID={'saved-offer-'+id} accessibilityRole="button" style={[styles.compactBidBtn,styles.flex1]} onPress={()=>requestPlaceBid(lot)}><Text style={[styles.smallPrimaryBtnText,strongFont]}>{copy.makeOffer}</Text></Pressable></View>}
-                    </View>)}
-                  </>}
+                  {activeTab === 'saved' && <SavedLots locale={locale} saved={saved} lots={allLots} bids={bids}
+                    onOpenLot={openPreview} onOpenBid={bid => bid.status === 'accepted' ? setSelectedDeal(bid) : setSelectedBidDetail(bid)}
+                    onOffer={requestPlaceBid} onExplore={category => openMarket(category)} />}
                   {activeTab === 'bids' && (
                     <>
                       <View style={styles.rowBetween}>
@@ -1303,10 +1299,11 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
       <SearchFiltersSheet
         visible={filtersVisible}
         initial={filters}
-        availableCategories={categoryIds}
+        crop={marketCrop}
+        lots={allLots}
         reduceMotion={reduceMotion}
         onClose={() => setFiltersVisible(false)}
-        onApply={setFilters}
+        onApply={(next, crop) => { setFilters(next); setMarketCrop(crop); }}
       />
       <BuyerBidsFilterSheet
         visible={bidsFilterOpen}
