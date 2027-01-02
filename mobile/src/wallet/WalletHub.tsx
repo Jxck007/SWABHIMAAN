@@ -8,7 +8,7 @@ import type { Entitlements, PassState } from '../billing/entitlements';
 import { MembershipPlans } from '../billing/MembershipPlans';
 import { reviewBillingCopy } from '../billing/review-copy';
 import { coinBalance, CoinWalletCard } from '../cards/CoinWalletCard';
-import { MembershipCard, membershipDate, membershipDetail, membershipName } from '../cards/MembershipCard';
+import { membershipDate, membershipDetail, membershipName } from '../cards/MembershipCard';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { type Benefits, type Transaction } from '../profile/benefits';
