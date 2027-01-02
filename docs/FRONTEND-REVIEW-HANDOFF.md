@@ -1,5 +1,16 @@
 # SWABHIMAAN technical handoff — frontend review
 
+## Current state · 2027-01-01
+
+Read this first. The sections below describe the earlier review at PR #39 and are kept as history.
+
+- `staging` is at `8a94b5e` (PR #72) and is ahead of `main` (PR #65).
+- Colours and sizes come from `mobile/src/ui/tokens.ts` (forest, lime, mango, cream). The Harvest Ledger language named below no longer applies.
+- PR #73 (draft) redesigns the Market and the Buyer, Grower and Both home pages. It is not merged.
+- Privacy rule: before a deal, never show a grower's or buyer's name, place, address or phone. Only a rating and a blurred placeholder card.
+- Red on staging: Trivy (21 high alerts in `node-forge`, `tar`, `ws`) and several older browser suites.
+- Not tested: a real Android phone, TalkBack, very large text, native Tamil and Hindi reading. Ratings have no backend yet.
+
 Status: **frontend review, not a production billing or trading release**. The reviewed Android candidate was validated and merged to protected staging at `443346a87b6460a8731bfce74c55e38ad78cc202` (PR #39); it is not a production deployment or main-branch release. Build provenance is the exact source revision plus the generated review metadata and asset checksum manifest. Do not present an unmerged review as deployed production software.
 
 ## Architecture and design
