@@ -9,13 +9,15 @@ Prices live in `mobile/src/billing/domain.ts` (`getBillingConfig`): ₹499 a mon
 - `PaymentQuote.walletAppliedPaise` holds the coins used for a membership. Success needs the confirmed amount to equal the total less those coins, and `walletDebitedPaise` to equal the coins. Coins never pay for a recharge. When coins cover everything, no payment screen opens.
 - The slider only starts a payment. The result comes from the payment status, so nothing says "Paid" before a confirmation. Screen readers and keyboards can activate it.
 - Buying before verification is allowed. A note says that both checks are needed to use the purchase and that membership time starts at payment.
+- Results use one component, `PaymentStatus.tsx`, drawn from `payment-status-lottie.ts`. `paymentView` picks the state: a payment is called failed or cancelled only when the outcome is retry-safe; everything unresolved shows pending or unknown with Check status.
+- After a confirmed outcome, "Payment successful" stays up for 1.2 seconds (`confirmationHold`), then the coins or membership scene plays. Each order is revealed once; opening it again shows the result without the scene.
 - `createLivePaymentAdapter` throws when a connection drops, the server fails or a reply has no order ID. The attempt is kept and looked up by its key. Only a clear 4xx refusal lets the person start again. For a key it has never seen, the server must close that key and return a terminal no-payment outcome, or the person can never retry.
 
 ## Before connecting Google Play Billing
 
 Play sells products with prices set in the Play Console and shows its own payment sheet. So these parts of the demo need a decision or a change:
 
-- Payment method: leave `methods` empty. Google's sheet asks for the UPI app or card, so the slider then goes straight to it. `PayStep.tsx` is a labelled demo sample of that step; it takes no details and is never shown when `methods` is empty.
+- Payment method: leave `methods` empty. Google's sheet asks for the UPI app or card, so the slider then goes straight to it. `PayStep.tsx` is a labelled demo sample of that step; it takes no details and is never shown when `methods` is empty. The review screen then says that Google Play's payment screen opens and that the method is chosen there. Choosing the method on our own review screen was considered and left out: it would ask twice, and could offer a method that Play does not. Look at it again only if the provider offers a supported way to pass a choice on.
 - Coins toward a membership: leave `coinsTowardMembership` false, unless coins cover the whole price and the server grants the plan. A Play price can't be lowered by an app's own balance.
 - Other amounts: each coin pack is its own Play product, so free entry is not possible.
 - Renewal: Play subscriptions renew by default; the screens now say that a plan does not renew. Use prepaid plans or change the wording and terms.

@@ -64,7 +64,7 @@ try {
   await tap('passes-manage-membership'); await by('plan-yearly').waitFor();
   assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true');
   assert.match(await text('plan-yearly'), /417/); assert.match(await text('plan-yearly'), /4,999/); assert.match(await text('plan-saving'), /989/);
-  await fits('plans'); await tap('plan-yearly'); assert.match(await text('billing-plan-continue'), /4,999/);
+  await fits('plans'); await tap('plan-yearly'); assert.match(await by('billing-plan-continue').getAttribute('aria-label'), /4,999/);
   // The note appears before paying, can be refused, and does not start the checks.
   await tap('billing-plan-continue'); await by('billing-verify-note').waitFor(); await fits('verify note');
   await tap('billing-verify-note-cancel'); await by('billing-verify-note').waitFor({ state: 'hidden' }); assert.equal(await by('billing-review').count(), 0);
@@ -81,9 +81,9 @@ try {
   await tap('pay-step-cancel'); await by('billing-pay-step').waitFor({ state: 'hidden' }); await by('billing-review').waitFor(); assert.equal(await by('billing-outcome').count(), 0);
   // Cancelled and failed pay nothing and return to the same choices.
   for (const outcome of ['cancelled', 'failed']) {
-    await tap('billing-demo-' + outcome); await slide(); await tap(outcome === 'failed' ? 'pay-step-card' : 'pay-step-upi-1'); await by('billing-outcome').waitFor(); await page.waitForTimeout(400);
+    await tap('billing-demo-' + outcome); await slide(); await tap(outcome === 'failed' ? 'pay-step-card' : 'pay-step-upi-1'); await by('payment-status-' + outcome).waitFor();
     assert.doesNotMatch(await text('billing-outcome'), /\bPaid\b/); await fits(outcome);
-    await (outcome === 'cancelled' ? by('billing-cancelled-retry') : by('app-bottom-sheet').getByRole('button').last()).tap();
+    await tap(outcome === 'cancelled' ? 'billing-cancelled-retry' : 'billing-retry');
     await by('billing-review').waitFor();
   }
   await tap('sheet-back'); await tap('sheet-back'); await tap('billing-leave'); await by('passes-overview').waitFor();

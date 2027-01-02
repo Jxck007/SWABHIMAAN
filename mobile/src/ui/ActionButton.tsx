@@ -1,14 +1,16 @@
 import { type ThemeColors, radius, size, space, type } from './tokens';
-import { useTheme, useThemedStyles } from './theme';
+import { ThemedText, useTheme, useThemedStyles } from './theme';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LoadingMotion } from './LoadingMotion';
+import { RollingAmount } from './RollingAmount';
 import { RollingLabel } from './RollingLabel';
 import { asLocale, maxScale, textSizeFactors, textStyle } from './typography';
 
-export type ActionButtonProps = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; arrow?: boolean; disabled?: boolean; loading?: boolean; labelFontFamily?: string; accessibilityLanguage?: string; freshTone?: boolean };
+export type ActionButtonProps = { label: string; onPress: () => void; variant?: 'primary' | 'secondary' | 'danger'; testID?: string; arrow?: boolean; disabled?: boolean; loading?: boolean; labelFontFamily?: string; accessibilityLanguage?: string; freshTone?: boolean;
+  /** The money amount at the end of the label. Only its digits move when it changes; the words stay still. */ amount?: string };
 
-export function ActionButton({ label, onPress, variant = 'primary', arrow, testID, disabled = false, loading = false, labelFontFamily, accessibilityLanguage, freshTone = false }: ActionButtonProps) {
+export function ActionButton({ label, onPress, variant = 'primary', arrow, testID, disabled = false, loading = false, labelFontFamily, accessibilityLanguage, freshTone = false, amount }: ActionButtonProps) {
   const { colors, textSize } = useTheme();
   const styles = useThemedStyles(createStyles);
   const [focused, setFocused] = useState(false);
@@ -20,6 +22,7 @@ export function ActionButton({ label, onPress, variant = 'primary', arrow, testI
   const labelMetrics = metrics && { ...metrics, fontSize: metrics.fontSize! * factor, lineHeight: metrics.lineHeight! * factor };
   // Tamil and Hindi labels use the script's bold with a web fallback for ₹ and digits.
   const family = locale && locale !== 'en' ? textStyle('label', locale, 'strong').fontFamily : labelFontFamily ?? labelMetrics?.fontFamily;
+  const labelStyle = [styles.label, labelMetrics, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary, !!family && { fontFamily: family }];
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityLanguage={accessibilityLanguage} {...(Platform.OS === "web" && accessibilityLanguage ? { lang: accessibilityLanguage } : {})} accessibilityState={{ disabled, busy: loading }} disabled={disabled} onPress={onPress}
       onFocus={event => {
@@ -34,7 +37,10 @@ export function ActionButton({ label, onPress, variant = 'primary', arrow, testI
         disabled && styles.disabled,
       ]}>
       {loading && <LoadingMotion testID="action-loading-indicator" color={variant === 'danger' ? colors.onDanger : filled ? colors.onAction : colors.primary} />}
-      <RollingLabel text={label} maxFontSizeMultiplier={maxScale.label} style={[styles.label, labelMetrics, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary, !!family && { fontFamily: family }]} />
+      {amount && label.endsWith(amount) ? <View style={styles.priced}>
+        <ThemedText maxFontSizeMultiplier={maxScale.label} style={labelStyle}>{label.slice(0, -amount.length).trimEnd()}</ThemedText>
+        <RollingAmount amount={amount} maxFontSizeMultiplier={maxScale.label} style={labelStyle} />
+      </View> : <RollingLabel text={label} maxFontSizeMultiplier={maxScale.label} style={labelStyle} />}
       {arrow && <Text accessible={false} importantForAccessibility="no" aria-hidden style={[styles.arrow, variant === 'danger' ? styles.onDanger : filled && styles.onPrimary]}>→</Text>}
     </Pressable>
   );
@@ -53,6 +59,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   focused: { borderColor: colors.focus, outlineColor: colors.focus, outlineWidth: 2, outlineStyle: 'solid', outlineOffset: 2 },
   disabled: { opacity: 0.65 },
   label: { ...type.button, flexShrink: 1, textAlign: 'center', color: colors.primary },
+  priced: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   arrow: { fontSize: 20, lineHeight: 24, color: colors.primary },
   onPrimary: { color: colors.onAction },
   onDanger: { color: colors.onDanger },
