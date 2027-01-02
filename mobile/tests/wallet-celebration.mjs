@@ -40,7 +40,7 @@ try {
       }else{
         await by('profile-wallet').tap();await by('wallet-sheet').waitFor();
         initialBalance=await by('wallet-balance').textContent();
-        await button('Add coins').tap();await by('wallet-recharge').waitFor();
+        await button('Add coins').last().tap();await by('wallet-recharge').waitFor();
         await by('billing-preset-10000').tap();await by('billing-continue').tap();await by('billing-verify-note-continue').tap();await by('billing-review').waitFor();
       }
       await by('billing-demo-'+(scenario==='membership'?'successful':scenario)).tap();await page.waitForTimeout(300);
@@ -70,7 +70,7 @@ try {
         const newBalance=await by('wallet-balance').textContent();
         const number=s=>Number(s.replace(/[^0-9]/g,''));
         assert.equal(number(newBalance)-number(initialBalance),100,'credit exactly once');
-        await button('Add coins').tap();await by('wallet-recharge').waitFor();
+        await button('Add coins').last().tap();await by('wallet-recharge').waitFor();
         assert.equal(await by('wallet-celebration').count(),0,'no replay on reopen');
       }else{
         await by('billing-outcome').waitFor();
