@@ -52,7 +52,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const routeFocused=useIsFocused();
   const identityNavigation=useRef(false);
   useEffect(()=>{if(!routeFocused)identityNavigation.current=false;},[routeFocused]);
-  const {locale,role,activeMode,setLocale,setRole}=useOnboardingPreferences();
+  const {locale,role,activeMode,setLocale}=useOnboardingPreferences();
   const styles=useThemedStyles(createBaseStyles, locale);
   const {phoneHint,marketReady,signOut}=useAuthDraft();
   const {journey,dispatch}=useMarketJourney();
@@ -146,7 +146,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
   const header=(text:string)=> <Text accessibilityRole="header" aria-level={2} style={[styles.heading,strong]}>{text}</Text>;
   const updatesOn=Object.values(prefs).filter(Boolean).length;
   const identityConfirmed=journey.aadhaarIdentityConfirmed===true;
-  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'beginIdentityVerification',flow:'combined'});router.push('/setup/aadhaar');};
+  const verifyIdentity=()=>{if(identityNavigation.current)return;identityNavigation.current=true;dispatch({type:'clearOfferIntent'});dispatch({type:'beginIdentityVerification',flow:'combined'});router.push('/setup/aadhaar');};
   const hasBusinessVerification=journey.businessVerified;
   const languageDetail=languages.find(item=>item.id===locale)?.label;
   const modeDetail=onboardingCopy[locale].roleLabels[role];
@@ -239,7 +239,7 @@ export function ProfileExperience({fixture,onVerify,onOverlayChange,openAccountO
       business={businesses} businessVerified={hasBusinessVerification} onEditBusiness={()=>setPanel('business')}
       identityConfirmed={identityConfirmed} restoreFocus={accountFocus.current} section={accountSection}/>}
     {settingsPanel&&<SettingsSheets key={settingsPanel} panel={settingsPanel} locale={locale} role={role}
-      onSelectLanguage={setLocale} onSelectMode={setRole} preferenceError={prefError}
+      onSelectLanguage={setLocale} onRequestChange={()=>setPanel('contact')} preferenceError={prefError}
       preferences={prefs} onPreference={updatePreference} onClose={close}/>}
     {panel==='legal'&&<AppBottomSheet locale={locale} title={h.aboutLegal} closeLabel={c.closeSheet} onClose={close} slide>
       <View testID="profile-panel-legal" style={styles.legalList}><SettingsItemGroup>

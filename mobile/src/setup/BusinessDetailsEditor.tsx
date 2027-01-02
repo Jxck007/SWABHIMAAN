@@ -5,8 +5,8 @@ import { useLocalBackHistory } from '../navigation/useLocalBackHistory';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { SavedBusiness } from '../market/journey';
-import type { Workspace } from '../market/role-business';
-import { languageFonts, type Locale } from '../onboarding/copy';
+import { otherWorkspace, sharedDetails, type BusinessKind, type Workspace } from '../market/role-business';
+import { languageFonts, onboardingCopy, type Locale } from '../onboarding/copy';
 import { profileCopy } from '../profile/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { OnboardingFooter } from '../ui/OnboardingFooter';
@@ -30,35 +30,47 @@ import { SetupLayout } from './SetupLayout';
 const gstFormat = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/;
 const normalizeGst = (value: string) => value.toUpperCase().replace(/\s/g, '');
 
-export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=false,verification,onSave,onClose,onBackStateChange}:{
+type Who = 'own' | 'other';
+type Section = { name:string; market:string; gst:string; kind?:BusinessKind; saved:SavedBusiness['location']|null;
+  touched:{ name:boolean; market:boolean; gst:boolean; location:boolean } };
+const untouched = { name: false, market: false, gst: false, location: false };
+const sectionOf = (value?: SavedBusiness): Section => ({ name:value?.name ?? '', market:value?.market ?? '', gst:value?.gst ?? '',
+  kind:value?.kind, saved:value?.location ?? null, touched:untouched });
+const profileOf = (section: Section, location: SavedBusiness['location']): SavedBusiness => ({ name:section.name.trim(), market:section.market.trim(),
+  gst:normalizeGst(section.gst), location, ...(section.kind?{kind:section.kind}:{}) });
+
+export function BusinessDetailsEditor({locale,workspace,shared,unified,initial,profile=false,verification,onSave,onClose,onBackStateChange}:{
   locale:Locale;workspace:Workspace;initial?:SavedBusiness;
   /** Offered only when the account trades in both roles: whether the other role uses the same details. */
   shared?:boolean;profile?:boolean;
+  /** One check for Buyer and Grower together. `shared` then says whether one set of details serves both. */
+  unified?:{other?:SavedBusiness};
   verification?:{pending:boolean;error:Exclude<VerificationResult,'approved'>|null};
-  onSave:(value:SavedBusiness,share?:boolean)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
+  onSave:(value:SavedBusiness,share?:boolean,other?:SavedBusiness)=>void;onClose:()=>void;onBackStateChange?:(depth:number,back:()=>boolean)=>void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const [name, setName] = useState(initial?.name ?? '');
-  const [market, setMarket] = useState(initial?.market ?? '');
-  const [gst, setGst] = useState(initial?.gst ?? '');
-  const [kind, setKind] = useState(initial?.kind);
+  const [sections, setSections] = useState<Record<Who,Section>>(() => ({ own:sectionOf(initial), other:sectionOf(unified?.other) }));
   const [share, setShare] = useState(shared);
-  const [saved, setSaved] = useState(initial?.location ?? null);
-  const [camera, setCamera] = useState<Camera>(saved?.pin ?? (offlineMap?offlineInitialCamera:initialCamera));
+  const update = (who:Who, next:Partial<Section>) => setSections(value => ({ ...value, [who]: { ...value[who], ...next } }));
+  const separate = !!unified && share === false;
+  /** Which section the open map or address sheet belongs to. */
+  const editing = useRef<Who>('own');
+  /** A half-typed address never moves from one section to the other. */
+  const aim = (who:Who) => { if (editing.current!==who) { editing.current=who; setAddressDraft(null); } };
+  const [camera, setCamera] = useState<Camera>(sections.own.saved?.pin ?? (offlineMap?offlineInitialCamera:initialCamera));
   type Draft = { mode:'manual'|'map'|'edit'; address:BusinessAddress; original:BusinessAddress; pin:Camera|null };
   const [overlay, setOverlay] = useState<'map'|'address'|null>(null);
   const [addressDraft, setAddressDraft] = useState<Draft|null>(null);
   const returnToAddress = useRef(false);
   const origin = useRef('business-map-expand');
-  const [touched, setTouched] = useState({ name: false, market: false, gst: false, location: false });
   const [focused, setFocused] = useState(false);
   const [revealEnd,setRevealEnd]=useState(0);
-  const first = useRef<TextInput>(null);
-  const second = useRef<TextInput>(null);
-  const third = useRef<TextInput>(null);
+  const inputs = useRef<Record<string,TextInput|null>>({});
 
   const copy = setupCopy[locale];
-  const details = { ...businessCopy[locale], ...roleBusinessCopy[locale][workspace] };
+  const detailsFor = (role:Workspace) => ({ ...businessCopy[locale], ...roleBusinessCopy[locale][role] });
+  const details = detailsFor(workspace);
+  const roleOf = (who:Who) => who==='own' ? workspace : otherWorkspace(workspace);
   const font = languageFonts(locale, Platform.OS === 'web');
   const locked=verification?.pending??false;
   const verificationError=verification?.error;
@@ -75,6 +87,7 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
     });
   }
   function openAddress(point?: Camera, mode:'manual'|'map'|'edit'='manual') {
+    const saved=sections[editing.current].saved;
     setAddressDraft(previous=>{
       if (mode==='manual' && previous && previous.mode!=='edit') return previous;
       if (mode==='edit' && previous?.mode==='edit') return previous;
@@ -84,7 +97,7 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
     setOverlay('address');
   }
   function commitAddress(address: BusinessAddress, pin?: Camera | null) {
-    setSaved({ address, pin: pin ? { x:pin.x,y:pin.y,zoom:pin.zoom } : null });
+    update(editing.current, { saved: { address, pin: pin ? { x:pin.x,y:pin.y,zoom:pin.zoom } : null } });
     setOverlay(null); setAddressDraft(null); returnToAddress.current=false;
     restoreFocus('business-location-edit');
   }
@@ -92,6 +105,7 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
     if (!mapAccessEnabled) return;
     Keyboard.dismiss();
     returnToAddress.current=fromAddress;
+    const saved=sections[editing.current].saved;
     const pin=fromAddress ? addressDraft?.pin : saved?.pin;
     const fields=fromAddress ? addressDraft?.original : saved?.address;
     // Restore known address fields only for a pin still associated with them.
@@ -119,27 +133,37 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
   }
   const labelFont = { fontFamily: font.strong };
   const bodyFont = { fontFamily: font.regular };
-  const gstValid = !normalizeGst(gst) || gstFormat.test(normalizeGst(gst));
-  const locationValid = !!saved && validAddress(saved.address);
+  const gstValid = (gst:string) => !normalizeGst(gst) || gstFormat.test(normalizeGst(gst));
+  const locationValid = (section:Section) => !!section.saved && validAddress(section.saved.address);
 
-  function touch(field: keyof typeof touched) {
-    setTouched(value => ({ ...value, [field]: true }));
+  function touch(who:Who, field: keyof Section['touched']) {
+    setSections(value => ({ ...value, [who]: { ...value[who], touched: { ...value[who].touched, [field]: true } } }));
   }
+
+  /** The order on screen: one shared form, or Buyer above Grower. */
+  const shown:Who[] = !separate ? ['own'] : workspace==='buyer' ? ['own','other'] : ['other','own'];
 
   function submit() {
     if(locked)return;
-    setTouched({ name: true, market: true, gst: true, location: true });
-    if (!name.trim()) { first.current?.focus(); return; }
-    if (!market.trim()) { second.current?.focus(); return; }
-    if (!gstValid) { third.current?.focus(); return; }
-    if (!locationValid || !saved) {
-      Keyboard.dismiss();
-      setRevealEnd(value=>value+1);
-      if(profile && Platform.OS==='web') requestAnimationFrame(()=>document.querySelector('[data-testid="business-location-error"]')?.scrollIntoView({block:'nearest'}));
-      return;
+    const all = { name: true, market: true, gst: true, location: true };
+    setSections(value => ({ own:{ ...value.own, touched:all }, other:{ ...value.other, touched:all } }));
+    // Optional fields never hold anything back: only a GST number that was typed must look like one.
+    for (const who of shown) {
+      const section = sections[who];
+      const field = !section.name.trim() ? 'name' : !section.market.trim() ? 'market' : !gstValid(section.gst) ? 'gst' : null;
+      if (field) { inputs.current[who+field]?.focus(); return; }
+      if (!locationValid(section)) {
+        Keyboard.dismiss();
+        setRevealEnd(value=>value+1);
+        if(profile && Platform.OS==='web') requestAnimationFrame(()=>document.querySelector('[data-testid="business-location-error"]')?.scrollIntoView({block:'nearest'}));
+        return;
+      }
     }
     Keyboard.dismiss();
-    onSave({name:name.trim(),market:market.trim(),gst:normalizeGst(gst),location:saved,...(kind?{kind}:{})},share);
+    const own = profileOf(sections.own, sections.own.saved!);
+    const other = !unified ? undefined : separate ? profileOf(sections.other, sections.other.saved!)
+      : { ...sharedDetails(own), ...(sections.other.kind?{kind:sections.other.kind}:{}) };
+    onSave(own,share,other);
   }
 
   function moveMap(value: Camera) {
@@ -151,7 +175,8 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
   const primary=<PrimaryButton label={profile?profileCopy[locale].save:locked?copy.checking:profileCopy[locale].verifyBusiness}
       onPress={submit} disabled={locked} loading={locked}
       labelFontFamily={font.strong} accessibilityLanguage={locale} />;
-  const dirty=name!==(initial?.name??'') || market!==(initial?.market??'') || gst!==(initial?.gst??'') || saved!== (initial?.location??null) || kind!==initial?.kind || share!==shared;
+  const own=sections.own;
+  const dirty=own.name!==(initial?.name??'') || own.market!==(initial?.market??'') || own.gst!==(initial?.gst??'') || own.saved!==(initial?.location??null) || own.kind!==initial?.kind || share!==shared;
   const dismissOverlay=()=>{
     if(overlay==='map'){closeMap();return true;}
     if(overlay==='address'){setOverlay(null);restoreFocus(origin.current);return true;}
@@ -161,34 +186,47 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
   const editorFocused=useIsFocused();
   useLocalBackHistory(editorFocused&&!profile,overlayDepth,dismissOverlay);
   useEffect(()=>{onBackStateChange?.(overlayDepth,dismissOverlay);});
-  const form=<View style={styles.form}>
-      {!profile && businessReviewEnabled && <Text testID="business-review-notice" style={[styles.caption,bodyFont]}>{identityReviewCopy[locale].businessReview}</Text>}
-      <SetupField ref={first} id="business-full-name" locale={locale} autoComplete="name" editable={!locked} label={copy.yourName} value={name}
-        onChangeText={setName} error={touched.name && !name.trim() ? copy.required : undefined}
-        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch('name'); }}
-        returnKeyType="next" onSubmitEditing={() => second.current?.focus()} />
-      <SetupField ref={second} id="business-market-name" locale={locale} editable={!locked} label={details.businessName} value={market}
-        onChangeText={setMarket}
-        error={touched.market && !market.trim() ? details.businessRequired : undefined}
-        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch('market'); }}
-        returnKeyType="next" onSubmitEditing={() => third.current?.focus()} />
+  const fields = (who:Who) => {
+    const section = sections[who], words = detailsFor(roleOf(who)), id = who==='own' ? '' : 'other-';
+    const next = (field:string) => inputs.current[who+field]?.focus();
+    return <View key={who} testID={'business-section-'+roleOf(who)} style={styles.form}>
+      {separate && <Text accessibilityRole="header" accessibilityLanguage={locale} style={[styles.section, labelFont]}>{onboardingCopy[locale].roleLabels[roleOf(who)]}</Text>}
+      <SetupField ref={input => { inputs.current[who+'name']=input; }} id={id+'business-full-name'} locale={locale} autoComplete="name" editable={!locked} label={copy.yourName} value={section.name}
+        onChangeText={name => update(who,{name})} error={section.touched.name && !section.name.trim() ? copy.required : undefined}
+        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch(who,'name'); }}
+        returnKeyType="next" onSubmitEditing={() => next('market')} />
+      <SetupField ref={input => { inputs.current[who+'market']=input; }} id={id+'business-market-name'} locale={locale} editable={!locked} label={words.businessName} value={section.market}
+        onChangeText={market => update(who,{market})}
+        error={section.touched.market && !section.market.trim() ? words.businessRequired : undefined}
+        onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch(who,'market'); }}
+        returnKeyType="next" onSubmitEditing={() => next('gst')} />
       <View style={styles.fieldGroup}>
-        <SetupField ref={third} id="business-gst-number" locale={locale} editable={!locked} label={details.gst} value={gst}
-          placeholder={details.gstPlaceholder} onChangeText={value => setGst(normalizeGst(value))}
-          error={touched.gst && !gstValid ? details.gstInvalid : undefined}
-          autoCapitalize="characters" onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch('gst'); }}
+        <SetupField ref={input => { inputs.current[who+'gst']=input; }} id={id+'business-gst-number'} locale={locale} editable={!locked} label={words.gst} value={section.gst}
+          placeholder={words.gstPlaceholder} onChangeText={value => update(who,{gst:normalizeGst(value)})}
+          error={section.touched.gst && !gstValid(section.gst) ? words.gstInvalid : undefined}
+          autoCapitalize="characters" onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); touch(who,'gst'); }}
           returnKeyType="done" onSubmitEditing={() => Keyboard.dismiss()} />
       </View>
       <View style={styles.fieldGroup}>
-        <Text accessibilityRole="header" style={[styles.label, labelFont]}>{details.location}</Text>
-        <BusinessLocationPicker locale={locale} address={saved?.address} disabled={locked}
-          openMap={mapAccessEnabled ? ()=>{if(locked)return;origin.current='business-map-expand'; showMap();} : undefined}
-          openManual={()=>{if(locked)return;Keyboard.dismiss();origin.current=saved?'business-location-edit':'business-location-manual';openAddress(undefined,saved?'edit':'manual');}}/>
-        {touched.location && !locationValid && <Text testID="business-location-error" accessibilityRole="alert"
-          accessibilityLiveRegion="polite" style={[styles.error, bodyFont]}>{mapAccessEnabled?details.required:details.requiredManual}</Text>}
+        <Text accessibilityRole="header" style={[styles.label, labelFont]}>{words.location}</Text>
+        <BusinessLocationPicker locale={locale} address={section.saved?.address} disabled={locked}
+          openMap={mapAccessEnabled ? ()=>{if(locked)return;aim(who);origin.current='business-map-expand'; showMap();} : undefined}
+          openManual={()=>{if(locked)return;Keyboard.dismiss();aim(who);origin.current=section.saved?'business-location-edit':'business-location-manual';openAddress(undefined,section.saved?'edit':'manual');}}/>
+        {section.touched.location && !locationValid(section) && <Text testID="business-location-error" accessibilityRole="alert"
+          accessibilityLiveRegion="polite" style={[styles.error, bodyFont]}>{mapAccessEnabled?words.required:words.requiredManual}</Text>}
       </View>
-      <KindChoice locale={locale} workspace={workspace} value={kind} onChange={setKind} disabled={locked}/>
-      {share!==undefined&&<ShareDetails locale={locale} workspace={workspace} checked={share} onChange={setShare} disabled={locked}/>}
+      <KindChoice locale={locale} workspace={roleOf(who)} value={section.kind} onChange={kind => update(who,{kind})} disabled={locked}/>
+    </View>;
+  };
+  const shareBox = share!==undefined && <ShareDetails locale={locale} workspace={workspace} both={!!unified} checked={share}
+    onChange={value => { setShare(value); aim('own'); }} disabled={locked}/>;
+  const form=<View style={styles.form}>
+      {!profile && businessReviewEnabled && <Text testID="business-review-notice" style={[styles.caption,bodyFont]}>{identityReviewCopy[locale].businessReview}</Text>}
+      {unified && shareBox}
+      {shown.map(fields)}
+      {unified && !separate && <KindChoice locale={locale} workspace={otherWorkspace(workspace)} title={onboardingCopy[locale].roleLabels[otherWorkspace(workspace)]}
+        value={sections.other.kind} onChange={kind => update('other',{kind})} disabled={locked}/>}
+      {!unified && shareBox}
     </View>;
   return <>
   {profile ? (overlayOpen ? null : <AppBottomSheet locale={locale} title={details.title}
@@ -197,7 +235,7 @@ export function BusinessDetailsEditor({locale,workspace,shared,initial,profile=f
     </AppBottomSheet>) :
   <View style={{flex:1}} aria-hidden={overlayOpen} accessibilityElementsHidden={overlayOpen}
     importantForAccessibility={overlayOpen?'no-hide-descendants':'auto'} pointerEvents={overlayOpen?'none':'auto'}>
-    <SetupLayout locale={locale} step={1} showProgress={false} title={details.title} backLabel={copy.backMarket}
+    <SetupLayout locale={locale} step={1} showProgress={false} title={unified?roleBusinessCopy[locale].bothTitle:details.title} backLabel={copy.backMarket}
       onBack={()=>{Keyboard.dismiss();onClose();}} inputFocused={focused} revealEnd={revealEnd} footer={<OnboardingFooter>{!!verificationError&&<Text testID="business-verification-error" accessibilityRole="alert"
         accessibilityLiveRegion="polite" style={[styles.error,bodyFont]}>{errors[locale][verificationError]}</Text>}{primary}</OnboardingFooter>}>
       {form}
@@ -225,5 +263,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   caption: { ...type.caption, color: colors.secondary },
   error: { ...type.caption, color: colors.danger },
   label: { ...type.button, color: colors.text },
+  section: { ...type.button, fontSize: 18, color: colors.text, paddingTop: space.sm },
   fieldGroup: { gap: space.sm },
 });

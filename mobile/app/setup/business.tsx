@@ -32,6 +32,8 @@ export default function BusinessPreview() {
   const home = '/market';
   const other=journey.businesses[otherWorkspace(activeMode)];
   leave.current=()=>router.dismissTo(home);
+  // A Both account checks the two roles together until the other one already has its approval.
+  const unified=role==='both'&&other.status!=='verified';
   // The approval is already saved here; the check only stays long enough to be seen.
   useEffect(()=>{
     if(answer!=='success')return;
@@ -45,17 +47,19 @@ export default function BusinessPreview() {
   if(answer!=='success' && !continuing && ((!journey.lot && !journey.verificationFromProfile) || journey.businessVerified || journey.step!=='business'))
     return <Redirect href={home} />;
 
-  function verify(profile:SavedBusiness,share?:boolean){
+  function verify(profile:SavedBusiness,share?:boolean,second?:SavedBusiness){
     setError(null);setAnswer(null);
     dispatch({type:'businessSubmitted',profile});
     void run('verify',async signal=>{
-      const result=await businessVerification.verify(profile,signal);
+      let result=await businessVerification.verify(profile,signal);
+      // Separate details are two things to check. Either both roles pass or neither is recorded.
+      if(result==='approved'&&second&&!share&&!signal.aborted)result=await businessVerification.verify(second,signal);
       if(signal.aborted)return;
       if(result!=='approved'){dispatch({type:'businessNotApproved',result});setError(result);setAnswer('error');return;}
       const following=afterConfirmed(journey.verificationFlow,'business',{business:true,aadhaar:journey.aadhaarIdentityConfirmed===true});
       if(following==='celebrate')setAnswer('success');
       else setContinuing(true);
-      dispatch({type:'businessVerified',profile,share});
+      dispatch({type:'businessVerified',profile,share,other:second});
       if(following!=='celebrate')router.replace('/setup/aadhaar');
     });
   }
@@ -63,7 +67,7 @@ export default function BusinessPreview() {
   const copy=identityReviewCopy[locale], flowCopy=verificationFlowCopy(locale);
   const successLabel=journey.verificationFlow==='combined'?flowCopy.both:sampleBusinessCheck?copy.businessSample:profileCopy[locale].businessVerified;
   return <View style={styles.screen}><BusinessDetailsEditor locale={locale} workspace={activeMode} initial={journey.businessProfile}
-    shared={role==='both'&&(journey.sharedBusiness||other.status!=='verified')?journey.sharedBusiness===true:undefined}
+    shared={unified?journey.sharedBusiness!==false:undefined} unified={unified?{other:other.profile}:undefined}
     verification={{pending:!!pending||continuing||answer==='success',error}}
     onClose={()=>{dispatch({type:'cancel'});router.dismissTo(home);}} onSave={verify} />
     <VerifyOverlay state={pending||continuing?'checking':answer} size={144} fullScreen language={locale} fontFamily={languageFonts(locale,Platform.OS==='web').strong} onErrorShown={hideAnswer}

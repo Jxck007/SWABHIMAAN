@@ -397,3 +397,19 @@ html:has(.notification-sheet[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .notification-sheet[open], .notification-sheet[data-closing], .notification-sheet::backdrop, .notification-sheet[data-closing]::backdrop { animation: none; }
 }
+
+.notification-swipe { position: relative; flex-shrink: 0; overflow: hidden; border-radius: 16px; background: color-mix(in srgb, #b3261e 14%, var(--notice-surface, transparent)); }
+.notification-swipe-front { position: relative; touch-action: pan-y; user-select: none; background: var(--notice-surface); border-radius: 16px; transition: transform 180ms ease-out; cursor: pointer; }
+.notification-swipe-front[data-dragging] { transition: none; }
+.notification-swipe-front .notification-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
+.notification-swipe-delete { position: absolute; top: 0; bottom: 0; right: 0; width: 96px; display: flex; align-items: center; justify-content: center; padding: 0 8px; font-size: 13px; font-weight: 600; color: #b3261e; background: color-mix(in srgb, #b3261e 14%, var(--notice-surface)); }
+.notification-delete { min-width: 48px; min-height: 48px; display: grid; place-items: center; align-self: center; color: #b3261e; flex-shrink: 0; }
+.notification-messages { flex-shrink: 0; padding: 8px 16px; border-top: 1px solid var(--notice-border); font-size: 13px; line-height: 18px; }
+.notification-messages p { color: #b3261e; margin: 0; }
+.notification-messages div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .notification-swipe-front { transition: none; } }
+/* Long Tamil and Hindi labels drop to a new line instead of leaving the sheet or breaking mid-word. */
+.notification-toolbar { flex-wrap: wrap; }
+.notification-toolbar .notification-mark-read { flex-shrink: 1; }
+.notification-top-row { flex-wrap: wrap; }
+.notification-top-row h4 { flex: 1 0 auto; max-width: 100%; }

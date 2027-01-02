@@ -1,3 +1,4 @@
+import { AppBottomSheet } from '../ui/AppBottomSheet';
 import type { ThemeColors } from '../ui/tokens';
 import { ThemedText, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import { MarketLineIcon } from './MarketLineIcon';
@@ -199,7 +200,6 @@ export function OfferFooter({ form }: { form: OfferForm }) {
 
 export function PlaceBidSheet({
   lot,
-  reduceMotion = false,
   onClose,
   resumed = false,
   ...options
@@ -221,22 +221,9 @@ export function PlaceBidSheet({
   if (!lot) return null;
 
   return (
-    <Modal visible={Boolean(lot)} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable style={styles.dismissArea} onPress={onClose} />
-        <View style={[styles.sheet,styles.tradeSheet]} accessibilityViewIsModal testID="buyer-offer-sheet">
-          <View style={[styles.handle,styles.tradeHandle]} />
-          <View style={styles.sheetHeader}>
-            <SheetText style={[styles.sheetTitle,styles.tradeTitle]}>{t("Make an offer", "விலை முன்வை", "बोली लगाएँ")}</SheetText>
-            <Pressable accessibilityRole="button" style={styles.closeButton} onPress={onClose} accessibilityLabel={t("Close offer drawer", "விலையை மூடு", "पेशकश बंद करें")}>
-              <MarketLineIcon name="close" size={20} color={harvestTheme.primary}/>
-            </Pressable>
-          </View>
-
-          <ScrollView style={styles.offerScroll} contentContainerStyle={styles.sheetBodyContent} keyboardShouldPersistTaps="handled">
+    <AppBottomSheet locale={locale} title={t("Make an offer", "விலை முன்வை", "बोली लगाएँ")} closeLabel={t("Close offer drawer", "விலையை மூடு", "पेशकश बंद करें")}
+      onClose={onClose} footer={<OfferFooter form={form} />}>
+      <View style={styles.offerBody} testID="buyer-offer-sheet">
           <View style={styles.offerLotHeader}>
             <LotGallery key={lot.id} images={lot.images} fallback={lot.image} height={96} compact resizeMode="cover" style={styles.offerPhoto}
               label={marketProduceName(lot.id, lot.title, locale)} missingLabel={marketCopy[locale].photoUnavailable}
@@ -245,11 +232,8 @@ export function PlaceBidSheet({
               <SheetText style={styles.availHint}>{marketQuantity(lot.availableKg,unit,locale)} {t('available','கிடைக்கும்','उपलब्ध')}</SheetText></View>
           </View>
           <OfferFields lot={lot} form={form} resumed={resumed} />
-          </ScrollView>
-          <OfferFooter form={form} />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+    </AppBottomSheet>
   );
 }
 
@@ -446,6 +430,7 @@ const createStyles = (colors: ThemeColors) => {
     alignSelf: 'center',
   },
   closeButton: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, flexShrink: 0 },
+  offerBody: { gap: 12 },
   offerScroll: { flexGrow: 0, flexShrink: 1 },
   sheetHeader: {
     flexDirection: 'row',

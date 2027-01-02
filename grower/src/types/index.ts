@@ -14,6 +14,13 @@ export interface AppNotification {
   detail: string;
   timestamp: string;
   read: boolean;
+  type: 'bid' | 'counteroffer' | 'deal';
+  /** The bid the event is about. */
+  entityId?: string;
+  destination: 'bids';
+  workspace: 'grower';
+  /** When it happened, in milliseconds. */
+  at: number;
 }
 
 export interface ProduceListing {

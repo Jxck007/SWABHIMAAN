@@ -8,7 +8,7 @@ import type { Entitlements, PassState } from '../billing/entitlements';
 import { MembershipPlans } from '../billing/MembershipPlans';
 import { reviewBillingCopy } from '../billing/review-copy';
 import { coinBalance, CoinWalletCard } from '../cards/CoinWalletCard';
-import { MembershipCard, membershipDate, membershipDetail, membershipName } from '../cards/MembershipCard';
+import { membershipDate, membershipDetail, membershipName } from '../cards/MembershipCard';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { languageFonts, type Locale } from '../onboarding/copy';
 import { type Benefits, type Transaction } from '../profile/benefits';
@@ -73,18 +73,21 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
     <CoinWalletCard testID="hub-wallet-card" locale={locale} coins={decision.coins} enabled={walletOn} onAdd={onRecharge} />
     <View testID="hub-pass" style={s.card}>
       {heading(h.pass)}
-      <Text style={[s.title, strong]}>{passTitle}</Text>
-      {decision.status !== 'none' && line(membershipDetail(locale, decision.status, expires, decision.period) ?? billing.unknownRenewal)}
-      {decision.status !== 'none' && line(h.autoRenewOff, 'hub-auto-renew')}
-      {decision.queued && line(h.yearlyFrom(day(decision.queued.starts)), 'hub-queued')}
-      {link(decision.status === 'none' ? h.seePlans : h.manage, () => onTab('plans'), 'hub-manage')}
+      <View style={s.passRow}>
+        <View style={s.passWords}>
+          <Text style={[s.title, strong]}>{passTitle}</Text>
+          {decision.status !== 'none' && line(membershipDetail(locale, decision.status, expires, decision.period) ?? billing.unknownRenewal)}
+          {decision.status !== 'none' && line(h.autoRenewOff, 'hub-auto-renew')}
+          {decision.queued && line(h.yearlyFrom(day(decision.queued.starts)), 'hub-queued')}
+        </View>
+        <View style={s.passAction}>{link(decision.status === 'none' ? h.seePlans : h.manage, () => onTab('plans'), 'hub-manage')}</View>
+      </View>
     </View>
     <View testID="hub-vouchers" style={s.card}>
       {heading(h.vouchers)}
       <View style={s.voucherRow}>
         {hasVoucher ? <Pressable testID="hub-voucher" accessibilityRole="button" accessibilityLanguage={locale} accessibilityLabel={h.voucherName + ', ' + voucherState}
-          onPress={() => setSheet('voucher')} style={({ pressed }) => [s.voucherOpen, pressed && s.pressed]}>{voucherWords}</Pressable> : voucherWords}
-        {decision.pass === 'ready' && onUseVoucher && link(h.use, onUseVoucher, 'hub-voucher-use')}
+          onPress={() => setSheet('voucher')} style={({ pressed }) => [s.voucherOpen, pressed && s.pressed]}>{voucherWords}<View aria-hidden style={s.chevron} /></Pressable> : voucherWords}
         {!hasVoucher && decision.way === 'verify' && link(h.verify, onVerify, 'hub-voucher-verify')}
       </View>
     </View>
@@ -245,6 +248,7 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
         {transaction ? receipt(transaction) : sheet === 'voucher' ? <>
           <ProfileRewards locale={locale} state={decision.pass === 'used' ? 'used' : decision.pass === 'saved' ? 'saved' : 'ready'} />
           {line(decision.pass === 'used' ? voucherState : rewardCopy[locale].terms)}
+          {decision.pass === 'ready' && onUseVoucher && <PrimaryButton testID="hub-voucher-use" label={h.use} onPress={() => { setSheet(null); onUseVoucher(); }} labelFontFamily={f.strong} accessibilityLanguage={locale} />}
         </> : <Text style={[s.text, regular]}>{sheet === 'methods' ? h.methodsBody : h.renewalBody}</Text>}
       </View>
     </AppBottomSheet>}
@@ -265,6 +269,10 @@ const create = (colors: ThemeColors) => StyleSheet.create({
   caption: { ...type.caption, color: colors.secondary, flexShrink: 1 },
   link: { minHeight: size.touch, minWidth: size.touch, alignSelf: 'flex-start', justifyContent: 'center' },
   linkText: { fontSize: 14, lineHeight: 22, color: colors.primary },
+  passRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md },
+  passWords: { flexGrow: 1, flexShrink: 1, flexBasis: 160, gap: space.xs },
+  passAction: { marginLeft: 'auto' },
+  chevron: { width: 8, height: 8, borderTopWidth: 1.5, borderRightWidth: 1.5, borderColor: colors.primary, transform: [{ rotate: '45deg' }], marginRight: 5, flexShrink: 0 },
   voucherRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md },
   voucherOpen: { flexGrow: 1, flexShrink: 1, flexBasis: 170, minHeight: size.touch, justifyContent: 'center', flexDirection: 'row', alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

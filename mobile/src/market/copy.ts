@@ -34,7 +34,7 @@ const en = {
   agreedRate: 'Agreed Rate', totalDealValue: 'Total Deal Value', unlockedSeller: 'Unlocked Seller',
   addressPending: 'Address shared after seller confirmation', phoneUnavailable: 'Phone unavailable',
   callSeller: 'Call Seller', whatsapp: 'WhatsApp',
-  dealDetails: 'Deal details', produceDetails: 'Produce details', categoryLabel: 'Category', fruitsLabel: 'Fruit', vegetablesLabel: 'Vegetables', grainsLabel: 'Grain', spicesLabel: 'Spices', pulsesLabel: 'Pulses', otherCategoryLabel: 'Other', gradeLabel: 'Grade', gradeUnspecified: 'Not specified', varietyLabel: 'Variety', harvestDateLabel: 'Harvest date', originLabel: 'Origin', qualityLabel: 'Quality',
+  dealDetails: 'Deal details', produceDetails: 'Produce details', categoryLabel: 'Category', fruitsLabel: 'Fruits', vegetablesLabel: 'Vegetables', grainsLabel: 'Grains', spicesLabel: 'Spices', pulsesLabel: 'Pulses', otherCategoryLabel: 'Other', gradeLabel: 'Grade', gradeUnspecified: 'Not specified', varietyLabel: 'Variety', harvestDateLabel: 'Harvest date', originLabel: 'Origin', qualityLabel: 'Quality',
   lotDetails: 'Lot Details', photoUnavailable: 'Photo unavailable', previousPhoto: 'Previous photo', nextPhoto: 'Next photo', askingRate: 'Asking Rate', availableStock: 'Available Stock',
   verifiedGrower: 'Verified Grower', growerLot: 'Grower Lot',
   privacyNote: 'Contact is shared only after access is confirmed', minLabel: 'Min',

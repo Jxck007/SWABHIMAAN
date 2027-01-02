@@ -12,14 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { tradingPreferenceBadgeSources, type RoleBadgeKind } from './roleBadgeArtwork';
+import { roleBadgeSources, type RoleBadgeKind } from './roleBadgeArtwork';
 export type { RoleBadgeKind } from './roleBadgeArtwork';
-
-const sources: Record<RoleBadgeKind, ReturnType<typeof require>> = {
-  buyer: require('../../assets/trade-polish/buyer.webp'),
-  grower: require('../../assets/trade-polish/grower.webp'),
-  both: require('../../assets/trade-polish/both.webp'),
-};
 
 const EASE = Easing.inOut(Easing.sin);
 
@@ -28,13 +22,11 @@ export function RoleBadge({
   size = 44,
   active = false,
   testID,
-  tradingPreference = false,
 }: {
   role: RoleBadgeKind;
   size?: number;
   active?: boolean;
   testID?: string;
-  tradingPreference?: boolean;
 }) {
   const { scheme, colors } = useTheme();
   const sway = useSharedValue(0);
@@ -79,7 +71,7 @@ export function RoleBadge({
       importantForAccessibility="no-hide-descendants"
       style={[styles.wrap, { width: size, height: size }, scheme === 'dark' && { backgroundColor: colors.primarySoft, borderRadius: size / 2 }, animStyle]}
     >
-      <Image source={(tradingPreference ? tradingPreferenceBadgeSources : sources)[role]} resizeMode="contain" style={{ width: size, height: size }} accessible={false} />
+      <Image source={roleBadgeSources[role]} resizeMode="contain" style={{ width: size, height: size }} accessible={false} />
     </Animated.View>
   );
 }

@@ -57,6 +57,7 @@ import {
   clearPendingBuyerBidActions,
   clearPendingBuyerBids,
   fetchAuthoritativeSync,
+  syncFailure,
       isAuthoritativeSyncConfigured,
     loadBuyerBidsSnapshot,
   loadGrowerBidStatuses,
@@ -83,6 +84,7 @@ import { categoryLabel, marketCopy } from '../../src/market/copy';
 import { marketGrowerCode, marketPrice, marketProduceName, marketQuantity } from '../../src/market/presentation';
 import { narrowWidth } from '../../src/ui/useNarrow';
 import { BuyerNotificationsSheet } from '../../src/market/BuyerNotificationsSheet';
+import { makeNotification, resolveNotification, restoreNotifications, type BuyerNotification, type NotificationKind, type NotificationProblem, type NotificationTarget } from '../../src/market/notifications';
 import { useMarketJourney } from '../../src/market/state';
 import { languageFonts } from '../../src/onboarding/copy';
 import { useOnboardingPreferences } from '../../src/onboarding/preferences';
@@ -120,17 +122,6 @@ import { Workspace } from '../../src/workspace/Workspace';
 import { useContactEntitlements } from '../../src/billing/useContactEntitlements';
 import { MarketLineIcon } from '../../src/market/MarketLineIcon';
 import { Figures, LockLine, shortTimeLeft, StatusLine } from '../../src/market/TradeBlocks';
-
-type NotificationKind = 'accepted' | 'rejected' | 'counteroffer' | 'withdrawn' | 'expired';
-
-interface BuyerNotification {
-  id: string;
-  kind: NotificationKind;
-  title: string;
-  detail: string;
-  time: string;
-  read: boolean;
-}
 
 function formatCountdown(expiresAtMs: number | undefined, nowMs: number): string | null {
   if (!expiresAtMs) return null;
@@ -203,7 +194,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   const { colors } = useTheme();
   const harvestTheme = getHarvestTheme(colors);
   const router = useRouter();
-  const { locale, role } = useOnboardingPreferences();
+  const { locale, role, setActiveMode } = useOnboardingPreferences();
   // One sheet of English sizes, refitted for Tamil and Hindi letters.
   const styles = useThemedStyles(createMarketStyles, locale, marketFixedMetrics);
   const { journey, dispatch } = useMarketJourney('buyer');
@@ -286,6 +277,8 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   }, []);
   useEffect(() => { if (offerDraftsLoaded()) saveOfferDrafts(draftsByLot); }, [draftsByLot]);
   const pendingVerificationLotRef = useRef<ProduceLot | null>(null);
+  const [resumeOffer, setResumeOffer] = useState<string | null>(null);
+  const offerResumed = useCallback(() => setResumeOffer(null), []);
   const verificationNavigationRef = useRef(false);
   const [counterTargetBid, setCounterTargetBid] = useState<BuyerBid | null>(null);
   const [withdrawTargetBid, setWithdrawTargetBid] = useState<BuyerBid | null>(null);
@@ -312,24 +305,14 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   const finishCloseNotifications = useCallback(() => {
     setNotificationsOpen(false);
     setNotificationsClosing(false);
+    const go = afterNotifications.current;
+    afterNotifications.current = null;
+    go?.();
   }, []);
-  const [notifications, setNotifications] = useState<BuyerNotification[]>([
-    {
-      id: 'notif-init-1',
-      kind: 'counteroffer',
-      title: 'Counteroffer Received',
-      detail: 'Fresh Nashik Tomatoes · ₹28/kg',
-      time: '10m ago',
-      read: false,
-    },
-    {
-      id: 'notif-init-2',
-      kind: 'accepted',
-      title: 'Deal Accepted',
-      detail: 'Fresh Nashik Tomatoes · 1,000 Kg @ ₹28/kg',
-      time: '1d ago',
-      read: true,
-    },
+  const afterNotifications = useRef<(() => void) | null>(null);
+  const [notifications, setNotifications] = useState<BuyerNotification[]>(() => [
+    { ...makeNotification('counteroffer', 'Counteroffer Received', 'Fresh Nashik Tomatoes · ₹28/kg', 'bid-1', Date.now() - 600000), id: 'notif-init-1', time: '10m ago' },
+    { ...makeNotification('accepted', 'Deal Accepted', 'Fresh Nashik Tomatoes · 1,000 Kg @ ₹28/kg', undefined, Date.now() - 86400000), id: 'notif-init-2', time: '1d ago', read: true },
   ]);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -378,22 +361,15 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
   });
 
   const pushNotification = useCallback(
-    (kind: NotificationKind, title: string, detail: string) => {
+    (kind: NotificationKind, title: string, detail: string, entityId?: string) => {
       if (kind === 'accepted' && title === 'Deal Accepted') setWin({ kind: 'accepted', at: Date.now() });
       setNotifications((prev) => {
         const duplicate = prev.some(
-          (n) => n.kind === kind && n.title === title && n.detail === detail && !n.read
+          (n) => n.kind === kind && n.title === title && n.detail === detail && n.entityId === entityId && !n.read
         );
         if (duplicate) return prev;
         return [
-          {
-            id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            kind,
-            title,
-            detail,
-            time: 'Just now',
-            read: false,
-          },
+          makeNotification(kind, title, detail, entityId),
           ...prev,
         ];
       });
@@ -421,7 +397,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         if (next !== bid && next.status !== bid.status) {
           const title = next.status === 'accepted' ? 'Deal Accepted' : next.status === 'counteroffer' ? 'Counteroffer Received' : next.status === 'expired' ? 'Bid Expired' : next.status === 'withdrawn' ? 'Bid Withdrawn' : 'Bid Rejected';
           const kind = next.status === 'accepted' ? 'accepted' : next.status === 'counteroffer' ? 'counteroffer' : next.status === 'expired' ? 'expired' : next.status === 'withdrawn' ? 'withdrawn' : 'rejected';
-          pushNotification(kind, title, `${bid.title} · ${formatStoredWeight(bid.quantityKg, bid.unit ?? 'kg')}`);
+          pushNotification(kind, title, `${bid.title} · ${formatStoredWeight(bid.quantityKg, bid.unit ?? 'kg')}`, bid.id);
         }
         return next;
       }));
@@ -542,7 +518,8 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         pushNotification(
           'expired',
           'Bid Expired',
-          `${b.title} · ${formatStoredWeight(b.quantityKg, b.unit ?? 'kg')} @ ${formatStoredPrice(b.offerPrice, b.unit ?? 'kg')}`
+          `${b.title} · ${formatStoredWeight(b.quantityKg, b.unit ?? 'kg')} @ ${formatStoredPrice(b.offerPrice, b.unit ?? 'kg')}`,
+          b.id
         );
       });
       return next;
@@ -583,7 +560,8 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
       if(!alive)return;
       try {
         const data=JSON.parse(raw??'null');
-        if(Array.isArray(data)) setNotifications(data.filter(item=>typeof item?.id==='string'&&typeof item?.read==='boolean').slice(0,100));
+        const saved = restoreNotifications(data);
+        if(saved) setNotifications(saved);
       }catch{/* malformed local cache: retain initial state */}
     }).catch(()=>{}).finally(()=>{if(alive)setNotificationsHydrated(true);});
     return ()=>{alive=false;};
@@ -613,8 +591,14 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     const lot=allLots.find(item=>item.id===journey.pendingOfferLotId&&item.availableKg>0);
     const timer=setTimeout(()=>{
       pendingVerificationLotRef.current=null;
+      const from=journey.pendingOfferFrom;
       dispatch({type:'clearOfferIntent'});setGateLot(null);
-      if(lot){setActiveTab('market');setResumedOfferLotId(lot.id);requestPlaceBid(lot);}
+      if(!lot)return;
+      setResumedOfferLotId(lot.id);
+      // Back to where the offer was typed, with its draft. Nothing is sent.
+      if(from!=='page'){requestPlaceBid(lot);return;}
+      setPreviewAmong(among=>among.some(item=>item.id===lot.id)?among:[lot]);
+      setPreviewFull(true);setPreviewLot(lot);setResumeOffer(lot.id);
     },250);
     return ()=>clearTimeout(timer);
   // requestPlaceBid reads the current render's buyer/entitlement guards.
@@ -705,6 +689,30 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     filter: () => setFiltersVisible(true), saved: () => setActiveTab('saved'),
   }));
 
+  const verifiedNow = journey.businessVerified && journey.aadhaarIdentityConfirmed === true;
+  const wasVerified = useRef(verifiedNow);
+  useEffect(() => {
+    if (verifiedNow && !wasVerified.current && notificationsHydrated) pushNotification('verified', 'Verification Complete', 'You can now send offers.');
+    wasVerified.current = verifiedNow;
+  }, [verifiedNow, notificationsHydrated, pushNotification]);
+  function showNotificationTarget(target: NotificationTarget, item: BuyerNotification) {
+    if (!('open' in target)) return;
+    setSelectedDeal(null);
+    if (target.open === 'bid') { setActiveTab('bids'); setSelectedBidDetail(target.bid); }
+    else if (target.open === 'deal') { setActiveTab('bids'); setSelectedDeal(target.bid); }
+    else if (target.open === 'lot') { const lot = allLots.find(entry => entry.id === target.lotId); if (lot) openPreview(lot); }
+    else if (target.open === 'bids') setActiveTab('bids');
+    else if (target.open === 'profile') openProfile();
+    else setActiveMode(item.workspace);
+  }
+  function openNotification(item: BuyerNotification): NotificationProblem | null {
+    setNotifications(prev => prev.map(entry => entry.id === item.id ? { ...entry, read: true } : entry));
+    const target = resolveNotification(item, { bids, lotIds: allLots.map(lot => lot.id), workspaces: role === 'both' ? ['buyer', 'grower'] : [role === 'grower' ? 'grower' : 'buyer'], syncFailure: syncFailure() });
+    if ('problem' in target) return target.problem;
+    afterNotifications.current = () => showNotificationTarget(target, item);
+    requestCloseNotifications();
+    return null;
+  }
   function restorePreview() {
     if (previewReturnLot.current) { setPreviewLot(previewReturnLot.current); previewReturnLot.current = null; }
   }
@@ -738,7 +746,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     },
     onSubmit: (lot: ProduceLot, price: number, quantity: number) => { closePreview(); handlePlaceBid(lot, price, quantity); },
     verifyLabel: offerVerifyLabel,
-    onVerify: (lot: ProduceLot) => { closePreview(); startBusinessVerification(lot); },
+    onVerify: (lot: ProduceLot) => { closePreview(); startBusinessVerification(lot, 'page'); },
   };
 
   const contactOpened = (bid: BuyerBid) => Boolean(journey.openedContacts?.[bid.id]);
@@ -765,11 +773,11 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
     setGateLot(null);
   }
 
-  function startBusinessVerification(target: ProduceLot | null = gateLot) {
+  function startBusinessVerification(target: ProduceLot | null = gateLot, from: 'page' | 'sheet' = 'sheet') {
     if (!target || verificationNavigationRef.current) return;
     verificationNavigationRef.current=true;
     pendingVerificationLotRef.current = target;
-    dispatch({type:'rememberOfferIntent',lotId:target.id});
+    dispatch({type:'rememberOfferIntent',lotId:target.id,from});
     if (journey.businessVerified) {
       dispatch({ type: 'beginIdentityVerification', flow: 'combined' });
       router.push('/setup/aadhaar');
@@ -1295,7 +1303,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
         </View>
 
       <LotPreview locale={locale} reduceMotion={reduceMotion} lots={previewAmong} lot={previewLot} full={previewFull} onFull={setPreviewFull} onLot={setPreviewLot}
-        onClose={closePreview} offer={pageOffer} saved={saved}
+        onClose={closePreview} resumeOffer={resumeOffer} onResumed={offerResumed} offer={pageOffer} saved={saved}
         onSeeAll={lot => { closePreview(); setSearchQuery(''); setFilters(old => ({ ...old, category: lot.category, varieties: [], grades: [] })); setMarketCrop(cropOf(lot)); setActiveTab('market'); }} />
 
       {/* Modals & Bottom Sheets */}
@@ -1563,7 +1571,7 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
           activeMonthly={contactEntitlements.active}
           verified={journey.businessVerified && journey.aadhaarIdentityConfirmed === true}
           pass={contactEntitlements.pass==='ready'||contactEntitlements.pass==='saved'?'available':contactEntitlements.pass}
-          onEntitlementSaved={()=>{openProfile();}}
+          onEntitlementSaved={()=>{pushNotification('payment','Payment Confirmed','Your membership and wallet are up to date.');openProfile();}}
           onClose={() => {
             setBillingOpen(false);
             setBillingWithCoins(false);
@@ -1585,6 +1593,9 @@ function Marketplace({ host }: { host: WorkspaceHost }) {
           onClose={requestCloseNotifications}
           onClosed={finishCloseNotifications}
           onMarkRead={markAllNotificationsRead}
+          onOpen={openNotification}
+          onDelete={item => setNotifications(prev => prev.filter(entry => entry.id !== item.id))}
+          onRestore={(item, index) => setNotifications(prev => prev.some(entry => entry.id === item.id) ? prev : [...prev.slice(0, index), item, ...prev.slice(index)])}
         />
       )}
 

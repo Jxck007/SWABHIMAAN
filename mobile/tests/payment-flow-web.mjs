@@ -64,7 +64,7 @@ try {
   await tap('hub-tab-plans'); await by('plan-yearly').waitFor();
   assert.equal(await by('plan-yearly').getAttribute('aria-checked'), 'true');
   assert.match(await text('plan-yearly'), /417/); assert.match(await text('plan-yearly'), /4,999/); assert.match(await text('plan-saving'), /989/);
-  await fits('plans'); assert.match(await text('plan-art-yearly'), /4,999/); await tap('plan-monthly'); assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true'); assert.match(await text('plan-art-monthly'), /499(?!9)/); assert.equal(await page.getByTestId('membership-card').filter({ visible: true }).count(), 0, 'no separate card above the plans'); await fits('plans monthly'); await tap('plan-yearly');
+  await fits('plans'); assert.match(await text('plan-card-yearly'), /4,999/); await tap('plan-monthly'); assert.equal(await by('plan-monthly').getAttribute('aria-checked'), 'true'); assert.match(await text('plan-card-monthly'), /499(?!9)/); assert.equal(await page.getByTestId('membership-card').filter({ visible: true }).count(), 0, 'no separate card above the plans'); await fits('plans monthly'); await tap('plan-yearly');
   // The note appears before paying, can be refused, and does not start the checks.
   await tap('billing-entry'); await by('billing-verify-note').waitFor(); await fits('verify note');
   await tap('billing-verify-note-cancel'); await by('billing-verify-note').waitFor({ state: 'hidden' }); assert.equal(await by('billing-review').count(), 0);

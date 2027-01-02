@@ -38,7 +38,7 @@ async function phone({ colorScheme = 'light', reducedMotion = 'reduce', storage 
     await by('app-bottom-sheet').getByRole('button').last().click(); await by('app-bottom-sheet').waitFor({ state: 'hidden' });
   };
   const submit = () => by('setup-action-region').getByRole('button').last().click();
-  const aadhaar = async () => { await by('aadhaar-number').fill('234123412346'); await by('verify-sample-identity').click(); await by('aadhaar-otp').fill('246810'); };
+  const aadhaar = async () => { await by('verify-digilocker').click(); };
   const gift = async () => { const box = by('first-bid-reward'); await box.waitFor(); for (let i = 0; i < 12 && await box.count(); i++) { await box.click({ position: { x: width / 2, y: height / 2 }, force: true }).catch(() => {}); await page.waitForTimeout(700); } await box.waitFor({ state: 'hidden' }); };
   const back = () => by('onboarding-back').click();
   return { context, page, by, button, frame, inside, shot, tab, role, onboard, signIn, business, submit, aadhaar, gift, back, errors };

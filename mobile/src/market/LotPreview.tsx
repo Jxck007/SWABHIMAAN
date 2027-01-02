@@ -32,6 +32,8 @@ export type PageOffer = {
 };
 
 export type LotPreviewProps = {
+  /** Lot whose offer form should open with the page, once. */
+  resumeOffer?: string | null; onResumed?: () => void;
   locale: Locale; reduceMotion: boolean;
   lots: ProduceLot[]; lot: ProduceLot | null;
   /** The card has grown to the full screen. The parent holds it so that Back leaves one step at a time. */
@@ -46,6 +48,9 @@ export function LotPreview(props: LotPreviewProps) {
   // The lot whose offer is being typed. Back leaves the offer first, then the full page, then the carousel.
   const [offerFor, setOfferFor] = useState<string | null>(null);
   useEffect(() => { if (!lot || !full) setOfferFor(null); }, [lot, full]);
+  // Back from verification: the offer the person was typing is open again.
+  const { resumeOffer, onResumed } = props;
+  useEffect(() => { if (resumeOffer && full && lot?.id === resumeOffer) { setOfferFor(resumeOffer); onResumed?.(); } }, [resumeOffer, full, lot, onResumed]);
   return <Modal visible={Boolean(lot)} transparent statusBarTranslucent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => offerFor ? setOfferFor(null) : full ? onFull(false) : onClose()}>
     {lot && <Preview {...props} lot={lot} offerFor={offerFor} setOfferFor={setOfferFor} />}
   </Modal>;

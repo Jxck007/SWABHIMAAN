@@ -66,7 +66,7 @@ try{
       await profile.tap();await by('profile-verification-status').tap();await by('business-review-notice').waitFor();
       await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');await by('business-location-manual').tap();
       for(const [id,v] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+id).fill(v);
-      await btn(t.save).tap();await btn(t.business).tap();await by('aadhaar-verification').waitFor();
+      await btn(t.save).tap();await btn(t.business).tap();await by('identity-verification').waitFor();
       assert.equal(await by('first-bid-reward').count(),0,'Business approval alone does not grant the gift');
       assert.equal(await page.locator('input[type=file]').count(),0);
       if(c.record&&process.env.REWARD_RECORD==='1'){
@@ -74,7 +74,7 @@ try{
         capture.on('Page.screencastFrame',f=>{frames.push([f.data,f.metadata.timestamp]);void capture.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{});});
         await capture.send('Page.startScreencast',{format:'jpeg',quality:70,maxWidth:c.width,maxHeight:c.height});
       }
-      const start=Date.now();await by('verify-sample-identity').tap();await by('first-bid-reward').waitFor({timeout:45000});
+      const start=Date.now();await by('verify-digilocker').tap();await by('first-bid-reward').waitFor({timeout:45000});
       if(!baseline&&c.mode==='reduce'){
         await by('reward-voucher-save').waitFor();
         assert.equal(await by('reward-box-touch').count(),0);

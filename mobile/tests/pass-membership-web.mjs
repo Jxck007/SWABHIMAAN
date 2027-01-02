@@ -9,7 +9,6 @@ const widths=(process.env.PASS_WIDTH?[+process.env.PASS_WIDTH]:[320,412]);
 const mode=process.env.PASS_CASE??'membership';
 const sample='999999999990';
 const mul=['0123456789','1234067895','2340178956','3401289567','4012395678','5987604321','6598710432','7659821043','8765932104','9876543210'],per=['0123456789','1576283094','5803796142','8916043527','9453126870','4286573901','2793806415','7046913258'];
-const aadhaar=[...'0123456789'].map(d=>sample.slice(0,11)+d).find(v=>{let k=0;for(let i=0;i<12;i++)k=+mul[k][+per[i%8][+v[11-i]]];return !k;});
 try{
  for(const width of widths){
   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:+(process.env.PASS_SCALE??1),isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -37,7 +36,7 @@ try{
     await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');await tap('business-location-manual');
     for(const [key,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+key).fill(value);
     await btn('Save address').tap();await btn('Verify business').tap();
-    await by('aadhaar-number').fill(aadhaar);await tap('verify-sample-identity');await page.getByText('246810').waitFor();await page.locator('input').last().fill('246810');
+    await tap('verify-digilocker');
     await by('reward-voucher-save').waitFor();await tap('reward-voucher-save');await by('first-bid-reward').waitFor({state:'hidden'});
     if(!await by('profile-primary-card').count())await tap('market-profile');
     await by('profile-primary-card').waitFor();await page.waitForTimeout(300);

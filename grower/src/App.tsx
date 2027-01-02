@@ -1,3 +1,4 @@
+import type { AppNotification } from './types';
 import { GrowerLocaleContext } from './locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountView } from './components/AccountView';
@@ -135,6 +136,16 @@ export default function App() {
   };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
+  /** Goes to the bid the row is about; false when it is gone. */
+  const openNotification = (item: AppNotification) => {
+    store.markNotificationRead(item.id);
+    const bid = item.entityId ? store.state.bids.find(entry => entry.id === item.entityId) : undefined;
+    if (item.entityId && !bid) return false;
+    closeNotifications();
+    setBidListingFilter(bid?.listingId ?? null);
+    setSellerTab('bids');
+    return true;
+  };
   useEffect(() => {
     // The embedded Android host consumes Back while this sheet is open.
     const bridge = (window as unknown as { ReactNativeWebView?: { postMessage: (message: string) => void } }).ReactNativeWebView;
@@ -585,6 +596,9 @@ export default function App() {
         notifications={store.notifications}
         onClose={closeNotifications}
         onMarkRead={store.markNotificationsRead}
+        onOpen={openNotification}
+        onDelete={store.deleteNotification}
+        onRestore={store.restoreNotification}
       />
     </div>
     </GrowerLocaleContext.Provider>

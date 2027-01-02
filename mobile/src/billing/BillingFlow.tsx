@@ -294,7 +294,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     balance={dev?coins(ledger.walletPaise):outcome?.walletBalancePaise!=null?coins(outcome.walletBalancePaise):undefined}
     reference={payment.attempt?.quote.source==='server'&&outcome?.reference?`${c.reference}: ${outcome.reference}`:undefined}/>;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.back} backHeader onClose={back}
-    fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
+    fixed fullScreen={stage==='terms'||(stage==='pricing'&&expanded)} hideTitle={stage==='outcome'} onDismissRequest={passiveDismiss} overlay={confirmation}
     billingMotion={{closing:closing||(celebrates&&confirmationSeen),onClosed:()=>{if(closing){closeAfterMotion();return;}if(orderId)controller.celebrated.add(orderId);setSheetGone(true);},contentKey:stage==='outcome'?stage+':'+outcomeTitle:stage}}
     stableRatio={stage==='recharge'||stage==='review'?.9:stage==='outcome'?(height<700?.82:ratio):undefined} scrollKey={stage}
     footer={stage==='review'&&quote&&controller.enabled?<>
@@ -363,7 +363,7 @@ export function BillingFlow({locale,entry,withCoins=false,scope='buyer',wallet,a
     {stage==='review'&&<View testID="billing-review" style={s.stack}>
       {quote&&<>
         <View style={[s.panel,s.product]}>
-          {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" width={large||narrow?52:76}/></View>}
+          {kind==='wallet'?<WalletCoin size={44} testID="wallet-coin-review"/>:<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><MembershipCard compact locale={locale} status="none" period={period} width={large||narrow?52:76}/></View>}
           <View style={s.grow}><Text style={[s.heading,strong]}>{kind==='wallet'?k.addCoins:membershipName(locale,period)}</Text>
             <Text style={[s.secondary,regular]}>{kind==='wallet'?k.willAdd(coins(quote.basePaise)):period==='yearly'?k.oneYear:k.oneMonth}</Text>
             </View>

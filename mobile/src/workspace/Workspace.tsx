@@ -107,8 +107,11 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
     return () => window.removeEventListener('keydown', key);
   });
 
-  // After the gift flies into Profile, Profile opens by itself.
-  const dismissGift = (type: 'dismissReward' | 'dismissRewardPresentation') => { dispatch({ type }); setShowProfile(true); };
+  // A waiting offer is reopened by the Market itself. Only a check started in Profile moves on, to Market or Stock.
+  const dismissGift = (type: 'dismissReward' | 'dismissRewardPresentation') => {
+    dispatch({ type });
+    if (type === 'dismissReward' && showProfile) { setShowProfile(false); actions().tab('market'); }
+  };
   const checked = journey.businessVerified && journey.aadhaarIdentityConfirmed === true;
 
   const buyerMounted = role !== 'grower', growerActive = activeMode === 'grower';
@@ -166,13 +169,13 @@ function Shell({ Buyer }: { Buyer: ComponentType<{ host: WorkspaceHost }> }) {
           <ProfileExperience openAccountOnEntry={false} titleInParent fixture={benefits}
             onVerify={() => {
               if (verifying.current) return;
-              if (journey.businessVerified) { if (!journey.aadhaarIdentityConfirmed) router.push('/setup/aadhaar'); return; }
+              if (journey.businessVerified) { if (!journey.aadhaarIdentityConfirmed) { dispatch({ type: 'clearOfferIntent' }); router.push('/setup/aadhaar'); } return; }
               verifying.current = 'starting';
               dispatch({ type: 'beginProfileVerification' });
               router.push('/setup/business');
             }}
             onOverlayChange={setProfileOverlay} onBackStateChange={onProfileBack}
-            onPreviewReward={checked ? () => dispatch({ type: 'replayRewardPresentation' }) : undefined}
+            onPreviewReward={__DEV__ && checked ? () => dispatch({ type: 'replayRewardPresentation' }) : undefined}
             onHubChange={setHubTitle} onUseVoucher={() => { setShowProfile(false); actions().tab('market'); }} />
         </View>
       </ScrollView>

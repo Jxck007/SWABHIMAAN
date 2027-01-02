@@ -19,6 +19,15 @@ export async function rememberRedeemedPass(account: string, at: string) {
   const records = parse(await AsyncStorage.getItem(key).catch(() => null));
   if (!records[account]) await AsyncStorage.setItem(key, JSON.stringify({ ...records, [account]: at })).catch(() => {});
 }
+/** The pass is also noted when it is granted, so restarting the app cannot grant or replay it again. */
+const grantedKey = 'swabhimaan.sample.granted-pass.v1';
+export async function grantedPass(account: string): Promise<boolean> {
+  return Boolean(parse(await AsyncStorage.getItem(grantedKey).catch(() => null))[account]);
+}
+export async function rememberGrantedPass(account: string) {
+  const records = parse(await AsyncStorage.getItem(grantedKey).catch(() => null));
+  if (!records[account]) await AsyncStorage.setItem(grantedKey, JSON.stringify({ ...records, [account]: new Date().toISOString() })).catch(() => {});
+}
 /** Another tab of the web review spent the pass. */
 export function watchRedeemedPass(changed: () => void) {
   if (typeof window === 'undefined' || !window.addEventListener) return () => {};

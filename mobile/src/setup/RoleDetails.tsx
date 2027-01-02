@@ -7,13 +7,13 @@ import { radius, size, space, type ThemeColors } from '../ui/tokens';
 import { roleBusinessCopy } from './role-business-copy';
 
 /** What kind of buyer or grower this is. Optional, and never copied to the other role. */
-export function KindChoice({ locale, workspace, value, onChange, disabled }: {
-  locale: Locale; workspace: Workspace; value?: BusinessKind; onChange: (kind?: BusinessKind) => void; disabled: boolean;
+export function KindChoice({ locale, workspace, title, value, onChange, disabled }: {
+  title?: string; locale: Locale; workspace: Workspace; value?: BusinessKind; onChange: (kind?: BusinessKind) => void; disabled: boolean;
 }) {
   const styles = useThemedStyles(createStyles), copy = roleBusinessCopy[locale];
   return <View style={styles.group}>
-    <AppText locale={locale} variant="label">{copy.kind}</AppText>
-    <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel={copy.kind}>
+    <AppText locale={locale} variant="label">{title ? `${title} · ${copy.kind}` : copy.kind}</AppText>
+    <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel={title ? `${title}, ${copy.kind}` : copy.kind}>
       {businessKinds[workspace].map(kind => <Pressable key={kind} testID={`business-kind-${kind}`} accessibilityRole="radio" accessibilityLabel={copy.kinds[kind]}
         accessibilityState={{ checked: value === kind, disabled }} aria-checked={value === kind} disabled={disabled}
         onPress={() => onChange(value === kind ? undefined : kind)} style={[styles.kind, value === kind && styles.kindOn]}>
@@ -23,16 +23,18 @@ export function KindChoice({ locale, workspace, value, onChange, disabled }: {
   </View>;
 }
 
-export function ShareDetails({ locale, workspace, checked, onChange, disabled }: {
-  locale: Locale; workspace: Workspace; checked: boolean; onChange: (checked: boolean) => void; disabled: boolean;
+export function ShareDetails({ locale, workspace, both, checked, onChange, disabled }: {
+  /** The two roles are being checked together. */
+  both?: boolean; locale: Locale; workspace: Workspace; checked: boolean; onChange: (checked: boolean) => void; disabled: boolean;
 }) {
   const styles = useThemedStyles(createStyles), copy = roleBusinessCopy[locale];
-  return <Pressable testID="share-business-details" accessibilityRole="checkbox" accessibilityLabel={copy.share[workspace]} accessibilityHint={copy.shareHelp}
+  const label = both ? copy.shareBoth : copy.share[workspace], help = both ? copy.shareBothHelp : copy.shareHelp;
+  return <Pressable testID="share-business-details" accessibilityRole="checkbox" accessibilityLabel={label} accessibilityHint={help}
     accessibilityState={{ checked, disabled }} aria-checked={checked} disabled={disabled} onPress={() => onChange(!checked)} style={styles.share}>
     <View style={[styles.box, checked && styles.boxOn]}>{checked && <View style={styles.tick}/>}</View>
     <View style={styles.shareText}>
-      <AppText locale={locale} variant="labelSmall">{copy.share[workspace]}</AppText>
-      <AppText locale={locale} variant="caption" tone="secondary">{copy.shareHelp}</AppText>
+      <AppText locale={locale} variant="labelSmall">{label}</AppText>
+      <AppText locale={locale} variant="caption" tone="secondary">{help}</AppText>
     </View>
   </Pressable>;
 }

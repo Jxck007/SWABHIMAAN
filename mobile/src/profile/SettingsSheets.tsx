@@ -1,3 +1,5 @@
+import { onboardingCopy } from '../onboarding/copy';
+import { PrimaryButton } from '../ui/PrimaryButton';
 import { type ThemeColors, motion, radius, space, type } from '../ui/tokens';
 import { ThemedText as Text, useTheme, useThemedStyles, appearanceColor } from '../ui/theme';
 import Constants from 'expo-constants';
@@ -6,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MarketLineIcon } from '../market/MarketLineIcon';
 import { ChoiceGroup } from '../onboarding/ChoiceGroup';
-import { languageOptions, tradingOptions } from '../onboarding/choice-options';
+import { languageOptions } from '../onboarding/choice-options';
 import { languageFonts, type Locale, type TradingRole } from '../onboarding/copy';
 import { AppBottomSheet } from '../ui/AppBottomSheet';
 import { AnimatedSwitch } from '../ui/AnimatedSwitch';
@@ -17,6 +19,7 @@ import { profileCopy } from './copy';
 import { appearanceCopy, settingsCopy } from './settings-copy';
 import { AppearanceSettings } from './AppearanceSettings';
 import { helpCopy, readSupportContact } from './help-copy';
+import { FaqItem } from './FaqItem';
 
 export const settingsPanels=['appearance','language','mode','notifications','permissions','about','faq','contact','terms','privacy'] as const;
 export type SettingsPanel=typeof settingsPanels[number];
@@ -75,15 +78,15 @@ function PrefIcon({ kind }: { kind: keyof ReturnType<typeof prefIcons> }) {
   return <View style={[styles.prefIcon,{backgroundColor:bg}]}><MarketLineIcon name={icon} size={18} color={fg}/></View>;
 }
 
-export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,preferences,onPreference,preferenceError,onClose}:{
-  panel:SettingsPanel; locale:Locale; role:TradingRole; onSelectLanguage:(value:Locale)=>void; onSelectMode:(value:TradingRole)=>void;
+export function SettingsSheets({panel,locale,role,onSelectLanguage,preferences,onPreference,preferenceError,onClose,note,onRequestChange}:{
+  panel:SettingsPanel; locale:Locale; role:TradingRole; onSelectLanguage:(value:Locale)=>void; note?:string; onRequestChange?:()=>void;
   preferences:Record<NotificationKey,boolean>; onPreference:(key:NotificationKey,value:boolean)=>void; preferenceError:boolean; onClose:()=>void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const c=profileCopy[locale],s=settingsCopy[locale],meta=notifMeta[locale],font=languageFonts(locale,Platform.OS==='web');
   const strong={fontFamily:font.strong},regular={fontFamily:font.regular},button={labelFontFamily:font.strong,accessibilityLanguage:locale};
-  const [draftLocale,setDraftLocale]=useState(locale),[draftRole,setDraftRole]=useState(role);
+  const [draftLocale,setDraftLocale]=useState(locale);
   const [loc,setLoc]=useState<LocationStatus>('unknown');
   const [error,setError]=useState(false);
   const [saved,setSaved]=useState(false),[leaving,setLeaving]=useState(false);
@@ -97,8 +100,9 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
     savedTimer.current=setTimeout(()=>setLeaving(true),motion.savedHold);
   };
   const h=helpCopy[locale];
-  const title=panel==='appearance'?appearanceCopy[locale].title:helpPanels.includes(panel)?h[panel as HelpPanel]:c[panel as Exclude<SettingsPanel,HelpPanel|'appearance'>];
-  const [openFaq,setOpenFaq]=useState<number|null>(0);
+  const title=panel==='mode'?c.tradingMode:panel==='appearance'?appearanceCopy[locale].title:helpPanels.includes(panel)?h[panel as HelpPanel]:c[panel as Exclude<SettingsPanel,HelpPanel|'appearance'>];
+  const [openFaq,setOpenFaq]=useState<number|null>(null);
+  useEffect(()=>setOpenFaq(null),[panel]);
   const support=readSupportContact(Constants.expoConfig?.extra);
   useEffect(()=>{
     if(panel!=='permissions')return;
@@ -143,12 +147,15 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
       <View style={styles.contactText}><Text style={[styles.label,strong]}>{label}</Text><Text style={[styles.linkText,regular]}>{value}</Text></View>
     </Pressable>;
   const footer=panel==='language'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftLocale!==locale,()=>onSelectLanguage(draftLocale))}/>:
-    panel==='mode'?<SavingButton {...button} label={s.apply} savedLabel={s.saved} saved={saved} onPress={()=>apply(draftRole!==role,()=>onSelectMode(draftRole))}/>:undefined;
+    panel==='mode'&&onRequestChange?<PrimaryButton {...button} testID="request-trading-change" label={s.requestChange} onPress={onRequestChange}/>:undefined;
   return <AppBottomSheet locale={locale} title={title} closeLabel={c.closeSheet} onClose={onClose} slide closeRequested={leaving} footer={footer}>
     <View testID={'profile-panel-'+panel} accessibilityLanguage={locale} style={styles.content}>
       {panel==='appearance'&&<AppearanceSettings locale={locale}/>}
       {panel==='language'&&<ChoiceGroup label={title} options={languageOptions} selected={draftLocale} onSelect={setDraftLocale}/>}
-      {panel==='mode'&&<ChoiceGroup label={title} options={tradingOptions(locale)} selected={draftRole} onSelect={setDraftRole}/>}
+      {panel==='mode'&&<>
+        <View testID="trading-preference-current" style={styles.group}>{line(s.registeredAs,onboardingCopy[locale].roleLabels[role],true)}</View>
+        <Text style={[styles.detail,regular]}>{s.changeNote}</Text>
+      </>}
       {panel==='notifications'&&<>
         <View style={styles.essentialCard}>
           <PrefIcon kind="security" />
@@ -200,16 +207,13 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
         {error&&<Text accessibilityRole="alert" style={[styles.detail,regular]}>{s.linkFailed}</Text>}
       </>}
       {panel==='faq'&&<View style={styles.group} testID="help-faq">
-        {h.questions.map((item,index)=>{const expanded=openFaq===index,last=index===h.questions.length-1;return <View key={item.q} style={[styles.faqItem,last&&styles.rowLast]}>
-          <Pressable testID={'help-faq-'+index} accessibilityRole="button" accessibilityLanguage={locale} accessibilityState={{expanded}}
-            onPress={()=>setOpenFaq(expanded?null:index)} style={({pressed})=>[styles.faqQuestion,pressed&&styles.faqPressed]}>
-            <Text style={[styles.label,styles.faqText,strong]}>{item.q}</Text>
-            <View aria-hidden style={[styles.faqChevron,expanded&&styles.faqChevronOpen]}/>
-          </Pressable>
-          {expanded&&<Text testID={'help-faq-answer-'+index} style={[styles.detail,styles.faqAnswer,regular]}>{item.a}</Text>}
-        </View>;})}
+        {h.questions.map((item,index)=><FaqItem key={item.q} index={index} locale={locale} question={item.q} answer={item.a}
+          expanded={openFaq===index} onToggle={()=>setOpenFaq(openFaq===index?null:index)}
+          styles={{item:[styles.faqItem,index===h.questions.length-1&&styles.rowLast],question:styles.faqQuestion,pressed:styles.faqPressed,
+            questionText:[styles.label,styles.faqText,strong],answerText:[styles.detail,styles.faqAnswer,regular]}}/>)}
       </View>}
       {panel==='contact'&&<>
+        {!!note&&<Text testID="help-contact-note" style={[styles.detail,regular]}>{note}</Text>}
         {support.email||support.phone||support.whatsapp?<View style={styles.group} testID="help-contact">
           {support.phone&&contactRow('help-contact-phone','phone',h.call,support.phone,'tel:'+support.phone.replace(/[^+0-9]/g,''))}
           {support.whatsapp&&contactRow('help-contact-whatsapp','reply',h.whatsapp,support.whatsapp,'https://wa.me/'+support.whatsapp.replace(/[^0-9]/g,''))}
@@ -243,8 +247,6 @@ const createStyles=(colors: ThemeColors) => StyleSheet.create({
   faqItem:{borderBottomWidth:1,borderBottomColor:colors.border},
   faqQuestion:{minHeight:52,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.sm,borderRadius:radius.control},
   faqPressed:{backgroundColor:colors.primarySoft},faqText:{flex:1,minWidth:0},faqAnswer:{marginTop:0,paddingBottom:space.sm},
-  faqChevron:{width:8,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:4,marginTop:-3,flexShrink:0},
-  faqChevronOpen:{transform:[{rotate:'-135deg'}],marginTop:3},
   contactRow:{minHeight:56,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.md,borderBottomWidth:1,borderBottomColor:colors.border,borderRadius:radius.control},
   contactText:{flex:1,minWidth:0,gap:2},
   linkText:{...type.body,color:colors.primary,textDecorationLine:'underline'},

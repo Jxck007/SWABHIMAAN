@@ -63,7 +63,7 @@ for (const [width,height] of dims.filter(x=>!process.env.PHASE9_WIDTH||x[0]===Nu
       await by('address-extras').click();await by('business-location-landmark').fill('Sample landmark');await by('address-extras').click();assert.equal(await by('business-location-landmark').count(),0);await by('address-extras').click();assert.equal(await by('business-location-landmark').inputValue(),'Sample landmark');await by('address-extras').click();
     }
     await btn(save).click();await by('business-location-summary').waitFor();assert.match(await by('business-location-summary').textContent(),/600001/);
-    await btn(business).click();await by('aadhaar-verification').waitFor();await shot('identity');
+    await btn(business).click();await by('identity-verification').waitFor();await shot('identity');
     row.horizontallyFits=await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
     row.passed=true;
     if(strict){

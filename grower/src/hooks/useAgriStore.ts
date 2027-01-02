@@ -104,11 +104,26 @@ function ensureBidExpiry(bids: BidRecord[]): BidRecord[] {
   });
 }
 
+const NOTIFICATIONS_KEY = 'swabhimaan.grower.notifications.v1';
+const notificationTypes = { accepted: 'deal', countered: 'counteroffer', rejected: 'bid', withdrawn: 'bid', expired: 'bid' } as const;
+const route = (kind: AppNotification['kind'], entityId?: string, at = 0) => ({ type: notificationTypes[kind], entityId, destination: 'bids' as const, workspace: 'grower' as const, at });
+
+/** Read and deleted rows stay that way after a restart. */
 function makeInitialNotifications(): AppNotification[] {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(NOTIFICATIONS_KEY) ?? 'null');
+    if (Array.isArray(saved)) {
+      return saved.filter(item => typeof item?.id === 'string' && typeof item?.read === 'boolean' && item.kind in notificationTypes)
+        .slice(0, 100).map(item => ({ ...route(item.kind, item.entityId, item.at ?? 0), ...item }));
+    }
+  } catch {
+    // An unreadable cache falls back to the starting rows.
+  }
   return [
     {
       id: 'notif-seed-2',
       kind: 'countered',
+      ...route('countered'),
       title: 'Counteroffer Active',
       detail: 'Fresh Nashik Tomatoes · Waiting on buyer response.',
       timestamp: '2h ago',
@@ -117,6 +132,7 @@ function makeInitialNotifications(): AppNotification[] {
     {
       id: 'notif-seed-1',
       kind: 'accepted',
+      ...route('accepted'),
       title: 'Deal Accepted',
       detail: 'Fresh Nashik Tomatoes · 500 kg @ ₹28/kg accepted.',
       timestamp: 'Yesterday',
@@ -177,11 +193,12 @@ export function useAgriStore() {
   const pendingHostActions = useRef(new Map<string, {action:'accept'|'decline'|'withdraw';terms?:ExpectedBidTerms}>());
 
   const pushNotification = useCallback(
-    (kind: AppNotification['kind'], title: string, detail: string) => {
+    (kind: AppNotification['kind'], title: string, detail: string, entityId?: string) => {
       setNotifications((prev) => [
         {
           id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           kind,
+          ...route(kind, entityId, Date.now()),
           title,
           detail,
           timestamp: 'Just now',
@@ -192,6 +209,24 @@ export function useAgriStore() {
     },
     []
   );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(notifications.slice(0, 100)));
+    } catch {
+      // Storage is full or blocked: the list still works for this visit.
+    }
+  }, [notifications]);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  }, []);
+  const deleteNotification = useCallback((id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  }, []);
+  const restoreNotification = useCallback((item: AppNotification, index: number) => {
+    setNotifications((prev) => prev.some((n) => n.id === item.id) ? prev : [...prev.slice(0, index), item, ...prev.slice(index)]);
+  }, []);
 
   const markNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -234,7 +269,8 @@ export function useAgriStore() {
           pushNotification(
             'expired',
             'Bid Expired',
-            `${eb.produceName} · ${eb.requestedQtyKg} ${eb.unit} 12h timer ended.`
+            `${eb.produceName} · ${eb.requestedQtyKg} ${eb.unit} 12h timer ended.`,
+            eb.id
           );
         }
         return { ...prev, bids: updatedBids, listings: updatedListings };
@@ -671,7 +707,8 @@ export function useAgriStore() {
       pushNotification(
         'accepted',
         'Deal Accepted',
-        `${accepted.produceName} · ${accepted.confirmedQtyKg} ${accepted.unit} @ ₹${accepted.acceptedPricePerKg}/${accepted.unit}`
+        `${accepted.produceName} · ${accepted.confirmedQtyKg} ${accepted.unit} @ ₹${accepted.acceptedPricePerKg}/${accepted.unit}`,
+        bidId
       );
     }
     return createdOrder;
@@ -703,7 +740,7 @@ export function useAgriStore() {
         };
       });
       if (produceLabel) {
-        pushNotification('countered', 'Counteroffer Sent', produceLabel);
+        pushNotification('countered', 'Counteroffer Sent', produceLabel, bidId);
       }
     },
     [pushNotification]
@@ -753,7 +790,7 @@ export function useAgriStore() {
         };
       });
       if (rejectedLabel) {
-        pushNotification('rejected', 'Bid Rejected', rejectedLabel);
+        pushNotification('rejected', 'Bid Rejected', rejectedLabel, bidId);
       }
     },
     [pushNotification]
@@ -1001,6 +1038,9 @@ export function useAgriStore() {
     notifications,
     unreadNotificationCount,
     markNotificationsRead,
+    markNotificationRead,
+    deleteNotification,
+    restoreNotification,
     ownListings,
     marketplaceListings,
     incomingBids,

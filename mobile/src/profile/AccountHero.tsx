@@ -2,15 +2,12 @@ import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import type { RoleBusiness, Workspace } from '../market/role-business';
 import { checkoutCopy } from '../billing/checkout-copy';
 import type { MembershipPeriod } from '../billing/domain';
-import { CardPlate, Emblem, MeasuredCard } from '../cards/CardPlate';
-import { ink } from '../cards/card-ink';
-import { membershipDetail, membershipName } from '../cards/MembershipCard';
+import { MembershipCard, membershipDetail, membershipName } from '../cards/MembershipCard';
 import { languageFonts, onboardingCopy, type Locale } from '../onboarding/copy';
 import { roleStatusLabel } from '../setup/role-business-copy';
 import { useThemedStyles } from '../ui/theme';
 import { radius, space, type ThemeColors } from '../ui/tokens';
-import { Glint, Shine } from '../ui/Shine';
-import { Crown } from './MembershipBanner';
+import { Shine } from '../ui/Shine';
 import { AccountAvatar } from './EditProfileSheet';
 import { profileCopy } from './copy';
 
@@ -23,19 +20,19 @@ export function AccountHero({ locale, name, phone, photo, member, verified, samp
   const s = useThemedStyles(create, locale), c = profileCopy[locale], f = languageFonts(locale, Platform.OS === 'web');
   const done = Number(businessDone) + Number(identityDone);
   const yearly = member?.period === 'yearly';
-  const person = (onPlate: boolean) => <View style={s.person}>
-    <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLabel={photo ? c.changePhoto : c.addPhoto} onPress={onPhoto} style={[s.avatar, onPlate && s.avatarPlate]}>
+  const person = () => <View style={s.person}>
+    <Pressable testID="profile-photo" accessibilityRole="button" accessibilityLabel={photo ? c.changePhoto : c.addPhoto} onPress={onPhoto} style={[s.avatar]}>
       <AccountAvatar name={name} photo={photo} locale={locale} size={narrow ? 48 : 56}/>
     </Pressable>
     <View style={s.fill}>
       <View style={s.nameRow}>
-        <Text testID="profile-account-name" numberOfLines={2} style={[s.name, onPlate && s.cream, { fontFamily: f.strong }]}>{name || c.guest}</Text>
-        {verified && <View testID="profile-verified-tick" accessible accessibilityLabel={sample ? c.sampleChecks : c.verifiedShort} style={[s.tick, onPlate && s.tickPlate]}><View style={[s.check, onPlate && s.checkPlate]}/></View>}
+        <Text testID="profile-account-name" numberOfLines={2} style={[s.name, { fontFamily: f.strong }]}>{name || c.guest}</Text>
+        {verified && <View testID="profile-verified-tick" accessible accessibilityLabel={sample ? c.sampleChecks : c.verifiedShort} style={[s.tick]}><View style={[s.check]}/></View>}
       </View>
-      <Text testID="profile-phone" style={[s.phone, onPlate && s.cream, { fontFamily: f.regular }]}>{phone}</Text>
+      <Text testID="profile-phone" style={[s.phone, { fontFamily: f.regular }]}>{phone}</Text>
     </View>
     <Pressable testID="profile-edit" accessibilityRole="button" accessibilityLabel={c.edit} onPress={onEdit} style={s.edit}>
-      <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} style={[s.pencil, onPlate && s.pencilPlate]}/>
+      <Image source={require('../../assets/profile/edit-pencil.png')} accessible={false} style={[s.pencil]}/>
     </Pressable>
   </View>;
   // One line and one button: what is left, and the way to do it.
@@ -49,47 +46,31 @@ export function AccountHero({ locale, name, phone, photo, member, verified, samp
     {(['buyer', 'grower'] as const).map((r, i) => { const label = onboardingCopy[locale].roleLabels[r], state = roleStatusLabel(locale, businesses[r].status);
       return <Text key={r} testID={'profile-check-' + r} accessibilityLabel={label + ', ' + state}>{(i ? '  ·  ' : '') + label + ': ' + state}</Text>; })}
   </Text>;
-  if (!member) return <View style={s.card} testID="profile-identity">{person(false)}{flow}{roles}</View>;
+  if (!member) return <View style={s.card} testID="profile-identity">{person()}{flow}{roles}</View>;
   const detail = membershipDetail(locale, member.status, member.expires, member.period);
   return <View testID="profile-identity" style={s.stack}>
-    <MeasuredCard>{w => <CardPlate testID="profile-member-card" name={member.status !== 'active' ? 'membership-muted' : yearly ? 'membership-yearly' : 'membership'} width={w}>
-      <View style={{ paddingHorizontal: w * 0.055, paddingTop: w * 0.05, paddingBottom: w * (narrow ? 0.22 : 0.14), gap: w * 0.03 }}>
-        {person(true)}
-        {yearly ? <View style={s.goldRule}><View style={s.goldLine}/><Crown size={18}/><View style={s.goldLine}/></View> : <View style={s.rule}/>}
-        <Pressable testID="profile-membership" accessibilityRole="button" accessibilityLabel={membershipName(locale, member.period) + ', ' + (detail ?? '')} onPress={onMembership} style={s.memberRow}>
-          <Emblem gold height={36}/>
-          <View style={s.fill}>
-            <Text style={[s.memberName, yearly && s.memberGold, { fontFamily: f.strong }]}>{membershipName(locale, member.period)}</Text>
-            {!!detail && <Text style={[s.memberDate, { fontFamily: f.regular }]}>{detail}</Text>}
-          </View>
-          <View aria-hidden style={s.chevron}/>
-        </Pressable>
-      </View>
+    <View style={s.card}>{person()}{flow}{roles}</View>
+    <Pressable testID="profile-membership" accessibilityRole="button" accessibilityLabel={membershipName(locale, member.period) + ', ' + (detail ?? '')} onPress={onMembership} style={s.member}>
+      <MembershipCard testID="profile-member-card" locale={locale} status={member.status} expires={member.expires} period={member.period ?? 'monthly'}/>
       <Shine delay={900} rest={yearly ? 1600 : 3400} tint={yearly ? 'rgba(255,222,140,0.22)' : 'rgba(255,255,255,0.12)'}/>
-      {yearly && member.status === 'active' && <><Glint top={16} right={64} size={13} color={ink.gold}/><Glint top={72} right={30} size={18} delay={600} color={ink.gold}/><Glint top={112} right={96} size={10} delay={1100} color={ink.gold}/></>}
-    </CardPlate>}</MeasuredCard>
-    {(flow || roles) ? <View style={s.card}>{flow}{roles}</View> : null}
+    </Pressable>
   </View>;
 }
 const create = (colors: ThemeColors) => StyleSheet.create({
   stack: { gap: space.sm },
   card: { backgroundColor: colors.surface, borderRadius: radius.panel, borderWidth: 1, borderColor: colors.border, padding: space.base, gap: space.md },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.md }, fill: { flex: 1, minWidth: 0 },
-  avatar: { borderRadius: 999 }, avatarPlate: { borderWidth: 2, borderColor: ink.gold },
+  avatar: { borderRadius: 999 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { flexShrink: 1, fontSize: 18, lineHeight: 26, color: colors.text }, cream: { color: ink.cream }, gold: { color: ink.gold },
+  name: { flexShrink: 1, fontSize: 18, lineHeight: 26, color: colors.text },
   phone: { fontSize: 14, lineHeight: 20, color: colors.secondary },
-  tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, tickPlate: { backgroundColor: colors.action },
-  check: { width: 6, height: 11, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.onPrimary, transform: [{ translateY: -1 }, { rotate: '45deg' }] }, checkPlate: { borderColor: colors.onAction },
-  edit: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' }, pencil: { width: 18, height: 18, tintColor: colors.primary }, pencilPlate: { tintColor: ink.gold },
+  tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 6, height: 11, borderRightWidth: 2, borderBottomWidth: 2, borderColor: colors.onPrimary, transform: [{ translateY: -1 }, { rotate: '45deg' }] },
+  edit: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' }, pencil: { width: 18, height: 18, tintColor: colors.primary },
   flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   flowText: { flexGrow: 1, flexShrink: 1, flexBasis: 140, fontSize: 14, lineHeight: 22, color: colors.secondary },
   verify: { minHeight: 48, borderRadius: radius.pill, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg }, verifyPressed: { backgroundColor: colors.actionPressed },
   verifyText: { fontSize: 16, lineHeight: 24, color: colors.onAction },
   roles: { fontSize: 12.5, lineHeight: 18, color: colors.secondary },
-  rule: { height: 1, backgroundColor: ink.rule },
-  goldRule: { flexDirection: 'row', alignItems: 'center', gap: space.sm }, goldLine: { flex: 1, height: 1, backgroundColor: ink.gold }, memberGold: { color: ink.gold, fontSize: 18, lineHeight: 26 },
-  memberRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  memberName: { fontSize: 16, lineHeight: 24, color: ink.cream }, memberDate: { fontSize: 13, lineHeight: 20, color: ink.cream },
-  chevron: { height: 9, width: 9, borderTopWidth: 2, borderRightWidth: 2, borderColor: ink.gold, transform: [{ rotate: '45deg' }] },
+  member: { minHeight: 48, borderRadius: radius.panel, overflow: 'hidden' },
 });

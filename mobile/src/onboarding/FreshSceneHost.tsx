@@ -21,7 +21,7 @@ export function FreshHeroSlot({children}:PropsWithChildren){
  * The 960:500 authored artboard is uniformly covered and center-cropped.
  */
 export function FreshSceneHost({enabled,children}:PropsWithChildren<{enabled:boolean}>){
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const fresh = freshOf(colors);
 
  const dimensions=useWindowDimensions(),insets=useSafeAreaInsets(),visible=useWelcomeVisible();
@@ -41,7 +41,7 @@ export function FreshSceneHost({enabled,children}:PropsWithChildren<{enabled:boo
  return <SceneContext.Provider value={{width,height,header,setQuiet}}>
    <View style={[styles.host,{backgroundColor:enabled?fresh.cream:colors.canvas}]}>
     {enabled&&<View testID="fresh-master-scene" pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants"
-      style={[styles.frame,{top:insets.top+header,left:insets.left+(usableWidth-width)/2,width,height}]}>
+      style={[styles.frame,scheme==='dark'&&styles.frameDusk,{top:insets.top+header,left:insets.left+(usableWidth-width)/2,width,height}]}>
       <HarvestLandscape width={width} height={height} quiet={quiet||!visible}/>
     </View>}
     <View style={styles.navigator}>{children}</View>
@@ -52,5 +52,7 @@ const styles=StyleSheet.create({
  host:{flex:1,position:'relative'},
  navigator:{flex:1,backgroundColor:'transparent'},
  frame:{position:'absolute',overflow:'hidden',borderBottomLeftRadius:26,borderBottomRightRadius:26},
+ // At dusk the painting has already faded out, and a rounded clip only leaves a pale rim.
+ frameDusk:{borderBottomLeftRadius:0,borderBottomRightRadius:0},
  hero:{width:'100%',alignItems:'center',justifyContent:'center',overflow:'hidden'},
 });

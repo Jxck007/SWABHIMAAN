@@ -29,10 +29,12 @@ export function Emblem({ gold = false, height }: { gold?: boolean; height: numbe
  * A physical card: its artwork keeps the printed proportions, and when larger text or
  * a longer language needs room only the plain bands grow, so nothing is squashed.
  */
-export function CardPlate({ name, width, children, testID }: { name: PlateName; width: number; children: ReactNode; testID?: string }) {
+export function CardPlate({ name, width, children, testID, minHeight = 0, onHeight }: {
+  name: PlateName; width: number; children: ReactNode; testID?: string; minHeight?: number; onHeight?: (height: number) => void;
+}) {
   const { art, ratio, bands } = plates[name], natural = width / ratio;
   const [height, setHeight] = useState(natural);
-  const measure = (event: LayoutChangeEvent) => { const next = event.nativeEvent.layout.height; setHeight(now => Math.abs(now - next) < 0.5 ? now : next); };
+  const measure = (event: LayoutChangeEvent) => { const next = event.nativeEvent.layout.height; setHeight(now => Math.abs(now - next) < 0.5 ? now : next); onHeight?.(next); };
   const extra = Math.max(0, height - natural), picture = { source: art, accessible: false, fadeDuration: 0 } as const;
   // Each band runs one pixel under the next, so rounding never shows a seam.
   let parts: ReactNode = <Image {...picture} resizeMode="stretch" style={{ width, height: Math.max(height, natural) }}/>;
@@ -49,7 +51,7 @@ export function CardPlate({ name, width, children, testID }: { name: PlateName; 
       </View>;
     });
   }
-  return <View testID={testID} onLayout={measure} style={{ width, minHeight: natural }}>
+  return <View testID={testID} onLayout={measure} style={{ width, minHeight: Math.max(natural, minHeight) }}>
     <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>{parts}</View>
     {children}
   </View>;

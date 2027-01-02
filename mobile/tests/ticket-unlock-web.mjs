@@ -6,11 +6,6 @@ import { chromium } from 'playwright-core';
 const base = process.env.TICKET_URL ?? 'http://localhost:8081', out = process.env.TICKET_EVIDENCE;
 const cases = [['en', 412, 'drag'], ['ta', 320, 'drag'], ['hi', 360, 'button'], ['en', 320, 'reduce']]
   .filter(([locale, width]) => !process.env.TICKET_CASE || process.env.TICKET_CASE === `${locale}-${width}`);
-// An unissued all-nines sample with a valid check digit, for the local preview only.
-const mul = ['0123456789', '1234067895', '2340178956', '3401289567', '4012395678', '5987604321', '6598710432', '7659821043', '8765932104', '9876543210'];
-const per = ['0123456789', '1576283094', '5803796142', '8916043527', '9453126870', '4286573901', '2793806415', '7046913258'];
-const valid = v => { let k = 0; for (let i = 0; i < 12; i += 1) k = +mul[k][+per[i % 8][+v[11 - i]]]; return !k; };
-const sample = [...'0123456789'].map(d => '99999999999' + d).find(valid);
 if (out) await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
@@ -34,12 +29,13 @@ async function visit([locale, width, mode]) {
     await by('business-full-name').fill('Review Person'); await by('business-market-name').fill('Fictional Orchard'); await by('business-location-manual').tap();
     for (const [id, value] of [['address', 'Fictional Market Road'], ['city', 'Chennai'], ['state', 'Tamil Nadu'], ['postcode', '600001']]) await by('business-location-' + id).fill(value);
     await button('Save address').tap(); await button('Verify business').tap();
-    await by('aadhaar-number').fill(sample); await by('verify-sample-identity').tap();
-    await page.getByText('246810').waitFor(); await page.locator('input').last().fill('246810');
+    await by('verify-digilocker').tap();
     await by('first-bid-reward').waitFor();
     if (mode !== 'reduce') { await by('reward-box-touch').waitFor(); await page.waitForTimeout(1200); await shot('1-gift'); await fits('reward-skip'); await by(mode === 'button' ? 'reward-skip' : 'reward-box-touch').tap(); }
     await by('reward-save-prompt').waitFor(); await page.waitForTimeout(300); await fits('celebration-headline'); await shot('2-ticket');
     await by('reward-voucher-save').tap(); await by('first-bid-reward').waitFor({ state: 'hidden' }); await page.waitForTimeout(500);
+    // A check started in Profile ends on Market; the rest of this journey starts from Home.
+    await by('floating-market-nav').getByText('Home', { exact: true }).click(); await page.waitForTimeout(300);
     if (locale !== 'en') {
       if (!await by('profile-language').count()) await by('market-profile').tap();
       await by('profile-language').tap(); await page.getByRole('radio', { name: locale === 'ta' ? 'தமிழ்' : 'हिन्दी', exact: true }).tap();

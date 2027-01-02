@@ -4,7 +4,7 @@ import type { Locale } from '../onboarding/copy';
 import { colors, radius, space, type } from '../ui/tokens';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { entitlementCopy } from '../billing/entitlement-copy';
-import { VoucherCard, VOUCHER_RATIO, type VoucherState } from '../cards/VoucherCard';
+import { VoucherCard, type VoucherState } from '../cards/VoucherCard';
 import { rewardCopy } from './reward-copy';
 
 /**
@@ -17,7 +17,10 @@ export function ProfileRewards({locale,state}:{locale:Locale;state:VoucherState}
   const reduced=useReducedMotion();
   const [flipped,setFlipped]=useState(false);
   const [focused,setFocused]=useState(false);
-  const [backHeight,setBackHeight]=useState(0);
+  // Both sides share one height, so a longer language never gives them different shapes.
+  const [faces,setFaces]=useState<{key:string;height:number}>({key:'',height:0});
+  const faceKey=locale+state,shared=faces.key===faceKey?faces.height:0;
+  const grow=(height:number)=>setFaces(previous=>previous.key===faceKey&&previous.height>=height?previous:{key:faceKey,height});
   const target=useRef(false);
   const rotation=useRef(new Animated.Value(0)).current;
   useEffect(()=>{
@@ -48,23 +51,16 @@ export function ProfileRewards({locale,state}:{locale:Locale;state:VoucherState}
         const element=event.target as unknown as HTMLElement;
         setFocused(Platform.OS!=='web'||!!element?.matches?.(':focus-visible'));
       }} onBlur={()=>setFocused(false)}
-      style={({pressed})=>[styles.ticket,{minHeight:backHeight+space.base*2},focused&&styles.focus,pressed&&styles.pressed]}>
+      style={({pressed})=>[styles.ticket,focused&&styles.focus,pressed&&styles.pressed]}>
       <Animated.View testID="profile-voucher-front" accessible={false} aria-hidden
         importantForAccessibility="no-hide-descendants" pointerEvents="none"
         style={[styles.front,{opacity:frontOpacity,transform:[{perspective:1000},{rotateY:frontAngle}]}]}>
-        <VoucherCard locale={locale} state={state} testID="profile-voucher-art"/>
+        <VoucherCard locale={locale} state={state} testID="profile-voucher-art" minHeight={shared} onHeight={grow}/>
       </Animated.View>
       <Animated.View testID="profile-voucher-back" accessible={false} aria-hidden
         importantForAccessibility="no-hide-descendants" pointerEvents="none"
-        style={[styles.face,styles.back,state==='used'&&styles.usedBack,{opacity:backOpacity,transform:[{perspective:1000},{rotateY:backAngle}]}]}>
-        <View style={styles.backContent} onLayout={event=>{const height=Math.ceil(event.nativeEvent.layout.height);setBackHeight(previous=>previous===height?previous:height);}}>
-        <Text style={[styles.eyebrow,{fontFamily:copy.titleFont}]}>{ec.voucher}</Text>
-        <Text style={[styles.title,{fontFamily:copy.titleFont}]}>{copy.contact}</Text>
-        <Text style={[styles.body,{fontFamily:copy.bodyFont}]}>{copy.terms}</Text>
-        <View style={styles.statusLine}>
-          <Text style={[styles.status,{fontFamily:copy.titleFont}]}>{status}</Text>
-        </View>
-        </View>
+        style={[styles.face,{opacity:backOpacity,transform:[{perspective:1000},{rotateY:backAngle}]}]}>
+        <VoucherCard locale={locale} state={state} testID="profile-voucher-back-art" back={{title:copy.contact,terms:copy.terms}} minHeight={shared} onHeight={grow}/>
       </Animated.View>
     </Pressable>
     <Text aria-hidden importantForAccessibility="no" style={[styles.hint,{fontFamily:copy.bodyFont}]}>{flipped?copy.flipToFront:copy.flipToDetails}</Text>
@@ -72,18 +68,10 @@ export function ProfileRewards({locale,state}:{locale:Locale;state:VoucherState}
 }
 const styles=StyleSheet.create({
   wrapper:{width:'100%',maxWidth:420,alignSelf:'center',gap:space.xs},
-  ticket:{width:'100%',minHeight:200/VOUCHER_RATIO,position:'relative',justifyContent:'center',borderRadius:radius.panel},
+  ticket:{width:'100%',position:'relative',justifyContent:'center',borderRadius:radius.panel},
   front:{backfaceVisibility:'hidden'},
   focus:{outlineColor:colors.focus,outlineStyle:'solid',outlineWidth:2,outlineOffset:2},
   pressed:{opacity:.95},
-  face:{...StyleSheet.absoluteFillObject,backfaceVisibility:'hidden',borderRadius:radius.panel},
-  back:{padding:space.base,justifyContent:'center',backgroundColor:colors.primary,borderWidth:1,borderColor:'#36765B'},
-  backContent:{gap:space.sm,flexShrink:0},
-  usedBack:{backgroundColor:'#48594D',borderColor:'#6E7E73'},
-  eyebrow:{...type.caption,color:'#EBC36B',letterSpacing:.6},
-  title:{...type.headline,fontSize:21,lineHeight:28,color:colors.onPrimary},
-  body:{...type.body,color:'#F0F7F2'},
-  statusLine:{marginTop:space.xs,paddingTop:space.sm,borderTopWidth:1,borderTopColor:'#90B39E'},
-  status:{...type.caption,fontSize:14,lineHeight:20,color:colors.onPrimary},
+  face:{...StyleSheet.absoluteFillObject,backfaceVisibility:'hidden'},
   hint:{...type.caption,color:colors.secondary,textAlign:'center',minHeight:20},
 });

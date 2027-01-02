@@ -310,6 +310,10 @@ function apiHeaders(extra?: Record<string, string>): Record<string, string> {
   };
 }
 
+let lastSyncFailure: 'offline' | 'forbidden' | null = null;
+/** Why the last server refresh failed, if it did. */
+export const syncFailure = () => lastSyncFailure;
+
 export async function fetchAuthoritativeSync(
   signal?: AbortSignal
 ): Promise<AuthoritativeSyncSnapshot | null> {
@@ -320,6 +324,7 @@ export async function fetchAuthoritativeSync(
       headers: apiHeaders(),
       signal,
     });
+    lastSyncFailure = res.ok ? null : res.status === 401 || res.status === 403 ? 'forbidden' : 'offline';
     if (!res.ok) return null;
     const data = (await res.json()) as Partial<AuthoritativeSyncSnapshot>;
     if (!Array.isArray(data.listings) || !Array.isArray(data.bids)) return null;
@@ -331,6 +336,7 @@ export async function fetchAuthoritativeSync(
       topOffers: topOffersByListing(data.bids),
     };
   } catch {
+    lastSyncFailure = 'offline';
     return null;
   }
 }

@@ -53,14 +53,14 @@ try {
    await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
    await by('business-location-manual').click();
    for(const [field,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+field).fill(value);
-   await btn(c.save).click();await btn(c.business).click();await by('aadhaar-verification').waitFor();
+   await btn(c.save).click();await btn(c.business).click();await by('identity-verification').waitFor();
    await btn(c.back).click();await card.waitFor();assert.equal(await progress.getAttribute('aria-valuenow'),'2');
    assert.equal((await action.getByTestId('dashboard-profile-action-label').innerText()).trim(),c.identity);
    for (const width of [320,390]) {
     await page.setViewportSize({width,height:width===320?568:844});assert(await fits());await screenshot(`identity-pending-${width}`);
    }
-   await action.click();await by('aadhaar-verification').waitFor();
-   await by('verify-sample-identity').click();await by('first-bid-reward').waitFor({timeout:45000});
+   await action.click();await by('identity-verification').waitFor();
+   await by('verify-digilocker').click();await by('first-bid-reward').waitFor({timeout:45000});
    await Promise.race([by('reward-voucher-save').waitFor({timeout:45000}),by('reward-box-touch').waitFor({timeout:45000})]);
    if(await by('reward-box-touch').isVisible())await by('reward-box-touch').click();
    // The accessible save prompt is also used if the reward ticket isn't itself the final control.

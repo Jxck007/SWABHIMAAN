@@ -86,8 +86,8 @@ async function run({locale,c,width}){
   await by('business-full-name').fill('Review Person');await by('business-market-name').fill('Fictional Orchard');
   await by('business-location-manual').click();
   for(const [field,value] of [['address','Fictional Market Road'],['city','Chennai'],['state','Tamil Nadu'],['postcode','600001']])await by('business-location-'+field).fill(value);
-  await btn(c.save).click();await btn(c.business).click();await by('aadhaar-verification').waitFor();
-  await by('verify-sample-identity').click();await by('first-bid-reward').waitFor({timeout:45000});
+  await btn(c.save).click();await btn(c.business).click();await by('identity-verification').waitFor();
+  await by('verify-digilocker').click();await by('first-bid-reward').waitFor({timeout:45000});
   // Reduced-motion reward goes straight to its voucher; the animated branch may still need the box tap.
   await Promise.race([by('reward-voucher-save').waitFor({timeout:45000}),by('reward-box-touch').waitFor({timeout:45000})]);
   if(await by('reward-box-touch').isVisible()) await by('reward-box-touch').click();
