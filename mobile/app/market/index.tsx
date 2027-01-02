@@ -47,7 +47,7 @@ import {
 import {
     BackArrowIcon,
     MapPinIcon
-  
+
 } from '../../src/market/BuyerIcons';
 import {
   PlaceBidSheet,

@@ -112,7 +112,7 @@ try {
   const dialog = a.frame.getByRole('dialog').last(); await dialog.getByRole('button', { name: /^(Accept|ஏற்|स्वीकार)/ }).first().click(); await a.page.waitForTimeout(400);
   await a.frame.getByRole('dialog').last().getByRole('button', { name: /(Accept|உறுதிசெய்|पुष्टि करें)/ }).last().click(); await a.page.waitForTimeout(800);
   await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(400);
-  await a.by('market-profile').click(); await a.by('profile-wallet').or(a.by('profile-membership')).first().waitFor(); assert.equal(await a.by('profile-pass').count(), 0, 'a spent pass leaves the active rewards'); await a.back();
+  await a.by('market-profile').click(); await a.by('profile-role-checks').waitFor(); await a.page.waitForTimeout(600); assert.equal(await a.by('profile-pass').count(), 0, 'a spent pass leaves the active rewards'); await a.back();
   await a.role('buyer'); await a.by('market-profile').click(); await a.page.waitForTimeout(600); assert.equal(await a.by('profile-pass').count(), 0); await a.shot('profile-pass-used'); step('one pass: spent on one side, gone on both');
 
   // Appearance chosen in the app reaches both sides and lasts.
