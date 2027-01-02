@@ -17,6 +17,7 @@ import { profileCopy } from './copy';
 import { appearanceCopy, settingsCopy } from './settings-copy';
 import { AppearanceSettings } from './AppearanceSettings';
 import { helpCopy, readSupportContact } from './help-copy';
+import { FaqItem } from './FaqItem';
 
 export const settingsPanels=['appearance','language','mode','notifications','permissions','about','faq','contact','terms','privacy'] as const;
 export type SettingsPanel=typeof settingsPanels[number];
@@ -98,7 +99,8 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
   };
   const h=helpCopy[locale];
   const title=panel==='appearance'?appearanceCopy[locale].title:helpPanels.includes(panel)?h[panel as HelpPanel]:c[panel as Exclude<SettingsPanel,HelpPanel|'appearance'>];
-  const [openFaq,setOpenFaq]=useState<number|null>(0);
+  const [openFaq,setOpenFaq]=useState<number|null>(null);
+  useEffect(()=>setOpenFaq(null),[panel]);
   const support=readSupportContact(Constants.expoConfig?.extra);
   useEffect(()=>{
     if(panel!=='permissions')return;
@@ -200,14 +202,10 @@ export function SettingsSheets({panel,locale,role,onSelectLanguage,onSelectMode,
         {error&&<Text accessibilityRole="alert" style={[styles.detail,regular]}>{s.linkFailed}</Text>}
       </>}
       {panel==='faq'&&<View style={styles.group} testID="help-faq">
-        {h.questions.map((item,index)=>{const expanded=openFaq===index,last=index===h.questions.length-1;return <View key={item.q} style={[styles.faqItem,last&&styles.rowLast]}>
-          <Pressable testID={'help-faq-'+index} accessibilityRole="button" accessibilityLanguage={locale} accessibilityState={{expanded}}
-            onPress={()=>setOpenFaq(expanded?null:index)} style={({pressed})=>[styles.faqQuestion,pressed&&styles.faqPressed]}>
-            <Text style={[styles.label,styles.faqText,strong]}>{item.q}</Text>
-            <View aria-hidden style={[styles.faqChevron,expanded&&styles.faqChevronOpen]}/>
-          </Pressable>
-          {expanded&&<Text testID={'help-faq-answer-'+index} style={[styles.detail,styles.faqAnswer,regular]}>{item.a}</Text>}
-        </View>;})}
+        {h.questions.map((item,index)=><FaqItem key={item.q} index={index} locale={locale} question={item.q} answer={item.a}
+          expanded={openFaq===index} onToggle={()=>setOpenFaq(openFaq===index?null:index)}
+          styles={{item:[styles.faqItem,index===h.questions.length-1&&styles.rowLast],question:styles.faqQuestion,pressed:styles.faqPressed,
+            questionText:[styles.label,styles.faqText,strong],answerText:[styles.detail,styles.faqAnswer,regular]}}/>)}
       </View>}
       {panel==='contact'&&<>
         {support.email||support.phone||support.whatsapp?<View style={styles.group} testID="help-contact">
@@ -243,8 +241,6 @@ const createStyles=(colors: ThemeColors) => StyleSheet.create({
   faqItem:{borderBottomWidth:1,borderBottomColor:colors.border},
   faqQuestion:{minHeight:52,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.sm,borderRadius:radius.control},
   faqPressed:{backgroundColor:colors.primarySoft},faqText:{flex:1,minWidth:0},faqAnswer:{marginTop:0,paddingBottom:space.sm},
-  faqChevron:{width:8,height:8,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:colors.primary,transform:[{rotate:'45deg'}],marginRight:4,marginTop:-3,flexShrink:0},
-  faqChevronOpen:{transform:[{rotate:'-135deg'}],marginTop:3},
   contactRow:{minHeight:56,paddingVertical:space.sm,flexDirection:'row',alignItems:'center',gap:space.md,borderBottomWidth:1,borderBottomColor:colors.border,borderRadius:radius.control},
   contactText:{flex:1,minWidth:0,gap:2},
   linkText:{...type.body,color:colors.primary,textDecorationLine:'underline'},
