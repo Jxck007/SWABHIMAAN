@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { checkoutCopy } from '../billing/checkout-copy';
 import { billingCopy, billingLocale } from '../billing/copy';
-import { coinsForPaise, formatInr, getBillingConfig, membershipPricePaise, yearlySaving, type MembershipPeriod } from '../billing/domain';
+import { coinsForPaise, formatInr, getBillingConfig, membershipEnd, membershipPricePaise, yearlySaving, type MembershipPeriod } from '../billing/domain';
 import { entitlementCopy } from '../billing/entitlement-copy';
 import type { Entitlements, PassState } from '../billing/entitlements';
 import { MembershipPlans } from '../billing/MembershipPlans';
@@ -162,15 +162,18 @@ export function WalletHub({ locale, tab, onTab, account, decision, pass, passUse
     const planName = period === 'yearly' ? k.yearly : k.monthly, until = date ?? billing.unknownRenewal;
     const saved = period === 'yearly' && saving && saving.savedPaise > 0 ? h.saveShort(rupees(saving.savedPaise)) : '';
     const pill = (value: string, on = false) => <Text style={[s.pill, on && s.pillOn, strong]}>{value}</Text>;
-    const hero = decision.status === 'none'
-      ? <View testID="hub-plan-hero" style={s.hero}>
-        {badge('crown')}
-        <View style={s.fill}><Text accessibilityRole="header" aria-level={2} style={[s.heroTitle, strong]}>{h.heroTitle}</Text>{line(h.heroBody)}</View>
-      </View>
-      : <View testID="hub-plan-hero" style={s.group}>
-        <MembershipCard locale={locale} status={decision.status} expires={expires} period={decision.period} />
-        <View style={s.chips}>{decision.active ? <>{pill(h.activeUntil(until), true)}{pill(decision.queued ? h.yearlyFrom(day(decision.queued.starts)) : decision.canUpgrade ? h.upgradeOpen : h.renewLater)}</> : pill(h.renew)}</View>
-      </View>;
+    // The card above always shows the plan that is selected below, with the days it would cover.
+    const own = decision.status !== 'none' && period === decision.period;
+    const span = (from: Date) => [day(from.toISOString()), day(membershipEnd(from, period).toISOString())] as const;
+    const dates = own ? null : decision.queued && period === 'yearly' ? h.paidRange(day(decision.queued.starts), day(decision.queued.expires))
+      : decision.canUpgrade && expires ? h.startsRange(...span(new Date(expires)))
+        : decision.active ? h.availableAfter(until) : h.buyToday(...span(new Date()));
+    const hero = <View testID="hub-plan-hero" style={s.group}>
+      <MembershipCard locale={locale} status={own ? decision.status : 'none'} expires={own ? expires : undefined} period={period} />
+      <View testID="hub-plan-dates" style={s.chips}>{dates ? pill(dates, true)
+        : decision.active ? <>{pill(h.activeUntil(until), true)}{pill(decision.queued ? h.yearlyFrom(day(decision.queued.starts)) : decision.canUpgrade ? h.upgradeOpen : h.renewLater)}</> : pill(h.renew)}</View>
+      {decision.status === 'none' && <View><Text accessibilityRole="header" aria-level={2} style={[s.heroTitle, strong]}>{h.heroTitle}</Text>{line(h.heroBody)}</View>}
+    </View>;
     return <View testID="hub-plans" style={s.root}>
       <MembershipPlans locale={locale} config={config} period={period} onPeriod={setPeriod} hero={hero}
         current={decision.status === 'none' ? undefined : decision.period} />
@@ -275,7 +278,6 @@ const create = (colors: ThemeColors) => StyleSheet.create({
   badge: { width: 40, height: 40, borderRadius: radius.pill, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   value: { fontSize: 15, lineHeight: 23, color: colors.text, fontVariant: ['tabular-nums'] }, good: { color: colors.primary }, waiting: { color: colors.pendingText }, bad: { color: colors.danger },
   empty: { alignItems: 'center', paddingVertical: space.xl, gap: space.sm }, centered: { textAlign: 'center', alignSelf: 'center' },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.base, borderRadius: radius.panel, backgroundColor: colors.pendingSurface },
   heroTitle: { fontSize: 17, lineHeight: 26, color: colors.text },
   pill: { fontSize: 13, lineHeight: 20, color: colors.text, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xs, overflow: 'hidden' },
   pillOn: { color: colors.onAction, backgroundColor: colors.action, borderColor: colors.action },

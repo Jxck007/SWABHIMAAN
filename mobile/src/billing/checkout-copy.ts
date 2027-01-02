@@ -26,7 +26,7 @@ const en = {
   verifyShort:'Verify on your Profile card to use this.',
   payAnyway:'Continue to payment', notNow:'Not now',
   passesGroup:'Passes & membership', savedGroup:'Saved for later', locked:'Locked', ready:'Ready', saved:'Saved', used:'Used',
-  lockedVoucher:'Unlocks after both checks', nextIncluded:'Your next seller contact is included.', historyNote:'Payments and coin activity',
+  lockedVoucher:'Unlocks after both checks', nextIncluded:'Your next unlock costs no coins.', historyNote:'Payments and coin activity',
   step:(done:string)=>done+' of 2 done', left:(what:string)=>what+' left', continueVerify:'Continue', coinsPaid:'Paid with coins',
 };
 type Copy={ [K in keyof typeof en]:(typeof en)[K] extends string?string:(value:string)=>string };
